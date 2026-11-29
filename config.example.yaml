@@ -2,7 +2,7 @@
 chat_url: "http://localhost:11434/api/chat"
 chat_model: "ATRI:latest"
 num_ctx: 8192            # context window; too small and she forgets the persona
-num_predict: 300         # max tokens per reply
+num_predict: 512         # max tokens per reply (stories need room)
 keep_alive: "30m"        # keep the model in GPU memory between messages
 history_max_messages: 30 # recent messages sent with each request
 history_file: "data/history.json"

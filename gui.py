@@ -71,7 +71,7 @@ DEFAULTS = {
     "chat_url": None,
     "chat_model": "ATRI:latest",
     "num_ctx": 8192,
-    "num_predict": 300,
+    "num_predict": 512,
     "keep_alive": "30m",
     "history_max_messages": 30,
     "history_file": "data/history.json",

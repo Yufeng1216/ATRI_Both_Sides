@@ -17,17 +17,19 @@ MAX_TAG_LEN = 8
 # Characters that end a spoken sentence. Commas only split very long sentences.
 SENTENCE_END = set("。！？!?…~～\n")
 SOFT_BREAK = set("，,、；;")
-LONG_SENTENCE = 40
+SOFT_SPLIT = 8  # speakable characters before a comma may end a chunk
+MAX_STAGE_LEN = 40  # longest （stage direction） the parser waits for
 MIN_SENTENCE = 4  # speakable characters before a sentence may be sent to TTS
 TRAILING = set("”」』）)♡♥❤ ")
 
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
-MEMORY_RULES = """你负责整理亚托莉关于主人的长期记忆。根据【已有记忆】和【最近的对话】，输出更新后的完整记忆清单。
-只记以后聊天用得上、相对稳定的信息：主人的称呼和身份、喜欢和讨厌的东西、正在做的事和计划、重要的经历、两人之间的约定和关系的变化。
-不要记寒暄、一次性的小事，也不要记亚托莉自己说过的台词。
-每条一行，以“- ”开头，简短具体；最多 20 条，太多就合并或删掉最不重要的。
-新信息和旧记忆冲突时以新的为准；没有值得记的新内容就原样输出旧记忆。
+MEMORY_RULES = """你负责整理一份“关于主人这个人”的备忘录。根据【已有记忆】和【主人最近说的话】，输出更新后的完整清单。
+只记主人本人的、以后聊天用得上的信息：名字和身份、在做的事和项目、喜欢和讨厌的东西、作息和近况、计划，以及主人和亚托莉之间的约定（写清日期）。
+不要记亚托莉（萝卜子）自己的性格、愿望或台词，不要记寒暄和一次性的小事，不要猜测或编造主人没说过的内容。
+每条一行，以“- ”开头，写成“类别：内容”，例如“- 名字：小明”“- 喜欢：草莓蛋糕”“- 约定：下周六一起去看海”。
+【已有记忆】里的每一条都要原样保留，除非主人的新话推翻了它（那就改成新的）；再把新信息加进去。
+最多 20 条，超过时合并相近的条目或删掉最不重要的。
 只输出清单本身，不要任何别的文字。"""
 
 # Synthetic turns the pet adds itself; not worth remembering.
@@ -36,7 +38,8 @@ MAX_MEMORY_LINES = 20
 
 STYLE_RULES = """【说话方式】
 像真人聊天一样口语化、简短，一般 1~3 句话，不要长篇大论，不要列清单。
-不要用括号描写动作或神态，动作请用下面的标签表达。"""
+不要用括号描写动作或神态，动作请用下面的标签表达。
+要演出人设里的性格：主人提到别的女孩子时一定会吃醋（用 [吃醋] [气鼓鼓]，严重时 [病娇]），被冷落时会委屈、黏人。"""
 
 
 def strip_tags(text):
@@ -80,6 +83,10 @@ def has_speakable(text):
 
 def speakable_count(text):
     return len(_SPEAKABLE.findall(text))
+
+
+def has_chinese(text):
+    return re.search(r"[一-鿿]", text) is not None
 
 
 class ReplyParser:
@@ -133,7 +140,8 @@ class ReplyParser:
                 self.pending = stripped
                 self.started = True
 
-            i = self.pending.find("[")
+            marks = [k for k in (self.pending.find("["), self.pending.find("（")) if k >= 0]
+            i = min(marks) if marks else -1
             if i < 0:
                 self._emit_text(self.pending, events)
                 self.pending = ""
@@ -141,6 +149,21 @@ class ReplyParser:
             if i > 0:
                 self._emit_text(self.pending[:i], events)
                 self.pending = self.pending[i:]
+            if self.pending.startswith("（"):
+                # Stage directions like （轻轻揉揉太阳穴）: the body shows them via tags, so hide
+                # them. Bracketed text without Chinese (kaomoji etc.) is kept.
+                j = self.pending.find("）")
+                if j < 0:
+                    if len(self.pending) <= MAX_STAGE_LEN and "\n" not in self.pending:
+                        break  # wait for the closing bracket
+                    self._emit_text("（", events)
+                    self.pending = self.pending[1:]
+                    continue
+                inner = self.pending[1:j]
+                if not has_chinese(inner):
+                    self._emit_text(self.pending[:j + 1], events)
+                self.pending = self.pending[j + 1:]
+                continue
             j = self.pending.find("]")
             if j < 0:
                 if len(self.pending) <= MAX_TAG_LEN + 1 and "\n" not in self.pending:
@@ -196,7 +219,12 @@ class ReplyParser:
             if self.ready and ch not in SENTENCE_END and ch not in TRAILING:
                 self._flush_sentence(events)
             self.sentence += ch
-            if ch in SENTENCE_END or (ch in SOFT_BREAK and len(self.sentence) >= LONG_SENTENCE):
+            # The first chunk of a reply may also end at a comma: TTS runs at about real time on
+            # the CPU, so a short opening clip is what makes her start talking sooner.
+            # Later chunks split at commas too once they have SOFT_SPLIT characters: even-sized
+            # clips let synthesis keep pace with playback instead of stalling on a long sentence.
+            long_enough = speakable_count(self.sentence) >= SOFT_SPLIT or not self.emitted
+            if ch in SENTENCE_END or (ch in SOFT_BREAK and long_enough):
                 if speakable_count(self.sentence) >= MIN_SENTENCE:
                     self.ready = True
 
@@ -279,18 +307,24 @@ class ChatEngine:
             line = line.strip()
             if re.match(r"^[-*•]\s*", line):
                 item = re.sub(r"^[-*•]\s*", "", line).strip()
+                value = re.split(r"[：:]", item, maxsplit=1)[-1].strip(" （）()")
+                if value in ("", "暂无", "无", "未知", "不详", "没有"):
+                    continue  # placeholder lines like "喜欢：（暂无）"
                 if item and item not in lines:
                     lines.append(item)
         return "\n".join(f"- {item}" for item in lines[:MAX_MEMORY_LINES])
 
     def _transcript(self, messages):
+        """Only the user's own words: facts about the user come from them, and her long
+        in-character replies otherwise crowd them out of the summary."""
         lines = []
         for m in messages:
-            content = strip_tags(m["content"]).strip()
-            if not content or _SYNTHETIC_TURN.match(content):
+            if m["role"] != "user":
                 continue
-            who = "主人" if m["role"] == "user" else "亚托莉"
-            lines.append(f"{who}：{content}")
+            content = strip_tags(m["content"]).strip()
+            if not content or _SYNTHETIC_TURN.match(content) or content.startswith("（系统提示"):
+                continue
+            lines.append(f"- {content}")
         return "\n".join(lines)
 
     def update_memory(self):
@@ -299,7 +333,7 @@ class ChatEngine:
             return False
         try:
             with self.lock:
-                recent = self.history[-max(2, self.memory_every * 2 + 4):]
+                recent = self.history[-(max(self.memory_every, 8) * 2 + 4):]
             transcript = self._transcript(recent)
             if not transcript:
                 return False
@@ -307,10 +341,11 @@ class ChatEngine:
                 "model": self.config["chat_model"],
                 "stream": False,
                 "keep_alive": self.config["keep_alive"],
+            "think": False,  # Qwen3.5 thinks by default; replies must start right away
                 "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 700, "temperature": 0.3},
                 "messages": [
                     {"role": "system", "content": MEMORY_RULES},
-                    {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【最近的对话】\n{transcript}"},
+                    {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}（“下周六”这类说法要换算成具体日期再记）\n\n【主人最近说的话】\n{transcript}"},
                 ],
             }
             resp = requests.post(self.url, json=payload, timeout=(5, 180))
@@ -354,6 +389,7 @@ class ChatEngine:
             "messages": messages,
             "stream": True,
             "keep_alive": self.config["keep_alive"],
+            "think": False,  # Qwen3.5 thinks by default; replies must start right away
             "options": {
                 "num_ctx": int(self.config["num_ctx"]),
                 "num_predict": int(self.config["num_predict"]),
@@ -361,13 +397,17 @@ class ChatEngine:
         }
 
     def warm_up(self):
-        """Load the model into memory so the first reply starts quickly."""
+        """Load the model and run the system prompt once, so the first reply starts quickly.
+
+        The very first computation on the GPU is slow (kernel setup, ~50 s on an RTX 3070
+        laptop), and the ~2000-token persona prompt is the same for every request: doing
+        both here means the prompt cache already holds it when the user first talks.
+        """
+        payload = self._payload(self._messages("（预热）"))
+        payload["stream"] = False
+        payload["options"]["num_predict"] = 1
         try:
-            requests.post(self.url, json={
-                "model": self.config["chat_model"], "messages": [],
-                "keep_alive": self.config["keep_alive"],
-                "options": {"num_ctx": int(self.config["num_ctx"])},
-            }, timeout=(5, 300))
+            requests.post(self.url, json=payload, timeout=(5, 600))
         except requests.RequestException as e:
             print(f"Warm-up failed: {e}")
 

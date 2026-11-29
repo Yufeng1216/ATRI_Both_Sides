@@ -6,15 +6,7 @@
 # Works on old Ollama versions too: qwen2.5:7b
 FROM hf.co/llmfan46/Qwen3.5-9B-Ultra-Uncensored-Heretic-GGUF:Q4_K_M
 
-# ChatML with an empty <think> block: disables Qwen3.5's thinking mode so replies start immediately.
-TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
-{{ .Content }}<|im_end|>
-{{ end }}<|im_start|>assistant
-<think>
-
-</think>
-
-"""
+# Thinking is turned off per request by the app ("think": false); the model's own chat template is used.
 
 PARAMETER stop "<|im_start|>"
 PARAMETER stop "<|im_end|>"
