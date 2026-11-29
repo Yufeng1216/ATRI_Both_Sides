@@ -42,3 +42,6 @@ ref/open_jtalk_dic_utf_8-1.11/
 # OS
 .DS_Store
 Thumbs.db
+
+# Chat history
+data/

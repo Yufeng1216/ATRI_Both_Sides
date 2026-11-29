@@ -1,17 +1,35 @@
 # Ollama
-dialog_url: "http://localhost:11434/api/generate"
+chat_url: "http://localhost:11434/api/chat"
 chat_model: "ATRI:latest"
+num_ctx: 8192            # context window; too small and she forgets the persona
+num_predict: 300         # max tokens per reply
+keep_alive: "30m"        # keep the model in GPU memory between messages
+history_max_messages: 30 # recent messages sent with each request
+history_file: "data/history.json"
+memory_file: "data/memory.md"   # what she remembers about you; edit or delete freely
+memory_every: 8          # update the memory every N of your messages (0 = off)
+persona_file: "persona.md"
 
-# Live2D and interface
+# Desktop pet
 icon_image: "assets/icons/icon.jpg"
 live2d_model: "atri/atri.model3.json"
-live2d_background: "assets/backgrounds/live2d-star.png"
-chat_background: "assets/backgrounds/chat.png"
+pet_width: 360
+pet_height: 480
 chat_robot_name: "ATRI"
 user_name: "You"
 window_name: "ATRI Chatbot"
 
+# Talking on her own when you are quiet
+greet_on_start: true
+idle_chat_enabled: true
+idle_min_minutes: 3
+idle_max_minutes: 8
+idle_max_in_a_row: 3     # stop after this many unanswered remarks
+idle_animations: true    # small idle moves (look around, ahoge twitch, yawns at night)
+auto_pajamas: true       # pajamas from 23:00 to 07:00
+
 # Genie-TTS
+tts_enabled: true
 character_name: "your-character"
 onnx_model_dir: "onnx_model/your-character"
 ref_audio_path: "ref/your-reference.wav"

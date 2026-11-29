@@ -1,29 +1,62 @@
-import os
-import sys
-import time
-import threading
-import re
+"""ATRI desktop pet: a transparent Live2D window; click her to open the chat panel."""
+
 import json
-import glob
+import os
+import random
+import sys
+import threading
+import time
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+# --cpu:     render with Mesa llvmpipe (software OpenGL shipped with PyQt5), no GPU at all.
+# --preview: no LLM, no voice; just ATRI and the expression/action preview panel.
+CPU_RENDER = "--cpu" in sys.argv
+PREVIEW_ONLY = "--preview" in sys.argv
+
+
+def _use_software_opengl():
+    """Load PyQt5's Mesa build as opengl32.dll before Qt or Live2D do.
+
+    Windows reuses an already-loaded module with the same name, so every later
+    LoadLibrary("opengl32.dll") in this process gets the CPU renderer.
+    """
+    import ctypes
+    import shutil
+    import tempfile
+    import PyQt5
+    src = os.path.join(os.path.dirname(PyQt5.__file__), "Qt5", "bin", "opengl32sw.dll")
+    folder = os.path.join(tempfile.gettempdir(), "atri_softgl")
+    dst = os.path.join(folder, "opengl32.dll")
+    os.makedirs(folder, exist_ok=True)
+    if not os.path.exists(dst) or os.path.getsize(dst) != os.path.getsize(src):
+        shutil.copyfile(src, dst)
+    os.environ["QT_OPENGL"] = "desktop"
+    os.environ["GALLIUM_DRIVER"] = "llvmpipe"
+    os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
+    ctypes.WinDLL(dst)
+
+
+if CPU_RENDER:
+    _use_software_opengl()
 
 import yaml
-import requests
 import pygame
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
 from live2d.utils.lipsync import WavHandler
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QImage, QPalette, QBrush, QPainter, QIcon
+from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QIcon, QPainter, QPainterPath, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QApplication, QWidget, QVBoxLayout, QTextEdit,
-    QLineEdit, QPushButton, QMainWindow, QOpenGLWidget, QSplitter,
+    QAction, QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QOpenGLWidget, QPushButton, QSystemTrayIcon, QTextEdit, QVBoxLayout, QWidget,
 )
 
-import genie_tts as genie
-from genie_tts.Core.Inference import tts_client as _genie_tts_client
-
+from brain import ChatEngine, strip_tags
+from motions import ACTIONS, EXPRESSIONS, OUTFIT_ACTIONS, OUTFIT_TAG_PREFIX, Animator, pick_idle_action
+from outfits import DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
+from voice import Voice
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
 
@@ -33,6 +66,43 @@ LEGACY_ASSET_PATHS = {
     "chat_background/": "assets/backgrounds/",
     "live2d_background/star.png": "assets/backgrounds/live2d-star.png",
 }
+
+DEFAULTS = {
+    "chat_url": None,
+    "chat_model": "ATRI:latest",
+    "num_ctx": 8192,
+    "num_predict": 300,
+    "keep_alive": "30m",
+    "history_max_messages": 30,
+    "history_file": "data/history.json",
+    "state_file": "data/state.json",
+    "memory_file": "data/memory.md",
+    "memory_every": 8,
+    "persona_file": "persona.md",
+    "user_name": "主人",
+    "chat_robot_name": "ATRI",
+    "window_name": "ATRI",
+    "icon_image": "assets/icons/icon.jpg",
+    "pet_width": 360,
+    "pet_height": 480,
+    "lip_sync_strength": 2.5,
+    "tts_enabled": True,
+    "greet_on_start": True,
+    "idle_chat_enabled": True,
+    "idle_min_minutes": 3,
+    "idle_max_minutes": 8,
+    "idle_max_in_a_row": 3,
+    "idle_animations": True,
+    "auto_pajamas": True,
+}
+
+# Panel quick commands: (button label, what is shown/stored, what the model sees)
+COMMANDS = [
+    ("摸摸头", "（摸了摸你的头）", "（主人轻轻摸了摸你的头）"),
+    ("陪我聊聊", "陪我聊聊天吧", "主人想和你聊聊天，你来起一个话题吧。"),
+    ("讲个故事", "给我讲个小故事吧", "给我讲个简短的小故事吧。"),
+    ("现在几点", "现在几点了？", "现在几点了？"),
+]
 
 
 def _migrate_asset_path(path):
@@ -47,328 +117,806 @@ def _migrate_asset_path(path):
 
 def load_config():
     with open("config.yaml", "r", encoding="utf-8") as file:
-        config = yaml.safe_load(file)
+        config = yaml.safe_load(file) or {}
     for key in ("icon_image", "chat_background", "live2d_background"):
         if key in config:
             config[key] = _migrate_asset_path(config[key])
-    return config
+    merged = dict(DEFAULTS)
+    merged.update({k: v for k, v in config.items() if v is not None})
+    if not merged["chat_url"]:
+        old = config.get("dialog_url", "http://localhost:11434/api/generate")
+        merged["chat_url"] = old.replace("/api/generate", "/api/chat")
+    return merged
 
 
 config = load_config()
-dialog_url = config['dialog_url']
-headers = {'Content-Type': 'application/json'}
+if PREVIEW_ONLY:
+    config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
+                  idle_animations=False, pet_width=760, pet_height=1013)
 
 
-class Live2DWidget(QOpenGLWidget):
-    def __init__(self, parent=None):
-        pygame.init()
-        pygame.mixer.init()
-        live2d.init()
-        super().__init__(parent)
-        self.RESOURCES_DIRECTORY = os.path.join(os.getcwd(), LIVE2D_DIRECTORY)
+class Bridge(QObject):
+    """Carries events from worker threads to the GUI thread."""
+    llm_event = pyqtSignal(int, str, object)       # gen_id, kind, args tuple
+    audio_ready = pyqtSignal(int, str, str, object)  # gen_id, path, expression, actions
+    status = pyqtSignal(str)
+
+
+# ---------------------------------------------------------------- Live2D pet
+# Where things are on the model, as fractions of the window (measured from renders).
+def body_region(fx, fy):
+    if fy < 0.17:
+        return "head"
+    if fy < 0.28 and 0.36 < fx < 0.64:
+        return "face"
+    if 0.44 < fy < 0.62 and (fx < 0.32 or fx > 0.68):
+        return "hand"
+    if fy > 0.84:
+        return "feet"
+    return "body"
+
+
+class PetWidget(QOpenGLWidget):
+    clicked = pyqtSignal()
+    double_clicked = pyqtSignal(str)  # body region
+    petted = pyqtSignal()             # mouse rubbed back and forth over her head
+    menu_requested = pyqtSignal(QPoint)
+    moved = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setWindowTitle(config["window_name"])
+        self.setWindowIcon(QIcon(config["icon_image"]))
+        self.resize(int(config["pet_width"]), int(config["pet_height"]))
+
         self.model = None
-        self.wavHandler = WavHandler()
-        self.audioPlayed = False
-        self.dx = 0.0
-        self.dy = 0.0
-        self.scale = 1.0
-        self.lipSyncN = 2.5
-        self.audioPath = None
-        self.background_path = None
-        self.background_image = None
+        self.wav = WavHandler()
+        self.lip_sync = float(config["lip_sync_strength"])
+        self.anim = Animator()
+        self.outfit = OutfitRenderer()
+        self.setMouseTracking(True)
+        self._rub_dir = 0
+        self._rub_x = None
+        self._rub_turns = []
 
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self.check_audio_playback)
-        self.timer.start(100)
+        self._press_global = None
+        self._press_window = None
+        self._dragged = False
+        self._click_timer = QTimer(self)
+        self._click_timer.setSingleShot(True)
+        self._click_timer.timeout.connect(self.clicked.emit)
 
-    def check_audio_playback(self):
-        if self.audioPath and not self.audioPlayed:
-            self.start_audio()
+        self._frame_timer = QTimer(self)
+        self._frame_timer.timeout.connect(self.update)
+        self._frame_timer.start(16)
 
+    # ----- GL -----
     def initializeGL(self):
         live2d.glInit()
         self.model = live2d.LAppModel()
-        self.model.LoadModelJson(
-            os.path.join(self.RESOURCES_DIRECTORY, config['live2d_model'])
-        )
+        self.model.LoadModelJson(os.path.join(os.getcwd(), LIVE2D_DIRECTORY, config["live2d_model"]))
         self.model.SetAutoBlinkEnable(True)
         self.model.SetAutoBreathEnable(True)
-        if self.background_path:
-            self.background_image = QImage(self.background_path)
-        else:
-            self.background_image = None
+        self.param_defaults = {}
+        for i in range(self.model.GetParameterCount()):
+            p = self.model.GetParameter(i)
+            self.param_defaults[p.id] = p.default
+        self._touched = set()
 
     def resizeGL(self, w, h):
-        self.model.Resize(w, h)
+        if self.model:
+            self.model.Resize(w, h)
 
     def paintGL(self):
-        live2d.clearBuffer(1.0, 1.0, 1.0, 1.0)
-
-        if self.background_image:
-            background_scaled = self.background_image.scaled(
-                self.width(), self.height()
-            )
-            painter = QPainter(self)
-            painter.begin(self)
-            painter.drawImage(0, 0, background_scaled)
-            painter.end()
-
-        self.model.Update()
-        if self.wavHandler.Update():
-            self.model.AddParameterValue(
-                StandardParams.ParamMouthOpenY,
-                self.wavHandler.GetRms() * self.lipSyncN,
-            )
-
-        self.model.SetOffset(self.dx, self.dy)
-        self.model.SetScale(self.scale)
-        self.model.Draw()
-        self.update()
-
-    def start_audio(self):
-        if self.audioPath and not self.audioPlayed:
-            pygame.mixer.music.stop()
-            pygame.mixer.music.load(self.audioPath)
-            pygame.mixer.music.play()
-            self.wavHandler.Start(self.audioPath)
-            self.audioPlayed = True
-            self.update_lipsync()
-            # Clean up old TTS temp files
-            self._cleanup_old_audio()
-
-    def _cleanup_old_audio(self):
-        old = [f for f in glob.glob(os.path.join(os.path.dirname(__file__), "tts_*.wav"))
-               if f != self.audioPath]
-        for f in old:
-            try:
-                os.remove(f)
-            except OSError:
-                pass
-
-    def update_lipsync(self):
-        if self.wavHandler.Update():
-            self.model.AddParameterValue(
-                StandardParams.ParamMouthOpenY,
-                self.wavHandler.GetRms() * self.lipSyncN,
-            )
-
-    def set_background(self, image_path):
-        self.background_path = image_path
-        if self.background_image:
-            self.background_image = QImage(image_path)
-        self.update()
-
-
-class ChatApp(QWidget):
-    # Thread-safe signals for cross-thread GUI updates
-    append_text_signal = pyqtSignal(str)        # append text to chat
-    append_error_signal = pyqtSignal(str)       # show error message
-    tts_ready_signal = pyqtSignal(str)          # audio file ready for playback
-
-    def __init__(self, live2d_widget):
-        super().__init__()
-        self.live2d_widget = live2d_widget
-        self.initUI()
-        pygame.mixer.init()
-        self._set_live2d_background()
-        self._init_tts()
-
-        # Connect signals (main thread)
-        self.append_text_signal.connect(self._append_text)
-        self.append_error_signal.connect(self._append_error)
-        self.tts_ready_signal.connect(self._on_tts_ready)
-
-    def _append_text(self, text):
-        self.chat_window.insertPlainText(text)
-
-    def _append_error(self, msg):
-        self.chat_window.append(msg)
-
-    def _on_tts_ready(self, audio_path):
-        # Runs in main thread — safe to access pygame mixer
-        self.live2d_widget.audioPath = audio_path
-        self.live2d_widget.audioPlayed = False
-
-    def _init_tts(self):
-        """Load TTS character model and set reference audio."""
-        try:
-            genie.load_character(config['character_name'],
-                                 config['onnx_model_dir'],
-                                 language='chinese')
-            genie.set_reference_audio(
-                config['character_name'],
-                config['ref_audio_path'],
-                config['ref_prompt_text'],
-                language='chinese')
-            print("TTS model loaded.")
-        except Exception as e:
-            msg = f"TTS init failed: {e}"
-            print(msg)
-            self.append_error_signal.emit(f"[TTS] {msg}")
-
-    def initUI(self):
-        self.setWindowTitle("None")
-        self.setGeometry(500, 500, 800, 600)
-        layout = QVBoxLayout()
-
-        self.chat_window = QTextEdit(self)
-        self.chat_window.setReadOnly(True)
-        layout.addWidget(self.chat_window)
-
-        self.set_chat_background(config['chat_background'])
-
-        self.entry_box = QLineEdit(self)
-        self.entry_box.returnPressed.connect(self.ask_question)
-        layout.addWidget(self.entry_box)
-
-        self.send_button = QPushButton("Send", self)
-        self.send_button.clicked.connect(self.ask_question)
-        layout.addWidget(self.send_button)
-
-        self.setLayout(layout)
-        self.conversation_history = []
-
-    def _set_live2d_background(self):
-        bg = config.get('live2d_background')
-        if bg:
-            self.live2d_widget.set_background(bg)
-
-    def set_chat_background(self, image_path):
-        oImage = QImage(image_path)
-        sImage = oImage.scaled(self.chat_window.size())
-        palette = QPalette()
-        palette.setBrush(QPalette.Base, QBrush(sImage))
-        palette.setColor(QPalette.Text, Qt.white)
-        self.chat_window.setPalette(palette)
-
-    def resizeEvent(self, event):
-        self.set_chat_background(config['chat_background'])
-        super().resizeEvent(event)
-
-    def ask_question(self):
-        prompt = self.entry_box.text()
-        if prompt.lower() == 'exit':
-            self.close()
+        if not self.model:
+            live2d.clearBuffer(0.0, 0.0, 0.0, 0.0)
             return
+        cursor = self.mapFromGlobal(QCursor.pos())
+        self.model.Drag(cursor.x(), cursor.y())  # eyes and head follow the mouse
+        # live2d-py does not restore parameters between frames, so values added last
+        # frame would pile up. Put everything we touched back to its default first.
+        for pid in self._touched:
+            self.model.SetParameterValue(pid, self.param_defaults.get(pid, 0.0))
+        self.model.Update()
+        params, dy, dscale = self.anim.frame(time.time())
+        for pid, value in params.items():
+            self.model.AddParameterValue(pid, value)
+        self._touched = set(params)
+        self.model.SetOffset(0.0, dy)
+        self.model.SetScale(1.0 + dscale)
+        if self.wav.Update():
+            self.model.AddParameterValue(StandardParams.ParamMouthOpenY,
+                                         self.wav.GetRms() * self.lip_sync)
+            self._touched.add(StandardParams.ParamMouthOpenY)
+        self.outfit.apply_params(self.model)
+        self.outfit.paint(self, self.model, lambda: live2d.clearBuffer(0.0, 0.0, 0.0, 0.0))
 
-        if prompt:
-            self.conversation_history.append(prompt)
+    # ----- expressions and actions -----
+    def set_expression(self, name, hold=12.0, flourish=True):
+        return self.anim.set_expression(name, time.time(), hold, flourish)
 
-        context = "\n".join(self.conversation_history[-10:])
-        data = {
-            "model": config['chat_model'],
-            "prompt": context,
-        }
+    def play(self, *names):
+        for name in names:
+            self.anim.play(name, time.time())
 
-        self.entry_box.clear()
-        if prompt:
-            self.chat_window.append(f"{config['user_name']}:{prompt}\n")
-        threading.Thread(
-            target=self.send_request, args=(data,), daemon=True
-        ).start()
+    def start_lipsync(self, path):
+        self.wav.Start(path)
 
-    def send_request(self, data, retries=3):
-        import requests.exceptions as req_err
+    # ----- mouse -----
+    drag_started = pyqtSignal()
+    drag_finished = pyqtSignal(int)  # distance in pixels
 
-        for attempt in range(retries):
-            try:
-                with requests.post(
-                    dialog_url, headers=headers, json=data, stream=True, timeout=(5, 60)
-                ) as response:
-                    bot_response = ""
-                    self.append_text_signal.emit(f"{config['chat_robot_name']}:")
-                    for line in response.iter_lines():
-                        if line:
-                            response_data = json.loads(line)
-                            if 'response' in response_data:
-                                bot_response += response_data['response']
-                                self.append_text_signal.emit(
-                                    response_data['response']
-                                )
-                            if 'done' in response_data and response_data['done']:
-                                self.append_text_signal.emit("\n")
-                                break
-                    self.conversation_history.append(bot_response)
-                    self.text_to_speech(bot_response)
-                    return  # success
-            except (req_err.ConnectionError, req_err.Timeout) as e:
-                msg = f"[API] 连接失败(尝试 {attempt+1}/{retries}): {e}"
-                print(msg)
-                if attempt < retries - 1:
-                    self.append_error_signal.emit(f"[API] 正在重试({attempt+2}/{retries})...")
-                    time.sleep(1.5 * (attempt + 1))  # 1.5s, 3s, 4.5s backoff
-                else:
-                    self.append_error_signal.emit(f"[API] 连接失败: {e}")
-            except Exception as e:
-                self.append_error_signal.emit(f"[API] 请求异常: {e}")
-                print(f"Can't load llm: {e}")
-                return  # non-retryable, give up
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._press_global = e.globalPos()
+            self._press_window = self.pos()
+            self._dragged = False
 
-    def text_to_speech(self, text):
-        try:
-            cleaned_text = re.sub(r'\(.*?\)', '', text)
-            if not cleaned_text.strip():
-                print(f"TTS skipped: empty text after cleaning '{text}'")
-                return
+    def region_at(self, pos):
+        return body_region(pos.x() / max(1, self.width()), pos.y() / max(1, self.height()))
 
-            # Unique filename per TTS to avoid Windows file-lock conflicts
-            audio_path = os.path.join(
-                os.path.dirname(__file__),
-                f"tts_{int(time.time() * 1000)}.wav"
-            )
+    def mouseMoveEvent(self, e):
+        if self._press_global is not None and e.buttons() & Qt.LeftButton:
+            delta = e.globalPos() - self._press_global
+            if self._dragged or delta.manhattanLength() > 5:
+                if not self._dragged:
+                    self.drag_started.emit()
+                self._dragged = True
+                self.move(self._press_window + delta)
+                self.moved.emit()
+                if not any(n == "晃腿" for n, _ in self.anim.actions):
+                    self.play("晃腿")  # legs dangle while she is carried
+            return
+        self._track_rub(e.pos())
 
-            print(f"TTS starting for: '{cleaned_text[:80]}...' -> {audio_path}")
-            # Clear any stale stop_event from prior interrupted sessions
-            _genie_tts_client.stop_event.clear()
-            genie.tts(config['character_name'], cleaned_text,
-                      play=False, split_sentence=False, save_path=audio_path)
-            print("TTS returned successfully")
+    def _track_rub(self, pos):
+        """Rubbing the cursor left and right over her head counts as patting it."""
+        now = time.time()
+        if self.region_at(pos) != "head":
+            self._rub_x, self._rub_dir = None, 0
+            return
+        if self._rub_x is not None:
+            dx = pos.x() - self._rub_x
+            if abs(dx) >= 6:
+                direction = 1 if dx > 0 else -1
+                if self._rub_dir and direction != self._rub_dir:
+                    self._rub_turns = [t for t in self._rub_turns if now - t < 1.8] + [now]
+                    if len(self._rub_turns) >= 4:
+                        self._rub_turns = []
+                        self.petted.emit()
+                self._rub_dir = direction
+                self._rub_x = pos.x()
+        else:
+            self._rub_x = pos.x()
 
-            if os.path.isfile(audio_path) and os.path.getsize(audio_path) > 0:
-                print(f"TTS OK: {os.path.getsize(audio_path)} bytes -> {audio_path}")
-                self.tts_ready_signal.emit(audio_path)
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self._press_global is not None:
+            if not self._dragged:
+                self._click_timer.start(QApplication.doubleClickInterval())
             else:
-                exists = os.path.exists(audio_path)
-                size = os.path.getsize(audio_path) if exists else 0
-                print(f"TTS empty: file_exists={exists}, size={size}, text='{cleaned_text[:50]}'")
-                self.append_error_signal.emit(f"[TTS] 生成的音频为空 (file={exists}, size={size})")
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            self.append_error_signal.emit(f"[TTS] 生成语音失败: {e}")
-            print(f"TTS failed: {e}")
+                self.drag_finished.emit((e.globalPos() - self._press_global).manhattanLength())
+            self._press_global = None
+
+    def mouseDoubleClickEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self._click_timer.stop()
+            self.double_clicked.emit(self.region_at(e.pos()))
+
+    def contextMenuEvent(self, e):
+        self.menu_requested.emit(e.globalPos())
+
+    def wheelEvent(self, e):
+        factor = 1.08 if e.angleDelta().y() > 0 else 1 / 1.08
+        w = max(180, min(1000, int(self.width() * factor)))
+        h = int(w * self.height() / self.width())
+        bottom_center = QPoint(self.x() + self.width() // 2, self.y() + self.height())
+        self.resize(w, h)
+        self.move(bottom_center.x() - w // 2, bottom_center.y() - h)
+        self.moved.emit()
 
 
-class MainWindow(QMainWindow):
+# ---------------------------------------------------------------- speech bubble
+class SpeechBubble(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(config['window_name'])
-        self.setGeometry(1200, 600, 800, 800)
-        self.setWindowIcon(QIcon(config['icon_image']))
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+                            | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 12, 16, 18)
+        self.label = QLabel(self)
+        self.label.setWordWrap(True)
+        self.label.setMaximumWidth(300)
+        self.label.setStyleSheet("color:#2b2b3a; font-size:14px; font-family:'Microsoft YaHei';")
+        layout.addWidget(self.label)
+        self.hide_timer = QTimer(self)
+        self.hide_timer.setSingleShot(True)
+        self.hide_timer.timeout.connect(self.hide)
 
-        main_widget = QWidget(self)
-        self.setCentralWidget(main_widget)
+    def set_text(self, text):
+        self.hide_timer.stop()
+        self.label.setText(text)
+        self.label.adjustSize()
+        self.adjustSize()
 
-        splitter = QSplitter(Qt.Horizontal, main_widget)
-        self.live2d_widget = Live2DWidget(self)
-        self.chat_app = ChatApp(self.live2d_widget)
+    def hide_later(self, ms=6000):
+        self.hide_timer.start(ms)
 
-        splitter.addWidget(self.chat_app)
-        splitter.addWidget(self.live2d_widget)
-        splitter.setSizes([600, 600])
-        layout = QVBoxLayout(main_widget)
-        layout.addWidget(splitter)
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect().adjusted(1, 1, -1, -8)
+        path = QPainterPath()
+        path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 14, 14)
+        tail_x = r.center().x()
+        path.moveTo(tail_x - 8, r.bottom())
+        path.lineTo(tail_x, r.bottom() + 8)
+        path.lineTo(tail_x + 8, r.bottom())
+        p.fillPath(path.simplified(), QColor(255, 255, 255, 235))
 
-        self._set_black_background()
 
-    def _set_black_background(self):
-        palette = self.palette()
-        palette.setColor(self.backgroundRole(), Qt.black)
-        self.setPalette(palette)
+# ---------------------------------------------------------------- control panel
+PANEL_STYLE = """
+QWidget#panel { background: rgba(28, 30, 44, 228); border-radius: 14px; }
+QTextEdit { background: rgba(255,255,255,18); color: #e8e8f0; border: none; border-radius: 8px;
+            font-family: 'Microsoft YaHei'; font-size: 13px; padding: 4px; }
+QLineEdit { background: rgba(255,255,255,235); color: #222; border: none; border-radius: 8px;
+            padding: 6px 8px; font-family: 'Microsoft YaHei'; font-size: 13px; }
+QPushButton { background: rgba(120, 140, 255, 150); color: white; border: none; border-radius: 8px;
+              padding: 6px 8px; font-family: 'Microsoft YaHei'; font-size: 12px; }
+QPushButton:hover { background: rgba(140, 160, 255, 210); }
+QPushButton:checked { background: rgba(90, 200, 150, 190); }
+"""
+
+
+class ControlPanel(QWidget):
+    send = pyqtSignal(str, str)  # display text, model prompt
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setFixedWidth(300)
+
+        frame = QWidget(self)
+        frame.setObjectName("panel")
+        frame.setStyleSheet(PANEL_STYLE)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(frame)
+
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+
+        self.log = QTextEdit(frame)
+        self.log.setReadOnly(True)
+        self.log.setFixedHeight(220)
+        layout.addWidget(self.log)
+
+        row = QHBoxLayout()
+        self.entry = QLineEdit(frame)
+        self.entry.setPlaceholderText("和亚托莉说点什么…")
+        self.entry.returnPressed.connect(self._send_entry)
+        send_btn = QPushButton("发送", frame)
+        send_btn.clicked.connect(self._send_entry)
+        row.addWidget(self.entry)
+        row.addWidget(send_btn)
+        layout.addLayout(row)
+
+        grid = QGridLayout()
+        for i, (label, display, prompt) in enumerate(COMMANDS):
+            btn = QPushButton(label, frame)
+            btn.clicked.connect(lambda _, d=display, p=prompt: self.send.emit(d, p))
+            grid.addWidget(btn, i // 2, i % 2)
+        self.idle_btn = QPushButton("主动说话", frame)
+        self.idle_btn.setCheckable(True)
+        grid.addWidget(self.idle_btn, 2, 0)
+        self.outfit_btn = QPushButton("换装", frame)
+        grid.addWidget(self.outfit_btn, 2, 1)
+        hide_btn = QPushButton("收起", frame)
+        hide_btn.clicked.connect(self.hide)
+        grid.addWidget(hide_btn, 3, 0, 1, 2)
+        layout.addLayout(grid)
+
+    def _send_entry(self):
+        text = self.entry.text().strip()
+        if text:
+            self.entry.clear()
+            self.send.emit(text, text)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.hide()
+        else:
+            super().keyPressEvent(e)
+
+    def add_line(self, who, text):
+        self.log.append(f"<b>{who}</b>：{_html(text)}")
+        self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
+
+
+def _html(text):
+    return (text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+            .replace("\n", "<br>"))
+
+
+class PreviewPanel(QWidget):
+    """Buttons for every expression and action, to check how each one looks."""
+
+    def __init__(self, pet, set_outfit):
+        super().__init__()
+        self.pet = pet
+        self.setWindowTitle("表情动作预览")
+        self.setWindowFlags(Qt.WindowStaysOnTopHint | Qt.Tool)
+        layout = QVBoxLayout(self)
+        actions = [n for n in ACTIONS if ACTIONS[n][2] is not None]
+        for title, names, handler in (
+            ("表情（持续 6 秒）", list(EXPRESSIONS), lambda n: pet.set_expression(n, hold=6.0, flourish=False)),
+            ("动作", actions, lambda n: pet.play(n)),
+            ("衣服", list(OUTFITS), set_outfit),
+        ):
+            layout.addWidget(QLabel(f"<b>{title}</b>"))
+            grid = QGridLayout()
+            for i, name in enumerate(names):
+                btn = QPushButton(name)
+                info = EXPRESSIONS.get(name) or ACTIONS.get(name)
+                btn.setToolTip(info[0] if info else OUTFITS[name]["hint"])
+                btn.clicked.connect(lambda _, n=name, h=handler: h(n))
+                grid.addWidget(btn, i // 6, i % 6)
+            layout.addLayout(grid)
+
+
+# ---------------------------------------------------------------- controller
+class AtriPet(QObject):
+    def __init__(self, app):
+        super().__init__()
+        self.app = app
+        pygame.mixer.init()
+        live2d.init()
+
+        # state
+        self.gen_id = 0
+        self.generating = False
+        self.reply_text = ""
+        self.audio_queue = []
+        self.playing = None  # (gen_id, path)
+        self.last_activity = time.time()
+        self.idle_in_a_row = 0
+        self.next_idle = self._idle_delay()
+
+        self.bridge = Bridge()
+        self.bridge.llm_event.connect(self._on_llm_event)
+        self.bridge.audio_ready.connect(self._on_audio_ready)
+        self.bridge.status.connect(self._on_status)
+
+        self.engine = ChatEngine(config)
+        self.voice = Voice(config,
+                           on_audio=lambda *a: self.bridge.audio_ready.emit(*a),
+                           on_status=self.bridge.status.emit)
+
+        self.pet = PetWidget()
+        self.bubble = SpeechBubble()
+        self.panel = ControlPanel()
+        self.pet.clicked.connect(self.toggle_panel)
+        self.pet.double_clicked.connect(self._on_poke)
+        self.pet.petted.connect(self._on_petted)
+        self.pet.drag_started.connect(self._on_drag_started)
+        self.pet.drag_finished.connect(self._on_drag_finished)
+        self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
+        self.pet.moved.connect(self._reposition)
+        self.panel.send.connect(self.send)
+        self.panel.idle_btn.setChecked(bool(config["idle_chat_enabled"]))
+        self.pet_menu = self._build_menu()
+
+        screen = self.app.primaryScreen().availableGeometry()
+        self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
+        self.pet.show()
+
+        for m in self.engine.history[-10:]:
+            who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
+            self.panel.add_line(who, strip_tags(m["content"]))
+
+        self.audio_timer = QTimer(self)
+        self.audio_timer.timeout.connect(self._pump_audio)
+        self.audio_timer.start(50)
+        self.idle_timer = QTimer(self)
+        self.idle_timer.timeout.connect(self._check_idle)
+        self.idle_timer.start(5000)
+        self.next_idle_anim = time.time() + random.uniform(8, 15)
+        self.pajama_state = None
+        self.state = self._load_state()
+        self.last_touch_reply = 0.0
+        self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
+        self.panel.outfit_btn.clicked.connect(
+            lambda: self._outfit_menu().exec_(QCursor.pos()))
+        self.anim_timer = QTimer(self)
+        self.anim_timer.timeout.connect(self._idle_animation)
+        self.anim_timer.start(1000)
+        self.preview = None
+
+        self._setup_tray()
+        if PREVIEW_ONLY:
+            self.show_preview()
+        else:
+            threading.Thread(target=self._warm_up_then_greet, daemon=True).start()
+
+    # ----- UI helpers -----
+    def _setup_tray(self):
+        self.tray = QSystemTrayIcon(QIcon(config["icon_image"]), self)
+        self.tray.setToolTip(config["window_name"])
+        self.tray_menu = self._build_menu()
+        self.tray.setContextMenu(self.tray_menu)
+        self.tray.activated.connect(
+            lambda reason: self.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
+        self.tray.show()
+
+    def _build_menu(self):
+        menu = QMenu()
+        menu.addAction("对话框", self.toggle_panel)
+        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
+        idle = QAction("主动说话", menu, checkable=True)
+        idle.setChecked(self.panel.idle_btn.isChecked())
+        idle.toggled.connect(self.panel.idle_btn.setChecked)
+        self.panel.idle_btn.toggled.connect(idle.setChecked)
+        menu.addAction(idle)
+        menu.addAction("让她安静", self.interrupt)
+        menu.addMenu(self._outfit_menu(menu))
+        menu.addAction("表情动作预览", self.show_preview)
+        menu.addSeparator()
+        menu.addAction("查看长期记忆", self._open_memory)
+        menu.addAction("清空聊天记录", self._clear_memory)
+        menu.addAction("忘掉长期记忆", self._forget_long_term)
+        menu.addAction("退出", self.quit)
+        return menu
+
+    def toggle_pet(self):
+        if self.pet.isVisible():
+            self.pet.hide()
+            self.panel.hide()
+            self.bubble.hide()
+        else:
+            self.pet.show()
+
+    def toggle_panel(self):
+        self.last_activity = time.time()
+        if self.panel.isVisible():
+            self.panel.hide()
+        else:
+            self.panel.adjustSize()
+            self._reposition()
+            self.panel.show()
+            self.panel.activateWindow()
+            self.panel.entry.setFocus()
+
+    def _reposition(self):
+        screen = self.app.screenAt(self.pet.geometry().center()) or self.app.primaryScreen()
+        area = screen.availableGeometry()
+        pg = self.pet.geometry()
+        x = pg.left() - self.panel.width() - 6
+        if x < area.left():
+            x = pg.right() + 6
+        y = min(max(pg.bottom() - self.panel.height(), area.top()), area.bottom() - self.panel.height())
+        self.panel.move(x, y)
+        bx = pg.center().x() - self.bubble.width() // 2
+        by = pg.top() + int(pg.height() * 0.05) - self.bubble.height()
+        bx = min(max(bx, area.left()), area.right() - self.bubble.width())
+        self.bubble.move(bx, max(by, area.top()))
+
+    def _show_bubble(self, text):
+        if not self.pet.isVisible():
+            return
+        self.bubble.set_text(text)
+        self._reposition()
+        self.bubble.show()
+
+    # ----- conversation -----
+    def send(self, display, prompt, record_as=None, from_user=True):
+        if PREVIEW_ONLY:
+            # Preview mode never talks to Ollama (keeps the GPU free).
+            self._show_bubble(f"{display}（预览模式：不连接模型）")
+            self.bubble.hide_later(2500)
+            return
+        self.interrupt()
+        gen = self.gen_id
+        self.generating = True
+        self.reply_text = ""
+        if from_user:
+            self.idle_in_a_row = 0
+            self.panel.add_line(config["user_name"], display)
+        self.last_activity = time.time()
+        self._show_bubble("…")
+
+        def is_current():
+            return gen == self.gen_id
+
+        def on_event(kind, *args):
+            self.bridge.llm_event.emit(gen, kind, args)
+
+        threading.Thread(target=self.engine.chat,
+                         args=(prompt, record_as or display, is_current, on_event),
+                         daemon=True).start()
+
+    def interrupt(self):
+        """Stop current speech and any reply in progress."""
+        self.gen_id += 1
+        self.voice.cancel_before(self.gen_id)
+        self.generating = False
+        for _, path, _, _ in self.audio_queue:
+            if path:
+                _remove(path)
+        self.audio_queue.clear()
+        self._stop_playback()
+
+    def _on_llm_event(self, gen, kind, args):
+        if kind == "greet":
+            self._greet()
+            return
+        if gen != self.gen_id:
+            return
+        if kind == "text":
+            self.reply_text += args[0]
+            self._show_bubble(self.reply_text.strip() or "…")
+        elif kind == "expression":
+            if not self.playing and not self.audio_queue:
+                self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
+        elif kind == "sentence":
+            self.voice.say(gen, args[0], args[1], args[2])
+        elif kind == "retry":
+            self._show_bubble(f"（连接中… {args[0]}/{args[1]}）")
+        elif kind == "error":
+            self._on_status(args[0])
+        elif kind == "done":
+            self.generating = False
+            self.last_activity = time.time()
+            if args[0]:
+                self.panel.add_line(config["chat_robot_name"], strip_tags(args[0]).strip())
+            if not self.voice.enabled:
+                self.bubble.hide_later(8000)
+
+    def _on_status(self, msg):
+        print(msg)
+        self.panel.add_line("系统", msg)
+        self._show_bubble(msg)
+        self.bubble.hide_later(8000)
+
+    def _clear_memory(self):
+        self.engine.clear_history()
+        self.panel.log.clear()
+        self.panel.add_line("系统", "聊天记录已清空（长期记忆还在）。")
+
+    def _open_memory(self):
+        path = os.path.abspath(config["memory_file"])
+        if not os.path.exists(path):
+            self.panel.add_line("系统", "还没有长期记忆：多聊几句后会自动整理。")
+            if not self.panel.isVisible():
+                self.toggle_panel()
+            return
+        os.startfile(path)
+
+    def _forget_long_term(self):
+        self.engine.clear_memory()
+        self.panel.add_line("系统", "长期记忆已清空。")
+
+    # ----- audio queue -----
+    def _on_audio_ready(self, gen, path, expression, actions):
+        if gen != self.gen_id:
+            if path:
+                _remove(path)
+            return
+        self.audio_queue.append((gen, path, expression, actions))
+
+    def _animate(self, expression, actions):
+        flourish = None
+        if expression:
+            # A flourish (e.g. 害羞 -> 扭捏) only plays when the model gave no action itself.
+            flourish = self.pet.set_expression(expression, hold=14.0, flourish=not actions)
+        for name in actions:
+            if name.startswith(OUTFIT_TAG_PREFIX):
+                self.set_outfit(name[len(OUTFIT_TAG_PREFIX):])
+            elif name == "换睡衣":
+                self.set_outfit(NIGHT_OUTFIT)
+            elif name == "换回衣服":
+                self.set_outfit(self.state.get("day_outfit", DEFAULT_OUTFIT))
+            else:
+                self.pet.play(name)
+        if flourish or actions:
+            self.next_idle_anim = time.time() + random.uniform(12, 25)
+
+    def _pump_audio(self):
+        if self.playing and pygame.mixer.music.get_busy():
+            return
+        if self.playing:
+            self._stop_playback()
+        # Tag-only items carry no audio: animate and move straight on.
+        while self.audio_queue and not self.audio_queue[0][1]:
+            _, _, expression, actions = self.audio_queue.pop(0)
+            self._animate(expression, actions)
+        if self.audio_queue:
+            gen, path, expression, actions = self.audio_queue.pop(0)
+            try:
+                pygame.mixer.music.load(path)
+                pygame.mixer.music.play()
+            except pygame.error as e:
+                print(f"Playback failed: {e}")
+                _remove(path)
+                return
+            self.pet.start_lipsync(path)
+            self._animate(expression, actions)
+            self.playing = (gen, path)
+            self.bubble.hide_timer.stop()
+        elif not self.generating and self.bubble.isVisible() and not self.bubble.hide_timer.isActive():
+            self.bubble.hide_later(6000)
+
+    def _stop_playback(self):
+        if self.playing:
+            pygame.mixer.music.stop()
+            try:
+                pygame.mixer.music.unload()
+            except (AttributeError, pygame.error):
+                pass
+            _remove(self.playing[1])
+            self.playing = None
+
+    def _busy(self):
+        return self.generating or self.playing is not None or bool(self.audio_queue)
+
+    # ----- proactive talk -----
+    def _idle_delay(self):
+        lo, hi = float(config["idle_min_minutes"]), float(config["idle_max_minutes"])
+        return random.uniform(lo, hi) * 60 * (1.6 ** self.idle_in_a_row)
+
+    def _check_idle(self):
+        if not self.panel.idle_btn.isChecked() or not self.pet.isVisible() or self._busy():
+            return
+        if self.panel.entry.text().strip():
+            return  # user is typing
+        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
+            return  # wait for the user before talking again
+        silent = time.time() - self.last_activity
+        if silent < self.next_idle:
+            return
+        minutes = max(1, int(silent // 60))
+        prompt = (f"（系统提示：主人已经 {minutes} 分钟没有和你说话了，可能在忙别的事。"
+                  "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、关心主人、聊聊现在的时间，"
+                  "或者接着之前的话题。不要提到“系统提示”。）")
+        self.idle_in_a_row += 1
+        self.send("", prompt, record_as=f"（主人安静了 {minutes} 分钟）", from_user=False)
+        self.next_idle = self._idle_delay()
+
+    # ----- body language without the LLM -----
+    # Your mouse is your hand: (expression, actions, what is shown, what the model is told)
+    TOUCHES = {
+        "head": ("害羞", ["蹭蹭", "呆毛摇"], "（摸了摸你的头）", "（主人轻轻摸了摸你的头）"),
+        "face": ("气鼓鼓", ["歪头"], "（戳了戳你的脸）", "（主人用手指戳了戳你的脸颊）"),
+        "hand": ("害羞", ["心跳", "并腿"], "（牵起你的手）", "（主人轻轻牵起了你的手）"),
+        "feet": ("大笑", ["踢腿", "晃腿"], "（挠了挠你的脚心）", "（主人挠了挠你的脚心）"),
+        "body": ("惊讶", ["后退"], "（戳了戳你）", "（主人戳了戳你）"),
+    }
+
+    def _touch(self, region, reply_cooldown):
+        expression, actions, display, prompt = self.TOUCHES[region]
+        self.last_activity = time.time()
+        self.pet.set_expression(expression, hold=6.0, flourish=False)
+        self.pet.play(*actions)
+        # React instantly with the body; only ask the model for words now and then.
+        if not self._busy() and time.time() - self.last_touch_reply > reply_cooldown:
+            self.last_touch_reply = time.time()
+            self.send(display, prompt)
+
+    def _on_poke(self, region):
+        self._touch(region, reply_cooldown=6)
+
+    def _on_petted(self):
+        self._touch("head", reply_cooldown=30)
+
+    # ----- outfits -----
+    def _load_state(self):
+        try:
+            with open(config["state_file"], "r", encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def _save_state(self):
+        os.makedirs(os.path.dirname(config["state_file"]) or ".", exist_ok=True)
+        with open(config["state_file"], "w", encoding="utf-8") as f:
+            json.dump(self.state, f, ensure_ascii=False, indent=1)
+
+    def set_outfit(self, name, save=True):
+        if name not in OUTFITS:
+            return
+        self.pet.outfit.set_outfit(name)
+        self.state["outfit"] = name
+        if OUTFITS[name]["garment"] != "camisole":
+            self.state["day_outfit"] = name
+        if save:
+            self._save_state()
+
+    def _outfit_menu(self, parent=None):
+        menu = QMenu("换装", parent)
+        current = self.pet.outfit.name
+        for name, info in OUTFITS.items():
+            act = menu.addAction(("✓ " if name == current else "   ") + name)
+            act.setToolTip(info["hint"])
+            act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
+        menu.aboutToShow.connect(lambda m=menu: self._refresh_outfit_menu(m))
+        return menu
+
+    def _refresh_outfit_menu(self, menu):
+        current = self.pet.outfit.name
+        for act, name in zip(menu.actions(), OUTFITS):
+            act.setText(("✓ " if name == current else "   ") + name)
+
+    def _choose_outfit(self, name):
+        self.set_outfit(name)
+        self.pet.play("摇摆")
+        self.pet.set_expression("开心", hold=4.0, flourish=False)
+
+    def _on_drag_started(self):
+        self.pet.set_expression("惊讶", hold=3.0, flourish=False)
+        self.pet.play("惊吓")
+
+    def _on_drag_finished(self, distance):
+        self.last_activity = time.time()
+        self.pet.play("晕" if distance > 400 else "歪头")
+
+    def _idle_animation(self):
+        now = time.time()
+        hour = time.localtime(now).tm_hour
+        if config["auto_pajamas"]:
+            night = hour >= 23 or hour < 7
+            if self.pajama_state is not None and night != self.pajama_state:
+                # Only at the 23:00 / 07:00 boundaries, so a manual choice is kept otherwise.
+                self.set_outfit(NIGHT_OUTFIT if night else self.state.get("day_outfit", DEFAULT_OUTFIT))
+            self.pajama_state = night
+        if not config["idle_animations"] or not self.pet.isVisible():
+            return
+        if self._busy() or self.pet.anim.busy(now) or now < self.next_idle_anim:
+            return
+        self.pet.play(pick_idle_action(hour))
+        self.next_idle_anim = now + random.uniform(10, 25)
+
+    def show_preview(self):
+        if self.preview is None:
+            self.preview = PreviewPanel(self.pet, self.set_outfit)
+        self.preview.show()
+        self.preview.raise_()
+
+    def _warm_up_then_greet(self):
+        self.engine.warm_up()
+        if config["greet_on_start"]:
+            self.bridge.llm_event.emit(-1, "greet", ())
+
+    def _greet(self):
+        if self._busy():
+            return
+        self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"
+                      "不要提到“系统提示”。）",
+                  record_as="（主人把你叫了出来）", from_user=False)
+
+    def quit(self):
+        self.interrupt()
+        self.tray.hide()
+        live2d.dispose()
+        self.app.quit()
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
 
 
 if __name__ == "__main__":
+    fmt = QSurfaceFormat.defaultFormat()
+    fmt.setAlphaBufferSize(8)
+    QSurfaceFormat.setDefaultFormat(fmt)
     app = QApplication(sys.argv)
-    main_window = MainWindow()
-    main_window.show()
+    app.setQuitOnLastWindowClosed(False)
+    pet = AtriPet(app)
     sys.exit(app.exec_())
