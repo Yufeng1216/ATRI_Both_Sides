@@ -8,6 +8,12 @@ history_max_messages: 30 # recent messages sent with each request
 history_file: "data/history.json"
 memory_file: "data/memory.md"   # what she remembers about you; edit or delete freely
 memory_every: 8          # update the memory every N of your messages (0 = off)
+
+# Web tools (search, read pages, weather)
+tools_enabled: true
+home_city: ""            # used when you ask about the weather without naming a city
+search_backends: "google,yahoo,bing"
+search_region: "cn-zh"
 persona_file: "persona.md"
 
 # Desktop pet

@@ -10,8 +10,13 @@ live2d-py==0.6.1.1
 genie-tts==2.0.2
 
 # HTTP / Config
-requests==2.28.1
+requests==2.32.5
 PyYAML==6.0
 
 # Model downloads (used by Genie-TTS)
 huggingface-hub==0.20.2
+
+# Web tools: search, reading pages
+ddgs==9.8.0
+trafilatura==2.0.0
+lxml_html_clean==0.4.7

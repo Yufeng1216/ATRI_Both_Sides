@@ -45,7 +45,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5
 | **双击**头 · 脸 · 手 · 脚 | 摸头 · 戳脸 · 牵手 · 挠脚心 |
 | **右键**她或托盘图标 | 换装、长期记忆、让她安静、退出 |
 
-回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 13 套衣服（直接让她换，或点「换装」）。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
+回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 13 套衣服（直接让她换，或点「换装」）。她还能**上网查资料**：搜索、读网页、查天气，来源会列在对话框里。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
 
 <img src="docs/assets/outfits.webp" alt="全部 13 套衣服" width="100%" />
 
@@ -69,6 +69,7 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `memory_file` · `memory_every` | 长期记忆文件、多久整理一次 |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | 主动说话的开关和间隔 |
 | `tts_enabled` | 关闭语音（语音在 CPU 上运行） |
+| `tools_enabled` · `home_city` | 上网搜索和查天气的开关、没说城市时默认查的城市 |
 | `live2d_model` | `assets/live2d/` 下的模型路径 |
 | `character_name` · `onnx_model_dir` | Genie-TTS 说话人与模型目录 |
 | `ref_audio_path` · `ref_prompt_text` | 参考音频及其准确文本 |
@@ -80,7 +81,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 
 ```text
 gui.py                  桌宠窗口、对话框、气泡、语音队列
-brain.py                Ollama 对话、聊天记录、长期记忆、标签解析
+brain.py                Ollama 对话、工具调用、聊天记录、长期记忆、标签解析
+tools.py                上网搜索、读网页、查天气
 voice.py                Genie-TTS 语音合成线程
 motions.py              表情、动作、空闲小动作
 outfits.py              衣服和换色着色器

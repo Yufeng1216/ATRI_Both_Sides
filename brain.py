@@ -9,6 +9,30 @@ import threading
 import requests
 
 from motions import prompt_section, resolve_tag
+from tools import SCHEMAS as TOOL_SCHEMAS, TOOL_RULES, Tools
+
+MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
+MAX_SOURCES = 5
+
+# The persona prompt makes the model start talking at once, so it rarely stops to call a
+# tool and sometimes pretends it looked something up. A short, persona-free planning call
+# decides on tools first; the persona then answers with the real results in front of it.
+# Only messages that look like they ask for information get the planning call; plain
+# chat skips it, so it stays as fast as before.
+_NEEDS_INFO = re.compile(
+    r"查|搜|找一?下|天气|气温|下雨|带伞|冷不冷|热不热|新闻|最新|最近发生|"
+    r"价格|多少钱|股价|汇率|几点|什么时候|哪一?年|哪里|在哪|是谁|谁是|是什么|什么是|怎么|如何|为什么|"
+    r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
+    r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
+
+
+def needs_tools(text):
+    return bool(_NEEDS_INFO.search(text.strip()))
+
+
+PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后一句话之前，需不需要先调用工具。
+需要最新信息、天气、新闻、价格、具体事实或资料时，就调用合适的工具（可以同时调用多个）。
+闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
 TAG_RE = re.compile(r"\[([^\[\]\n]{1,8})\]")
@@ -255,6 +279,7 @@ class ChatEngine:
         self.memory_every = int(config.get("memory_every", 8))
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
+        self.tools = Tools(config) if config.get("tools_enabled", True) else None
 
     # ---------- history ----------
     def _load_history(self):
@@ -372,7 +397,8 @@ class ChatEngine:
         info = (f"【当前信息】\n现在是 {now_text()}。\n"
                 f"主人的名字是{self.config['user_name']}。")
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
-        return f"{self.persona}\n\n{info}{memory}\n\n{STYLE_RULES}\n\n{prompt_section()}"
+        tools = f"\n\n{TOOL_RULES}" if self.tools else ""
+        return f"{self.persona}\n\n{info}{memory}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}"
 
     def _messages(self, model_prompt):
         limit = int(self.config["history_max_messages"])
@@ -383,8 +409,8 @@ class ChatEngine:
         msgs.append({"role": "user", "content": model_prompt})
         return msgs
 
-    def _payload(self, messages):
-        return {
+    def _payload(self, messages, tools=False):
+        payload = {
             "model": self.config["chat_model"],
             "messages": messages,
             "stream": True,
@@ -395,6 +421,9 @@ class ChatEngine:
                 "num_predict": int(self.config["num_predict"]),
             },
         }
+        if tools and self.tools:
+            payload["tools"] = TOOL_SCHEMAS
+        return payload
 
     def warm_up(self):
         """Load the model and run the system prompt once, so the first reply starts quickly.
@@ -403,7 +432,8 @@ class ChatEngine:
         laptop), and the ~2000-token persona prompt is the same for every request: doing
         both here means the prompt cache already holds it when the user first talks.
         """
-        payload = self._payload(self._messages("（预热）"))
+        # Same tools as a real request, so the cached prompt prefix matches.
+        payload = self._payload(self._messages("（预热）"), tools=True)
         payload["stream"] = False
         payload["options"]["num_predict"] = 1
         try:
@@ -412,25 +442,16 @@ class ChatEngine:
             print(f"Warm-up failed: {e}")
 
     # ---------- chat ----------
-    def chat(self, model_prompt, history_entry, is_current, on_event, retries=3):
-        """Stream one reply. Runs in a worker thread.
-
-        model_prompt: what the model sees as the user turn.
-        history_entry: what is stored in history for that turn.
-        is_current(): False once a newer request has replaced this one.
-        on_event(kind, *args): receives parser events plus ("done", full) / ("error", msg).
-        """
-        messages = self._messages(model_prompt)
-        payload = self._payload(messages)
-        raw = ""
-        parser = ReplyParser()
+    def _stream(self, payload, parser, is_current, on_event, retries):
+        """One streamed request. Returns (content, tool_calls, ok)."""
+        content, tool_calls = "", []
         for attempt in range(retries):
             try:
                 with requests.post(self.url, json=payload, stream=True,
                                    timeout=(5, 120)) as resp:
                     if resp.status_code != 200:
                         on_event("error", f"Ollama 返回 {resp.status_code}: {resp.text[:200]}")
-                        return
+                        return content, [], False
                     for line in resp.iter_lines():
                         if not is_current():
                             break
@@ -439,27 +460,109 @@ class ChatEngine:
                         data = json.loads(line)
                         if "error" in data:
                             on_event("error", f"Ollama: {data['error']}")
-                            return
-                        piece = data.get("message", {}).get("content", "")
+                            return content, [], False
+                        message = data.get("message", {})
+                        tool_calls += message.get("tool_calls") or []
+                        piece = message.get("content", "")
                         if piece:
-                            raw += piece
+                            content += piece
                             for ev in parser.feed(piece):
                                 on_event(*ev)
                         if data.get("done"):
                             break
-                break
+                return content, tool_calls, True
             except (requests.ConnectionError, requests.Timeout) as e:
-                if raw or attempt == retries - 1:
+                if content or attempt == retries - 1:
                     on_event("error", f"连接 Ollama 失败: {e}")
-                    break
+                    return content, [], False
                 on_event("retry", attempt + 2, retries)
                 threading.Event().wait(1.5 * (attempt + 1))
             except Exception as e:  # noqa: BLE001 - surface anything to the UI
                 on_event("error", f"请求异常: {e}")
-                return
+                return content, [], False
+        return content, [], False
+
+    def _plan_tools(self, model_prompt):
+        """Ask the model, without the persona, which tools (if any) to call first."""
+        with self.lock:
+            recent = self.history[-6:]
+        context = [{"role": m["role"], "content": strip_tags(m["content"])} for m in recent]
+        home = self.tools.home_city or "未知"
+        system = f"{PLANNER_RULES}\n现在是 {now_text()}。主人常住的城市：{home}。"
+        payload = {
+            "model": self.config["chat_model"],
+            "messages": [{"role": "system", "content": system}] + context
+                        + [{"role": "user", "content": model_prompt}],
+            "tools": TOOL_SCHEMAS,
+            "stream": False,
+            "think": False,
+            "keep_alive": self.config["keep_alive"],
+            "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 128, "temperature": 0.1},
+        }
+        try:
+            resp = requests.post(self.url, json=payload, timeout=(5, 60))
+            resp.raise_for_status()
+            return resp.json().get("message", {}).get("tool_calls") or []
+        except (requests.RequestException, ValueError) as e:
+            print(f"Tool planning failed: {e}")
+            return []
+
+    def _run_tool_calls(self, tool_calls, messages, sources, on_event):
+        """Run the calls, appending the assistant call and tool results to `messages`."""
+        messages.append({"role": "assistant", "content": "", "tool_calls": tool_calls})
+        for call in tool_calls:
+            fn = call.get("function", {})
+            name, args = fn.get("name", ""), fn.get("arguments") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            on_event("tool", name, self.tools.status_text(name, args))
+            result, found = self.tools.run(name, args)
+            sources += [src for src in found if src not in sources]
+            messages.append({"role": "tool", "tool_name": name, "content": result})
+
+    def chat(self, model_prompt, history_entry, is_current, on_event, retries=3):
+        """Stream one reply, running tools when needed. Runs in a worker thread.
+
+        model_prompt: what the model sees as the user turn.
+        history_entry: what is stored in history for that turn.
+        is_current(): False once a newer request has replaced this one.
+        on_event(kind, *args): parser events plus ("tool", name, status text),
+            ("sources", [(title, url)]), ("done", full) and ("error", msg).
+        """
+        messages = self._messages(model_prompt)
+        raw = ""
+        sources = []
+        rounds = 0
+        if (self.tools and needs_tools(model_prompt) and not _SYNTHETIC_TURN.match(history_entry)
+                and not model_prompt.startswith("（系统提示")):
+            planned = self._plan_tools(model_prompt)
+            if planned and is_current():
+                self._run_tool_calls(planned, messages, sources, on_event)
+                rounds = 1
+        parser = ReplyParser()
+        while is_current():
+            # Once out of rounds no tools are offered, so she has to answer with what she found.
+            payload = self._payload(messages, tools=rounds < MAX_TOOL_ROUNDS)
+            content, tool_calls, ok = self._stream(payload, parser, is_current, on_event, retries)
+            raw += content
+            if not ok or not tool_calls or not is_current():
+                break
+            # Speak whatever she said before the tool call while it runs.
+            for ev in parser.finish():
+                on_event(*ev)
+            parser = ReplyParser()
+            if content:
+                messages.append({"role": "assistant", "content": content})
+            self._run_tool_calls(tool_calls, messages, sources, on_event)
+            rounds += 1
 
         for ev in parser.finish():
             on_event(*ev)
+        if sources:
+            on_event("sources", sources[:MAX_SOURCES])
 
         reply = re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
         if reply:

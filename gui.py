@@ -50,7 +50,7 @@ from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QIcon, QPainter, QPainterPath, QSurfaceFormat
 from PyQt5.QtWidgets import (
     QAction, QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
-    QOpenGLWidget, QPushButton, QSystemTrayIcon, QTextEdit, QVBoxLayout, QWidget,
+    QOpenGLWidget, QPushButton, QSystemTrayIcon, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from brain import ChatEngine, strip_tags
@@ -356,7 +356,7 @@ class SpeechBubble(QWidget):
 # ---------------------------------------------------------------- control panel
 PANEL_STYLE = """
 QWidget#panel { background: rgba(28, 30, 44, 228); border-radius: 14px; }
-QTextEdit { background: rgba(255,255,255,18); color: #e8e8f0; border: none; border-radius: 8px;
+QTextBrowser { background: rgba(255,255,255,18); color: #e8e8f0; border: none; border-radius: 8px;
             font-family: 'Microsoft YaHei'; font-size: 13px; padding: 4px; }
 QLineEdit { background: rgba(255,255,255,235); color: #222; border: none; border-radius: 8px;
             padding: 6px 8px; font-family: 'Microsoft YaHei'; font-size: 13px; }
@@ -387,7 +387,8 @@ class ControlPanel(QWidget):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(8)
 
-        self.log = QTextEdit(frame)
+        self.log = QTextBrowser(frame)
+        self.log.setOpenExternalLinks(True)  # source links open in the browser
         self.log.setReadOnly(True)
         self.log.setFixedHeight(220)
         layout.addWidget(self.log)
@@ -428,6 +429,13 @@ class ControlPanel(QWidget):
             self.hide()
         else:
             super().keyPressEvent(e)
+
+    def add_sources(self, sources):
+        links = "<br>".join(
+            f'· <a href="{_html(url)}" style="color:#9fb4ff">{_html(title or url)}</a>'
+            for title, url in sources)
+        self.log.append(f'<span style="color:#9aa0c0">来源：</span><br>{links}')
+        self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
 
     def add_line(self, who, text):
         self.log.append(f"<b>{who}</b>：{_html(text)}")
@@ -477,6 +485,7 @@ class AtriPet(QObject):
         self.gen_id = 0
         self.generating = False
         self.reply_text = ""
+        self.filler_played = False
         self.audio_queue = []
         self.playing = None  # (gen_id, path)
         self.last_activity = time.time()
@@ -619,6 +628,7 @@ class AtriPet(QObject):
         gen = self.gen_id
         self.generating = True
         self.reply_text = ""
+        self.filler_played = False
         if from_user:
             self.idle_in_a_row = 0
             self.panel.add_line(config["user_name"], display)
@@ -653,13 +663,26 @@ class AtriPet(QObject):
         if gen != self.gen_id:
             return
         if kind == "text":
-            self.reply_text += args[0]
+            self.reply_text += args[0].replace("**", "")
             self._show_bubble(self.reply_text.strip() or "…")
         elif kind == "expression":
             if not self.playing and not self.audio_queue:
                 self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
         elif kind == "sentence":
             self.voice.say(gen, args[0], args[1], args[2])
+        elif kind == "tool":
+            # args: (tool name, status text). Look busy while the tool runs.
+            if not self.playing and not self.audio_queue:
+                self.pet.set_expression("思考", hold=20.0, flourish=False)
+                self.pet.play("东张西望")
+            if not self.reply_text.strip() and not self.filler_played:
+                self.filler_played = self.voice.filler(self.gen_id)
+            status = f"（{args[1]}）"
+            self.panel.add_line("系统", args[1])
+            shown = self.reply_text.strip()
+            self._show_bubble(f"{shown}\n{status}" if shown else status)
+        elif kind == "sources":
+            self.panel.add_sources(args[0])
         elif kind == "retry":
             self._show_bubble(f"（连接中… {args[0]}/{args[1]}）")
         elif kind == "error":
@@ -668,7 +691,7 @@ class AtriPet(QObject):
             self.generating = False
             self.last_activity = time.time()
             if args[0]:
-                self.panel.add_line(config["chat_robot_name"], strip_tags(args[0]).strip())
+                self.panel.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip())
             if not self.voice.enabled:
                 self.bubble.hide_later(8000)
 
