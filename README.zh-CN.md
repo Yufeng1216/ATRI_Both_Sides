@@ -25,7 +25,7 @@
 **需要：** Windows 10/11 · Python 3.9 · 较新版本的 [Ollama](https://ollama.com/) · Genie-TTS（GPT-SoVITS）声音模型 + 一段参考 `.wav`
 
 ```powershell
-git clone https://github.com/Edenmzpy/ATRI_Chatbot.git
+git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
 cd ATRI_Chatbot
 ./setup.bat                                    # 创建 venv、安装依赖、生成 config.yaml
 
@@ -38,16 +38,14 @@ ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5
 
 ## 怎么玩
 
-- 亚托莉以透明窗口待在桌面上：**拖动**可以移动，**滚轮**可以缩放。
-- **单击**她弹出对话框（输入框、聊天记录、快捷指令）；**双击**是摸摸头。
-- **右键**她或托盘图标：换装、隐藏、让她安静、开关主动说话、查看或忘掉长期记忆、清空聊天记录、退出。
-- 回复会流式显示在气泡里，并且一句一句地说出来。
-- 她有 31 种表情、42 种动作（点头、蹦跳、晃腿、跺脚、踮脚、YES/NO 枕头、小鸟、打哈欠……），由模型按每句话用 `[标签]` 选择；空闲时也会自己做小动作。全部定义在 [`motions.py`](motions.py)。
-- **鼠标就是你的手**：在她头上来回划 = 摸头；双击脸 = 戳脸；双击手 = 牵手；双击脚 = 挠脚心；拖着她走时小腿会晃。
-- **13 套衣服**（[`outfits.py`](outfits.py)）：水手服、上学/樱花/海军/哥特/薄荷/薰衣草/奶茶/柠檬/酒红等配色、睡衣、粉色睡衣、泳装。对话框「换装」按钮或右键菜单切换，也可以直接让她换；晚上 23 点自动换睡衣，早上换回。
-- 不想占用显卡时，双击 [`preview.bat`](preview.bat)：纯 CPU 渲染、不连接模型、不加载语音，可以试看所有表情、动作和衣服。
-- 你一段时间没说话时，她会主动找你聊天（`idle_*` 配置项）。
-- 性格写在 [`persona.md`](persona.md)，改完直接重启即可，不用重新 `ollama create`；聊天记录保存在 `data/`；每聊几句她会把“关于你的事”整理进 `data/memory.md`（长期记忆，可以直接打开修改）。
+| 操作 | 效果 |
+| --- | --- |
+| **单击**她 | 打开对话框（聊天记录、快捷指令） |
+| **拖动** · **滚轮** | 移动 · 缩放 |
+| **双击**头 · 脸 · 手 · 脚 | 摸头 · 戳脸 · 牵手 · 挠脚心 |
+| **右键**她或托盘图标 | 换装、长期记忆、让她安静、退出 |
+
+回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 13 套衣服（直接让她换，或点「换装」）。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
 
 <img src="docs/assets/outfits.webp" alt="全部 13 套衣服" width="100%" />
 
@@ -68,8 +66,9 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `chat_url` | Ollama 对话接口地址 |
 | `num_ctx` · `keep_alive` | 上下文长度、模型常驻显存的时间 |
 | `persona_file` · `history_file` | 人设文件、聊天记录文件 |
+| `memory_file` · `memory_every` | 长期记忆文件、多久整理一次 |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | 主动说话的开关和间隔 |
-| `tts_enabled` | 关闭语音以节省显存 |
+| `tts_enabled` | 关闭语音（语音在 CPU 上运行） |
 | `live2d_model` | `assets/live2d/` 下的模型路径 |
 | `character_name` · `onnx_model_dir` | Genie-TTS 说话人与模型目录 |
 | `ref_audio_path` · `ref_prompt_text` | 参考音频及其准确文本 |
@@ -81,13 +80,15 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 
 ```text
 gui.py                  桌宠窗口、对话框、气泡、语音队列
-brain.py                Ollama 对话、聊天记录、情绪标签、分句
+brain.py                Ollama 对话、聊天记录、长期记忆、标签解析
 voice.py                Genie-TTS 语音合成线程
+motions.py              表情、动作、空闲小动作
+outfits.py              衣服和换色着色器
 persona.md              角色设定
 ollama/ATRI.Modelfile   底模与采样参数
-assets/                 Live2D 模型、背景、图标
+assets/                 Live2D 模型和图标
 config.example.yaml     配置模板
-setup.bat · gui.bat     安装 / 启动
+setup.bat · gui.bat     安装 / 启动    ·    preview.bat  纯 CPU 预览
 ```
 
 ## 声明

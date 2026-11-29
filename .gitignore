@@ -1,5 +1,4 @@
-# Python virtual environment / portable runtime
-runtime/
+# Python virtual environment
 venv/
 .venv/
 
@@ -11,12 +10,9 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Model weights (user must obtain separately)
+# GPT-SoVITS weights (only needed to convert a voice to ONNX)
 GPT_weights_v2/
 SoVITS_weights_v2/
-GPT_SoVITS/pretrained_models/
-ffmpeg.exe
-ffprobe.exe
 
 # Genie-TTS generated data
 GenieData/
@@ -43,5 +39,5 @@ ref/open_jtalk_dic_utf_8-1.11/
 .DS_Store
 Thumbs.db
 
-# Chat history
+# Chat history, memory, saved outfit
 data/

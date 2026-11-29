@@ -25,7 +25,7 @@
 **Needs:** Windows 10/11 · Python 3.9 · a recent [Ollama](https://ollama.com/) · a Genie-TTS (GPT-SoVITS) voice model + a short reference `.wav`
 
 ```powershell
-git clone https://github.com/Edenmzpy/ATRI_Chatbot.git
+git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
 cd ATRI_Chatbot
 ./setup.bat                                    # venv + dependencies + config.yaml
 
@@ -38,16 +38,14 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 
 ## Using it
 
-- ATRI sits on your desktop in a transparent window. **Drag** her anywhere; **scroll** to resize.
-- **Click** her to open the chat panel (text box, history, quick commands). **Double-click** to pat her head.
-- **Right-click** her or the tray icon for more: outfits, hide, mute her, toggle idle chat, view or forget long-term memory, clear chat history, quit.
-- Replies stream into a speech bubble and are spoken sentence by sentence.
-- She has 31 expressions and 42 actions (nod, hop, leg swings, stomping, tiptoe, YES/NO pillow, bird, yawn…) that the model picks per sentence with `[tags]`, plus idle moves of her own ([`motions.py`](motions.py)).
-- **Your mouse is your hand**: rub over her head to pat it; double-click her cheek, hand or feet to poke, hold hands or tickle; her legs dangle while you carry her.
-- **13 outfits** ([`outfits.py`](outfits.py)): the sailor dress in 9 colourways, pajamas (2), swimsuit. Switch from the panel's 换装 button or the right-click menu, or just ask her; pajamas switch on automatically at 23:00.
-- [`preview.bat`](preview.bat) previews every expression, action and outfit with CPU-only rendering, no model and no voice.
-- If you stay quiet, she starts a conversation on her own now and then (`idle_*` settings).
-- Edit her personality in [`persona.md`](persona.md) — no need to re-run `ollama create`. Chat history is kept in `data/`, and every few messages she folds what she learned about you into `data/memory.md` (long-term memory you can read and edit).
+| Do | What happens |
+| --- | --- |
+| **Click** her | chat panel with history and quick commands |
+| **Drag** · **scroll** | move · resize |
+| **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
+| **Right-click** her or the tray icon | outfits, memory, quiet mode, quit |
+
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 13 outfits (ask her, or use 换装). Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <img src="docs/assets/outfits.webp" alt="All 13 outfits" width="100%" />
 
@@ -68,8 +66,9 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `chat_url` | Ollama chat endpoint |
 | `num_ctx` · `keep_alive` | Context size and how long the model stays loaded |
 | `persona_file` · `history_file` | Persona text and saved chat history |
+| `memory_file` · `memory_every` | Long-term memory and how often it is updated |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | When she talks on her own |
-| `tts_enabled` | Turn the voice off to save VRAM |
+| `tts_enabled` | Turn the voice off (it runs on the CPU) |
 | `live2d_model` | Path under `assets/live2d/` |
 | `character_name` · `onnx_model_dir` | Genie-TTS speaker and model folder |
 | `ref_audio_path` · `ref_prompt_text` | Reference clip and its exact transcript |
@@ -81,13 +80,15 @@ Full template: [`config.example.yaml`](config.example.yaml)
 
 ```text
 gui.py                  desktop pet window, chat panel, speech bubble, audio queue
-brain.py                Ollama chat client, history, emotion tags, sentence splitting
+brain.py                Ollama chat client, history, long-term memory, tag parsing
 voice.py                Genie-TTS worker
+motions.py              expressions, actions and idle moves
+outfits.py              outfits and the recolour shader
 persona.md              character persona
 ollama/ATRI.Modelfile   base model and sampling settings
-assets/                 Live2D model, backgrounds, icons
+assets/                 Live2D model and icon
 config.example.yaml     settings template
-setup.bat · gui.bat     install / launch
+setup.bat · gui.bat     install / launch    ·    preview.bat  CPU-only preview
 ```
 
 ## Notice

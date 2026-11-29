@@ -60,12 +60,8 @@ from voice import Voice
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
 
-# Asset paths used before the assets/ reorganization; keeps old config.yaml files working.
-LEGACY_ASSET_PATHS = {
-    "icon_image/": "assets/icons/",
-    "chat_background/": "assets/backgrounds/",
-    "live2d_background/star.png": "assets/backgrounds/live2d-star.png",
-}
+# Icon path used before the assets/ reorganization; keeps old config.yaml files working.
+LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
 
 DEFAULTS = {
     "chat_url": None,
@@ -118,9 +114,8 @@ def _migrate_asset_path(path):
 def load_config():
     with open("config.yaml", "r", encoding="utf-8") as file:
         config = yaml.safe_load(file) or {}
-    for key in ("icon_image", "chat_background", "live2d_background"):
-        if key in config:
-            config[key] = _migrate_asset_path(config[key])
+    if "icon_image" in config:
+        config["icon_image"] = _migrate_asset_path(config["icon_image"])
     merged = dict(DEFAULTS)
     merged.update({k: v for k, v in config.items() if v is not None})
     if not merged["chat_url"]:

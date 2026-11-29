@@ -13,11 +13,5 @@ genie-tts==2.0.2
 requests==2.28.1
 PyYAML==6.0
 
-# Audio
-pydub==0.25.1
-
-# LLM / Model downloads
+# Model downloads (used by Genie-TTS)
 huggingface-hub==0.20.2
-
-# Windows
-pywin32==305
