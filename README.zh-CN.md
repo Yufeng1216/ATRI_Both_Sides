@@ -16,9 +16,9 @@
 
 </div>
 
-<img src="docs/assets/screenshot.webp" alt="ATRI Chatbot 界面：左侧对话、右侧 Live2D 角色" width="100%" />
+<img src="docs/assets/screenshot.webp" alt="透明桌宠形态的亚托莉，旁边打开了对话框" width="100%" />
 
-<img src="docs/assets/how-it-works.webp" alt="流程：用户 → Ollama → Genie-TTS → 播放 → Live2D 口型同步" width="100%" />
+<img src="docs/assets/how-it-works.webp" alt="流程：用户 → Ollama（流式回复，带表情标签）→ Genie-TTS 按句合成语音 → Live2D 表情、动作和口型 → 长期记忆" width="100%" />
 
 ## 快速开始
 
@@ -40,7 +40,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5
 
 - 亚托莉以透明窗口待在桌面上：**拖动**可以移动，**滚轮**可以缩放。
 - **单击**她弹出对话框（输入框、聊天记录、快捷指令）；**双击**是摸摸头。
-- **右键**她或托盘图标：隐藏、让她安静、开关主动说话、清空记忆、退出。
+- **右键**她或托盘图标：换装、隐藏、让她安静、开关主动说话、查看或忘掉长期记忆、清空聊天记录、退出。
 - 回复会流式显示在气泡里，并且一句一句地说出来。
 - 她有 31 种表情、42 种动作（点头、蹦跳、晃腿、跺脚、踮脚、YES/NO 枕头、小鸟、打哈欠……），由模型按每句话用 `[标签]` 选择；空闲时也会自己做小动作。全部定义在 [`motions.py`](motions.py)。
 - **鼠标就是你的手**：在她头上来回划 = 摸头；双击脸 = 戳脸；双击手 = 牵手；双击脚 = 挠脚心；拖着她走时小腿会晃。
@@ -48,6 +48,8 @@ ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5
 - 不想占用显卡时，双击 [`preview.bat`](preview.bat)：纯 CPU 渲染、不连接模型、不加载语音，可以试看所有表情、动作和衣服。
 - 你一段时间没说话时，她会主动找你聊天（`idle_*` 配置项）。
 - 性格写在 [`persona.md`](persona.md)，改完直接重启即可，不用重新 `ollama create`；聊天记录保存在 `data/`；每聊几句她会把“关于你的事”整理进 `data/memory.md`（长期记忆，可以直接打开修改）。
+
+<img src="docs/assets/outfits.webp" alt="全部 13 套衣服" width="100%" />
 
 <details>
 <summary>将 GPT-SoVITS 权重转换为 ONNX</summary>

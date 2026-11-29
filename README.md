@@ -16,9 +16,9 @@
 
 </div>
 
-<img src="docs/assets/screenshot.webp" alt="ATRI Chatbot window: chat panel and Live2D avatar" width="100%" />
+<img src="docs/assets/screenshot.webp" alt="ATRI as a transparent desktop pet with the chat panel open" width="100%" />
 
-<img src="docs/assets/how-it-works.webp" alt="Pipeline: you → Ollama → Genie-TTS → playback → Live2D lip sync" width="100%" />
+<img src="docs/assets/how-it-works.webp" alt="Pipeline: you → Ollama (streamed reply with expression tags) → Genie-TTS sentence by sentence → Live2D expressions, actions and lip sync → long-term memory" width="100%" />
 
 ## Quick start
 
@@ -40,7 +40,7 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 
 - ATRI sits on your desktop in a transparent window. **Drag** her anywhere; **scroll** to resize.
 - **Click** her to open the chat panel (text box, history, quick commands). **Double-click** to pat her head.
-- **Right-click** her or the tray icon for more: hide, mute her, toggle idle chat, clear memory, quit.
+- **Right-click** her or the tray icon for more: outfits, hide, mute her, toggle idle chat, view or forget long-term memory, clear chat history, quit.
 - Replies stream into a speech bubble and are spoken sentence by sentence.
 - She has 31 expressions and 42 actions (nod, hop, leg swings, stomping, tiptoe, YES/NO pillow, bird, yawn…) that the model picks per sentence with `[tags]`, plus idle moves of her own ([`motions.py`](motions.py)).
 - **Your mouse is your hand**: rub over her head to pat it; double-click her cheek, hand or feet to poke, hold hands or tickle; her legs dangle while you carry her.
@@ -48,6 +48,8 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 - [`preview.bat`](preview.bat) previews every expression, action and outfit with CPU-only rendering, no model and no voice.
 - If you stay quiet, she starts a conversation on her own now and then (`idle_*` settings).
 - Edit her personality in [`persona.md`](persona.md) — no need to re-run `ollama create`. Chat history is kept in `data/`, and every few messages she folds what she learned about you into `data/memory.md` (long-term memory you can read and edit).
+
+<img src="docs/assets/outfits.webp" alt="All 13 outfits" width="100%" />
 
 <details>
 <summary>Convert GPT-SoVITS weights to ONNX</summary>
