@@ -10,6 +10,23 @@ import time
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
+
+def _relaunch_in_project_venv():
+    """Started with another Python (double-click, an IDE's interpreter, conda)? The
+    dependencies only live in ./venv, so run this script again with that Python."""
+    venv_dir = os.path.abspath("venv")
+    venv_python = os.path.join(venv_dir, "Scripts", "python.exe")
+    if not os.path.isfile(venv_python):
+        return
+    if os.path.normcase(os.path.abspath(sys.prefix)) == os.path.normcase(venv_dir):
+        return
+    import subprocess
+    print(f"Not running in the project venv ({sys.executable}); restarting with {venv_python}")
+    sys.exit(subprocess.call([venv_python, os.path.abspath(__file__), *sys.argv[1:]]))
+
+
+_relaunch_in_project_venv()
+
 # --cpu:     render with Mesa llvmpipe (software OpenGL shipped with PyQt5), no GPU at all.
 # --preview: no LLM, no voice; just ATRI and the expression/action preview panel.
 CPU_RENDER = "--cpu" in sys.argv
