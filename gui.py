@@ -28,6 +28,13 @@ def _relaunch_in_project_venv():
 
 _relaunch_in_project_venv()
 
+if sys.stdout is None or sys.stderr is None:
+    # Started with pythonw.exe (the desktop shortcut): no console, so keep the output in a log.
+    os.makedirs("data", exist_ok=True)
+    _log = open(os.path.join("data", "gui.log"), "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stdout or _log
+    sys.stderr = sys.stderr or _log
+
 # --cpu:     render with Mesa llvmpipe (software OpenGL shipped with PyQt5), no GPU at all.
 # --preview: no LLM, no voice; just ATRI and the expression/action preview panel.
 CPU_RENDER = "--cpu" in sys.argv
