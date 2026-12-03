@@ -1,0 +1,13 @@
+# ATRI low-performance mode: a smaller model for when the GPU is busy (about half the VRAM).
+# Qwen3.5-4B with refusals removed (abliterated by huihui-ai), ~2.7 GB.
+#   https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF
+# Create it once with:  ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile
+# Thinking is turned off per request by the app ("think": false).
+FROM hf.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF:Q4_K_M
+
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
+PARAMETER temperature 0.8
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.05
+PARAMETER num_ctx 4096

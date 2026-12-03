@@ -273,14 +273,32 @@ class ChatEngine:
         self.history_path = config["history_file"]
         self.lock = threading.Lock()
         self.history = self._load_history()
-        with open(config["persona_file"], "r", encoding="utf-8") as f:
-            self.persona = f.read().strip()
+        self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
         self.memory = self._load_memory()
         self.memory_every = int(config.get("memory_every", 8))
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
+
+    @staticmethod
+    def _read_persona(path):
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read().strip()
+
+    def set_mode(self, settings):
+        """Switch model / persona / context size (a performance mode). Unloads the previous
+        model so its VRAM is free for the new one; warm_up() loads the new one."""
+        old_model = self.config["chat_model"]
+        persona = self._read_persona(settings.get("persona_file", self.config["persona_file"]))
+        self.config.update({k: v for k, v in settings.items() if k != "label"})
+        self.persona = persona
+        if old_model != self.config["chat_model"]:
+            try:  # keep_alive 0 = unload now
+                requests.post(self.url, json={"model": old_model, "messages": [], "keep_alive": 0},
+                              timeout=(5, 30))
+            except requests.RequestException as e:
+                print(f"Unloading {old_model} failed: {e}")
 
     # ---------- history ----------
     def _load_history(self):

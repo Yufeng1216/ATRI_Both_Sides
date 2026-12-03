@@ -30,6 +30,7 @@ cd ATRI_Chatbot
 ./setup.bat                                    # venv + dependencies + config.yaml
 
 ollama create ATRI -f ollama/ATRI.Modelfile    # downloads the base model (~5.5 GB)
+ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # optional: low-performance mode (~2.7 GB)
 
 ./gui.bat                                      # launch
 ```
@@ -43,7 +44,7 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 | **Click** her | a translucent text box at her feet (Enter sends, Esc hides) |
 | **Drag** · **scroll** | move · resize |
 | **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
-| **Right-click** her or the tray icon | outfits, proactive chat on/off, hush her, tools (chat history, preview, memory, clear history), quit |
+| **Right-click** her or the tray icon | outfits, 模式 (high / low performance), proactive chat on/off, hush her, tools (chat history, preview, memory, clear history), quit |
 
 Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
@@ -63,6 +64,7 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `chat_model` | Ollama model name — must match `ollama create` |
 | `chat_url` | Ollama chat endpoint |
 | `num_ctx` · `keep_alive` | Context size and how long the model stays loaded |
+| `modes` · `mode` | High / low performance: model, persona and context per mode |
 | `persona_file` · `history_file` | Persona text and saved chat history |
 | `memory_file` · `memory_every` | Long-term memory and how often it is updated |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | When she talks on her own |

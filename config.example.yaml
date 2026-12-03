@@ -16,6 +16,12 @@ search_backends: "google,yahoo,bing"
 search_region: "cn-zh"
 persona_file: "persona.md"
 
+# Performance modes (switch from the right-click menu → 模式; the choice is remembered).
+mode: high
+modes:
+  high: {label: 高性能, chat_model: "ATRI:latest", persona_file: persona.md, num_ctx: 8192, history_max_messages: 30}
+  low:  {label: 低性能, chat_model: "ATRI-lite:latest", persona_file: persona_lite.md, num_ctx: 4096, history_max_messages: 16}
+
 # Desktop pet
 icon_image: "assets/icons/icon.jpg"
 live2d_model: "atri/atri.model3.json"

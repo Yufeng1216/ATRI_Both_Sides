@@ -58,6 +58,7 @@ def _use_software_opengl():
 if CPU_RENDER:
     _use_software_opengl()
 
+import requests
 import yaml
 import pygame
 import live2d.v3 as live2d
@@ -66,7 +67,7 @@ from live2d.utils.lipsync import WavHandler
 from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QIcon, QPainter, QPainterPath, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QAction, QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QAction, QActionGroup, QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
     QOpenGLWidget, QPushButton, QSystemTrayIcon, QTextBrowser, QVBoxLayout, QWidget,
 )
 
@@ -76,6 +77,7 @@ from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUT
 from voice import Voice
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
+FEET_CENTER_X = 0.545  # where her feet are, as a fraction of the pet window's width
 
 # Icon path used before the assets/ reorganization; keeps old config.yaml files working.
 LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
@@ -107,6 +109,14 @@ DEFAULTS = {
     "idle_max_in_a_row": 3,
     "idle_animations": True,
     "auto_pajamas": True,
+    "mode": "high",
+    # Performance modes: each picks a model, a persona and how much context to keep.
+    "modes": {
+        "high": {"label": "高性能", "chat_model": "ATRI:latest", "persona_file": "persona.md",
+                 "num_ctx": 8192, "history_max_messages": 30},
+        "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "persona_lite.md",
+                "num_ctx": 4096, "history_max_messages": 16},
+    },
 }
 
 def _migrate_asset_path(path):
@@ -133,6 +143,21 @@ def load_config():
 
 
 config = load_config()
+
+
+def _mode_settings(name):
+    modes = config.get("modes") or {}
+    return name if name in modes else "high", modes.get(name) or modes.get("high") or {}
+
+
+# Apply the saved mode before anything reads the model or persona settings.
+try:
+    with open(config["state_file"], "r", encoding="utf-8") as _f:
+        _saved_mode = json.load(_f).get("mode")
+except (OSError, ValueError):
+    _saved_mode = None
+config["mode"], _settings = _mode_settings(_saved_mode or config.get("mode", "high"))
+config.update({k: v for k, v in _settings.items() if k != "label"})
 if PREVIEW_ONLY:
     config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
                   idle_animations=False, pet_width=760, pet_height=1013)
@@ -143,6 +168,8 @@ class Bridge(QObject):
     llm_event = pyqtSignal(int, str, object)       # gen_id, kind, args tuple
     audio_ready = pyqtSignal(int, str, str, object)  # gen_id, path, expression, actions
     status = pyqtSignal(str)
+    status_note = pyqtSignal(str)  # short bubble message, not an error
+    mode_failed = pyqtSignal(str, str)  # mode to go back to, message
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -378,9 +405,6 @@ class InputBar(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(14, 4, 14, 4)
         row.setSpacing(8)
-        mark = QLabel("✦", self)
-        mark.setStyleSheet("color:#ff9ec4; font-size:14px; background:transparent;")
-        row.addWidget(mark)
         self.entry = QLineEdit(self)
         self.entry.setPlaceholderText("今天想和萝卜子聊什么？")
         self.entry.setFrame(False)
@@ -501,6 +525,8 @@ class AtriPet(QObject):
         self.bridge.llm_event.connect(self._on_llm_event)
         self.bridge.audio_ready.connect(self._on_audio_ready)
         self.bridge.status.connect(self._on_status)
+        self.bridge.status_note.connect(lambda msg: (self._show_bubble(msg), self.bubble.hide_later(3000)))
+        self.bridge.mode_failed.connect(self._mode_failed)
 
         self.engine = ChatEngine(config)
         self.voice = Voice(config,
@@ -521,6 +547,7 @@ class AtriPet(QObject):
         self.input_bar.send.connect(self.send)
         self.idle_enabled = bool(config["idle_chat_enabled"])
         self.idle_actions = []  # the menu items that show it, one per menu
+        self.mode_actions = []  # (mode name, menu item) in every menu
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -574,6 +601,15 @@ class AtriPet(QObject):
         menu.addAction(idle)
         menu.addAction("让她安静", self.hush)
         menu.addMenu(self._outfit_menu(menu))
+        modes = menu.addMenu("模式")
+        group = QActionGroup(modes)
+        for name, settings in (config.get("modes") or {}).items():
+            act = QAction(settings.get("label", name), modes, checkable=True)
+            act.setChecked(name == config["mode"])
+            act.triggered.connect(lambda _, n=name: self.set_mode(n))
+            group.addAction(act)
+            modes.addAction(act)
+            self.mode_actions.append((name, act))
         tools = menu.addMenu("工具")
         tools.addAction("对话历史", self.show_history)
         tools.addAction("表情动作预览", self.show_preview)
@@ -658,7 +694,8 @@ class AtriPet(QObject):
         area, pg = self._screen_area(), self.pet.geometry()
         width = max(260, min(420, int(pg.width() * 0.9)))
         self.input_bar.setFixedWidth(width)
-        x = pg.center().x() - width // 2
+        # She stands a little right of the window centre (feet at ~0.47-0.62 of its width).
+        x = pg.left() + int(pg.width() * FEET_CENTER_X) - width // 2
         x = min(max(x, area.left()), area.right() - width)
         y = min(pg.bottom() + 4, area.bottom() - self.input_bar.height() - 4)
         self.input_bar.move(x, y)
@@ -929,6 +966,48 @@ class AtriPet(QObject):
         current = self.pet.outfit.name
         for act, name in zip(menu.actions(), OUTFITS):
             act.setText(("✓ " if name == current else "   ") + name)
+
+    def set_mode(self, name):
+        """Switch performance mode: model, persona and context size, from the 模式 menu."""
+        name, settings = _mode_settings(name)
+        for mode, action in self.mode_actions:
+            action.setChecked(mode == name)
+        if name == config["mode"]:
+            return
+        self.hush()
+        previous = config["mode"]
+        config["mode"] = name
+        self.state["mode"] = name
+        self._save_state()
+        label = settings.get("label", name)
+        self.history.add_line("系统", f"切换到{label}模式（{settings.get('chat_model')}）")
+        self._show_bubble(f"（切换到{label}模式，稍等一下哦…）")
+
+        def switch():
+            model = settings.get("chat_model", "")
+            try:
+                installed = requests.post(config["chat_url"].replace("/api/chat", "/api/show"),
+                                          json={"model": model}, timeout=(5, 20)).status_code == 200
+            except requests.RequestException:
+                installed = True  # Ollama not reachable: let the normal error show later
+            if not installed:
+                modelfile = "ollama/ATRI-lite.Modelfile" if "lite" in model.lower() else "ollama/ATRI.Modelfile"
+                self.bridge.mode_failed.emit(previous, f"还没安装 {model}，先运行：ollama create "
+                                                       f"{model.split(':')[0]} -f {modelfile}")
+                return
+            self.engine.set_mode(settings)
+            self.engine.warm_up()
+            self.bridge.status_note.emit(f"{label}模式准备好啦~")
+
+        threading.Thread(target=switch, daemon=True).start()
+
+    def _mode_failed(self, previous, message):
+        config["mode"] = previous
+        self.state["mode"] = previous
+        self._save_state()
+        for mode, action in self.mode_actions:
+            action.setChecked(mode == previous)
+        self._on_status(message)
 
     def _choose_outfit(self, name):
         self.set_outfit(name)
