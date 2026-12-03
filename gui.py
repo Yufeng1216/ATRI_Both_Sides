@@ -113,7 +113,7 @@ DEFAULTS = {
     "idle_animations": True,
     "auto_pajamas": True,
     "mode": "high",
-    "anniversaries": [],     # [{date: "12-16", name: 主人的生日}]; editable in 工具 → 纪念日
+    "anniversaries": [],     # [{date: "12-16", name: 主人的生日}]; editable in 陪伴 → 纪念日
     "watch_windows": False,  # 让她看我在干嘛: read the foreground window title (local only)
     "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V"},
     # Performance modes: each picks a model, a persona and how much context to keep.
@@ -621,7 +621,7 @@ class VoiceIsland(QWidget):
 
 # ---------------------------------------------------------------- history window
 class HistoryWindow(QWidget):
-    """Plain window with the conversation so far (工具 → 对话历史). Closing it just hides it."""
+    """Plain window with the conversation so far (记忆 → 对话历史). Closing it just hides it."""
 
     def __init__(self):
         super().__init__()
