@@ -40,12 +40,12 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 
 | Do | What happens |
 | --- | --- |
-| **Click** her | chat panel (history, text box) |
+| **Click** her | a translucent text box at her feet (Enter sends, Esc hides) |
 | **Drag** · **scroll** | move · resize |
 | **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
-| **Right-click** her or the tray icon | outfits, proactive chat on/off, hush her, tools (preview, memory, clear history), quit |
+| **Right-click** her or the tray icon | outfits, proactive chat on/off, hush her, tools (chat history, preview, memory, clear history), quit |
 
-Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the panel. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <details>
 <summary>Convert GPT-SoVITS weights to ONNX</summary>
@@ -79,7 +79,7 @@ Full template: [`config.example.yaml`](config.example.yaml)
 ## Project layout
 
 ```text
-gui.py                  desktop pet window, chat panel, speech bubble, audio queue
+gui.py                  desktop pet window, input bar, speech bubble, history, audio queue
 brain.py                Ollama chat client, tool calls, history, long-term memory, tag parsing
 tools.py                web search, page reading, weather
 voice.py                Genie-TTS worker

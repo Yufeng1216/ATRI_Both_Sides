@@ -364,42 +364,72 @@ class SpeechBubble(QWidget):
         p.fillPath(path.simplified(), QColor(255, 255, 255, 235))
 
 
-# ---------------------------------------------------------------- control panel
-class ControlPanel(QWidget):
-    """Plain system window: chat log, input box and send button. Closing it just hides it."""
+# ---------------------------------------------------------------- input bar
+class InputBar(QWidget):
+    """Translucent one-line input under her feet. Enter sends, Esc hides."""
 
     send = pyqtSignal(str, str)  # display text, model prompt
 
     def __init__(self):
         super().__init__()
-        self.setWindowFlags(Qt.Tool | Qt.WindowStaysOnTopHint)
-        self.setWindowTitle(config["window_name"])
-        self.resize(320, 380)
-
-        small = self.font()
-        small.setPointSizeF(max(7.0, small.pointSizeF() - 1.5))
-        self.setFont(small)  # smaller text everywhere in the panel
-        layout = QVBoxLayout(self)
-
-        self.log = QTextBrowser(self)
-        self.log.setOpenExternalLinks(True)  # source links open in the browser
-        layout.addWidget(self.log)
-
-        row = QHBoxLayout()
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setFixedHeight(40)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(14, 4, 14, 4)
+        row.setSpacing(8)
+        mark = QLabel("✦", self)
+        mark.setStyleSheet("color:#ff9ec4; font-size:14px; background:transparent;")
+        row.addWidget(mark)
         self.entry = QLineEdit(self)
-        self.entry.setPlaceholderText("和亚托莉说点什么…")
+        self.entry.setPlaceholderText("今天想和萝卜子聊什么？")
+        self.entry.setFrame(False)
+        self.entry.setStyleSheet(
+            "QLineEdit { background: transparent; color: #f2f2f2; font-size: 13px;"
+            " font-family: 'Microsoft YaHei'; selection-background-color: #6a5acd; }")
         self.entry.returnPressed.connect(self._send_entry)
-        send_btn = QPushButton("发送", self)
-        send_btn.clicked.connect(self._send_entry)
         row.addWidget(self.entry)
-        row.addWidget(send_btn)
-        layout.addLayout(row)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect().adjusted(1, 1, -1, -1)
+        path = QPainterPath()
+        path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 10, 10)
+        p.fillPath(path, QColor(28, 28, 30, 215))
+        p.setPen(QColor(255, 255, 255, 40))
+        p.drawPath(path)
 
     def _send_entry(self):
         text = self.entry.text().strip()
         if text:
             self.entry.clear()
             self.send.emit(text, text)
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.hide()
+        else:
+            super().keyPressEvent(e)
+
+
+# ---------------------------------------------------------------- history window
+class HistoryWindow(QWidget):
+    """Plain window with the conversation so far (工具 → 对话历史). Closing it just hides it."""
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowFlags(Qt.Tool | Qt.WindowStaysOnTopHint)
+        self.setWindowTitle(f"{config['window_name']} · 对话历史")
+        self.resize(340, 420)
+        small = self.font()
+        small.setPointSizeF(max(7.0, small.pointSizeF() - 1.5))
+        self.setFont(small)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(6, 6, 6, 6)
+        self.log = QTextBrowser(self)
+        self.log.setOpenExternalLinks(True)  # source links open in the browser
+        layout.addWidget(self.log)
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Escape:
@@ -479,15 +509,16 @@ class AtriPet(QObject):
 
         self.pet = PetWidget()
         self.bubble = SpeechBubble()
-        self.panel = ControlPanel()
-        self.pet.clicked.connect(self.toggle_panel)
+        self.input_bar = InputBar()
+        self.history = HistoryWindow()
+        self.pet.clicked.connect(self.toggle_input)
         self.pet.double_clicked.connect(self._on_poke)
         self.pet.petted.connect(self._on_petted)
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
         self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
         self.pet.moved.connect(self._reposition)
-        self.panel.send.connect(self.send)
+        self.input_bar.send.connect(self.send)
         self.idle_enabled = bool(config["idle_chat_enabled"])
         self.idle_actions = []  # the menu items that show it, one per menu
         self.pet_menu = self._build_menu()
@@ -498,7 +529,7 @@ class AtriPet(QObject):
 
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
-            self.panel.add_line(who, strip_tags(m["content"]))
+            self.history.add_line(who, strip_tags(m["content"]))
 
         self.audio_timer = QTimer(self)
         self.audio_timer.timeout.connect(self._pump_audio)
@@ -534,7 +565,7 @@ class AtriPet(QObject):
 
     def _build_menu(self):
         menu = QMenu()
-        menu.addAction("对话框", self.toggle_panel)
+        menu.addAction("输入框", self.toggle_input)
         menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
         idle = QAction("主动找我聊天", menu, checkable=True)
         idle.setChecked(self.idle_enabled)
@@ -544,6 +575,7 @@ class AtriPet(QObject):
         menu.addAction("让她安静", self.hush)
         menu.addMenu(self._outfit_menu(menu))
         tools = menu.addMenu("工具")
+        tools.addAction("对话历史", self.show_history)
         tools.addAction("表情动作预览", self.show_preview)
         tools.addSeparator()
         tools.addAction("查看长期记忆", self._open_memory)
@@ -565,7 +597,7 @@ class AtriPet(QObject):
             note = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
         else:
             note = "知道啦，萝卜子不会主动打扰主人了~"
-        self.panel.add_line("系统", "主动聊天：" + ("开" if self.idle_enabled else "关"))
+        self.history.add_line("系统", "主动聊天：" + ("开" if self.idle_enabled else "关"))
         if not self._busy():
             self._show_bubble(note)
             self.bubble.hide_later(4000)
@@ -582,39 +614,54 @@ class AtriPet(QObject):
     def toggle_pet(self):
         if self.pet.isVisible():
             self.pet.hide()
-            self.panel.hide()
+            self.input_bar.hide()
+            self.history.hide()
             self.bubble.hide()
         else:
             self.pet.show()
 
-    def toggle_panel(self):
+    def toggle_input(self):
         self.last_activity = time.time()
-        if self.panel.isVisible():
-            self.panel.hide()
+        if self.input_bar.isVisible():
+            self.input_bar.hide()
         else:
-            self.panel.show()
-            self._place_panel()
-            self.panel.activateWindow()
-            self.panel.entry.setFocus()
+            self._place_input()
+            self.input_bar.show()
+            self.input_bar.activateWindow()
+            self.input_bar.entry.setFocus()
+
+    def show_history(self):
+        if not self.history.isVisible():
+            area, pg = self._screen_area(), self.pet.geometry()
+            frame = self.history.frameGeometry()  # includes the title bar
+            x = pg.left() - frame.width() - 6
+            if x < area.left():
+                x = pg.right() + 6
+            y = min(max(pg.bottom() - frame.height(), area.top()), area.bottom() - frame.height())
+            self.history.move(x, y)
+        self.history.show()
+        self.history.raise_()
+        self.history.log.verticalScrollBar().setValue(self.history.log.verticalScrollBar().maximum())
 
     def _screen_area(self):
         screen = self.app.screenAt(self.pet.geometry().center()) or self.app.primaryScreen()
         return screen.availableGeometry()
 
     def _reposition(self):
-        """She was dragged or resized: bring the panel along and keep the bubble on her."""
-        if self.panel.isVisible():
-            self._place_panel()
+        """She was dragged or resized: keep the input bar at her feet and the bubble on her."""
+        if self.input_bar.isVisible():
+            self._place_input()
         self._place_bubble()
 
-    def _place_panel(self):
+    def _place_input(self):
+        """Centre the bar under her feet; if that is off screen, overlap her feet instead."""
         area, pg = self._screen_area(), self.pet.geometry()
-        frame = self.panel.frameGeometry()  # includes the title bar
-        x = pg.left() - frame.width() - 6
-        if x < area.left():
-            x = pg.right() + 6
-        y = min(max(pg.bottom() - frame.height(), area.top()), area.bottom() - frame.height())
-        self.panel.move(x, y)
+        width = max(260, min(420, int(pg.width() * 0.9)))
+        self.input_bar.setFixedWidth(width)
+        x = pg.center().x() - width // 2
+        x = min(max(x, area.left()), area.right() - width)
+        y = min(pg.bottom() + 4, area.bottom() - self.input_bar.height() - 4)
+        self.input_bar.move(x, y)
 
     def _place_bubble(self):
         area, pg = self._screen_area(), self.pet.geometry()
@@ -644,7 +691,7 @@ class AtriPet(QObject):
         self.filler_played = False
         if from_user:
             self.idle_in_a_row = 0
-            self.panel.add_line(config["user_name"], display)
+            self.history.add_line(config["user_name"], display)
         self.last_activity = time.time()
         self._show_bubble("…")
 
@@ -692,11 +739,11 @@ class AtriPet(QObject):
             if not self.reply_text.strip() and not self.filler_played:
                 self.filler_played = self.voice.filler(self.gen_id)
             status = f"（{args[1]}）"
-            self.panel.add_line("系统", args[1])
+            self.history.add_line("系统", args[1])
             shown = self.reply_text.strip()
             self._show_bubble(f"{shown}\n{status}" if shown else status)
         elif kind == "sources":
-            self.panel.add_sources(args[0])
+            self.history.add_sources(args[0])
         elif kind == "retry":
             self._show_bubble(f"（连接中… {args[0]}/{args[1]}）")
         elif kind == "error":
@@ -705,33 +752,32 @@ class AtriPet(QObject):
             self.generating = False
             self.last_activity = time.time()
             if args[0]:
-                self.panel.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip())
+                self.history.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip())
             if not self.voice.enabled:
                 self.bubble.hide_later(8000)
 
     def _on_status(self, msg):
         print(msg)
-        self.panel.add_line("系统", msg)
+        self.history.add_line("系统", msg)
         self._show_bubble(msg)
         self.bubble.hide_later(8000)
 
     def _clear_memory(self):
         self.engine.clear_history()
-        self.panel.log.clear()
-        self.panel.add_line("系统", "聊天记录已清空（长期记忆还在）。")
+        self.history.log.clear()
+        self.history.add_line("系统", "聊天记录已清空（长期记忆还在）。")
 
     def _open_memory(self):
         path = os.path.abspath(config["memory_file"])
         if not os.path.exists(path):
-            self.panel.add_line("系统", "还没有长期记忆：多聊几句后会自动整理。")
-            if not self.panel.isVisible():
-                self.toggle_panel()
+            self.history.add_line("系统", "还没有长期记忆：多聊几句后会自动整理。")
+            self.show_history()
             return
         os.startfile(path)
 
     def _forget_long_term(self):
         self.engine.clear_memory()
-        self.panel.add_line("系统", "长期记忆已清空。")
+        self.history.add_line("系统", "长期记忆已清空。")
 
     # ----- audio queue -----
     def _on_audio_ready(self, gen, path, expression, actions):
@@ -804,7 +850,7 @@ class AtriPet(QObject):
     def _check_idle(self):
         if not self.idle_enabled or not self.pet.isVisible() or self._busy():
             return
-        if self.panel.entry.text().strip():
+        if self.input_bar.isVisible() and self.input_bar.entry.text().strip():
             return  # user is typing
         if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
             return  # wait for the user before talking again
