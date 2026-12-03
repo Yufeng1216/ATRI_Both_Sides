@@ -287,6 +287,7 @@ class ChatEngine:
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
+        self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
 
     @staticmethod
     def _read_persona(path):
@@ -420,11 +421,15 @@ class ChatEngine:
 
     # ---------- prompt ----------
     def system_prompt(self):
-        info = (f"【当前信息】\n现在是 {now_text()}。\n"
-                f"主人的名字是{self.config['user_name']}。")
+        # What never changes comes first and what changes every minute comes last, so
+        # Ollama can reuse the cached prompt up to the 【当前信息】 part.
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
         tools = f"\n\n{TOOL_RULES}" if self.tools else ""
-        return f"{self.persona}\n\n{info}{memory}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}"
+        info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
+        extra = self.context_fn() if self.context_fn else ""
+        if extra:
+            info += "\n" + extra
+        return f"{self.persona}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}{memory}\n\n{info}"
 
     def _messages(self, model_prompt):
         limit = int(self.config["history_max_messages"])

@@ -1,0 +1,162 @@
+"""Voice input: record from the microphone, stop on silence, recognize with SenseVoice
+(sherpa-onnx, CPU only so the GPU stays free)."""
+import glob
+import os
+import threading
+import time
+
+import numpy as np
+
+RATE = 16000
+BLOCK = 1600  # 0.1 s
+MAX_SECONDS = 20
+SILENCE_TO_STOP = 1.3  # seconds of quiet after speech ends the recording
+NO_SPEECH_TIMEOUT = 6.0  # give up if nothing was said at all
+
+
+def _find_model(directory):
+    found = glob.glob(os.path.join(directory, "**", "model*.onnx"), recursive=True)
+    found.sort(key=lambda p: ("int8" not in p, p))  # prefer the int8 model
+    if not found:
+        return None, None
+    tokens = os.path.join(os.path.dirname(found[0]), "tokens.txt")
+    return found[0], tokens if os.path.isfile(tokens) else None
+
+
+class Ears:
+    """start() begins listening; it stops by itself after a pause (or call stop()).
+    Callbacks run in worker threads: on_level(0..1), on_state("listening"|"thinking"|"idle"),
+    on_text(text) with "" when nothing was understood, on_error(message)."""
+
+    def __init__(self, config, on_level, on_state, on_text, on_error):
+        self.config = config
+        self.on_level, self.on_state, self.on_text, self.on_error = on_level, on_state, on_text, on_error
+        self.recognizer = None
+        self.loading = threading.Lock()
+        self.stream = None
+        self.frames = []
+        self.listening = False
+        self.speech_started = 0.0
+        self.last_voice = 0.0
+        self.started = 0.0
+        self.noise = 0.004
+        self.loud_blocks = 0
+
+    # ----- model -----
+    def available(self):
+        model, tokens = _find_model(self.config.get("asr_model_dir", "models/asr"))
+        return bool(model and tokens)
+
+    def _load(self):
+        with self.loading:
+            if self.recognizer is not None:
+                return self.recognizer
+            import sherpa_onnx
+            model, tokens = _find_model(self.config.get("asr_model_dir", "models/asr"))
+            if not (model and tokens):
+                raise FileNotFoundError("找不到语音识别模型（models/asr 里需要 model.int8.onnx 和 tokens.txt）")
+            self.recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                model=model, tokens=tokens, num_threads=int(self.config.get("asr_threads", 4)),
+                language="auto", use_itn=True, provider="cpu")
+            return self.recognizer
+
+    def preload(self):
+        threading.Thread(target=self._try_load, daemon=True).start()
+
+    def _try_load(self):
+        try:
+            self._load()
+        except Exception as e:  # noqa: BLE001
+            print(f"ASR model not loaded: {e}")
+
+    # ----- recording -----
+    def start(self):
+        if self.listening:
+            return
+        import sounddevice as sd
+        self.frames = []
+        self.speech_started = 0.0
+        self.loud_blocks = 0
+        self.started = self.last_voice = time.time()
+        try:
+            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32",
+                                         blocksize=BLOCK, callback=self._callback)
+            self.stream.start()
+        except Exception as e:  # noqa: BLE001
+            self.stream = None
+            self.on_error(f"打不开麦克风：{e}")
+            self.on_state("idle")
+            return
+        self.listening = True
+        self.on_state("listening")
+
+    def _callback(self, data, _frames, _time, _status):
+        if not self.listening:
+            return
+        block = data[:, 0].copy()
+        self.frames.append(block)
+        rms = float(np.sqrt(np.mean(block * block)) + 1e-9)
+        now = time.time()
+        if not self.speech_started and now - self.started < 0.4:
+            self.noise = max(0.002, 0.7 * self.noise + 0.3 * rms)  # learn the room's noise
+        loud = rms > max(float(self.config.get("asr_threshold", 0.02)), self.noise * 4.0)
+        if loud:
+            self.last_voice = now
+            self.loud_blocks += 1
+            # Speech, not a click or a cough: loud for 0.3 s or more.
+            if not self.speech_started and self.loud_blocks >= 3:
+                self.speech_started = now
+        elif not self.speech_started:
+            self.loud_blocks = max(0, self.loud_blocks - 1)
+        self.on_level(min(1.0, rms * 12))
+        if self.speech_started and now - self.last_voice > SILENCE_TO_STOP:
+            threading.Thread(target=self.stop, daemon=True).start()
+        elif not self.speech_started and now - self.started > NO_SPEECH_TIMEOUT:
+            threading.Thread(target=self.stop, args=(False,), daemon=True).start()
+        elif now - self.started > MAX_SECONDS:
+            threading.Thread(target=self.stop, daemon=True).start()
+
+    def stop(self, recognize=True):
+        if not self.listening:
+            return
+        self.listening = False
+        stream, self.stream = self.stream, None
+        if stream is not None:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+        audio = np.concatenate(self.frames) if self.frames else np.zeros(0, dtype=np.float32)
+        self.frames = []
+        if not recognize or not self.speech_started or len(audio) < RATE * 0.3:
+            self.on_state("idle")
+            self.on_text("")
+            return
+        self.on_state("thinking")
+        threading.Thread(target=self._recognize, args=(audio,), daemon=True).start()
+
+    def cancel(self):
+        self.stop(recognize=False)
+
+    def _recognize(self, audio):
+        try:
+            text = self.transcribe(audio)
+        except Exception as e:  # noqa: BLE001
+            self.on_error(f"语音识别失败：{e}")
+            text = ""
+        self.on_state("idle")
+        self.on_text(text)
+
+    def transcribe(self, audio, rate=RATE):
+        recognizer = self._load()
+        stream = recognizer.create_stream()
+        stream.accept_waveform(rate, audio)
+        recognizer.decode_stream(stream)
+        return clean(stream.result.text)
+
+
+def clean(text):
+    """SenseVoice may add tags like <|zh|><|NEUTRAL|>; keep only the words."""
+    import re
+    return re.sub(r"<\|[^|]*\|>", "", text or "").strip()

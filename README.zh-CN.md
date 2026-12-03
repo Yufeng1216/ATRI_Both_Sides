@@ -32,6 +32,10 @@ cd ATRI_Chatbot
 ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5 GB）
 ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # 可选：低性能模式（约 2.7 GB）
 
+# 可选：语音输入（SenseVoice，约 160 MB，在 CPU 上运行）
+curl -L -o sv.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+mkdir models/asr; tar -xjf sv.tar.bz2 -C models/asr; del sv.tar.bz2
+
 ./gui.bat                                      # 启动
 ```
 
@@ -41,12 +45,17 @@ ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # 可选：低性能模�
 
 | 操作 | 效果 |
 | --- | --- |
-| **单击**她 | 脚下弹出半透明输入框（回车发送，Esc 收起） |
+| **单击**她 | 脚下弹出半透明输入框（回车发送，Esc 收起），旁边有个 🎙 小岛 |
+| **点小岛** · `Ctrl+Alt+V` | 语音对话：小岛像灵动岛一样拉长显示声波，说完停一下自动发送 |
 | **拖动** · **滚轮** | 移动 · 缩放 |
-| **双击**头 · 脸 · 手 · 脚 | 摸头 · 戳脸 · 牵手 · 挠脚心 |
-| **右键**她或托盘图标 | 换装、模式（高性能 / 低性能）、主动找我聊天（开关）、让她安静、工具（对话历史、表情动作预览、长期记忆、清空聊天记录）、退出 |
+| **双击**头 · 脸 · 手 · 腿 · 脚 | 摸头 · 戳脸 · 牵手 · 摸腿 · 挠脚心（有些地方她可不让碰） |
+| 在头上**来回划** | 摸摸头 |
+| `Ctrl+Alt+T` · `Ctrl+Alt+E` | 翻译 · 解释剪贴板里的文字（更多在 工具 → 剪贴板助手） |
+| **右键**她或托盘图标 | 换装、模式（高性能 / 低性能）、主动找我聊天、让她看我在干嘛、让她安静、工具（对话历史、好感度与心情、纪念日、剪贴板助手、表情动作预览、长期记忆）、退出 |
 
 回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 4 套衣服：水手服、上学水手服、睡衣、泳装（直接让她换，或右键 →「换装」）。她还能**上网查资料**：搜索、读网页、查天气，来源会列在对话历史里。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
+
+她有**好感度和心情**：你说的话、摸她戳她、很久不理她都会让它变化，也会影响她说话的语气（工具 → 好感度与心情）。她会**记住纪念日**并为你庆祝（工具 → 纪念日）。打开**让她看我在干嘛**后，她会读取前台窗口的标题（只在本机，不截图），偶尔凑过来搭话，深夜还会催你睡觉。
 
 <details>
 <summary>将 GPT-SoVITS 权重转换为 ONNX</summary>
@@ -71,6 +80,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `tts_enabled` | 关闭语音（语音在 CPU 上运行） |
 | `tone_strength` · `emotion_refs` | 语气随情绪变化的强度；每种情绪可选一段参考音频 |
 | `tools_enabled` · `home_city` | 上网搜索和查天气的开关、没说城市时默认查的城市 |
+| `anniversaries` · `watch_windows` · `hotkeys` | 纪念日、读取前台窗口标题、全局快捷键 |
+| `asr_model_dir` · `asr_threshold` | 语音识别模型目录、多大声才算在说话 |
 | `live2d_model` | `assets/live2d/` 下的模型路径 |
 | `character_name` · `onnx_model_dir` | Genie-TTS 说话人与模型目录 |
 | `ref_audio_path` · `ref_prompt_text` | 参考音频及其准确文本 |
@@ -85,6 +96,8 @@ gui.py                  桌宠窗口、输入框、气泡、对话历史、语�
 brain.py                Ollama 对话、工具调用、聊天记录、长期记忆、标签解析
 tools.py                上网搜索、读网页、查天气
 voice.py                Genie-TTS 语音合成线程
+ears.py                 语音输入：麦克风 + SenseVoice（sherpa-onnx）
+companion.py            好感度与心情、纪念日、看看主人在干嘛
 motions.py              表情、动作、空闲小动作
 outfits.py              四套衣服
 persona.md              角色设定

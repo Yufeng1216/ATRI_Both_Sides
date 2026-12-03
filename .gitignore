@@ -44,3 +44,4 @@ data/
 
 # Voice corpus used to pick reference clips (not ours to publish)
 ref/corpus/
+models/asr/

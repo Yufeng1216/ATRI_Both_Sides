@@ -1,6 +1,7 @@
 """ATRI desktop pet: a transparent Live2D window; click her to open the chat panel."""
 
 import json
+import math
 import os
 import random
 import sys
@@ -64,14 +65,16 @@ import pygame
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
 from live2d.utils.lipsync import WavHandler
-from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
-from PyQt5.QtGui import QColor, QCursor, QIcon, QPainter, QPainterPath, QSurfaceFormat
+from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, QAbstractNativeEventFilter, pyqtSignal
+from PyQt5.QtGui import QColor, QCursor, QFont, QIcon, QPainter, QPainterPath, QPen, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QAction, QActionGroup, QApplication, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu,
+    QAction, QActionGroup, QApplication, QGridLayout, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMenu,
     QOpenGLWidget, QPushButton, QSystemTrayIcon, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from brain import ChatEngine, strip_tags
+from ears import Ears
+from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import ACTIONS, EXPRESSIONS, OUTFIT_ACTIONS, OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 from voice import Voice
@@ -110,6 +113,9 @@ DEFAULTS = {
     "idle_animations": True,
     "auto_pajamas": True,
     "mode": "high",
+    "anniversaries": [],     # [{date: "12-16", name: 主人的生日}]; editable in 工具 → 纪念日
+    "watch_windows": False,  # 让她看我在干嘛: read the foreground window title (local only)
+    "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V"},
     # Performance modes: each picks a model, a persona and how much context to keep.
     "modes": {
         "high": {"label": "高性能", "chat_model": "ATRI:latest", "persona_file": "persona.md",
@@ -163,6 +169,15 @@ if PREVIEW_ONLY:
                   idle_animations=False, pet_width=760, pet_height=1013)
 
 
+# 剪贴板助手: what each task asks her to do with the copied text.
+CLIP_TASKS = {
+    "翻译": "把它完整地翻译成{target}，给出译文",
+    "解释": "用简单易懂的话解释它在说什么（如果是代码，就讲讲它做了什么）",
+    "总结": "用三四句话总结要点",
+    "润色": "把它润色得更通顺自然，给出改好的版本",
+}
+
+
 class Bridge(QObject):
     """Carries events from worker threads to the GUI thread."""
     llm_event = pyqtSignal(int, str, object)       # gen_id, kind, args tuple
@@ -170,6 +185,50 @@ class Bridge(QObject):
     status = pyqtSignal(str)
     status_note = pyqtSignal(str)  # short bubble message, not an error
     mode_failed = pyqtSignal(str, str)  # mode to go back to, message
+    voice_level = pyqtSignal(float)
+    voice_state = pyqtSignal(str)  # listening / thinking / idle
+    voice_text = pyqtSignal(str)
+
+
+# ---------------------------------------------------------------- global hotkeys
+class Hotkeys(QAbstractNativeEventFilter):
+    """System-wide shortcuts (RegisterHotKey), e.g. Ctrl+Alt+T: translate the clipboard."""
+    MODS = {"ctrl": 0x2, "alt": 0x1, "shift": 0x4, "win": 0x8}
+
+    def __init__(self, app):
+        super().__init__()
+        self.handlers = {}
+        app.installNativeEventFilter(self)
+
+    def register(self, combo, handler):
+        import ctypes
+        keys = [k.strip().lower() for k in str(combo).split("+") if k.strip()]
+        if not keys or len(keys[-1]) != 1:
+            return False
+        mods = 0x4000  # MOD_NOREPEAT
+        for k in keys[:-1]:
+            mods |= self.MODS.get(k, 0)
+        hid = len(self.handlers) + 1
+        if not ctypes.windll.user32.RegisterHotKey(None, hid, mods, ord(keys[-1].upper())):
+            print(f"Hotkey {combo} is taken by another program")
+            return False
+        self.handlers[hid] = handler
+        return True
+
+    def unregister_all(self):
+        import ctypes
+        for hid in self.handlers:
+            ctypes.windll.user32.UnregisterHotKey(None, hid)
+        self.handlers.clear()
+
+    def nativeEventFilter(self, event_type, message):
+        if event_type == b"windows_generic_MSG":
+            from ctypes import wintypes
+            msg = wintypes.MSG.from_address(int(message))
+            if msg.message == 0x0312 and msg.wParam in self.handlers:  # WM_HOTKEY
+                QTimer.singleShot(0, self.handlers[msg.wParam])
+                return True, 0
+        return False, 0
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -181,8 +240,12 @@ def body_region(fx, fy):
         return "face"
     if 0.44 < fy < 0.62 and (fx < 0.32 or fx > 0.68):
         return "hand"
+    if 0.54 < fy < 0.70 and 0.40 < fx < 0.64:
+        return "private"  # the front of her skirt
     if fy > 0.84:
         return "feet"
+    if fy > 0.68:
+        return "legs"
     return "body"
 
 
@@ -437,6 +500,117 @@ class InputBar(QWidget):
             super().keyPressEvent(e)
 
 
+# ---------------------------------------------------------------- voice island
+class VoiceIsland(QWidget):
+    """A small pill beside the input bar, like the iPhone's Dynamic Island: click to talk.
+    It stretches into a black capsule with a live waveform while listening."""
+
+    clicked = pyqtSignal()
+    HEIGHT = 34
+    WIDTHS = {"idle": 34, "listening": 150, "thinking": 112, "note": 150}
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+                            | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送")
+        self.state = "idle"
+        self.note = ""
+        self.levels = [0.0] * 14
+        self.width_now = float(self.WIDTHS["idle"])
+        self.anchor_left = True  # grows to the right of the input bar (or left, at the edge)
+        self.anchor_x = 0
+        self.resize(self.WIDTHS["listening"], self.HEIGHT)
+        self.tick = QTimer(self)
+        self.tick.timeout.connect(self._step)
+        self.tick.start(16)
+        self.phase = 0.0
+        self.note_timer = QTimer(self)
+        self.note_timer.setSingleShot(True)
+        self.note_timer.timeout.connect(lambda: self.set_state("idle"))
+
+    def place(self, x, y, anchor_left=True):
+        self.anchor_x, self.anchor_left = x, anchor_left
+        self._apply_geometry()
+        self.move(self.x(), y)
+
+    def _apply_geometry(self):
+        w = int(round(self.width_now))
+        x = self.anchor_x if self.anchor_left else self.anchor_x - w
+        self.setGeometry(x, self.y(), w, self.HEIGHT)
+
+    def set_state(self, state, note=""):
+        self.state, self.note = state, note
+        if state == "note":
+            self.note_timer.start(2200)
+        if state != "listening":
+            self.levels = [0.0] * len(self.levels)
+        self.update()
+
+    def push_level(self, level):
+        self.levels = self.levels[1:] + [level]
+
+    def _step(self):
+        self.phase += 0.016
+        target = self.WIDTHS.get(self.state, 34)
+        if abs(self.width_now - target) > 0.5:
+            self.width_now += (target - self.width_now) * 0.22  # springy stretch
+            self._apply_geometry()
+        if self.isVisible():
+            self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            self.clicked.emit()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect().adjusted(1, 1, -1, -1)
+        path = QPainterPath()
+        path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), r.height() / 2, r.height() / 2)
+        active = self.state != "idle"
+        p.fillPath(path, QColor(6, 6, 8, 240) if active else QColor(28, 28, 30, 215))
+        p.setPen(QColor(255, 255, 255, 40))
+        p.drawPath(path)
+        cy = r.center().y()
+        if self.state == "idle" or r.width() < 60:
+            self._mic(p, r.center().x(), cy, QColor(235, 235, 240, 220))
+            return
+        if self.state == "listening":
+            pulse = 0.55 + 0.45 * abs(math.sin(self.phase * 3))
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(255, 69, 58, int(255 * pulse)))
+            p.drawEllipse(QPoint(r.left() + 17, cy), 5, 5)
+            n = len(self.levels)
+            left, right = r.left() + 32, r.right() - 14
+            step = (right - left) / n
+            p.setBrush(QColor(255, 255, 255, 230))
+            for i, lv in enumerate(self.levels):
+                h = 3 + lv * (r.height() - 12)
+                x = left + i * step
+                p.drawRoundedRect(int(x), int(cy - h / 2), max(2, int(step * 0.55)), int(h), 1.5, 1.5)
+        else:
+            text = self.note if self.state == "note" else "识别中" + "·" * (1 + int(self.phase * 3) % 3)
+            p.setPen(QColor(240, 240, 245))
+            f = QFont("Microsoft YaHei")
+            f.setPixelSize(12)
+            p.setFont(f)
+            p.drawText(r.adjusted(12, 0, -12, 0), Qt.AlignCenter, text)
+
+    @staticmethod
+    def _mic(p, cx, cy, color):
+        p.setPen(QPen(color, 1.6))
+        p.setBrush(Qt.NoBrush)
+        p.drawRoundedRect(int(cx - 3.5), int(cy - 9), 7, 11, 3.5, 3.5)
+        p.drawArc(int(cx - 6.5), int(cy - 6), 13, 11, 200 * 16, 140 * 16)
+        p.drawLine(int(cx), int(cy + 5), int(cx), int(cy + 8))
+        p.drawLine(int(cx - 3), int(cy + 8), int(cx + 3), int(cy + 8))
+
+
 # ---------------------------------------------------------------- history window
 class HistoryWindow(QWidget):
     """Plain window with the conversation so far (工具 → 对话历史). Closing it just hides it."""
@@ -545,9 +719,19 @@ class AtriPet(QObject):
         self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
+        self.island = VoiceIsland()
+        self.island.clicked.connect(self.toggle_voice)
+        self.ears = Ears(config, on_level=self.bridge.voice_level.emit,
+                         on_state=self.bridge.voice_state.emit,
+                         on_text=self.bridge.voice_text.emit, on_error=self.bridge.status.emit)
+        self.bridge.voice_level.connect(self.island.push_level)
+        self.bridge.voice_state.connect(self._on_voice_state)
+        self.bridge.voice_text.connect(self._on_voice_text)
         self.idle_enabled = bool(config["idle_chat_enabled"])
         self.idle_actions = []  # the menu items that show it, one per menu
         self.mode_actions = []  # (mode name, menu item) in every menu
+        self.watch_actions = []
+        self.watching = bool(self._load_state().get("watch_windows", config["watch_windows"]))
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -568,11 +752,32 @@ class AtriPet(QObject):
         self.pajama_state = None
         self.state = self._load_state()
         self.last_touch_reply = 0.0
+        self.private_pokes = []  # times she was poked where she should not be
+        self.mood = Mood(self.state)
+        self.mood.check_neglect()
+        self.state.setdefault("first_met", time.strftime("%Y-%m-%d"))
+        if "anniversaries" not in self.state:
+            self.state["anniversaries"] = list(config.get("anniversaries") or [])
+        self._save_state()
+        self.activity = Activity()
+        self.watching = bool(self.state.get("watch_windows", config["watch_windows"]))
+        self.last_activity_talk = 0.0
+        self.activity_said = {}  # label -> when she last talked about it
+        self.engine.context_fn = self._context_text
+        self.watch_timer = QTimer(self)
+        self.watch_timer.timeout.connect(self._watch_tick)
+        self.watch_timer.start(5000)
+        self.hotkeys = Hotkeys(self.app)
+        for name, combo in (config.get("hotkeys") or {}).items():
+            handler = self.toggle_voice if name == "voice" else (lambda n=name: self.clipboard_task(n))
+            if not self.hotkeys.register(combo, handler):
+                self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._idle_animation)
         self.anim_timer.start(1000)
         self.preview = None
+        self.engine_ready = False
 
         self._setup_tray()
         if PREVIEW_ONLY:
@@ -600,6 +805,11 @@ class AtriPet(QObject):
         self.idle_actions.append(idle)
         menu.addAction(idle)
         menu.addAction("让她安静", self.hush)
+        watch = QAction("让她看我在干嘛", menu, checkable=True)
+        watch.setChecked(self.watching)
+        watch.triggered.connect(self.set_watching)
+        self.watch_actions.append(watch)
+        menu.addAction(watch)
         menu.addMenu(self._outfit_menu(menu))
         modes = menu.addMenu("模式")
         group = QActionGroup(modes)
@@ -612,6 +822,14 @@ class AtriPet(QObject):
             self.mode_actions.append((name, act))
         tools = menu.addMenu("工具")
         tools.addAction("对话历史", self.show_history)
+        tools.addAction("好感度与心情", self.show_mood)
+        tools.addAction("纪念日…", self.edit_anniversaries)
+        clip = tools.addMenu("剪贴板助手")
+        keys = config.get("hotkeys") or {}
+        for kind in CLIP_TASKS:
+            label = f"{kind}（{keys[kind]}）" if kind in keys else kind
+            clip.addAction(label, lambda k=kind: self.clipboard_task(k))
+        tools.addSeparator()
         tools.addAction("表情动作预览", self.show_preview)
         tools.addSeparator()
         tools.addAction("查看长期记忆", self._open_memory)
@@ -651,6 +869,8 @@ class AtriPet(QObject):
         if self.pet.isVisible():
             self.pet.hide()
             self.input_bar.hide()
+            self.island.hide()
+            self.ears.cancel()
             self.history.hide()
             self.bubble.hide()
         else:
@@ -660,9 +880,14 @@ class AtriPet(QObject):
         self.last_activity = time.time()
         if self.input_bar.isVisible():
             self.input_bar.hide()
+            if not self.ears.listening and self.island.state == "idle":
+                self.island.hide()
         else:
             self._place_input()
             self.input_bar.show()
+            self.island.show()
+            if self.ears.recognizer is None and self.ears.available():
+                self.ears.preload()  # ~2 s on the CPU, done before the first click
             self.input_bar.activateWindow()
             self.input_bar.entry.setFocus()
 
@@ -685,7 +910,7 @@ class AtriPet(QObject):
 
     def _reposition(self):
         """She was dragged or resized: keep the input bar at her feet and the bubble on her."""
-        if self.input_bar.isVisible():
+        if self.input_bar.isVisible() or self.island.isVisible():
             self._place_input()
         self._place_bubble()
 
@@ -699,6 +924,12 @@ class AtriPet(QObject):
         x = min(max(x, area.left()), area.right() - width)
         y = min(pg.bottom() + 4, area.bottom() - self.input_bar.height() - 4)
         self.input_bar.move(x, y)
+        iy = y + (self.input_bar.height() - VoiceIsland.HEIGHT) // 2
+        room_right = area.right() - (x + width + 6)
+        if room_right >= VoiceIsland.WIDTHS["listening"]:
+            self.island.place(x + width + 6, iy, anchor_left=True)
+        else:  # no room on the right: sit left of the bar and grow leftwards
+            self.island.place(x - 6, iy, anchor_left=False)
 
     def _place_bubble(self):
         area, pg = self._screen_area(), self.pet.geometry()
@@ -713,6 +944,49 @@ class AtriPet(QObject):
         self.bubble.set_text(text)
         self._place_bubble()
         self.bubble.show()
+
+    # ----- voice input -----
+    def toggle_voice(self):
+        if self.ears.listening:
+            self.ears.stop()
+            return
+        if self.island.state == "thinking":
+            return
+        if not self.ears.available():
+            self._on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
+            return
+        if not self.pet.isVisible():
+            self.pet.show()
+        self.hush()  # she must not hear herself
+        self._place_input()
+        self.island.show()
+        self.island.raise_()
+        self.last_activity = time.time()
+        self.ears.start()
+
+    def _on_voice_state(self, state):
+        if state == "idle" and self.island.state == "note":
+            return
+        self.island.set_state(state)
+        if state == "listening":
+            self.pet.set_expression("期待", hold=20.0, flourish=False)
+            self.pet.play("凑近")
+        elif state == "idle":
+            QTimer.singleShot(2500, self._maybe_hide_island)
+
+    def _maybe_hide_island(self):
+        """The island lives beside the input bar; alone it only shows while in use."""
+        if not (self.input_bar.isVisible() or self.ears.listening or self.island.state != "idle"):
+            self.island.hide()
+
+    def _on_voice_text(self, text):
+        if text:
+            self.island.set_state("idle")
+            self.send(text, text)
+        else:
+            self.island.set_state("note", "没听清呢…")
+            QTimer.singleShot(2600, self._maybe_hide_island)
+            self.pet.set_expression("疑惑", hold=3.0, flourish=False)
 
     # ----- conversation -----
     def send(self, display, prompt, record_as=None, from_user=True):
@@ -729,6 +1003,7 @@ class AtriPet(QObject):
         if from_user:
             self.idle_in_a_row = 0
             self.history.add_line(config["user_name"], display)
+            self._mood_changed(self.mood.on_user_text(display))
         self.last_activity = time.time()
         self._show_bubble("…")
 
@@ -910,10 +1185,27 @@ class AtriPet(QObject):
         "hand": ("害羞", ["心跳", "并腿"], "（牵起你的手）", "（主人轻轻牵起了你的手）"),
         "feet": ("大笑", ["踢腿", "晃腿"], "（挠了挠你的脚心）", "（主人挠了挠你的脚心）"),
         "body": ("惊讶", ["后退"], "（戳了戳你）", "（主人戳了戳你）"),
+        "legs": ("害羞", ["并腿", "后退"], "（摸了摸你的腿）",
+                 "（主人摸了摸你的腿。你有点害羞，轻轻躲开）"),
+        "private": ("害羞", ["后退", "扭捏"], "（戳了戳不该戳的地方）",
+                    "（主人戳了你裙子前面不该碰的地方。你又羞又急，红着脸慌忙制止，"
+                    "比如“呀！不、不要色色！”，然后把话题岔开，不要顺着往下说）"),
     }
+    PRIVATE_ANGRY = ("生气", ["跺脚", "后退"], "（又戳了不该戳的地方）",
+                     "（主人又一次戳了你不该碰的地方，已经好几次了。你真的生气了，"
+                     "气鼓鼓地警告主人“再这样萝卜子就不理你了！”，不要顺着往下说）")
 
     def _touch(self, region, reply_cooldown):
         expression, actions, display, prompt = self.TOUCHES[region]
+        repeats = 1
+        if region == "private":
+            now = time.time()
+            self.private_pokes = [t for t in self.private_pokes if now - t < 180] + [now]
+            repeats = len(self.private_pokes)
+            if repeats >= 3:
+                expression, actions, display, prompt = self.PRIVATE_ANGRY
+            reply_cooldown = 3
+        self._mood_changed(self.mood.on_touch(region, repeats))
         self.last_activity = time.time()
         self.pet.set_expression(expression, hold=6.0, flourish=False)
         self.pet.play(*actions)
@@ -927,6 +1219,134 @@ class AtriPet(QObject):
 
     def _on_petted(self):
         self._touch("head", reply_cooldown=30)
+
+    # ----- mood, anniversaries, what the user is doing -----
+    def _context_text(self):
+        """Extra lines for the system prompt's 【当前信息】 (called from the chat thread)."""
+        parts = [self.mood.prompt_text()]
+        days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
+        if days:
+            parts.append(days)
+        if self.watching and self.activity.label:
+            parts.append(self.activity.prompt_text())
+        return "\n".join(parts)
+
+    def _mood_changed(self, new_level):
+        if new_level:
+            self.history.add_line("系统", f"好感度变化：现在是「{new_level}」")
+        self._save_state()
+
+    def show_mood(self):
+        text = self.mood.status_line()
+        self.history.add_line("系统", text.replace("\n", "；"))
+        self._show_bubble(text)
+        self.bubble.hide_later(6000)
+
+    def edit_anniversaries(self):
+        current = "\n".join(f"{a['date']} {a['name']}" for a in self.state.get("anniversaries", []))
+        text, ok = QInputDialog.getMultiLineText(
+            None, "纪念日", "一行一个，格式：月-日 名称（例如 12-16 主人的生日）\n"
+                          f"和萝卜子相遇的日子（{self.state.get('first_met')}）会自动记着。", current)
+        if not ok:
+            return
+        self.state["anniversaries"] = parse_anniversaries(text.splitlines())
+        self._save_state()
+        names = "、".join(a["name"] for a in self.state["anniversaries"]) or "（没有）"
+        self.history.add_line("系统", f"纪念日：{names}")
+
+    def _today_anniversaries(self):
+        items = list(self.state.get("anniversaries", []))
+        first = self.state.get("first_met")
+        if first and first[:4] < time.strftime("%Y"):
+            items.append({"date": first[5:], "name": "和主人相遇的纪念日"})
+        return anniversaries_today(items)
+
+    def _celebrate_if_due(self):
+        """On an anniversary, celebrate once (at start-up, or when the day begins)."""
+        today = time.strftime("%Y-%m-%d")
+        names = self._today_anniversaries()
+        if not names or self.state.get("celebrated") == today:
+            return False
+        if self._busy() or not self.pet.isVisible() or not self.engine_ready:
+            return False
+        self.state["celebrated"] = today
+        self._save_state()
+        what = "、".join(names)
+        self.pet.set_expression("开心", hold=10.0, flourish=False)
+        self.pet.play("蹦跳")
+        self.send("", f"（系统提示：今天是{what}！请你以亚托莉的身份，满怀心意、热热闹闹地为主人庆祝，"
+                      "说出你为这一天准备的话。不要提到“系统提示”。）",
+                  record_as=f"（今天是{what}，萝卜子来庆祝）", from_user=False)
+        return True
+
+    def set_watching(self, enabled):
+        self.watching = bool(enabled)
+        for action in self.watch_actions:
+            action.setChecked(self.watching)
+        self.state["watch_windows"] = self.watching
+        self._save_state()
+        self.history.add_line("系统", "让她看我在干嘛：" + ("开（只读窗口标题，不截图，不外传）" if self.watching else "关"))
+        if not self._busy():
+            self._show_bubble("嘿嘿，萝卜子会偷偷看着主人在忙什么的~" if self.watching
+                              else "好吧……萝卜子不偷看了。")
+            self.bubble.hide_later(4000)
+
+    def _watch_tick(self):
+        if not self.watching:
+            return
+        self.activity.poll()
+        label = self.activity.label
+        if not label or not self.idle_enabled or not self.pet.isVisible() or self._busy():
+            return
+        now = time.time()
+        if now - self.last_activity < 90 or now - self.last_activity_talk < 15 * 60:
+            return  # the user just talked to her, or she commented recently
+        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
+            return
+        minutes = self.activity.minutes()
+        hour = time.localtime(now).tm_hour
+        title = self.activity.title.strip()[:50]
+        rule = "不要提到“系统提示”和“窗口标题”这几个字。）"
+        if 1 <= hour < 5 and self.state.get("late_nag") != time.strftime("%Y-%m-%d"):
+            self.state["late_nag"] = time.strftime("%Y-%m-%d")
+            prompt = (f"（系统提示：已经凌晨 {hour} 点了，主人还在{label}。"
+                      "请又担心又有点生气地催主人快去睡觉。" + rule)
+        elif minutes >= 120 and now - self.activity_said.get(label + "#long", 0) > 2 * 3600:
+            self.activity_said[label + "#long"] = now
+            prompt = (f"（系统提示：主人已经连续{label} {minutes} 分钟了。"
+                      "请关心地提醒主人休息一下、喝口水、活动活动。" + rule)
+        elif 3 <= minutes and now - self.activity_said.get(label, 0) > 60 * 60 and random.random() < 0.5:
+            self.activity_said[label] = now
+            prompt = (f"（系统提示：主人现在正在{label}（窗口标题：{title}）。请你像在旁边偷看一样，"
+                      "用一两句话自然地搭个话、好奇地问问或者小小吐槽，别打扰太久。" + rule)
+        else:
+            return
+        self.last_activity_talk = now
+        self.idle_in_a_row += 1
+        self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
+
+    def clipboard_task(self, kind):
+        """剪贴板助手: translate / explain / summarize / polish the copied text."""
+        task = CLIP_TASKS.get(kind)
+        if not task:
+            return
+        text = (QApplication.clipboard().text() or "").strip()
+        if not text:
+            self._show_bubble("剪贴板里没有文字哦~ 先复制一段再叫萝卜子吧！")
+            self.bubble.hide_later(4000)
+            return
+        if not self.pet.isVisible():
+            self.pet.show()
+        clipped = text[:1500] + ("……（后面省略）" if len(text) > 1500 else "")
+        if kind == "翻译":
+            chinese = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
+            task = task.format(target="英文" if chinese > len(text) * 0.3 else "中文")
+        prompt = (f"（系统提示：主人复制了下面这段文字，想让萝卜子帮忙{kind}。请{task}。"
+                  "先用一句话以亚托莉的口吻回应，然后认真完成；不要用 Markdown，不要提到“系统提示”。）\n"
+                  f"「{clipped}」")
+        short = text.replace("\n", " ")
+        self.send(f"（{kind}剪贴板：{short[:40]}{'…' if len(short) > 40 else ''}）", prompt,
+                  record_as=f"（主人让你{kind}一段文字：{short[:300]}）")
 
     # ----- outfits -----
     def _load_state(self):
@@ -1024,6 +1444,9 @@ class AtriPet(QObject):
 
     def _idle_animation(self):
         now = time.time()
+        if now - getattr(self, "_celebrate_checked", 0) > 30:
+            self._celebrate_checked = now
+            self._celebrate_if_due()  # e.g. she is still running when the day begins
         hour = time.localtime(now).tm_hour
         if config["auto_pajamas"]:
             night = hour >= 23 or hour < 7
@@ -1046,11 +1469,12 @@ class AtriPet(QObject):
 
     def _warm_up_then_greet(self):
         self.engine.warm_up()
-        if config["greet_on_start"]:
+        self.engine_ready = True
+        if config["greet_on_start"] or self._today_anniversaries():
             self.bridge.llm_event.emit(-1, "greet", ())
 
     def _greet(self):
-        if self._busy():
+        if self._busy() or self._celebrate_if_due():
             return
         self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"
                       "不要提到“系统提示”。）",
@@ -1058,6 +1482,9 @@ class AtriPet(QObject):
 
     def quit(self):
         self.interrupt()
+        self.hotkeys.unregister_all()
+        self.ears.cancel()
+        self._save_state()
         self.tray.hide()
         live2d.dispose()
         self.app.quit()

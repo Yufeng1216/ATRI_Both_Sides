@@ -32,6 +32,10 @@ cd ATRI_Chatbot
 ollama create ATRI -f ollama/ATRI.Modelfile    # downloads the base model (~5.5 GB)
 ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # optional: low-performance mode (~2.7 GB)
 
+# optional: voice input (SenseVoice, ~160 MB, runs on the CPU)
+curl -L -o sv.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
+mkdir models/asr; tar -xjf sv.tar.bz2 -C models/asr; del sv.tar.bz2
+
 ./gui.bat                                      # launch
 ```
 
@@ -41,12 +45,15 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 
 | Do | What happens |
 | --- | --- |
-| **Click** her | a translucent text box at her feet (Enter sends, Esc hides) |
+| **Click** her | a translucent text box at her feet (Enter sends, Esc hides), with a little 🎙 island beside it |
+| **Click the island** · `Ctrl+Alt+V` | talk to her — it stretches into a waveform while listening and sends when you pause |
 | **Drag** · **scroll** | move · resize |
-| **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
-| **Right-click** her or the tray icon | outfits, 模式 (high / low performance), proactive chat on/off, hush her, tools (chat history, preview, memory, clear history), quit |
+| **Double-click** head · cheek · hand · legs · feet | pat · poke · hold hands · … · tickle — some places she'd rather you didn't touch |
+| **Rub** her head | head pat |
+| `Ctrl+Alt+T` · `Ctrl+Alt+E` | translate · explain what's on the clipboard (more in 工具 → 剪贴板助手) |
+| **Right-click** her or the tray icon | outfits, 模式 (high / low performance), proactive chat, 让她看我在干嘛, hush her, 工具 (chat history, affection & mood, anniversaries, clipboard helper, preview, memory), quit |
 
-Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. She has an **affection level and a mood** that your words, touches and absences change, and they colour how she talks (工具 → 好感度与心情). She **remembers anniversaries** and celebrates them (工具 → 纪念日). With **让她看我在干嘛** on, she reads the title of the window in front (nothing leaves your PC) and chimes in now and then — or tells you to go to bed. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <details>
 <summary>Convert GPT-SoVITS weights to ONNX</summary>
@@ -71,6 +78,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `tts_enabled` | Turn the voice off (it runs on the CPU) |
 | `tone_strength` · `emotion_refs` | How much her tone follows her mood; optional reference clip per mood |
 | `tools_enabled` · `home_city` | Web search / weather, and the city used when you don't name one |
+| `anniversaries` · `watch_windows` · `hotkeys` | Days she celebrates, window-title awareness, global shortcuts |
+| `asr_model_dir` · `asr_threshold` | Voice-input model folder and how loud speech must be |
 | `live2d_model` | Path under `assets/live2d/` |
 | `character_name` · `onnx_model_dir` | Genie-TTS speaker and model folder |
 | `ref_audio_path` · `ref_prompt_text` | Reference clip and its exact transcript |
@@ -85,6 +94,8 @@ gui.py                  desktop pet window, input bar, speech bubble, history, a
 brain.py                Ollama chat client, tool calls, history, long-term memory, tag parsing
 tools.py                web search, page reading, weather
 voice.py                Genie-TTS worker
+ears.py                 voice input: microphone + SenseVoice (sherpa-onnx)
+companion.py            affection & mood, anniversaries, what's on screen
 motions.py              expressions, actions and idle moves
 outfits.py              the four outfits
 persona.md              character persona

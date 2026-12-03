@@ -59,3 +59,17 @@ emotion_refs:
   angry:     {audio: "", text: ""}
   surprised: {audio: "", text: ""}
   dark:      {audio: "", text: ""}
+
+# 纪念日：她会在这天庆祝（也可以在 工具 → 纪念日… 里改）
+anniversaries:
+  - {date: "12-25", name: 圣诞节}
+
+# 让她看我在干嘛：读取前台窗口标题（只在本机使用）。右键菜单里也能开关。
+watch_windows: false
+
+# 全局快捷键：翻译 / 解释剪贴板，语音输入
+hotkeys: {翻译: "Ctrl+Alt+T", 解释: "Ctrl+Alt+E", voice: "Ctrl+Alt+V"}
+
+# 语音输入：SenseVoice 模型目录（见 README），以及多大声才算在说话
+asr_model_dir: models/asr
+asr_threshold: 0.02
