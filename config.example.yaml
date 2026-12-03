@@ -41,7 +41,8 @@ onnx_model_dir: "onnx_model/your-character"
 ref_audio_path: "ref/your-reference.wav"
 ref_prompt_text: "Replace this sentence with the exact transcript of your reference audio."
 
-# Voice tone per mood. tone_strength scales the speed/pitch/volume change (0 = off).
+# Voice tone per mood. tone_strength scales the speed/pitch/volume change (0 = off);
+# moods that have their own reference clip get half of it.
 # For a real change of tone, give a reference clip per mood (3-10 s, same voice,
 # with its exact transcript); moods without one use ref_audio_path above.
 tone_strength: 1.0

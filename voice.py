@@ -118,11 +118,13 @@ class Voice:
 
     def _use_reference(self, expression):
         """Switch to the reference clip for this expression's mood, if one is configured.
-        Genie caches each clip's features, so switching back and forth is cheap."""
+        Genie caches each clip's features, so switching back and forth is cheap.
+        Returns True when a mood-specific clip is in use."""
         group = TONES.get(expression or "", ("calm",))[0]
         ref = self.emotion_refs.get(group) or {}
         audio = ref.get("audio") if isinstance(ref, dict) else None
-        if audio and os.path.isfile(audio) and ref.get("text"):
+        mood_clip = bool(audio and os.path.isfile(audio) and ref.get("text"))
+        if mood_clip:
             wanted = (audio, ref["text"])
         else:
             wanted = (self.config["ref_audio_path"], self.config["ref_prompt_text"])
@@ -130,6 +132,7 @@ class Voice:
             self._genie.set_reference_audio(self.config["character_name"], wanted[0], wanted[1],
                                             language="chinese")
             self.current_ref = wanted
+        return mood_clip
 
     def _filler_path(self, i):
         return os.path.join(CACHE_DIR, f"filler_{self.cache_tag}_{i}.wav")
@@ -205,12 +208,14 @@ class Voice:
                 continue
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
-                self._use_reference(expression)
+                mood_clip = self._use_reference(expression)
                 self._client.stop_event.clear()
                 self._genie.tts(self.config["character_name"], text,
                                 play=False, split_sentence=False, save_path=path)
-                if self.tone_strength > 0 and os.path.isfile(path):
-                    apply_tone(path, expression, self.tone_strength)
+                # A mood clip already carries most of the emotion: only a light touch on top.
+                strength = self.tone_strength * (0.5 if mood_clip else 1.0)
+                if strength > 0 and os.path.isfile(path):
+                    apply_tone(path, expression, strength)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
