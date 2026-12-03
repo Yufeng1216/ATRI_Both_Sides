@@ -239,10 +239,10 @@ class Voice:
 
     def _synthesize(self, text, path):
         """Say text into path. GPT-SoVITS sometimes runs on into the reference clip's words
-        (much too long) or stops early (much too short): check the length and try once
-        more with slightly different punctuation, keeping whichever take fits better."""
-        if not re.search(r"[。！？!?…]$", text):
-            text += "。"  # an open-ended sentence is the usual cause of running on
+        (much too long) or stops early (much too short): check the length and, since every
+        take comes out a little different, record the same text once more and keep the
+        take that fits better. The text itself is never changed: an added 。 made her
+        speak faster and end every comma-split piece with a full stop."""
         expected = expected_seconds(text)
 
         def say(t, out):
@@ -260,8 +260,7 @@ class Voice:
         if off(first) == 0 or expected < 1.0:
             return
         retry = path[:-4] + "_retry.wav"
-        alt = text[:-1] + ("！" if text[-1] in "。…" else "。")
-        second = say(alt, retry)
+        second = say(text, retry)
         print(f"[voice] retake '{text[:20]}': {first:.1f}s -> {second:.1f}s (expected ~{expected:.1f}s)")
         if off(second) < off(first):
             os.replace(retry, path)
