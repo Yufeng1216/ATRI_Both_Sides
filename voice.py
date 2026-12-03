@@ -42,6 +42,29 @@ TONES = {
     "疑惑": ("calm", 1.01, 0.0), "好奇": ("happy", 1.04, 0.5), "无语": ("calm", 0.96, -1.0),
 }
 
+# What the sentence itself sounds like, for when the model tags it calm (or not at all):
+# checked in order, first match wins. Voice only; the face keeps the model's tag.
+TEXT_MOODS = [
+    (re.compile(r"哼|讨厌|笨蛋|坏蛋|不许"), "气鼓鼓"),
+    (re.compile(r"呜|哭|呜呜|好难过|伤心"), "委屈"),
+    (re.compile(r"[诶欸咦哇][？?！!]|？！|！？|\?!|!\?"), "惊讶"),
+    (re.compile(r"(\w)、\1|才、|害羞|脸红"), "害羞"),
+    (re.compile(r"好耶|嘿嘿|哈哈|太好了|耶[！!~]"), "开心"),
+    (re.compile(r"嘛[~～]|啦[~～]|呀[~～]|♡"), "撒娇"),
+    (re.compile(r"[！!]"), "期待"),
+]
+
+
+def voice_mood(text, expression):
+    """The expression the voice should use: the model's tag unless it is a calm one and the
+    words themselves are clearly emotional ("哼！", "呜……", "诶？！")."""
+    if TONES.get(expression or "", ("calm",))[0] != "calm":
+        return expression
+    for pattern, mood in TEXT_MOODS:
+        if pattern.search(text or ""):
+            return mood
+    return expression
+
 
 def apply_tone(path, expression, strength=1.0):
     """Rewrite the clip at `path` with the expression's rate and gain (in place)."""
@@ -208,14 +231,15 @@ class Voice:
                 continue
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
-                mood_clip = self._use_reference(expression)
+                tone = voice_mood(text, expression)
+                mood_clip = self._use_reference(tone)
                 self._client.stop_event.clear()
                 self._genie.tts(self.config["character_name"], text,
                                 play=False, split_sentence=False, save_path=path)
                 # A mood clip already carries most of the emotion: only a light touch on top.
-                strength = self.tone_strength * (0.5 if mood_clip else 1.0)
+                strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):
-                    apply_tone(path, expression, strength)
+                    apply_tone(path, tone, strength)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
