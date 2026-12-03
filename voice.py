@@ -21,6 +21,49 @@ CACHE_DIR = os.path.join("data", "voice_cache")
 # Synthesised once in the background and cached.
 FILLERS = ["等一下哦，萝卜子去查查~", "让我看看哦~", "唔，我找找看……", "稍等一下下，马上就好~"]
 
+# Tone per expression. GPT-SoVITS copies the mood of its single reference clip, so every
+# sentence used to sound equally calm. Two things vary it now:
+#  1. emotion_refs in config.yaml: a reference clip per mood (the real fix, needs clips);
+#  2. a light change of speed/pitch (resampling: faster also means higher) and volume.
+# expression: (mood group, rate, gain dB)
+TONES = {
+    "开心": ("happy", 1.06, 1.0), "大笑": ("happy", 1.08, 1.5), "期待": ("happy", 1.06, 1.0),
+    "得意": ("happy", 1.04, 1.5), "坏笑": ("happy", 1.03, 0.5), "微笑": ("calm", 1.02, 0.0),
+    "害羞": ("shy", 1.03, -2.0), "撒娇": ("shy", 1.05, -1.0), "心动": ("shy", 1.02, -2.0),
+    "温柔": ("shy", 0.98, -1.5),
+    "难过": ("sad", 0.93, -2.0), "委屈": ("sad", 0.95, -1.5), "失落": ("sad", 0.93, -2.5),
+    "哭泣": ("sad", 0.92, -1.5), "困倦": ("sad", 0.92, -3.0),
+    "生气": ("angry", 1.05, 2.5), "气鼓鼓": ("angry", 1.04, 1.5), "吃醋": ("angry", 1.02, 1.0),
+    "嫌弃": ("angry", 0.98, 0.5),
+    "惊讶": ("surprised", 1.08, 1.5), "震惊": ("surprised", 1.09, 2.0), "害怕": ("surprised", 1.06, -1.0),
+    "紧张": ("surprised", 1.05, -0.5),
+    "病娇": ("dark", 0.95, -1.0), "黑化": ("dark", 0.92, -1.5),
+    "平静": ("calm", 1.0, 0.0), "思考": ("calm", 0.98, 0.0), "认真": ("calm", 0.99, 0.5),
+    "疑惑": ("calm", 1.01, 0.0), "好奇": ("happy", 1.04, 0.5), "无语": ("calm", 0.96, -1.0),
+}
+
+
+def apply_tone(path, expression, strength=1.0):
+    """Rewrite the clip at `path` with the expression's rate and gain (in place)."""
+    group, rate, gain_db = TONES.get(expression or "", ("calm", 1.0, 0.0))
+    rate = 1.0 + (rate - 1.0) * strength
+    gain_db *= strength
+    if abs(rate - 1.0) < 0.005 and abs(gain_db) < 0.1:
+        return
+    import numpy as np
+    import soundfile as sf
+    import soxr
+    data, sr = sf.read(path, dtype="float32")
+    if abs(rate - 1.0) >= 0.005:
+        # Fewer samples played at the same rate: shorter and higher, like a tape sped up.
+        data = soxr.resample(data, sr, sr / rate, quality="HQ")
+    if abs(gain_db) >= 0.1:
+        data = data * (10 ** (gain_db / 20))
+        peak = float(np.max(np.abs(data))) if data.size else 0.0
+        if peak > 0.98:
+            data = data * (0.98 / peak)
+    sf.write(path, data, sr, subtype="PCM_16")
+
 _ALLOWED = re.compile(
     r"[^一-鿿぀-ヿA-Za-z0-9，。！？、；：,.!?…—\s]"
 )
@@ -53,6 +96,9 @@ class Voice:
         self.ready = False
         self.enabled = bool(config.get("tts_enabled", True))
         self.current_gen = 0
+        self.tone_strength = float(config.get("tone_strength", 1.0))
+        self.emotion_refs = config.get("emotion_refs") or {}
+        self.current_ref = None
         key = f"{config.get('character_name')}|{config.get('ref_audio_path')}"
         self.cache_tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
         os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -69,6 +115,21 @@ class Voice:
             self.on_audio(gen_id, "", expression or "", list(actions))
             return
         self.queue.put((gen_id, cleaned, expression or "", list(actions)))
+
+    def _use_reference(self, expression):
+        """Switch to the reference clip for this expression's mood, if one is configured.
+        Genie caches each clip's features, so switching back and forth is cheap."""
+        group = TONES.get(expression or "", ("calm",))[0]
+        ref = self.emotion_refs.get(group) or {}
+        audio = ref.get("audio") if isinstance(ref, dict) else None
+        if audio and os.path.isfile(audio) and ref.get("text"):
+            wanted = (audio, ref["text"])
+        else:
+            wanted = (self.config["ref_audio_path"], self.config["ref_prompt_text"])
+        if wanted != self.current_ref:
+            self._genie.set_reference_audio(self.config["character_name"], wanted[0], wanted[1],
+                                            language="chinese")
+            self.current_ref = wanted
 
     def _filler_path(self, i):
         return os.path.join(CACHE_DIR, f"filler_{self.cache_tag}_{i}.wav")
@@ -94,6 +155,7 @@ class Voice:
             os.makedirs(CACHE_DIR, exist_ok=True)
             tmp = path + ".tmp.wav"
             try:
+                self._use_reference("")
                 self._client.stop_event.clear()
                 self._genie.tts(self.config["character_name"], text,
                                 play=False, split_sentence=False, save_path=tmp)
@@ -115,8 +177,7 @@ class Voice:
         self._client = tts_client
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
-        genie.set_reference_audio(name, self.config["ref_audio_path"],
-                                  self.config["ref_prompt_text"], language="chinese")
+        self._use_reference("")
         self.ready = True
         print("TTS model loaded.")
 
@@ -144,9 +205,12 @@ class Voice:
                 continue
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
+                self._use_reference(expression)
                 self._client.stop_event.clear()
                 self._genie.tts(self.config["character_name"], text,
                                 play=False, split_sentence=False, save_path=path)
+                if self.tone_strength > 0 and os.path.isfile(path):
+                    apply_tone(path, expression, self.tone_strength)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")

@@ -45,9 +45,7 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 | **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
 | **Right-click** her or the tray icon | outfits, proactive chat on/off, hush her, memory, quit |
 
-Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 13 outfits (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the panel. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
-
-<img src="docs/assets/outfits.webp" alt="All 13 outfits" width="100%" />
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the panel. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <details>
 <summary>Convert GPT-SoVITS weights to ONNX</summary>
@@ -69,6 +67,7 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `memory_file` · `memory_every` | Long-term memory and how often it is updated |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | When she talks on her own |
 | `tts_enabled` | Turn the voice off (it runs on the CPU) |
+| `tone_strength` · `emotion_refs` | How much her tone follows her mood; optional reference clip per mood |
 | `tools_enabled` · `home_city` | Web search / weather, and the city used when you don't name one |
 | `live2d_model` | Path under `assets/live2d/` |
 | `character_name` · `onnx_model_dir` | Genie-TTS speaker and model folder |
@@ -85,7 +84,7 @@ brain.py                Ollama chat client, tool calls, history, long-term memor
 tools.py                web search, page reading, weather
 voice.py                Genie-TTS worker
 motions.py              expressions, actions and idle moves
-outfits.py              outfits and the recolour shader
+outfits.py              the four outfits
 persona.md              character persona
 ollama/ATRI.Modelfile   base model and sampling settings
 assets/                 Live2D model and icon

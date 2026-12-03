@@ -45,9 +45,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5
 | **双击**头 · 脸 · 手 · 脚 | 摸头 · 戳脸 · 牵手 · 挠脚心 |
 | **右键**她或托盘图标 | 换装、主动找我聊天（开关）、让她安静、长期记忆、退出 |
 
-回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 13 套衣服（直接让她换，或右键 →「换装」）。她还能**上网查资料**：搜索、读网页、查天气，来源会列在对话框里。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
-
-<img src="docs/assets/outfits.webp" alt="全部 13 套衣服" width="100%" />
+回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 4 套衣服：水手服、上学水手服、睡衣、泳装（直接让她换，或右键 →「换装」）。她还能**上网查资料**：搜索、读网页、查天气，来源会列在对话框里。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
 
 <details>
 <summary>将 GPT-SoVITS 权重转换为 ONNX</summary>
@@ -69,6 +67,7 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `memory_file` · `memory_every` | 长期记忆文件、多久整理一次 |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | 主动说话的开关和间隔 |
 | `tts_enabled` | 关闭语音（语音在 CPU 上运行） |
+| `tone_strength` · `emotion_refs` | 语气随情绪变化的强度；每种情绪可选一段参考音频 |
 | `tools_enabled` · `home_city` | 上网搜索和查天气的开关、没说城市时默认查的城市 |
 | `live2d_model` | `assets/live2d/` 下的模型路径 |
 | `character_name` · `onnx_model_dir` | Genie-TTS 说话人与模型目录 |
@@ -85,7 +84,7 @@ brain.py                Ollama 对话、工具调用、聊天记录、长期记�
 tools.py                上网搜索、读网页、查天气
 voice.py                Genie-TTS 语音合成线程
 motions.py              表情、动作、空闲小动作
-outfits.py              衣服和换色着色器
+outfits.py              四套衣服
 persona.md              角色设定
 ollama/ATRI.Modelfile   底模与采样参数
 assets/                 Live2D 模型和图标

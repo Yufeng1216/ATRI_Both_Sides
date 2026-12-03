@@ -265,8 +265,9 @@ def resolve_tag(tag):
     tag = tag.strip()
     for prefix in (OUTFIT_TAG_PREFIX, "换装：", "换衣服:", "换衣服："):
         if tag.startswith(prefix):
-            from outfits import OUTFITS
+            from outfits import ALIASES as OUTFIT_ALIASES, OUTFITS
             name = tag[len(prefix):].strip()
+            name = OUTFIT_ALIASES.get(name, name)
             return ("action", OUTFIT_TAG_PREFIX + name) if name in OUTFITS else None
     tag = ALIASES.get(tag, tag)
     if tag in EXPRESSIONS:

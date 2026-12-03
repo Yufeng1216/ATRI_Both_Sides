@@ -72,7 +72,7 @@ from PyQt5.QtWidgets import (
 
 from brain import ChatEngine, strip_tags
 from motions import ACTIONS, EXPRESSIONS, OUTFIT_ACTIONS, OUTFIT_TAG_PREFIX, Animator, pick_idle_action
-from outfits import DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
+from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 from voice import Voice
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
@@ -854,8 +854,9 @@ class AtriPet(QObject):
             json.dump(self.state, f, ensure_ascii=False, indent=1)
 
     def set_outfit(self, name, save=True):
+        name = OUTFIT_ALIASES.get(name, name)
         if name not in OUTFITS:
-            return
+            name = DEFAULT_OUTFIT  # e.g. an outfit saved in state.json that no longer exists
         self.pet.outfit.set_outfit(name)
         self.state["outfit"] = name
         if OUTFITS[name]["garment"] != "camisole":
