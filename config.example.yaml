@@ -54,6 +54,8 @@ ref_prompt_text: "Replace this sentence with the exact transcript of your refere
 # Pick clips that end on a finished sentence: one that trails off ("我…") teaches her
 # to stop mid-sentence. Long pauses and fast clips are tidied automatically.
 tone_strength: 1.0
+# Overall speaking pace, pitch unchanged: 1.0 = as generated, 1.05 = a little faster.
+speech_speed: 1.05
 # Listen to each generated sentence (SenseVoice, CPU) and record it again if she ran
 # on into the reference clip's words or stopped early. Needs the models/asr model.
 tts_check: true

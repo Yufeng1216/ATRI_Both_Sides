@@ -246,6 +246,15 @@ def without_opening_pause(text):
 TTS_RESPELL = str.maketrans({"嗯": "恩"})
 
 
+def change_speed(path, speed):
+    """Make the clip at `path` faster (speed > 1) or slower, keeping its pitch (in place)."""
+    import soundfile as sf
+    data, sr = sf.read(path, dtype="float32")
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    sf.write(path, wsola(data, speed, sr), sr, subtype="PCM_16")
+
+
 def apply_rate_gain(path, rate, gain_db):
     if abs(rate - 1.0) < 0.005 and abs(gain_db) < 0.1:
         return
@@ -332,6 +341,7 @@ class Voice:
         self.enabled = bool(config.get("tts_enabled", True))
         self.current_gen = 0
         self.tone_strength = float(config.get("tone_strength", 1.0))
+        self.speed = float(config.get("speech_speed", 1.05))  # overall pace, pitch unchanged
         self.checker_ok = bool(config.get("tts_check", True))  # listen to each take (SenseVoice)
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
@@ -512,6 +522,8 @@ class Voice:
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):
                     apply_rate_gain(path, *self.smoother.values(tone, strength))
+                if abs(self.speed - 1.0) >= 0.01 and os.path.isfile(path):
+                    change_speed(path, self.speed)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
