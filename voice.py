@@ -24,22 +24,23 @@ FILLERS = ["等一下哦，萝卜子去查查~", "让我看看哦~", "唔，我�
 # Tone per expression. GPT-SoVITS copies the mood of its single reference clip, so every
 # sentence used to sound equally calm. Two things vary it now:
 #  1. emotion_refs in config.yaml: a reference clip per mood (the real fix, needs clips);
-#  2. a light change of speed/pitch (resampling: faster also means higher) and volume.
+#  2. a light change of volume, and for the slow moods of speed/pitch (resampling:
+#     slower also means lower). Fast moods are never sped up: it made her rush.
 # expression: (mood group, rate, gain dB)
 TONES = {
-    "开心": ("happy", 1.06, 1.0), "大笑": ("happy", 1.08, 1.5), "期待": ("happy", 1.06, 1.0),
-    "得意": ("happy", 1.04, 1.5), "坏笑": ("happy", 1.03, 0.5), "微笑": ("calm", 1.02, 0.0),
-    "害羞": ("shy", 1.03, -2.0), "撒娇": ("shy", 1.05, -1.0), "心动": ("shy", 1.02, -2.0),
+    "开心": ("happy", 1.0, 1.0), "大笑": ("happy", 1.0, 1.5), "期待": ("happy", 1.0, 1.0),
+    "得意": ("happy", 1.0, 1.5), "坏笑": ("happy", 1.0, 0.5), "微笑": ("calm", 1.0, 0.0),
+    "害羞": ("shy", 1.0, -2.0), "撒娇": ("shy", 1.0, -1.0), "心动": ("shy", 1.0, -2.0),
     "温柔": ("shy", 0.98, -1.5),
     "难过": ("sad", 0.93, -2.0), "委屈": ("sad", 0.95, -1.5), "失落": ("sad", 0.93, -2.5),
     "哭泣": ("sad", 0.92, -1.5), "困倦": ("sad", 0.92, -3.0),
-    "生气": ("angry", 1.05, 2.5), "气鼓鼓": ("angry", 1.04, 1.5), "吃醋": ("angry", 1.02, 1.0),
+    "生气": ("angry", 1.0, 2.5), "气鼓鼓": ("angry", 1.0, 1.5), "吃醋": ("angry", 1.0, 1.0),
     "嫌弃": ("angry", 0.98, 0.5),
-    "惊讶": ("surprised", 1.08, 1.5), "震惊": ("surprised", 1.09, 2.0), "害怕": ("surprised", 1.06, -1.0),
-    "紧张": ("surprised", 1.05, -0.5),
+    "惊讶": ("surprised", 1.0, 1.5), "震惊": ("surprised", 1.0, 2.0), "害怕": ("surprised", 1.0, -1.0),
+    "紧张": ("surprised", 1.0, -0.5),
     "病娇": ("dark", 0.95, -1.0), "黑化": ("dark", 0.92, -1.5),
     "平静": ("calm", 1.0, 0.0), "思考": ("calm", 0.98, 0.0), "认真": ("calm", 0.99, 0.5),
-    "疑惑": ("calm", 1.01, 0.0), "好奇": ("happy", 1.04, 0.5), "无语": ("calm", 0.96, -1.0),
+    "疑惑": ("calm", 1.0, 0.0), "好奇": ("happy", 1.0, 0.5), "无语": ("calm", 0.96, -1.0),
 }
 
 # What the sentence itself sounds like, for when the model tags it calm (or not at all):
@@ -112,7 +113,7 @@ class ToneSmoother:
 #  - clips much faster than the main one are slowed, keeping their pitch. GPT-SoVITS
 #    copies a clip's pace too, and the happy and angry clips (5.1 and 5.6 characters a
 #    second against 3.7) made her rush. Slower clips are left alone.
-MAX_PACE = 1.15
+MAX_PACE = 1.05
 MAX_PAUSE = 1.0  # seconds; only unusually long pauses inside a clip are cut, down to KEPT_PAUSE
 KEPT_PAUSE = 0.7
 
