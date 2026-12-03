@@ -624,7 +624,7 @@ class AtriPet(QObject):
             self._place_input()
             self.input_bar.show()
             self.island.show()
-            if self.ears.recognizer is None and self.ears.available():
+            if not self.ears.loaded() and self.ears.available():
                 self.ears.preload()  # ~2 s on the CPU, done before the first click
             self.input_bar.activateWindow()
             self.input_bar.entry.setFocus()

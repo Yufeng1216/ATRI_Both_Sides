@@ -105,11 +105,15 @@ class ToneSmoother:
         return rate, gain
 
 
-# GPT-SoVITS copies its reference clip's pace as well as its mood. The happy and angry
-# clips are far faster than the main one (5.1 and 5.6 characters a second against 3.7),
-# which made her rush. Clips faster than this much of the main clip's pace are slowed
-# to it (keeping their pitch); slower clips are left alone.
+# Reference clips are tidied before use (cached in data/voice_cache):
+#  - long pauses are shortened. The sad clip had three 1.3 s silences, and the model
+#    copied them: half its takes went quiet after a word or two.
+#  - clips much faster than the main one are slowed, keeping their pitch. GPT-SoVITS
+#    copies a clip's pace too, and the happy and angry clips (5.1 and 5.6 characters a
+#    second against 3.7) made her rush. Slower clips are left alone.
 MAX_PACE = 1.15
+MAX_PAUSE = 0.45  # seconds; longer pauses inside a clip are cut down to KEPT_PAUSE
+KEPT_PAUSE = 0.35
 
 
 def speech_rate(audio_path, text):
@@ -149,22 +153,94 @@ def wsola(x, rate, sr, frame_s=0.04, tol_s=0.012):
     return (y / norm)[:pos_out]
 
 
-def paced_reference(audio_path, text, base_rate):
-    """The clip itself, or a cached slowed copy if it is much faster than base_rate."""
+def shorten_pauses(x, sr):
+    """Cut every pause longer than MAX_PAUSE inside the clip down to KEPT_PAUSE."""
+    import numpy as np
+    hop = int(0.02 * sr)
+    rms = np.array([np.sqrt(np.mean(x[i:i + hop] ** 2)) for i in range(0, len(x) - hop, hop)])
+    if not rms.size:
+        return x
+    quiet = rms < max(0.01, float(rms.max()) * 0.05)
+    keep = np.ones(len(x), dtype=bool)
+    start = None
+    for i, q in enumerate(list(quiet) + [False]):
+        if q and start is None:
+            start = i
+        elif not q and start is not None:
+            if start > 0 and i < len(quiet) and (i - start) * 0.02 > MAX_PAUSE:  # inner pauses only
+                drop = int(((i - start) * 0.02 - KEPT_PAUSE) * sr)
+                middle = (start + i) * hop // 2
+                keep[middle - drop // 2: middle + drop - drop // 2] = False
+            start = None
+    return x[keep]
+
+
+def prepared_reference(audio_path, text, base_rate):
+    """The clip itself, or a cached tidied copy (pauses shortened, slowed if too fast)."""
     import soundfile as sf
-    rate, limit = speech_rate(audio_path, text), base_rate * MAX_PACE
-    if rate <= limit:
-        return audio_path
-    stamp = f"{audio_path}|{os.path.getmtime(audio_path)}|{limit:.2f}"
+    stamp = f"{audio_path}|{os.path.getmtime(audio_path)}|{base_rate:.2f}|{MAX_PACE}|{MAX_PAUSE}"
     out = os.path.join(CACHE_DIR, f"ref_{hashlib.md5(stamp.encode('utf-8')).hexdigest()[:10]}.wav")
-    if not os.path.isfile(out):
-        data, sr = sf.read(audio_path, dtype="float32")
-        if data.ndim > 1:
-            data = data.mean(axis=1)
-        os.makedirs(CACHE_DIR, exist_ok=True)
-        sf.write(out, wsola(data, limit / rate, sr), sr)
-        print(f"[voice] {os.path.basename(audio_path)}: {rate:.1f} -> {limit:.1f} chars/s")
+    if os.path.isfile(out):
+        return out
+    data, sr = sf.read(audio_path, dtype="float32")
+    if data.ndim > 1:
+        data = data.mean(axis=1)
+    tidy = shorten_pauses(data, sr)
+    chars = len(re.findall(r"[一-鿿぀-ヿ]", text))
+    rate, limit = chars / (len(tidy) / sr), (base_rate or 0) * MAX_PACE
+    if limit and rate > limit:
+        tidy = wsola(tidy, limit / rate, sr)
+    if len(tidy) > len(data) - int(0.05 * sr):  # nothing worth changing
+        return audio_path
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    sf.write(out, tidy, sr)
+    print(f"[voice] {os.path.basename(audio_path)}: {len(data) / sr:.1f}s -> {len(tidy) / sr:.1f}s, "
+          f"{chars / (len(data) / sr):.1f} -> {chars / (len(tidy) / sr):.1f} chars/s")
     return out
+
+
+# ---- checking each take by listening to it
+# Interjections (啊 诶 嗯 哼 哦 …) are what the recogniser most often mishears, so they
+# are left out of the comparison.
+INTERJECTIONS = {"a", "ai", "ei", "e", "o", "ou", "en", "n", "ng", "heng", "hm", "m", "yo", "wa", "hai"}
+
+
+def _pinyin(text):
+    from pypinyin import lazy_pinyin
+    text = re.sub(r"[^一-鿿A-Za-z0-9]", "", text.translate(TTS_RESPELL))
+    return [p for p in lazy_pinyin(text) if p and p not in INTERJECTIONS]
+
+
+def take_fit(target, heard):
+    """(coverage, extra, syllables): how much of target was heard and how much more than
+    it, compared by sound (pinyin) so homophones the recogniser picks still match."""
+    import difflib
+    a, b = _pinyin(target), _pinyin(heard)
+    if not a:
+        return 1.0, 0.0, 0
+    matched = sum(m.size for m in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks())
+    return matched / len(a), (len(b) - matched) / len(a), len(a)
+
+
+def take_badness(target, heard):
+    """0 when the take says the text and nothing else; grows with missing or extra words.
+    One misheard syllable is forgiven; a sentence of only interjections always passes."""
+    coverage, extra, n = take_fit(target, heard)
+    if n == 0:
+        return 0.0
+    need = min(0.8, (n - 1) / n)
+    allow = max(0.4, 2 / n)
+    return max(0.0, need - coverage) * 2 + max(0.0, extra - allow)
+
+
+def without_opening_pause(text):
+    """'哼，才不理你呢' -> '哼才不理你呢': after a one- or two-character opener the model
+    sometimes takes the pause for the end and stops. Used only as a last try."""
+    return re.sub(r"^(\w{1,2})[，,？?！!…、]+", r"", text)
+
+
+# Genie's tone-sandhi step crashes on 嗯 (a syllable with no vowel); 恩 sounds the same.
+TTS_RESPELL = str.maketrans({"嗯": "恩"})
 
 
 def apply_rate_gain(path, rate, gain_db):
@@ -198,7 +274,7 @@ def clean_for_tts(text):
     text = _ALLOWED.sub("", text)
     text = re.sub(r"\s+", " ", text)
     text = re.sub(r"([，。！？、；：,.!?…])[，。！？、；：,.!?…]+", r"\1", text)
-    text = text.strip(" ，、；：,;:")
+    text = text.strip(" ，、；：,;:").translate(TTS_RESPELL)
     return text if has_speakable(text) else ""
 
 
@@ -253,6 +329,7 @@ class Voice:
         self.enabled = bool(config.get("tts_enabled", True))
         self.current_gen = 0
         self.tone_strength = float(config.get("tone_strength", 1.0))
+        self.checker_ok = bool(config.get("tts_check", True))  # listen to each take (SenseVoice)
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
         self.smoother = ToneSmoother()
@@ -285,46 +362,66 @@ class Voice:
         audio = ref.get("audio") if isinstance(ref, dict) else None
         mood_clip = bool(audio and os.path.isfile(audio) and ref.get("text"))
         if mood_clip:
-            if self.base_rate:
-                audio = paced_reference(audio, ref["text"], self.base_rate)
             wanted = (audio, ref["text"])
         else:
             wanted = (self.config["ref_audio_path"], self.config["ref_prompt_text"])
+        try:
+            wanted = (prepared_reference(wanted[0], wanted[1], self.base_rate), wanted[1])
+        except Exception as e:  # noqa: BLE001 - fall back to the clip as it is
+            print(f"[voice] could not prepare {wanted[0]}: {e}")
         if wanted != self.current_ref:
             self._genie.set_reference_audio(self.config["character_name"], wanted[0], wanted[1],
                                             language="chinese")
             self.current_ref = wanted
         return mood_clip
 
-    def _synthesize(self, text, path):
-        """Say text into path. GPT-SoVITS sometimes runs on into the reference clip's words
-        (much too long) or stops early (much too short): check the length and, since every
-        take comes out a little different, record the same text once more and keep the
-        take that fits better. The text itself is never changed: an added 。 made her
-        speak faster and end every comma-split piece with a full stop."""
-        expected = expected_seconds(text)
+    MAX_TAKES = 3
 
-        def say(t, out):
+    def _synthesize(self, text, path, gen_id=None):
+        """Say text into path. GPT-SoVITS sometimes runs on into the reference clip's own
+        words, or stops after a word or two. Each take is transcribed (SenseVoice, CPU) and
+        compared with the text; a bad take is recorded again, keeping the best of up to
+        MAX_TAKES. Without the recogniser the clip's length is checked instead."""
+        best, best_bad = None, None
+        for n in range(self.MAX_TAKES):
+            out = path if n == 0 else f"{path[:-4]}_take{n}.wav"
+            said = without_opening_pause(text) if n == self.MAX_TAKES - 1 else text
             self._client.stop_event.clear()
-            self._genie.tts(self.config["character_name"], t, play=False, split_sentence=False, save_path=out)
-            return clip_seconds(out) if os.path.isfile(out) else 0.0
+            self._genie.tts(self.config["character_name"], said, play=False, split_sentence=False, save_path=out)
+            if gen_id is not None and gen_id < self.current_gen:
+                break  # interrupted: no point checking or retrying
+            bad, heard = self._judge(text, out)
+            if n:
+                print(f"[voice] take {n + 1} of '{text[:20]}': heard '{heard[:30]}' (badness {bad:.2f})")
+            if best_bad is None or bad < best_bad:
+                if best and best != path:
+                    _remove(best)
+                best, best_bad = out, bad
+            elif out != path:
+                _remove(out)
+            if bad == 0:
+                break
+        if best and best != path:
+            os.replace(best, path)
 
-        def off(seconds):  # how wrong the length looks, 0 = fine
-            if seconds <= 0:
-                return 99.0
-            ratio = seconds / expected
-            return max(0.0, ratio - 2.2) + max(0.0, 0.45 - ratio) * 3
-
-        first = say(text, path)
-        if off(first) == 0 or expected < 1.0:
-            return
-        retry = path[:-4] + "_retry.wav"
-        second = say(text, retry)
-        print(f"[voice] retake '{text[:20]}': {first:.1f}s -> {second:.1f}s (expected ~{expected:.1f}s)")
-        if off(second) < off(first):
-            os.replace(retry, path)
-        else:
-            _remove(retry)
+    def _judge(self, text, path):
+        """(badness, what was heard) for one take; badness 0 = good."""
+        if not os.path.isfile(path):
+            return 99.0, ""
+        if self.checker_ok:
+            try:
+                import soundfile as sf
+                from ears import transcribe
+                data, sr = sf.read(path, dtype="float32")
+                if data.ndim > 1:
+                    data = data.mean(axis=1)
+                heard = transcribe(self.config, data, sr)
+                return take_badness(text, heard), heard
+            except Exception as e:  # noqa: BLE001 - no recogniser: fall back to length
+                print(f"[voice] cannot check takes by listening ({e}); checking length only")
+                self.checker_ok = False
+        ratio = clip_seconds(path) / expected_seconds(text)
+        return max(0.0, ratio - 2.2) + max(0.0, 0.45 - ratio) * 3, ""
 
     def _filler_path(self, i):
         return os.path.join(CACHE_DIR, f"filler_{self.cache_tag}_{i}.wav")
@@ -407,7 +504,7 @@ class Voice:
                 tone = voice_mood(text, expression)
                 group = self.smoother.reference(gen_id, tone)
                 mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
-                self._synthesize(text, path)
+                self._synthesize(text, path, gen_id)
                 # A mood clip already carries most of the emotion: only a light touch on top.
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):

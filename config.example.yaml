@@ -48,10 +48,15 @@ ref_audio_path: "ref/your-reference.wav"
 ref_prompt_text: "Replace this sentence with the exact transcript of your reference audio."
 
 # Voice tone per mood. tone_strength scales the speed/pitch/volume change (0 = off);
-# moods that have their own reference clip get half of it.
+# moods that have their own reference clip get 70% of it.
 # For a real change of tone, give a reference clip per mood (3-10 s, same voice,
 # with its exact transcript); moods without one use ref_audio_path above.
+# Pick clips that end on a finished sentence: one that trails off ("我…") teaches her
+# to stop mid-sentence. Long pauses and fast clips are tidied automatically.
 tone_strength: 1.0
+# Listen to each generated sentence (SenseVoice, CPU) and record it again if she ran
+# on into the reference clip's words or stopped early. Needs the models/asr model.
+tts_check: true
 emotion_refs:
   happy:     {audio: "", text: ""}
   shy:       {audio: "", text: ""}
@@ -73,3 +78,4 @@ hotkeys: {翻译: "Ctrl+Alt+T", 解释: "Ctrl+Alt+E", voice: "Ctrl+Alt+V"}
 # 语音输入：SenseVoice 模型目录（见 README），以及多大声才算在说话
 asr_model_dir: models/asr
 asr_threshold: 0.02
+asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)

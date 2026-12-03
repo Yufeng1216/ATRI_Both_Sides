@@ -14,6 +14,35 @@ SILENCE_TO_STOP = 1.3  # seconds of quiet after speech ends the recording
 NO_SPEECH_TIMEOUT = 6.0  # give up if nothing was said at all
 
 
+_shared = {"recognizer": None}
+_load_lock = threading.Lock()
+_decode_lock = threading.Lock()
+
+
+def load_recognizer(config):
+    """The SenseVoice recognizer, loaded once and shared by voice input and the TTS check."""
+    with _load_lock:
+        if _shared["recognizer"] is None:
+            import sherpa_onnx
+            model, tokens = _find_model(config.get("asr_model_dir", "models/asr"))
+            if not (model and tokens):
+                raise FileNotFoundError("找不到语音识别模型（models/asr 里需要 model.int8.onnx 和 tokens.txt）")
+            _shared["recognizer"] = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                model=model, tokens=tokens, num_threads=int(config.get("asr_threads", 4)),
+                language=config.get("asr_language", "zh"), use_itn=True, provider="cpu")
+        return _shared["recognizer"]
+
+
+def transcribe(config, audio, rate=RATE):
+    """Words in audio (float32 mono samples at `rate`)."""
+    recognizer = load_recognizer(config)
+    with _decode_lock:
+        stream = recognizer.create_stream()
+        stream.accept_waveform(rate, audio)
+        recognizer.decode_stream(stream)
+        return clean(stream.result.text)
+
+
 def _find_model(directory):
     found = glob.glob(os.path.join(directory, "**", "model*.onnx"), recursive=True)
     found.sort(key=lambda p: ("int8" not in p, p))  # prefer the int8 model
@@ -31,8 +60,6 @@ class Ears:
     def __init__(self, config, on_level, on_state, on_text, on_error):
         self.config = config
         self.on_level, self.on_state, self.on_text, self.on_error = on_level, on_state, on_text, on_error
-        self.recognizer = None
-        self.loading = threading.Lock()
         self.stream = None
         self.frames = []
         self.listening = False
@@ -49,18 +76,11 @@ class Ears:
         model, tokens = _find_model(self.config.get("asr_model_dir", "models/asr"))
         return bool(model and tokens)
 
+    def loaded(self):
+        return _shared["recognizer"] is not None
+
     def _load(self):
-        with self.loading:
-            if self.recognizer is not None:
-                return self.recognizer
-            import sherpa_onnx
-            model, tokens = _find_model(self.config.get("asr_model_dir", "models/asr"))
-            if not (model and tokens):
-                raise FileNotFoundError("找不到语音识别模型（models/asr 里需要 model.int8.onnx 和 tokens.txt）")
-            self.recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
-                model=model, tokens=tokens, num_threads=int(self.config.get("asr_threads", 4)),
-                language="auto", use_itn=True, provider="cpu")
-            return self.recognizer
+        return load_recognizer(self.config)
 
     def preload(self):
         threading.Thread(target=self._try_load, daemon=True).start()
@@ -157,11 +177,7 @@ class Ears:
         self.on_text(text)
 
     def transcribe(self, audio, rate=RATE):
-        recognizer = self._load()
-        stream = recognizer.create_stream()
-        stream.accept_waveform(rate, audio)
-        recognizer.decode_stream(stream)
-        return clean(stream.result.text)
+        return transcribe(self.config, audio, rate)
 
 
 def clean(text):
