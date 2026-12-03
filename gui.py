@@ -1195,31 +1195,40 @@ class AtriPet(QObject):
 
     # ----- body language without the LLM -----
     # Your mouse is your hand: (expression, actions, what is shown, what the model is told)
+    # region: (expression, actions, what is shown, what happened, ways she might react)
+    # No sample lines here: the model copied them word for word every time.
     TOUCHES = {
-        "head": ("害羞", ["蹭蹭", "呆毛摇"], "（摸了摸你的头）", "（主人轻轻摸了摸你的头）"),
-        "face": ("气鼓鼓", ["歪头"], "（戳了戳你的脸）", "（主人用手指戳了戳你的脸颊）"),
-        "hand": ("害羞", ["心跳", "并腿"], "（牵起你的手）", "（主人轻轻牵起了你的手）"),
-        "feet": ("大笑", ["踢腿", "晃腿"], "（挠了挠你的脚心）", "（主人挠了挠你的脚心）"),
-        "body": ("惊讶", ["后退"], "（戳了戳你）", "（主人戳了戳你）"),
-        "legs": ("害羞", ["并腿", "后退"], "（摸了摸你的腿）",
-                 "（主人摸了摸你的腿。你有点害羞，轻轻躲开）"),
+        "head": ("害羞", ["蹭蹭", "呆毛摇"], "（摸了摸你的头）", "主人轻轻摸了摸你的头",
+                 ["舒服得眯起眼睛", "得意地讨更多夸奖", "害羞地小声嘟囔", "开心得想蹭回去"]),
+        "face": ("气鼓鼓", ["歪头"], "（戳了戳你的脸）", "主人用手指戳了戳你的脸颊",
+                 ["鼓起脸假装生气", "歪着头问主人想干嘛", "反过来想戳回去", "嘴上抱怨其实有点开心"]),
+        "hand": ("害羞", ["心跳", "并腿"], "（牵起你的手）", "主人轻轻牵起了你的手",
+                 ["心跳加速、说话结巴", "悄悄握紧不想放开", "红着脸假装镇定", "好奇人类牵手的意义"]),
+        "feet": ("大笑", ["踢腿", "晃腿"], "（挠了挠你的脚心）", "主人挠了挠你的脚心",
+                 ["笑得喘不过气求饶", "边笑边乱蹬腿", "笑着威胁要报复"]),
+        "body": ("惊讶", ["后退"], "（戳了戳你）", "主人戳了戳你",
+                 ["吓了一跳", "好奇主人有什么事", "以为主人在叫她，立刻凑过来"]),
+        "legs": ("害羞", ["并腿", "后退"], "（摸了摸你的腿）", "主人摸了摸你的腿",
+                 ["有点害羞地并拢腿躲开", "红着脸小声说痒", "假装没事但耳朵都红了"]),
         "private": ("害羞", ["后退", "扭捏"], "（戳了戳不该戳的地方）",
-                    "（主人戳了你裙子前面不该碰的地方。你又羞又急，红着脸慌忙制止，"
-                    "比如“呀！不、不要色色！”，然后把话题岔开，不要顺着往下说）"),
+                    "主人戳了你裙子前面不该碰的地方",
+                    ["慌忙按住裙摆往后躲", "整张脸红到耳朵，话都说不利索", "小声又着急地抗议，不敢看主人",
+                     "吓得一缩，红着脸假装镇定地转移话题", "捂着裙子瞪主人，又羞又急"]),
     }
     PRIVATE_ANGRY = ("生气", ["跺脚", "后退"], "（又戳了不该戳的地方）",
-                     "（主人又一次戳了你不该碰的地方，已经好几次了。你真的生气了，"
-                     "气鼓鼓地警告主人“再这样萝卜子就不理你了！”，不要顺着往下说）")
+                     "主人又一次戳了你不该碰的地方，已经好几次了",
+                     ["真的生气了，叉着腰板起脸警告", "气得跺脚，眼眶都有点红了",
+                      "背过身去不想理主人，嘴上还在数落", "一字一顿、冷冷地警告主人"])
 
     def _touch(self, region, reply_cooldown):
-        expression, actions, display, prompt = self.TOUCHES[region]
+        expression, actions, display, what, ways = self.TOUCHES[region]
         repeats = 1
         if region == "private":
             now = time.time()
             self.private_pokes = [t for t in self.private_pokes if now - t < 180] + [now]
             repeats = len(self.private_pokes)
             if repeats >= 3:
-                expression, actions, display, prompt = self.PRIVATE_ANGRY
+                expression, actions, display, what, ways = self.PRIVATE_ANGRY
             reply_cooldown = 3
         self._mood_changed(self.mood.on_touch(region, repeats))
         self.last_activity = time.time()
@@ -1228,6 +1237,10 @@ class AtriPet(QObject):
         # React instantly with the body; only ask the model for words now and then.
         if not self._busy() and time.time() - self.last_touch_reply > reply_cooldown:
             self.last_touch_reply = time.time()
+            nth = f"（三分钟里第 {repeats} 次了）" if repeats > 1 else ""
+            limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
+            prompt = (f"（{what}{nth}。这一次你{random.choice(ways)}。用你自己的话简短反应，{limits}"
+                      "不要重复你之前说过的句子。）")
             self.send(display, prompt)
 
     def _on_poke(self, region):
