@@ -146,6 +146,42 @@ def clean_for_tts(text):
     return text if has_speakable(text) else ""
 
 
+# Genie stops a sentence after 500 steps (~20 s of speech) and cuts it off, so long text
+# is spoken in pieces of at most this many characters.
+MAX_TTS_CHARS = 40
+
+
+def split_for_tts(text, limit=MAX_TTS_CHARS):
+    """Break text into pieces Genie can say whole: at sentence ends, then commas, then spaces."""
+    pieces, rest = [], text.strip()
+    while len(rest) > limit:
+        window = rest[:limit]
+        cut = max(window.rfind(c) for c in "。！？!?…；;")
+        if cut < limit // 3:
+            cut = max(window.rfind(c) for c in "，,、：: ")
+        if cut < limit // 3:
+            cut = limit - 1
+        pieces.append(rest[:cut + 1].strip())
+        rest = rest[cut + 1:].strip()
+    if rest:
+        pieces.append(rest)
+    return [p for p in pieces if has_speakable(p)]
+
+
+def expected_seconds(text):
+    """Roughly how long she takes to say text (Chinese ~4.5 characters a second)."""
+    cjk = len(re.findall(r"[一-鿿぀-ヿ]", text))
+    words = len(re.findall(r"[A-Za-z]+", text))
+    digits = len(re.findall(r"[0-9]", text))
+    return 0.3 + cjk * 0.26 + words * 0.35 + digits * 0.22
+
+
+def clip_seconds(path):
+    import soundfile as sf
+    info = sf.info(path)
+    return info.frames / float(info.samplerate)
+
+
 class Voice:
     def __init__(self, config, on_audio, on_status):
         """on_audio(gen_id, path, expression, actions) and on_status(msg) are called from the worker thread.
@@ -179,7 +215,9 @@ class Voice:
         if not self.enabled:
             self.on_audio(gen_id, "", expression or "", list(actions))
             return
-        self.queue.put((gen_id, cleaned, expression or "", list(actions)))
+        pieces = split_for_tts(cleaned) if cleaned else [""]
+        for i, piece in enumerate(pieces):  # the avatar acts on the first piece only
+            self.queue.put((gen_id, piece, expression or "", list(actions) if i == 0 else []))
 
     def _use_reference(self, expression):
         """Switch to the reference clip for this expression's mood, if one is configured.
@@ -198,6 +236,37 @@ class Voice:
                                             language="chinese")
             self.current_ref = wanted
         return mood_clip
+
+    def _synthesize(self, text, path):
+        """Say text into path. GPT-SoVITS sometimes runs on into the reference clip's words
+        (much too long) or stops early (much too short): check the length and try once
+        more with slightly different punctuation, keeping whichever take fits better."""
+        if not re.search(r"[。！？!?…]$", text):
+            text += "。"  # an open-ended sentence is the usual cause of running on
+        expected = expected_seconds(text)
+
+        def say(t, out):
+            self._client.stop_event.clear()
+            self._genie.tts(self.config["character_name"], t, play=False, split_sentence=False, save_path=out)
+            return clip_seconds(out) if os.path.isfile(out) else 0.0
+
+        def off(seconds):  # how wrong the length looks, 0 = fine
+            if seconds <= 0:
+                return 99.0
+            ratio = seconds / expected
+            return max(0.0, ratio - 2.2) + max(0.0, 0.45 - ratio) * 3
+
+        first = say(text, path)
+        if off(first) == 0 or expected < 1.0:
+            return
+        retry = path[:-4] + "_retry.wav"
+        alt = text[:-1] + ("！" if text[-1] in "。…" else "。")
+        second = say(alt, retry)
+        print(f"[voice] retake '{text[:20]}': {first:.1f}s -> {second:.1f}s (expected ~{expected:.1f}s)")
+        if off(second) < off(first):
+            os.replace(retry, path)
+        else:
+            _remove(retry)
 
     def _filler_path(self, i):
         return os.path.join(CACHE_DIR, f"filler_{self.cache_tag}_{i}.wav")
@@ -276,9 +345,7 @@ class Voice:
                 tone = voice_mood(text, expression)
                 group = self.smoother.reference(gen_id, tone)
                 mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
-                self._client.stop_event.clear()
-                self._genie.tts(self.config["character_name"], text,
-                                play=False, split_sentence=False, save_path=path)
+                self._synthesize(text, path)
                 # A mood clip already carries most of the emotion: only a light touch on top.
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):

@@ -507,6 +507,73 @@ class InputBar(QWidget):
             super().keyPressEvent(e)
 
 
+# ---------------------------------------------------------------- floating text
+class FloatingText(QWidget):
+    """Text that drifts up, shrinks and fades away: what you just said (like a danmaku
+    comment), a heart for affection, or a short note that must not cover her speech."""
+
+    def __init__(self, text, center, rise=150, seconds=2.6, size=14, color=(242, 242, 245),
+                 pill=True, end_scale=0.6):
+        super().__init__()
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
+                            | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAttribute(Qt.WA_ShowWithoutActivating)
+        self.finished = False  # the owner deletes it (deleteLater) once this is True
+        self.text, self.pill, self.color, self.end_scale = text, pill, QColor(*color), end_scale
+        self.font_ = QFont("Microsoft YaHei")
+        self.font_.setPixelSize(size)
+        from PyQt5.QtGui import QFontMetrics
+        fm = QFontMetrics(self.font_)
+        lines = text.split("\n")
+        w = max(fm.horizontalAdvance(line) for line in lines) + (28 if pill else 8)
+        h = fm.height() * len(lines) + (14 if pill else 6)
+        self.resize(w, h)
+        self.start = QPoint(center.x() - w // 2, center.y() - h // 2)
+        self.rise, self.seconds = rise, seconds
+        self.t0 = time.time()
+        self.progress = 0.0
+        self.move(self.start)
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._step)
+        self.timer.start(16)
+        self.show()
+
+    def _step(self):
+        self.progress = min(1.0, (time.time() - self.t0) / self.seconds)
+        eased = 1 - (1 - self.progress) ** 2  # fast at first, then drifting
+        self.move(self.start.x(), self.start.y() - int(self.rise * eased))
+        self.update()
+        if self.progress >= 1.0:
+            self.timer.stop()
+            self.hide()
+            self.finished = True
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        fade_from = 0.35
+        alpha = 1.0 if self.progress < fade_from else max(0.0, 1 - (self.progress - fade_from) / (1 - fade_from))
+        p.setOpacity(alpha)
+        scale = 1.0 - (1.0 - self.end_scale) * self.progress
+        p.translate(self.width() / 2, self.height() / 2)
+        p.scale(scale, scale)
+        p.translate(-self.width() / 2, -self.height() / 2)
+        r = self.rect().adjusted(1, 1, -1, -1)
+        if self.pill:
+            path = QPainterPath()
+            path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 10, 10)
+            p.fillPath(path, QColor(28, 28, 30, 200))
+            p.setPen(QColor(255, 255, 255, 40))
+            p.drawPath(path)
+        p.setFont(self.font_)
+        if not self.pill:  # a soft shadow keeps bare text readable on any wallpaper
+            p.setPen(QColor(0, 0, 0, 140))
+            p.drawText(r.translated(1, 1), Qt.AlignCenter, self.text)
+        p.setPen(self.color)
+        p.drawText(r, Qt.AlignCenter, self.text)
+
+
 # ---------------------------------------------------------------- voice island
 class VoiceIsland(QWidget):
     """A small pill beside the input bar, like the iPhone's Dynamic Island: click to talk.
@@ -714,7 +781,7 @@ class AtriPet(QObject):
         self.bridge.llm_event.connect(self._on_llm_event)
         self.bridge.audio_ready.connect(self._on_audio_ready)
         self.bridge.status.connect(self._on_status)
-        self.bridge.status_note.connect(lambda msg: (self._show_bubble(msg), self.bubble.hide_later(3000)))
+        self.bridge.status_note.connect(self._note)
         self.bridge.mode_failed.connect(self._mode_failed)
 
         self.engine = ChatEngine(config)
@@ -1026,7 +1093,10 @@ class AtriPet(QObject):
         if from_user:
             self.idle_in_a_row = 0
             self.history.add_line(config["user_name"], display)
-            self._mood_changed(self.mood.on_user_text(display))
+            # "（摸了摸你的头）", "（翻译剪贴板：…）": things the pet writes itself, not words.
+            if display and not display.startswith("（"):
+                self._danmaku(display)
+                self._mood_changed(self.mood.on_user_text(display))
         self.last_activity = time.time()
         self._show_bubble("…")
 
@@ -1241,8 +1311,9 @@ class AtriPet(QObject):
         self.last_activity = time.time()
         self.pet.set_expression(expression, hold=6.0, flourish=False)
         self.pet.play(*actions)
-        # React instantly with the body; only ask the model for words now and then.
-        if not self._busy() and time.time() - self.last_touch_reply > reply_cooldown:
+        # React instantly with the body. A touch also cuts off whatever she was saying,
+        # but she only answers in words once every few seconds.
+        if time.time() - self.last_touch_reply > reply_cooldown:
             self.last_touch_reply = time.time()
             nth = f"（三分钟里第 {repeats} 次了）" if repeats > 1 else ""
             limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
@@ -1251,7 +1322,7 @@ class AtriPet(QObject):
             self.send(display, prompt)
 
     def _on_poke(self, region):
-        self._touch(region, reply_cooldown=6)
+        self._touch(region, reply_cooldown=4)
 
     def _on_petted(self):
         self._touch("head", reply_cooldown=30)
@@ -1268,15 +1339,68 @@ class AtriPet(QObject):
         return "\n".join(parts)
 
     def _mood_changed(self, new_level):
+        self._heart(self.mood.last_delta)
+        self.mood.last_delta = 0.0
         if new_level:
             self.history.add_line("系统", f"好感度变化：现在是「{new_level}」")
         self._save_state()
 
     def show_mood(self):
+        """Show affection and mood beside her head without touching her speech bubble."""
         text = self.mood.status_line()
         self.history.add_line("系统", text.replace("\n", "；"))
-        self._show_bubble(text)
-        self.bubble.hide_later(6000)
+        pg = self.pet.geometry()
+        self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.32)),
+                    rise=60, seconds=4.5, size=13, end_scale=0.9)
+
+    def _float(self, text, center, **kw):
+        """Fire-and-forget floating text (kept referenced until it closes itself)."""
+        if not self.pet.isVisible():
+            return
+        alive = []
+        for f in getattr(self, "floaters", []):
+            if f.finished:
+                f.deleteLater()
+            else:
+                alive.append(f)
+        item = FloatingText(text, center, **kw)
+        for _ in range(4):  # step down past ones still near where this one starts
+            hit = [f for f in alive if f.geometry().intersects(item.geometry())]
+            if not hit:
+                break
+            item.start.setY(max(f.geometry().bottom() for f in hit) + 4)
+            item.move(item.start)
+        self.floaters = alive + [item]
+
+    def _note(self, text):
+        """A short status line: in the bubble when she is quiet, floating when she talks."""
+        if self._busy():
+            pg = self.pet.geometry()
+            self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.35)),
+                        rise=50, seconds=3.0, size=13, end_scale=0.9)
+        else:
+            self._show_bubble(text)
+            self.bubble.hide_later(3000)
+
+    def _danmaku(self, text):
+        """What you just said floats up from the input bar and fades away."""
+        if self.input_bar.isVisible():
+            g = self.input_bar.geometry()
+            center = QPoint(g.center().x(), g.top() - 18)
+        else:
+            pg = self.pet.geometry()
+            center = QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.bottom() - 30)
+        short = text if len(text) <= 30 else text[:29] + "…"
+        self._float(short, center, rise=170, seconds=2.8, size=14)
+
+    def _heart(self, delta):
+        """♥ +2 / ♥ -1 near her chest when affection moves noticeably."""
+        if abs(delta) < 1.5:
+            return
+        pg = self.pet.geometry()
+        center = QPoint(pg.left() + int(pg.width() * (FEET_CENTER_X + 0.12)), pg.top() + int(pg.height() * 0.38))
+        color = (255, 120, 150) if delta > 0 else (170, 170, 185)
+        self._float(f"♥ {delta:+.0f}", center, rise=70, seconds=1.8, size=16, color=color, pill=False, end_scale=0.8)
 
     def edit_anniversaries(self):
         current = "\n".join(f"{a['date']} {a['name']}" for a in self.state.get("anniversaries", []))
@@ -1444,14 +1568,13 @@ class AtriPet(QObject):
             action.setChecked(mode == name)
         if name == config["mode"]:
             return
-        self.hush()
         previous = config["mode"]
         config["mode"] = name
         self.state["mode"] = name
         self._save_state()
         label = settings.get("label", name)
         self.history.add_line("系统", f"切换到{label}模式（{settings.get('chat_model')}）")
-        self._show_bubble(f"（切换到{label}模式，稍等一下哦…）")
+        self._note(f"切换到{label}模式…")
 
         def switch():
             model = settings.get("chat_model", "")
@@ -1465,6 +1588,11 @@ class AtriPet(QObject):
                 self.bridge.mode_failed.emit(previous, f"还没安装 {model}，先运行：ollama create "
                                                        f"{model.split(':')[0]} -f {modelfile}")
                 return
+            # Let a reply that is still being written finish on the old model first.
+            for _ in range(240):
+                if not self.generating:
+                    break
+                time.sleep(0.5)
             self.engine.set_mode(settings)
             self.engine.warm_up()
             self.bridge.status_note.emit(f"{label}模式准备好啦~")

@@ -40,6 +40,8 @@ class Ears:
         self.last_voice = 0.0
         self.started = 0.0
         self.noise = 0.004
+        self.stop_lock = threading.Lock()
+        self.stop_requested = False
         self.loud_blocks = 0
 
     # ----- model -----
@@ -75,6 +77,7 @@ class Ears:
             return
         import sounddevice as sd
         self.frames = []
+        self.stop_requested = False
         self.speech_started = 0.0
         self.loud_blocks = 0
         self.started = self.last_voice = time.time()
@@ -91,7 +94,7 @@ class Ears:
         self.on_state("listening")
 
     def _callback(self, data, _frames, _time, _status):
-        if not self.listening:
+        if not self.listening or self.stop_requested:
             return
         block = data[:, 0].copy()
         self.frames.append(block)
@@ -109,17 +112,22 @@ class Ears:
         elif not self.speech_started:
             self.loud_blocks = max(0, self.loud_blocks - 1)
         self.on_level(min(1.0, rms * 12))
+        recognize = None
         if self.speech_started and now - self.last_voice > SILENCE_TO_STOP:
-            threading.Thread(target=self.stop, daemon=True).start()
+            recognize = True
         elif not self.speech_started and now - self.started > NO_SPEECH_TIMEOUT:
-            threading.Thread(target=self.stop, args=(False,), daemon=True).start()
+            recognize = False
         elif now - self.started > MAX_SECONDS:
-            threading.Thread(target=self.stop, daemon=True).start()
+            recognize = True
+        if recognize is not None:
+            self.stop_requested = True  # ask once; the stream keeps calling us until it stops
+            threading.Thread(target=self.stop, args=(recognize,), daemon=True).start()
 
     def stop(self, recognize=True):
-        if not self.listening:
-            return
-        self.listening = False
+        with self.stop_lock:
+            if not self.listening:
+                return
+            self.listening = False
         stream, self.stream = self.stream, None
         if stream is not None:
             try:

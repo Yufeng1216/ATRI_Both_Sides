@@ -50,22 +50,23 @@ SENTENCE_END = set("。！？!?…~～\n")
 SOFT_BREAK = set("，,、；;")
 SOFT_SPLIT = 8  # speakable characters before a comma may end a chunk
 MAX_STAGE_LEN = 40  # longest （stage direction） the parser waits for
-MIN_SENTENCE = 4  # speakable characters before a sentence may be sent to TTS
+MIN_SENTENCE = 5  # speakable characters before a sentence may be sent to TTS
 TRAILING = set("”」』）)♡♥❤ ")
 
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
-MEMORY_RULES = """你负责整理一份“关于主人这个人”的备忘录。根据【已有记忆】和【主人最近说的话】，输出更新后的完整清单。
-只记主人本人的、以后聊天用得上的信息：名字和身份、在做的事和项目、喜欢和讨厌的东西、作息和近况、计划，以及主人和亚托莉之间的约定（写清日期）。
-不要记亚托莉（萝卜子）自己的性格、愿望或台词，不要记寒暄和一次性的小事，不要猜测或编造主人没说过的内容。
-每条一行，以“- ”开头，写成“类别：内容”，例如“- 名字：小明”“- 喜欢：草莓蛋糕”“- 约定：下周六一起去看海”。
-【已有记忆】里的每一条都要原样保留，除非主人的新话推翻了它（那就改成新的）；再把新信息加进去。
-最多 20 条，超过时合并相近的条目或删掉最不重要的。
-只输出清单本身，不要任何别的文字。"""
+MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录。读【主人最近说的话】，找出值得长期记住的**新信息或变化**。
+只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
+不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
+日期要换算成具体的年月日（参考【今天】）。
+输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、在做、项目、喜欢、讨厌、作息、近况、计划、约定、其他。
+如果主人的话推翻了某条已有记忆，先输出“- 删除：那条记忆的内容”，再输出新的那条。
+没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
 
-# Synthetic turns the pet adds itself; not worth remembering.
-_SYNTHETIC_TURN = re.compile(r"^（主人(安静了|把你叫了出来)")
-MAX_MEMORY_LINES = 20
+# Categories that hold one value: a new item replaces the old one instead of adding to it.
+SINGLE_VALUED = {"名字", "身份", "生日", "住在", "作息", "近况"}
+
+MAX_MEMORY_LINES = 30
 
 STYLE_RULES = """【说话方式】
 像真人聊天一样口语化、简短，一般 1~3 句话，不要长篇大论，不要列清单。
@@ -327,8 +328,10 @@ class ChatEngine:
         os.replace(tmp, self.history_path)
 
     def clear_history(self):
+        """Forget the conversation only; long-term memory is kept as it is."""
         with self.lock:
             self.history = []
+        self.turns_since_memory = 0
         self.save_history()
 
     # ---------- long-term memory ----------
@@ -374,10 +377,50 @@ class ChatEngine:
             if m["role"] != "user":
                 continue
             content = strip_tags(m["content"]).strip()
-            if not content or _SYNTHETIC_TURN.match(content) or content.startswith("（系统提示"):
+            # Touches, proactive talk, clipboard requests, window comments... are all
+            # written as "（…）" by the pet itself: they are not things the user said.
+            if not content or (content.startswith("（") and content.endswith("）")):
                 continue
             lines.append(f"- {content}")
         return "\n".join(lines)
+
+    @staticmethod
+    def merge_memory(old_text, answer):
+        """Apply the model's additions / deletions to the existing list (never a rewrite,
+        so nothing is lost when it only saw a few new lines). Returns the new text."""
+        def split(item):
+            cat, _, value = item.partition("：")
+            return (cat.strip(), value.strip()) if value else ("其他", item.strip())
+
+        def same(a, b):
+            a, b = re.sub(r"\s", "", a), re.sub(r"\s", "", b)
+            return bool(a and b) and (a in b or b in a)
+
+        items = [re.sub(r"^-\s*", "", line).strip() for line in old_text.splitlines() if line.strip()]
+        for line in answer.splitlines():
+            line = line.strip()
+            if not re.match(r"^[-*•]\s*", line):
+                continue
+            item = re.sub(r"^[-*•]\s*", "", line).strip().replace(":", "：")
+            cat, value = split(item)
+            if not value or value.strip(" （）()") in ("", "暂无", "无", "未知", "不详", "没有"):
+                continue
+            if cat == "删除":
+                items = [it for it in items if not same(split(it)[1], value) and not same(it, value)]
+                continue
+            if any(same(split(it)[1], value) and split(it)[0] == cat for it in items):
+                continue  # already known
+            if cat in SINGLE_VALUED:
+                items = [it for it in items if split(it)[0] != cat]
+            items.append(f"{cat}：{value}")
+        while len(items) > MAX_MEMORY_LINES:  # drop the oldest passing detail first
+            for i, it in enumerate(items):
+                if split(it)[0] in ("近况", "其他", "在做"):
+                    del items[i]
+                    break
+            else:
+                del items[0]
+        return "\n".join(f"- {it}" for it in items)
 
     def update_memory(self):
         """Fold recent conversation into the memory list. Blocking; returns True on success."""
@@ -393,19 +436,19 @@ class ChatEngine:
                 "model": self.config["chat_model"],
                 "stream": False,
                 "keep_alive": self.config["keep_alive"],
-            "think": False,  # Qwen3.5 thinks by default; replies must start right away
-                "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 700, "temperature": 0.3},
+                "think": False,  # Qwen3.5 thinks by default; replies must start right away
+                "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 400, "temperature": 0.2},
                 "messages": [
                     {"role": "system", "content": MEMORY_RULES},
-                    {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}（“下周六”这类说法要换算成具体日期再记）\n\n【主人最近说的话】\n{transcript}"},
+                    {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}\n\n【主人最近说的话】\n{transcript}"},
                 ],
             }
             resp = requests.post(self.url, json=payload, timeout=(5, 180))
             resp.raise_for_status()
-            new = self.clean_memory(resp.json().get("message", {}).get("content", ""))
-            if not new:
-                return False  # never wipe memory because of a bad answer
-            self._save_memory(new)
+            answer = re.sub(r"<think>.*?</think>", "", resp.json().get("message", {}).get("content", ""), flags=re.S)
+            new = self.merge_memory(self.memory, answer)
+            if new != self.memory:
+                self._save_memory(new)
             return True
         except (requests.RequestException, ValueError) as e:
             print(f"Memory update failed: {e}")
@@ -567,8 +610,8 @@ class ChatEngine:
         raw = ""
         sources = []
         rounds = 0
-        if (self.tools and needs_tools(model_prompt) and not _SYNTHETIC_TURN.match(history_entry)
-                and not model_prompt.startswith("（系统提示")):
+        # Turns the pet writes itself — touches, proactive talk, clipboard — start with "（".
+        if self.tools and needs_tools(model_prompt) and not model_prompt.startswith("（"):
             planned = self._plan_tools(model_prompt)
             if not planned and _MUST_LOOK_UP.search(model_prompt):
                 planned = [{"function": {"name": "web_search", "arguments": {"query": model_prompt.strip()[:60]}}}]
@@ -604,5 +647,5 @@ class ChatEngine:
                 self.history.append({"role": "assistant", "content": reply})
             self.save_history()
         on_event("done", reply)
-        if reply and not _SYNTHETIC_TURN.match(history_entry):
+        if reply and not history_entry.startswith("（"):
             self._maybe_update_memory()

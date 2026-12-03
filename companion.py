@@ -17,28 +17,31 @@ LEVELS = [
     (90, "最喜欢", "满心都是主人，甜得快化掉了，偶尔流露一点独占欲"),
 ]
 MOOD_MINUTES = 25  # a mood fades back to normal after this long
-DAILY_GAIN_CAP = 8.0  # chatting alone cannot max her out in one day
+DAILY_GAIN_CAP = 15.0  # chatting alone cannot max her out in one day
+DAILY_LOSS_CAP = 12.0  # ...and teasing her cannot sink it in one day either
+PER_MESSAGE = 1.0     # just talking to her makes her a little happier
 
 # What the user says -> (affection change, mood, reason). First match wins.
 TEXT_RULES = [
-    (re.compile(r"不要你了|卸载你|删掉你|删了你|讨厌你|烦死了?你|滚|闭嘴|没用的?机器人|废物|垃圾"),
-     -4.0, "委屈", "主人说了很伤人的话"),
-    (re.compile(r"(别的|其他|隔壁|新来的|那个)?(女生|女孩子?|妹子|女朋友|女同事|学妹|学姐|小姐姐)"),
+    (re.compile(r"不要你了|卸载你|删掉你|删了你|讨厌你|烦死你|给我滚|你滚|滚开|闭嘴|没用的?机器人|"
+                r"你(是|这个)?(废物|垃圾)"),
+     -3.0, "委屈", "主人说了很伤人的话"),
+    (re.compile(r"女生|女孩|妹子|女人|女朋友|女同事|学妹|学姐|小姐姐"),
      0.0, "吃醋", "主人提到了别的女孩子"),
-    (re.compile(r"喜欢你|爱你|亲亲|抱抱|最喜欢|嫁给我|宝贝"), 3.0, "害羞", "主人说了让人心跳加速的话"),
-    (re.compile(r"可爱|好乖|真乖|真棒|厉害|聪明|谢谢|辛苦了|多亏|帮大忙"), 2.0, "开心", "被主人夸了"),
-    (re.compile(r"笨蛋|笨死|好蠢|傻"), -1.0, "气鼓鼓", "被主人说笨"),
+    (re.compile(r"喜欢你|爱你|亲亲|抱抱|最喜欢|嫁给我|宝贝|心里.*(有你|位置)"), 3.0, "害羞", "主人说了让人心跳加速的话"),
+    (re.compile(r"可爱|好乖|真乖|真棒|厉害|聪明|谢谢|辛苦了|多亏|帮大忙|晚安|早安|我回来了"), 2.0, "开心", "主人对她很好"),
+    (re.compile(r"笨蛋|笨死|好蠢|小傻瓜"), -0.5, "气鼓鼓", "被主人说笨"),
 ]
 
 # Touches: region -> (affection change, mood, reason)
 TOUCH_RULES = {
-    "head": (1.5, "开心", "被主人摸头了"),
+    "head": (2.0, "开心", "被主人摸头了"),
     "face": (0.5, "气鼓鼓", "脸被主人戳了"),
-    "hand": (1.0, "害羞", "被主人牵了手"),
-    "feet": (0.3, "开心", "脚心被挠了"),
-    "body": (0.2, None, None),
+    "hand": (1.5, "害羞", "被主人牵了手"),
+    "feet": (0.5, "开心", "脚心被挠了"),
+    "body": (0.3, None, None),
     "legs": (-0.5, "害羞", "腿被主人摸了"),
-    "private": (-2.0, "害羞", "被主人戳了不该碰的地方"),
+    "private": (-1.0, "害羞", "被主人戳了不该碰的地方"),
 }
 
 
@@ -56,6 +59,12 @@ class Mood:
         s.setdefault("gain_day", "")
         s.setdefault("gain_today", 0.0)
         s.setdefault("neglect_day", "")
+        s.setdefault("loss_day", "")
+        s.setdefault("loss_today", 0.0)
+        if s.get("version", 1) < 2:
+            # Version 1 capped gains but not losses, so affection could only sink.
+            s.update(affection=max(float(s["affection"]), 50.0), gain_today=0.0, version=2)
+        self.last_delta = 0.0
         self.s = s
 
     # ----- reading -----
@@ -97,10 +106,17 @@ class Mood:
         today = datetime.date.today().isoformat()
         if self.s["gain_day"] != today:
             self.s.update(gain_day=today, gain_today=0.0)
+        if self.s["loss_day"] != today:
+            self.s.update(loss_day=today, loss_today=0.0)
         if delta > 0:
             delta = min(delta, max(0.0, DAILY_GAIN_CAP - self.s["gain_today"]))
             self.s["gain_today"] += delta
+        elif delta < 0:
+            delta = -min(-delta, max(0.0, DAILY_LOSS_CAP - self.s["loss_today"]))
+            self.s["loss_today"] -= delta
+        old = self.affection
         self.s["affection"] = round(max(0.0, min(100.0, self.affection + delta)), 2)
+        self.last_delta = self.affection - old
         if mood:
             self.s.update(name=mood, reason=reason or "", until=time.time() + minutes * 60)
         after = self.level()[0]
@@ -110,13 +126,14 @@ class Mood:
         self.s["last_talk"] = time.time()
         for pattern, delta, mood, reason in TEXT_RULES:
             if pattern.search(text):
-                return self._change(delta + 0.3, mood, reason)
-        return self._change(0.3)
+                return self._change(delta + PER_MESSAGE, mood, reason)
+        return self._change(PER_MESSAGE)
 
     def on_touch(self, region, repeats=1):
+        self.s["last_talk"] = time.time()
         delta, mood, reason = TOUCH_RULES.get(region, (0.0, None, None))
         if region == "private" and repeats >= 3:
-            mood, reason, delta = "生气", "主人一直戳不该碰的地方，太过分了", -3.0
+            mood, reason, delta = "生气", "主人一直戳不该碰的地方，太过分了", -2.0
         return self._change(delta, mood, reason)
 
     def check_neglect(self):
@@ -128,7 +145,7 @@ class Mood:
         days = (time.time() - float(self.s["last_talk"])) / 86400
         if days < 1:
             return None
-        changed = self._change(-min(15.0, 4.0 * int(days)), "寂寞",
+        changed = self._change(-min(12.0, 3.0 * int(days)), "寂寞",
                                f"主人已经 {int(days)} 天没理她了", minutes=60)
         return changed
 
@@ -173,6 +190,21 @@ def anniversaries_soon(items, today=None, within=7):
     return sorted(soon, key=lambda x: x[1])
 
 
+def anniversary_list(items, first_met=None, today=None):
+    """Every anniversary with its date and how far away it is, for questions about them."""
+    today = today or datetime.date.today()
+    parts = []
+    for a in items:
+        nxt = _next_date(a["date"], today)
+        days = (nxt - today).days
+        when = "就是今天" if days == 0 else f"还有 {days} 天"
+        parts.append(f"{int(a['date'][:2])}月{int(a['date'][3:])}日 {a['name']}（{when}）")
+    if first_met:
+        met = datetime.date.fromisoformat(first_met)
+        parts.append(f"{met.year}年{met.month}月{met.day}日 你和主人第一次相遇")
+    return "；".join(parts)
+
+
 def anniversary_prompt(items, first_met=None, today=None):
     today = today or datetime.date.today()
     items = list(items)
@@ -180,7 +212,11 @@ def anniversary_prompt(items, first_met=None, today=None):
         met = datetime.date.fromisoformat(first_met)
         if met.year < today.year:
             items.append({"date": met.strftime("%m-%d"), "name": f"和主人相遇 {today.year - met.year} 周年纪念日"})
-    lines = [f"今天是{name}！" for name in anniversaries_today(items, today)]
+    lines = []
+    listed = anniversary_list([a for a in items if not a["name"].startswith("和主人相遇")], first_met, today)
+    if listed:
+        lines.append(f"你记着的纪念日（被问到时照这个回答，不要编）：{listed}。")
+    lines += [f"今天是{name}！" for name in anniversaries_today(items, today)]
     lines += [f"再过 {days} 天就是{name}了。" for name, days in anniversaries_soon(items, today)]
     return "\n".join(lines)
 
