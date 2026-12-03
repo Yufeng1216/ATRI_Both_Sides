@@ -371,50 +371,28 @@ class SpeechBubble(QWidget):
 
 
 # ---------------------------------------------------------------- control panel
-PANEL_STYLE = """
-QWidget#panel { background: rgba(28, 30, 44, 228); border-radius: 14px; }
-QTextBrowser { background: rgba(255,255,255,18); color: #e8e8f0; border: none; border-radius: 8px;
-            font-family: 'Microsoft YaHei'; font-size: 13px; padding: 4px; }
-QLineEdit { background: rgba(255,255,255,235); color: #222; border: none; border-radius: 8px;
-            padding: 6px 8px; font-family: 'Microsoft YaHei'; font-size: 13px; }
-QPushButton { background: rgba(120, 140, 255, 150); color: white; border: none; border-radius: 8px;
-              padding: 6px 8px; font-family: 'Microsoft YaHei'; font-size: 12px; }
-QPushButton:hover { background: rgba(140, 160, 255, 210); }
-QPushButton:checked { background: rgba(90, 200, 150, 190); }
-"""
-
-
 class ControlPanel(QWidget):
+    """Plain system window: default widgets, title bar, closing it just hides it."""
+
     send = pyqtSignal(str, str)  # display text, model prompt
 
     def __init__(self):
         super().__init__()
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setFixedWidth(300)
+        self.setWindowFlags(Qt.Tool | Qt.WindowStaysOnTopHint)
+        self.setWindowTitle(config["window_name"])
+        self.resize(320, 380)
 
-        frame = QWidget(self)
-        frame.setObjectName("panel")
-        frame.setStyleSheet(PANEL_STYLE)
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(frame)
+        layout = QVBoxLayout(self)
 
-        layout = QVBoxLayout(frame)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
-
-        self.log = QTextBrowser(frame)
+        self.log = QTextBrowser(self)
         self.log.setOpenExternalLinks(True)  # source links open in the browser
-        self.log.setReadOnly(True)
-        self.log.setFixedHeight(220)
         layout.addWidget(self.log)
 
         row = QHBoxLayout()
-        self.entry = QLineEdit(frame)
+        self.entry = QLineEdit(self)
         self.entry.setPlaceholderText("和亚托莉说点什么…")
         self.entry.returnPressed.connect(self._send_entry)
-        send_btn = QPushButton("发送", frame)
+        send_btn = QPushButton("发送", self)
         send_btn.clicked.connect(self._send_entry)
         row.addWidget(self.entry)
         row.addWidget(send_btn)
@@ -422,17 +400,14 @@ class ControlPanel(QWidget):
 
         grid = QGridLayout()
         for i, (label, display, prompt) in enumerate(COMMANDS):
-            btn = QPushButton(label, frame)
+            btn = QPushButton(label, self)
             btn.clicked.connect(lambda _, d=display, p=prompt: self.send.emit(d, p))
-            grid.addWidget(btn, i // 2, i % 2)
-        self.idle_btn = QPushButton("主动说话", frame)
+            grid.addWidget(btn, i // 3, i % 3)
+        self.idle_btn = QPushButton("主动说话", self)
         self.idle_btn.setCheckable(True)
-        grid.addWidget(self.idle_btn, 2, 0)
-        self.outfit_btn = QPushButton("换装", frame)
-        grid.addWidget(self.outfit_btn, 2, 1)
-        hide_btn = QPushButton("收起", frame)
-        hide_btn.clicked.connect(self.hide)
-        grid.addWidget(hide_btn, 3, 0, 1, 2)
+        grid.addWidget(self.idle_btn, 1, 1)
+        self.outfit_btn = QPushButton("换装", self)
+        grid.addWidget(self.outfit_btn, 1, 2)
         layout.addLayout(grid)
 
     def _send_entry(self):
@@ -448,10 +423,8 @@ class ControlPanel(QWidget):
             super().keyPressEvent(e)
 
     def add_sources(self, sources):
-        links = "<br>".join(
-            f'· <a href="{_html(url)}" style="color:#9fb4ff">{_html(title or url)}</a>'
-            for title, url in sources)
-        self.log.append(f'<span style="color:#9aa0c0">来源：</span><br>{links}')
+        links = "<br>".join(f'· <a href="{_html(url)}">{_html(title or url)}</a>' for title, url in sources)
+        self.log.append(f"来源：<br>{links}")
         self.log.verticalScrollBar().setValue(self.log.verticalScrollBar().maximum())
 
     def add_line(self, who, text):
@@ -607,21 +580,32 @@ class AtriPet(QObject):
         if self.panel.isVisible():
             self.panel.hide()
         else:
-            self.panel.adjustSize()
-            self._reposition()
             self.panel.show()
+            self._place_panel()
             self.panel.activateWindow()
             self.panel.entry.setFocus()
 
-    def _reposition(self):
+    def _screen_area(self):
         screen = self.app.screenAt(self.pet.geometry().center()) or self.app.primaryScreen()
-        area = screen.availableGeometry()
-        pg = self.pet.geometry()
-        x = pg.left() - self.panel.width() - 6
+        return screen.availableGeometry()
+
+    def _reposition(self):
+        """She was dragged or resized: bring the panel along and keep the bubble on her."""
+        if self.panel.isVisible():
+            self._place_panel()
+        self._place_bubble()
+
+    def _place_panel(self):
+        area, pg = self._screen_area(), self.pet.geometry()
+        frame = self.panel.frameGeometry()  # includes the title bar
+        x = pg.left() - frame.width() - 6
         if x < area.left():
             x = pg.right() + 6
-        y = min(max(pg.bottom() - self.panel.height(), area.top()), area.bottom() - self.panel.height())
+        y = min(max(pg.bottom() - frame.height(), area.top()), area.bottom() - frame.height())
         self.panel.move(x, y)
+
+    def _place_bubble(self):
+        area, pg = self._screen_area(), self.pet.geometry()
         bx = pg.center().x() - self.bubble.width() // 2
         by = pg.top() + int(pg.height() * 0.05) - self.bubble.height()
         bx = min(max(bx, area.left()), area.right() - self.bubble.width())
@@ -631,7 +615,7 @@ class AtriPet(QObject):
         if not self.pet.isVisible():
             return
         self.bubble.set_text(text)
-        self._reposition()
+        self._place_bubble()
         self.bubble.show()
 
     # ----- conversation -----
