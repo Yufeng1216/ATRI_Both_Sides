@@ -105,10 +105,66 @@ class ToneSmoother:
         return rate, gain
 
 
-def apply_tone(path, expression, strength=1.0):
-    """Rewrite the clip at `path` with the expression's rate and gain (in place)."""
-    _, rate, gain_db = TONES.get(expression or "", ("calm", 1.0, 0.0))
-    apply_rate_gain(path, 1.0 + (rate - 1.0) * strength, gain_db * strength)
+# GPT-SoVITS copies its reference clip's pace as well as its mood. The happy and angry
+# clips are far faster than the main one (5.1 and 5.6 characters a second against 3.7),
+# which made her rush. Clips faster than this much of the main clip's pace are slowed
+# to it (keeping their pitch); slower clips are left alone.
+MAX_PACE = 1.15
+
+
+def speech_rate(audio_path, text):
+    """Characters a second in a reference clip."""
+    import soundfile as sf
+    info = sf.info(audio_path)
+    chars = len(re.findall(r"[一-鿿぀-ヿ]", text))
+    return chars / max(0.1, info.frames / float(info.samplerate))
+
+
+def wsola(x, rate, sr, frame_s=0.04, tol_s=0.012):
+    """Time-stretch speech without changing its pitch (rate < 1 = slower)."""
+    import numpy as np
+    n = int(frame_s * sr)
+    hop_out = n // 2
+    hop_in = max(1, int(hop_out * rate))
+    tol = int(tol_s * sr)
+    win = np.hanning(n).astype(np.float32)
+    out_len = int(len(x) / rate) + n
+    y = np.zeros(out_len, dtype=np.float32)
+    norm = np.zeros(out_len, dtype=np.float32)
+    pos_in = pos_out = 0
+    prev = None
+    while pos_in + n + tol < len(x) and pos_out + n < out_len:
+        if prev is None:
+            best = pos_in
+        elif prev + hop_out + n > len(x):
+            break
+        else:  # the input frame that continues the last one most smoothly
+            target = x[prev + hop_out: prev + hop_out + n]
+            lo, hi = max(0, pos_in - tol), min(len(x) - n, pos_in + tol)
+            best = lo + 2 * int(np.argmax([np.dot(target, x[k:k + n]) for k in range(lo, hi, 2)]))
+        y[pos_out:pos_out + n] += x[best:best + n] * win
+        norm[pos_out:pos_out + n] += win
+        prev, pos_in, pos_out = best, pos_in + hop_in, pos_out + hop_out
+    norm[norm < 1e-3] = 1.0
+    return (y / norm)[:pos_out]
+
+
+def paced_reference(audio_path, text, base_rate):
+    """The clip itself, or a cached slowed copy if it is much faster than base_rate."""
+    import soundfile as sf
+    rate, limit = speech_rate(audio_path, text), base_rate * MAX_PACE
+    if rate <= limit:
+        return audio_path
+    stamp = f"{audio_path}|{os.path.getmtime(audio_path)}|{limit:.2f}"
+    out = os.path.join(CACHE_DIR, f"ref_{hashlib.md5(stamp.encode('utf-8')).hexdigest()[:10]}.wav")
+    if not os.path.isfile(out):
+        data, sr = sf.read(audio_path, dtype="float32")
+        if data.ndim > 1:
+            data = data.mean(axis=1)
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        sf.write(out, wsola(data, limit / rate, sr), sr)
+        print(f"[voice] {os.path.basename(audio_path)}: {rate:.1f} -> {limit:.1f} chars/s")
+    return out
 
 
 def apply_rate_gain(path, rate, gain_db):
@@ -200,6 +256,7 @@ class Voice:
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
         self.smoother = ToneSmoother()
+        self.base_rate = None  # the main reference clip's pace, measured once the engine loads
         key = f"{config.get('character_name')}|{config.get('ref_audio_path')}"
         self.cache_tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
         os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -228,6 +285,8 @@ class Voice:
         audio = ref.get("audio") if isinstance(ref, dict) else None
         mood_clip = bool(audio and os.path.isfile(audio) and ref.get("text"))
         if mood_clip:
+            if self.base_rate:
+                audio = paced_reference(audio, ref["text"], self.base_rate)
             wanted = (audio, ref["text"])
         else:
             wanted = (self.config["ref_audio_path"], self.config["ref_prompt_text"])
@@ -313,6 +372,10 @@ class Voice:
         self._client = tts_client
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
+        try:
+            self.base_rate = speech_rate(self.config["ref_audio_path"], self.config["ref_prompt_text"])
+        except Exception as e:  # noqa: BLE001
+            print(f"[voice] could not measure the reference pace: {e}")
         self._use_reference("")
         self.ready = True
         print("TTS model loaded.")

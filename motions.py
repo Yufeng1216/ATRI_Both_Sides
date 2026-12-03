@@ -254,9 +254,6 @@ ALIASES = {
     "荡腿": "晃腿", "晃脚": "晃腿", "踢": "踢腿", "跺": "跺脚", "踮脚尖": "踮脚", "小碎步": "踏步", "金鸡独立": "单脚站",
 }
 
-ALL_TAGS = set(EXPRESSIONS) | set(ACTIONS)
-
-
 def resolve_tag(tag):
     """Return ('expression'|'action', canonical name) or None.
 

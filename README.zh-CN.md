@@ -92,7 +92,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 ## 项目结构
 
 ```text
-gui.py                  桌宠窗口、输入框、气泡、对话历史、语音队列
+gui.py                  桌宠窗口与总控：触摸、菜单、对话流程、语音队列
+widgets.py              气泡、输入框、飘字、语音按钮、对话历史、全局快捷键
 brain.py                Ollama 对话、工具调用、聊天记录、长期记忆、标签解析
 tools.py                上网搜索、读网页、查天气
 voice.py                Genie-TTS 语音合成线程

@@ -353,22 +353,6 @@ class ChatEngine:
     def clear_memory(self):
         self._save_memory("")
 
-    @staticmethod
-    def clean_memory(text):
-        """Keep only '- ' list lines from the model's answer, at most MAX_MEMORY_LINES."""
-        text = re.sub(r"<think>.*?</think>", "", text, flags=re.S)
-        lines = []
-        for line in text.splitlines():
-            line = line.strip()
-            if re.match(r"^[-*•]\s*", line):
-                item = re.sub(r"^[-*•]\s*", "", line).strip()
-                value = re.split(r"[：:]", item, maxsplit=1)[-1].strip(" （）()")
-                if value in ("", "暂无", "无", "未知", "不详", "没有"):
-                    continue  # placeholder lines like "喜欢：（暂无）"
-                if item and item not in lines:
-                    lines.append(item)
-        return "\n".join(f"- {item}" for item in lines[:MAX_MEMORY_LINES])
-
     def _transcript(self, messages):
         """Only the user's own words: facts about the user come from them, and her long
         in-character replies otherwise crowd them out of the summary."""

@@ -90,7 +90,8 @@ Full template: [`config.example.yaml`](config.example.yaml)
 ## Project layout
 
 ```text
-gui.py                  desktop pet window, input bar, speech bubble, history, audio queue
+gui.py                  the pet window and controller: touches, menus, chat flow, audio queue
+widgets.py              speech bubble, input bar, floating text, voice button, history, hotkeys
 brain.py                Ollama chat client, tool calls, history, long-term memory, tag parsing
 tools.py                web search, page reading, weather
 voice.py                Genie-TTS worker
