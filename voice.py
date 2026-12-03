@@ -246,6 +246,11 @@ def without_opening_pause(text):
 TTS_RESPELL = str.maketrans({"嗯": "恩"})
 
 
+# Extra pace per mood group on top of speech_speed. The surprised clip is a short,
+# stammering burst ("哎哎哎？我、我没说吗？！"), and lines made from it come out rushed.
+MOOD_SPEED = {"surprised": 0.9}
+
+
 def change_speed(path, speed):
     """Make the clip at `path` faster (speed > 1) or slower, keeping its pitch (in place)."""
     import soundfile as sf
@@ -522,8 +527,9 @@ class Voice:
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):
                     apply_rate_gain(path, *self.smoother.values(tone, strength))
-                if abs(self.speed - 1.0) >= 0.01 and os.path.isfile(path):
-                    change_speed(path, self.speed)
+                speed = self.speed * MOOD_SPEED.get(group, 1.0)
+                if abs(speed - 1.0) >= 0.01 and os.path.isfile(path):
+                    change_speed(path, speed)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
