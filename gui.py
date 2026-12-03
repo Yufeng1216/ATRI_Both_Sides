@@ -376,6 +376,9 @@ class ControlPanel(QWidget):
         self.setWindowTitle(config["window_name"])
         self.resize(320, 380)
 
+        small = self.font()
+        small.setPointSizeF(max(7.0, small.pointSizeF() - 1.5))
+        self.setFont(small)  # smaller text everywhere in the panel
         layout = QVBoxLayout(self)
 
         self.log = QTextBrowser(self)
@@ -540,11 +543,13 @@ class AtriPet(QObject):
         menu.addAction(idle)
         menu.addAction("让她安静", self.hush)
         menu.addMenu(self._outfit_menu(menu))
-        menu.addAction("表情动作预览", self.show_preview)
+        tools = menu.addMenu("工具")
+        tools.addAction("表情动作预览", self.show_preview)
+        tools.addSeparator()
+        tools.addAction("查看长期记忆", self._open_memory)
+        tools.addAction("清空聊天记录", self._clear_memory)
+        tools.addAction("忘掉长期记忆", self._forget_long_term)
         menu.addSeparator()
-        menu.addAction("查看长期记忆", self._open_memory)
-        menu.addAction("清空聊天记录", self._clear_memory)
-        menu.addAction("忘掉长期记忆", self._forget_long_term)
         menu.addAction("退出", self.quit)
         return menu
 
