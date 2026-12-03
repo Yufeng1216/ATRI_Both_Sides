@@ -25,6 +25,13 @@ _NEEDS_INFO = re.compile(
     r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
     r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
 
+# Questions about dated or changing facts. If the planner (a small model in low mode, say)
+# still decides not to look anything up, a web search runs anyway rather than letting
+# the persona make up a date or a price.
+_MUST_LOOK_UP = re.compile(
+    r"什么时候|哪一?年|哪天|几月|几号|发布|上市|上映|最新|新闻|价格|多少钱|股价|汇率|比分|排名|版本|"
+    r"是谁|谁是|官网|when|release|price|latest|news", re.IGNORECASE)
+
 
 def needs_tools(text):
     return bool(_NEEDS_INFO.search(text.strip()))
@@ -558,6 +565,8 @@ class ChatEngine:
         if (self.tools and needs_tools(model_prompt) and not _SYNTHETIC_TURN.match(history_entry)
                 and not model_prompt.startswith("（系统提示")):
             planned = self._plan_tools(model_prompt)
+            if not planned and _MUST_LOOK_UP.search(model_prompt):
+                planned = [{"function": {"name": "web_search", "arguments": {"query": model_prompt.strip()[:60]}}}]
             if planned and is_current():
                 self._run_tool_calls(planned, messages, sources, on_event)
                 rounds = 1
