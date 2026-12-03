@@ -106,14 +106,15 @@ class ToneSmoother:
 
 
 # Reference clips are tidied before use (cached in data/voice_cache):
-#  - long pauses are shortened. The sad clip had three 1.3 s silences, and the model
-#    copied them: half its takes went quiet after a word or two.
+#  - unusually long pauses are shortened. The sad clip had 1.3 s silences, and the model
+#    copied them: half its takes went quiet after a word or two. Ordinary pauses (the
+#    main clip's 0.8 s ones) are her rhythm: cutting those made her talk faster overall.
 #  - clips much faster than the main one are slowed, keeping their pitch. GPT-SoVITS
 #    copies a clip's pace too, and the happy and angry clips (5.1 and 5.6 characters a
 #    second against 3.7) made her rush. Slower clips are left alone.
 MAX_PACE = 1.15
-MAX_PAUSE = 0.45  # seconds; longer pauses inside a clip are cut down to KEPT_PAUSE
-KEPT_PAUSE = 0.35
+MAX_PAUSE = 1.0  # seconds; only unusually long pauses inside a clip are cut, down to KEPT_PAUSE
+KEPT_PAUSE = 0.7
 
 
 def speech_rate(audio_path, text):
@@ -186,11 +187,12 @@ def prepared_reference(audio_path, text, base_rate):
     if data.ndim > 1:
         data = data.mean(axis=1)
     tidy = shorten_pauses(data, sr)
+    changed = len(tidy) < len(data) - int(0.05 * sr)
     chars = len(re.findall(r"[一-鿿぀-ヿ]", text))
     rate, limit = chars / (len(tidy) / sr), (base_rate or 0) * MAX_PACE
     if limit and rate > limit:
-        tidy = wsola(tidy, limit / rate, sr)
-    if len(tidy) > len(data) - int(0.05 * sr):  # nothing worth changing
+        tidy, changed = wsola(tidy, limit / rate, sr), True
+    if not changed:
         return audio_path
     os.makedirs(CACHE_DIR, exist_ok=True)
     sf.write(out, tidy, sr)
