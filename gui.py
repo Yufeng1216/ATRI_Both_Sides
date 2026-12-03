@@ -806,10 +806,7 @@ class AtriPet(QObject):
     def _build_menu(self):
         menu = QMenu()
         keys = config.get("hotkeys") or {}
-        menu.addAction("输入框", self.toggle_input)
-        voice = f"语音输入（{keys['voice']}）" if keys.get("voice") else "语音输入"
-        menu.addAction(voice, self.toggle_voice)
-        menu.addAction("让她安静", self.hush)
+        menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -828,6 +825,8 @@ class AtriPet(QObject):
         watch.triggered.connect(self.set_watching)
         self.watch_actions.append(watch)
         company.addAction(watch)
+        company.addSeparator()
+        company.addAction("让她安静", self.hush)
 
         clip = menu.addMenu("剪贴板助手")
         for kind in CLIP_TASKS:
