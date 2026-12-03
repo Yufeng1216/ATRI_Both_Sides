@@ -284,6 +284,7 @@ class PetWidget(QOpenGLWidget):
         self._press_global = None
         self._press_window = None
         self._dragged = False
+        self._shake_anchor, self._shake_dir, self._shake_turns = QPoint(), (0, 0), []
         self._click_timer = QTimer(self)
         self._click_timer.setSingleShot(True)
         self._click_timer.timeout.connect(self.clicked.emit)
@@ -350,12 +351,18 @@ class PetWidget(QOpenGLWidget):
     # ----- mouse -----
     drag_started = pyqtSignal()
     drag_finished = pyqtSignal(int)  # distance in pixels
+    shaken = pyqtSignal()  # carried and swung back and forth
+
+    SHAKE_TURNS = 4      # direction changes ...
+    SHAKE_WINDOW = 1.5   # ... within this many seconds
+    SHAKE_MIN_STEP = 12  # pixels moved before a direction counts
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:
             self._press_global = e.globalPos()
             self._press_window = self.pos()
             self._dragged = False
+            self._shake_anchor, self._shake_dir, self._shake_turns = e.globalPos(), (0, 0), []
 
     def region_at(self, pos):
         return body_region(pos.x() / max(1, self.width()), pos.y() / max(1, self.height()))
@@ -369,10 +376,27 @@ class PetWidget(QOpenGLWidget):
                 self._dragged = True
                 self.move(self._press_window + delta)
                 self.moved.emit()
+                self._track_shake(e.globalPos())
                 if not any(n == "晃腿" for n, _ in self.anim.actions):
                     self.play("晃腿")  # legs dangle while she is carried
             return
         self._track_rub(e.pos())
+
+    def _track_shake(self, pos):
+        """Count quick reversals of the drag direction (left/right or up/down)."""
+        step = pos - self._shake_anchor
+        if max(abs(step.x()), abs(step.y())) < self.SHAKE_MIN_STEP:
+            return
+        self._shake_anchor = pos
+        direction = (1 if step.x() > 0 else -1, 0) if abs(step.x()) >= abs(step.y()) else (0, 1 if step.y() > 0 else -1)
+        old = self._shake_dir
+        if old != (0, 0) and direction == (-old[0], -old[1]):
+            now = time.time()
+            self._shake_turns = [t for t in self._shake_turns if now - t < self.SHAKE_WINDOW] + [now]
+            if len(self._shake_turns) >= self.SHAKE_TURNS:
+                self._shake_turns = []
+                self.shaken.emit()
+        self._shake_dir = direction
 
     def _track_rub(self, pos):
         """Rubbing the cursor left and right over her head counts as patting it."""
@@ -798,6 +822,7 @@ class AtriPet(QObject):
         self.pet.petted.connect(self._on_petted)
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
+        self.pet.shaken.connect(self._on_shaken)
         self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
@@ -834,6 +859,7 @@ class AtriPet(QObject):
         self.pajama_state = None
         self.state = self._load_state()
         self.last_touch_reply = 0.0
+        self.was_shaken = False
         self.private_pokes = []  # times she was poked where she should not be
         self.mood = Mood(self.state)
         self.mood.check_neglect()
@@ -1292,6 +1318,14 @@ class AtriPet(QObject):
                     ["慌忙按住裙摆往后躲", "整张脸红到耳朵，话都说不利索", "小声又着急地抗议，不敢看主人",
                      "吓得一缩，红着脸假装镇定地转移话题", "捂着裙子瞪主人，又羞又急"]),
     }
+    # Being carried or shaken: (expression, actions, what is shown, what happened, ways)
+    CARRIED = ("惊讶", ["惊吓"], "（把你拎了起来）", "主人突然把你拎起来拖着走，你双脚离地",
+               ["慌张地挣扎着让主人放开", "手脚乱蹬地抗议", "紧张地抓住主人的手，问要带你去哪",
+                "嘴上喊着放开，其实有点好玩", "气鼓鼓地说自己不是行李"])
+    SHAKEN = ("委屈", ["晕"], "（抓着你来回晃）", "主人抓着你来回使劲晃，你被晃得头晕眼花、眼前冒星星",
+              ["晕乎乎地说话都不利索了", "迷迷糊糊地求主人停下来", "晕得东倒西歪，有气无力地抱怨",
+               "说眼前好多个主人在转", "晕完了委屈巴巴地控诉主人"])
+
     PRIVATE_ANGRY = ("生气", ["跺脚", "后退"], "（又戳了不该戳的地方）",
                      "主人又一次戳了你不该碰的地方，已经好几次了",
                      ["真的生气了，叉着腰板起脸警告", "气得跺脚，眼眶都有点红了",
@@ -1612,13 +1646,45 @@ class AtriPet(QObject):
         self.pet.play("摇摆")
         self.pet.set_expression("开心", hold=4.0, flourish=False)
 
+    def _react(self, entry, cooldown):
+        """Body reacts at once; she says something about it now and then (interrupting)."""
+        expression, actions, display, what, ways = entry
+        self.last_activity = time.time()
+        self.pet.set_expression(expression, hold=6.0, flourish=False)
+        self.pet.play(*actions)
+        if time.time() - self.last_touch_reply > cooldown:
+            self.last_touch_reply = time.time()
+            self.send(display, f"（{what}。这一次你{random.choice(ways)}。用你自己的话一两句简短反应，"
+                               "不要重复你之前说过的句子。）")
+
     def _on_drag_started(self):
+        self.was_shaken = False
         self.pet.set_expression("惊讶", hold=3.0, flourish=False)
         self.pet.play("惊吓")
+        drag = self.drag_count = getattr(self, "drag_count", 0) + 1
+        # Only a real carry gets words, not a quick nudge into place.
+        QTimer.singleShot(700, lambda: self._still_carried(drag))
+
+    def _still_carried(self, drag):
+        if drag == self.drag_count and self.pet._dragged and self.pet._press_global is not None \
+                and not self.was_shaken:
+            self._react(self.CARRIED, cooldown=12)
+
+    def _on_shaken(self):
+        first = not self.was_shaken
+        self.was_shaken = True
+        # Shaking always wins over the "let me go" line that may be on its way.
+        if first:
+            self.last_touch_reply = 0
+        self._react(self.SHAKEN, cooldown=8)
 
     def _on_drag_finished(self, distance):
         self.last_activity = time.time()
-        self.pet.play("晕" if distance > 400 else "歪头")
+        if self.was_shaken:
+            self.pet.set_expression("委屈", hold=5.0, flourish=False)
+            self.pet.play("晕")
+        else:
+            self.pet.play("晕" if distance > 400 else "歪头")
 
     def _idle_animation(self):
         now = time.time()
