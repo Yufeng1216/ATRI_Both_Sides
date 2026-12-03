@@ -50,10 +50,10 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 | **Drag** · **scroll** | move · resize |
 | **Double-click** head · cheek · hand · legs · feet | pat · poke · hold hands · … · tickle — some places she'd rather you didn't touch |
 | **Rub** her head | head pat |
-| `Ctrl+Alt+T` · `Ctrl+Alt+E` | translate · explain what's on the clipboard (more in 工具 → 剪贴板助手) |
-| **Right-click** her or the tray icon | outfits, 模式 (high / low performance), proactive chat, 让她看我在干嘛, hush her, 工具 (chat history, affection & mood, anniversaries, clipboard helper, preview, memory), quit |
+| `Ctrl+Alt+T` · `Ctrl+Alt+E` | translate · explain what's on the clipboard (more in 右键 → 剪贴板助手) |
+| **Right-click** her or the tray icon | input box · voice · hush · 换装 (+ preview) · 陪伴 (affection & mood, anniversaries, proactive chat, 让她看我在干嘛) · 剪贴板助手 · 记忆 (history, long-term memory) · 模式 (high / low performance) · quit |
 
-Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. She has an **affection level and a mood** that your words, touches and absences change, and they colour how she talks (工具 → 好感度与心情). She **remembers anniversaries** and celebrates them (工具 → 纪念日). With **让她看我在干嘛** on, she reads the title of the window in front (nothing leaves your PC) and chimes in now and then — or tells you to go to bed. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. She has an **affection level and a mood** that your words, touches and absences change, and they colour how she talks (陪伴 → 好感度与心情). She **remembers anniversaries** and celebrates them (陪伴 → 纪念日). With **让她看我在干嘛** on, she reads the title of the window in front (nothing leaves your PC) and chimes in now and then — or tells you to go to bed. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <details>
 <summary>Convert GPT-SoVITS weights to ONNX</summary>

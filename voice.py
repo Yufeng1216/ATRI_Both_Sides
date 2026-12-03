@@ -66,11 +66,52 @@ def voice_mood(text, expression):
     return expression
 
 
+# One expression per mood group, used to pick that group's reference clip.
+GROUP_EXPRESSION = {"happy": "开心", "shy": "害羞", "sad": "难过", "angry": "生气",
+                    "surprised": "惊讶", "dark": "病娇", "calm": "平静"}
+
+
+class ToneSmoother:
+    """Keeps one reply sounding like one person in one breath.
+
+    Switching the reference clip changes the whole delivery, so within a reply it may
+    change only once: from calm into the reply's first real emotion, and then it stays.
+    Speed and loudness follow each sentence's mood, but only step a little at a time."""
+    MAX_RATE_STEP = 0.025
+    MAX_GAIN_STEP = 1.0
+
+    def __init__(self):
+        self.gen = None
+        self.group = "calm"
+        self.rate = self.gain = None
+
+    def reference(self, gen, tone):
+        """The mood group whose clip this sentence should use."""
+        group = TONES.get(tone or "", ("calm",))[0]
+        if gen != self.gen:
+            self.gen, self.group, self.rate, self.gain = gen, group, None, None
+        elif self.group == "calm" and group != "calm":
+            self.group = group
+        return self.group
+
+    def values(self, tone, strength):
+        """(rate, gain_db) for this sentence, moved only a step from the last one."""
+        _, rate, gain = TONES.get(tone or "", ("calm", 1.0, 0.0))
+        rate, gain = 1.0 + (rate - 1.0) * strength, gain * strength
+        if self.rate is not None:
+            rate = self.rate + max(-self.MAX_RATE_STEP, min(self.MAX_RATE_STEP, rate - self.rate))
+            gain = self.gain + max(-self.MAX_GAIN_STEP, min(self.MAX_GAIN_STEP, gain - self.gain))
+        self.rate, self.gain = rate, gain
+        return rate, gain
+
+
 def apply_tone(path, expression, strength=1.0):
     """Rewrite the clip at `path` with the expression's rate and gain (in place)."""
-    group, rate, gain_db = TONES.get(expression or "", ("calm", 1.0, 0.0))
-    rate = 1.0 + (rate - 1.0) * strength
-    gain_db *= strength
+    _, rate, gain_db = TONES.get(expression or "", ("calm", 1.0, 0.0))
+    apply_rate_gain(path, 1.0 + (rate - 1.0) * strength, gain_db * strength)
+
+
+def apply_rate_gain(path, rate, gain_db):
     if abs(rate - 1.0) < 0.005 and abs(gain_db) < 0.1:
         return
     import numpy as np
@@ -122,6 +163,7 @@ class Voice:
         self.tone_strength = float(config.get("tone_strength", 1.0))
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
+        self.smoother = ToneSmoother()
         key = f"{config.get('character_name')}|{config.get('ref_audio_path')}"
         self.cache_tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
         os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -232,14 +274,15 @@ class Voice:
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
                 tone = voice_mood(text, expression)
-                mood_clip = self._use_reference(tone)
+                group = self.smoother.reference(gen_id, tone)
+                mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
                 self._client.stop_event.clear()
                 self._genie.tts(self.config["character_name"], text,
                                 play=False, split_sentence=False, save_path=path)
                 # A mood clip already carries most of the emotion: only a light touch on top.
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):
-                    apply_tone(path, tone, strength)
+                    apply_rate_gain(path, *self.smoother.values(tone, strength))
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")

@@ -506,8 +506,9 @@ class VoiceIsland(QWidget):
     It stretches into a black capsule with a live waveform while listening."""
 
     clicked = pyqtSignal()
-    HEIGHT = 34
-    WIDTHS = {"idle": 34, "listening": 150, "thinking": 112, "note": 150}
+    HEIGHT = 40  # same as the input bar, and the same rounded-rect look
+    RADIUS = 10
+    WIDTHS = {"idle": 40, "listening": 150, "thinking": 112, "note": 150}
 
     def __init__(self):
         super().__init__()
@@ -555,7 +556,7 @@ class VoiceIsland(QWidget):
 
     def _step(self):
         self.phase += 0.016
-        target = self.WIDTHS.get(self.state, 34)
+        target = self.WIDTHS.get(self.state, self.WIDTHS["idle"])
         if abs(self.width_now - target) > 0.5:
             self.width_now += (target - self.width_now) * 0.22  # springy stretch
             self._apply_geometry()
@@ -567,48 +568,55 @@ class VoiceIsland(QWidget):
             self.clicked.emit()
 
     def paintEvent(self, _):
+        from PyQt5.QtCore import QPointF, QRectF
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        r = self.rect().adjusted(1, 1, -1, -1)
+        r = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         path = QPainterPath()
-        path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), r.height() / 2, r.height() / 2)
+        path.addRoundedRect(r, self.RADIUS, self.RADIUS)
         active = self.state != "idle"
-        p.fillPath(path, QColor(6, 6, 8, 240) if active else QColor(28, 28, 30, 215))
+        p.fillPath(path, QColor(16, 16, 18, 230) if active else QColor(28, 28, 30, 215))
         p.setPen(QColor(255, 255, 255, 40))
         p.drawPath(path)
-        cy = r.center().y()
-        if self.state == "idle" or r.width() < 60:
-            self._mic(p, r.center().x(), cy, QColor(235, 235, 240, 220))
+        c = r.center()
+        if self.state == "idle" or r.width() < 70:
+            self._mic(p, c, QColor(200, 200, 205, 210))
             return
         if self.state == "listening":
             pulse = 0.55 + 0.45 * abs(math.sin(self.phase * 3))
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(255, 69, 58, int(255 * pulse)))
-            p.drawEllipse(QPoint(r.left() + 17, cy), 5, 5)
+            p.drawEllipse(QPointF(r.left() + 18, c.y()), 4.5, 4.5)
             n = len(self.levels)
             left, right = r.left() + 32, r.right() - 14
             step = (right - left) / n
-            p.setBrush(QColor(255, 255, 255, 230))
+            p.setBrush(QColor(235, 235, 240, 220))
             for i, lv in enumerate(self.levels):
-                h = 3 + lv * (r.height() - 12)
-                x = left + i * step
-                p.drawRoundedRect(int(x), int(cy - h / 2), max(2, int(step * 0.55)), int(h), 1.5, 1.5)
+                h = 3 + lv * (r.height() - 16)
+                p.drawRoundedRect(QRectF(left + i * step, c.y() - h / 2, max(2.0, step * 0.5), h), 1.2, 1.2)
         else:
             text = self.note if self.state == "note" else "识别中" + "·" * (1 + int(self.phase * 3) % 3)
-            p.setPen(QColor(240, 240, 245))
+            p.setPen(QColor(220, 220, 225))
             f = QFont("Microsoft YaHei")
-            f.setPixelSize(12)
+            f.setPixelSize(13)
             p.setFont(f)
-            p.drawText(r.adjusted(12, 0, -12, 0), Qt.AlignCenter, text)
+            p.drawText(r, Qt.AlignCenter, text)
 
     @staticmethod
-    def _mic(p, cx, cy, color):
-        p.setPen(QPen(color, 1.6))
+    def _mic(p, c, color):
+        """A thin line mic, centred on c (its outline spans c.y()-8 .. c.y()+8)."""
+        from PyQt5.QtCore import QPointF, QRectF
+        pen = QPen(color, 1.5)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
         p.setBrush(Qt.NoBrush)
-        p.drawRoundedRect(int(cx - 3.5), int(cy - 9), 7, 11, 3.5, 3.5)
-        p.drawArc(int(cx - 6.5), int(cy - 6), 13, 11, 200 * 16, 140 * 16)
-        p.drawLine(int(cx), int(cy + 5), int(cx), int(cy + 8))
-        p.drawLine(int(cx - 3), int(cy + 8), int(cx + 3), int(cy + 8))
+        x, y = c.x(), c.y()
+        p.drawRoundedRect(QRectF(x - 3, y - 8, 6, 10.5), 3, 3)  # capsule
+        holder = QPainterPath()
+        holder.moveTo(x - 5.5, y - 1.5)
+        holder.cubicTo(x - 5.5, y + 6, x + 5.5, y + 6, x + 5.5, y - 1.5)  # the U around it
+        p.drawPath(holder)
+        p.drawLine(QPointF(x, y + 4.3), QPointF(x, y + 8))  # stand
 
 
 # ---------------------------------------------------------------- history window
@@ -797,20 +805,42 @@ class AtriPet(QObject):
 
     def _build_menu(self):
         menu = QMenu()
+        keys = config.get("hotkeys") or {}
         menu.addAction("输入框", self.toggle_input)
-        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
-        idle = QAction("主动找我聊天", menu, checkable=True)
+        voice = f"语音输入（{keys['voice']}）" if keys.get("voice") else "语音输入"
+        menu.addAction(voice, self.toggle_voice)
+        menu.addAction("让她安静", self.hush)
+        menu.addSeparator()
+
+        menu.addMenu(self._outfit_menu(menu))
+
+        company = menu.addMenu("陪伴")
+        company.addAction("好感度与心情", self.show_mood)
+        company.addAction("纪念日…", self.edit_anniversaries)
+        company.addSeparator()
+        idle = QAction("主动找我聊天", company, checkable=True)
         idle.setChecked(self.idle_enabled)
         idle.triggered.connect(self.set_idle_chat)
         self.idle_actions.append(idle)
-        menu.addAction(idle)
-        menu.addAction("让她安静", self.hush)
-        watch = QAction("让她看我在干嘛", menu, checkable=True)
+        company.addAction(idle)
+        watch = QAction("让她看我在干嘛", company, checkable=True)
         watch.setChecked(self.watching)
         watch.triggered.connect(self.set_watching)
         self.watch_actions.append(watch)
-        menu.addAction(watch)
-        menu.addMenu(self._outfit_menu(menu))
+        company.addAction(watch)
+
+        clip = menu.addMenu("剪贴板助手")
+        for kind in CLIP_TASKS:
+            label = f"{kind}（{keys[kind]}）" if kind in keys else kind
+            clip.addAction(label, lambda k=kind: self.clipboard_task(k))
+
+        memory = menu.addMenu("记忆")
+        memory.addAction("对话历史", self.show_history)
+        memory.addAction("查看长期记忆", self._open_memory)
+        memory.addSeparator()
+        memory.addAction("清空聊天记录", self._clear_memory)
+        memory.addAction("忘掉长期记忆", self._forget_long_term)
+
         modes = menu.addMenu("模式")
         group = QActionGroup(modes)
         for name, settings in (config.get("modes") or {}).items():
@@ -820,22 +850,9 @@ class AtriPet(QObject):
             group.addAction(act)
             modes.addAction(act)
             self.mode_actions.append((name, act))
-        tools = menu.addMenu("工具")
-        tools.addAction("对话历史", self.show_history)
-        tools.addAction("好感度与心情", self.show_mood)
-        tools.addAction("纪念日…", self.edit_anniversaries)
-        clip = tools.addMenu("剪贴板助手")
-        keys = config.get("hotkeys") or {}
-        for kind in CLIP_TASKS:
-            label = f"{kind}（{keys[kind]}）" if kind in keys else kind
-            clip.addAction(label, lambda k=kind: self.clipboard_task(k))
-        tools.addSeparator()
-        tools.addAction("表情动作预览", self.show_preview)
-        tools.addSeparator()
-        tools.addAction("查看长期记忆", self._open_memory)
-        tools.addAction("清空聊天记录", self._clear_memory)
-        tools.addAction("忘掉长期记忆", self._forget_long_term)
+
         menu.addSeparator()
+        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
         menu.addAction("退出", self.quit)
         return menu
 
@@ -1244,15 +1261,27 @@ class AtriPet(QObject):
 
     def edit_anniversaries(self):
         current = "\n".join(f"{a['date']} {a['name']}" for a in self.state.get("anniversaries", []))
-        text, ok = QInputDialog.getMultiLineText(
-            None, "纪念日", "一行一个，格式：月-日 名称（例如 12-16 主人的生日）\n"
-                          f"和萝卜子相遇的日子（{self.state.get('first_met')}）会自动记着。", current)
-        if not ok:
+        dialog = self._anniversary_dialog(current)
+        if not dialog.exec_():
             return
+        text = dialog.textValue()
         self.state["anniversaries"] = parse_anniversaries(text.splitlines())
         self._save_state()
         names = "、".join(a["name"] for a in self.state["anniversaries"]) or "（没有）"
         self.history.add_line("系统", f"纪念日：{names}")
+
+    @staticmethod
+    def _anniversary_dialog(current):
+        """One line per day, e.g. 12-16 主人的生日."""
+        dialog = QInputDialog()
+        dialog.setWindowFlags(dialog.windowFlags() & ~Qt.WindowContextHelpButtonHint)
+        dialog.setWindowTitle("纪念日")
+        dialog.setOption(QInputDialog.UsePlainTextEditForTextInput)
+        dialog.setTextValue(current)
+        dialog.resize(320, 220)
+        for label in dialog.findChildren(QLabel):
+            label.hide()
+        return dialog
 
     def _today_anniversaries(self):
         items = list(self.state.get("anniversaries", []))
@@ -1379,6 +1408,8 @@ class AtriPet(QObject):
             act = menu.addAction(("✓ " if name == current else "   ") + name)
             act.setToolTip(info["hint"])
             act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
+        menu.addSeparator()
+        menu.addAction("表情动作预览", self.show_preview)
         menu.aboutToShow.connect(lambda m=menu: self._refresh_outfit_menu(m))
         return menu
 
