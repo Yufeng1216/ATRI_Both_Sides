@@ -109,15 +109,6 @@ DEFAULTS = {
     "auto_pajamas": True,
 }
 
-# Panel quick commands: (button label, what is shown/stored, what the model sees)
-COMMANDS = [
-    ("摸摸头", "（摸了摸你的头）", "（主人轻轻摸了摸你的头）"),
-    ("陪我聊聊", "陪我聊聊天吧", "主人想和你聊聊天，你来起一个话题吧。"),
-    ("讲个故事", "给我讲个小故事吧", "给我讲个简短的小故事吧。"),
-    ("现在几点", "现在几点了？", "现在几点了？"),
-]
-
-
 def _migrate_asset_path(path):
     if not isinstance(path, str):
         return path
@@ -256,6 +247,9 @@ class PetWidget(QOpenGLWidget):
     def start_lipsync(self, path):
         self.wav.Start(path)
 
+    def stop_lipsync(self):
+        self.wav = WavHandler()  # a fresh handler has nothing to play: the mouth closes
+
     # ----- mouse -----
     drag_started = pyqtSignal()
     drag_finished = pyqtSignal(int)  # distance in pixels
@@ -372,7 +366,7 @@ class SpeechBubble(QWidget):
 
 # ---------------------------------------------------------------- control panel
 class ControlPanel(QWidget):
-    """Plain system window: default widgets, title bar, closing it just hides it."""
+    """Plain system window: chat log, input box and send button. Closing it just hides it."""
 
     send = pyqtSignal(str, str)  # display text, model prompt
 
@@ -397,18 +391,6 @@ class ControlPanel(QWidget):
         row.addWidget(self.entry)
         row.addWidget(send_btn)
         layout.addLayout(row)
-
-        grid = QGridLayout()
-        for i, (label, display, prompt) in enumerate(COMMANDS):
-            btn = QPushButton(label, self)
-            btn.clicked.connect(lambda _, d=display, p=prompt: self.send.emit(d, p))
-            grid.addWidget(btn, i // 3, i % 3)
-        self.idle_btn = QPushButton("主动说话", self)
-        self.idle_btn.setCheckable(True)
-        grid.addWidget(self.idle_btn, 1, 1)
-        self.outfit_btn = QPushButton("换装", self)
-        grid.addWidget(self.outfit_btn, 1, 2)
-        layout.addLayout(grid)
 
     def _send_entry(self):
         text = self.entry.text().strip()
@@ -503,7 +485,8 @@ class AtriPet(QObject):
         self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.panel.send.connect(self.send)
-        self.panel.idle_btn.setChecked(bool(config["idle_chat_enabled"]))
+        self.idle_enabled = bool(config["idle_chat_enabled"])
+        self.idle_actions = []  # the menu items that show it, one per menu
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -525,8 +508,6 @@ class AtriPet(QObject):
         self.state = self._load_state()
         self.last_touch_reply = 0.0
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
-        self.panel.outfit_btn.clicked.connect(
-            lambda: self._outfit_menu().exec_(QCursor.pos()))
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._idle_animation)
         self.anim_timer.start(1000)
@@ -552,12 +533,12 @@ class AtriPet(QObject):
         menu = QMenu()
         menu.addAction("对话框", self.toggle_panel)
         menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
-        idle = QAction("主动说话", menu, checkable=True)
-        idle.setChecked(self.panel.idle_btn.isChecked())
-        idle.toggled.connect(self.panel.idle_btn.setChecked)
-        self.panel.idle_btn.toggled.connect(idle.setChecked)
+        idle = QAction("主动找我聊天", menu, checkable=True)
+        idle.setChecked(self.idle_enabled)
+        idle.triggered.connect(self.set_idle_chat)
+        self.idle_actions.append(idle)
         menu.addAction(idle)
-        menu.addAction("让她安静", self.interrupt)
+        menu.addAction("让她安静", self.hush)
         menu.addMenu(self._outfit_menu(menu))
         menu.addAction("表情动作预览", self.show_preview)
         menu.addSeparator()
@@ -566,6 +547,32 @@ class AtriPet(QObject):
         menu.addAction("忘掉长期记忆", self._forget_long_term)
         menu.addAction("退出", self.quit)
         return menu
+
+    def set_idle_chat(self, enabled):
+        """Turn proactive talk on or off, and say so, so the click visibly does something."""
+        self.idle_enabled = bool(enabled)
+        for action in self.idle_actions:
+            action.setChecked(self.idle_enabled)
+        if self.idle_enabled:
+            self.idle_in_a_row = 0
+            self.next_idle = 60.0  # first remark after about a minute of quiet
+            self.last_activity = time.time()
+            note = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
+        else:
+            note = "知道啦，萝卜子不会主动打扰主人了~"
+        self.panel.add_line("系统", "主动聊天：" + ("开" if self.idle_enabled else "关"))
+        if not self._busy():
+            self._show_bubble(note)
+            self.bubble.hide_later(4000)
+
+    def hush(self):
+        """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
+        self.interrupt()
+        self.pet.stop_lipsync()
+        self.bubble.hide_timer.stop()
+        self.bubble.hide()
+        self.reply_text = ""
+        self.last_activity = time.time()
 
     def toggle_pet(self):
         if self.pet.isVisible():
@@ -656,6 +663,7 @@ class AtriPet(QObject):
                 _remove(path)
         self.audio_queue.clear()
         self._stop_playback()
+        self.pet.stop_lipsync()
 
     def _on_llm_event(self, gen, kind, args):
         if kind == "greet":
@@ -789,7 +797,7 @@ class AtriPet(QObject):
         return random.uniform(lo, hi) * 60 * (1.6 ** self.idle_in_a_row)
 
     def _check_idle(self):
-        if not self.panel.idle_btn.isChecked() or not self.pet.isVisible() or self._busy():
+        if not self.idle_enabled or not self.pet.isVisible() or self._busy():
             return
         if self.panel.entry.text().strip():
             return  # user is typing

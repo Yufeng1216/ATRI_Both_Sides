@@ -40,12 +40,12 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 
 | Do | What happens |
 | --- | --- |
-| **Click** her | chat panel with history and quick commands |
+| **Click** her | chat panel (history, text box) |
 | **Drag** · **scroll** | move · resize |
 | **Double-click** head · cheek · hand · feet | pat · poke · hold hands · tickle |
-| **Right-click** her or the tray icon | outfits, memory, quiet mode, quit |
+| **Right-click** her or the tray icon | outfits, proactive chat on/off, hush her, memory, quit |
 
-Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 13 outfits (ask her, or use 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the panel. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
+Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 13 outfits (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the panel. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
 <img src="docs/assets/outfits.webp" alt="All 13 outfits" width="100%" />
 
