@@ -66,43 +66,62 @@ def voice_mood(text, expression):
     return expression
 
 
-# One expression per mood group, used to pick that group's reference clip.
-GROUP_EXPRESSION = {"happy": "开心", "shy": "害羞", "sad": "难过", "angry": "生气",
-                    "surprised": "惊讶", "dark": "病娇", "calm": "平静"}
+# GPT-SoVITS copies its reference clip's speaking pace as well as its mood. Mood clips
+# much faster than the main one (e.g. 5.6 characters a second against 3.7) made her
+# rush, so those are slowed to the main clip's pace first, keeping their pitch.
+PACE_TOLERANCE = 1.15
 
 
-class ToneSmoother:
-    """Keeps one reply sounding like one person in one breath.
+def speech_rate(audio_path, text):
+    import soundfile as sf
+    info = sf.info(audio_path)
+    chars = len(re.findall(r"[一-鿿぀-ヿ]", text))
+    return chars / max(0.1, info.frames / float(info.samplerate))
 
-    Switching the reference clip changes the whole delivery, so within a reply it may
-    change only once: from calm into the reply's first real emotion, and then it stays.
-    Speed and loudness follow each sentence's mood, but only step a little at a time."""
-    MAX_RATE_STEP = 0.025
-    MAX_GAIN_STEP = 1.0
 
-    def __init__(self):
-        self.gen = None
-        self.group = "calm"
-        self.rate = self.gain = None
+def wsola(x, rate, sr, frame_s=0.04, tol_s=0.012):
+    """Time-stretch speech without changing its pitch (rate < 1 = slower)."""
+    import numpy as np
+    n = int(frame_s * sr)
+    hop_out = n // 2
+    hop_in = max(1, int(hop_out * rate))
+    tol = int(tol_s * sr)
+    win = np.hanning(n).astype(np.float32)
+    out_len = int(len(x) / rate) + n
+    y = np.zeros(out_len, dtype=np.float32)
+    norm = np.zeros(out_len, dtype=np.float32)
+    pos_in = pos_out = 0
+    prev = None
+    while pos_in + n + tol < len(x) and pos_out + n < out_len:
+        if prev is None:
+            best = pos_in
+        else:  # the input frame that continues the last one most smoothly
+            target = x[prev + hop_out: prev + hop_out + n]
+            lo, hi = max(0, pos_in - tol), min(len(x) - n, pos_in + tol)
+            best = lo + 2 * int(np.argmax([np.dot(target, x[k:k + n]) for k in range(lo, hi, 2)]))
+        y[pos_out:pos_out + n] += x[best:best + n] * win
+        norm[pos_out:pos_out + n] += win
+        prev, pos_in, pos_out = best, pos_in + hop_in, pos_out + hop_out
+    norm[norm < 1e-3] = 1.0
+    return (y / norm)[:pos_out]
 
-    def reference(self, gen, tone):
-        """The mood group whose clip this sentence should use."""
-        group = TONES.get(tone or "", ("calm",))[0]
-        if gen != self.gen:
-            self.gen, self.group, self.rate, self.gain = gen, group, None, None
-        elif self.group == "calm" and group != "calm":
-            self.group = group
-        return self.group
 
-    def values(self, tone, strength):
-        """(rate, gain_db) for this sentence, moved only a step from the last one."""
-        _, rate, gain = TONES.get(tone or "", ("calm", 1.0, 0.0))
-        rate, gain = 1.0 + (rate - 1.0) * strength, gain * strength
-        if self.rate is not None:
-            rate = self.rate + max(-self.MAX_RATE_STEP, min(self.MAX_RATE_STEP, rate - self.rate))
-            gain = self.gain + max(-self.MAX_GAIN_STEP, min(self.MAX_GAIN_STEP, gain - self.gain))
-        self.rate, self.gain = rate, gain
-        return rate, gain
+def paced_reference(audio_path, text, target_rate):
+    """The clip itself, or a cached slowed copy if it is much faster than target_rate."""
+    import soundfile as sf
+    rate = speech_rate(audio_path, text)
+    if rate <= target_rate * PACE_TOLERANCE:
+        return audio_path
+    stamp = f"{audio_path}|{os.path.getmtime(audio_path)}|{target_rate:.2f}"
+    out = os.path.join(CACHE_DIR, f"ref_{hashlib.md5(stamp.encode('utf-8')).hexdigest()[:10]}.wav")
+    if not os.path.isfile(out):
+        data, sr = sf.read(audio_path, dtype="float32")
+        if data.ndim > 1:
+            data = data.mean(axis=1)
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        sf.write(out, wsola(data, target_rate / rate, sr), sr)
+        print(f"[voice] {os.path.basename(audio_path)}: {rate:.1f} -> {target_rate:.1f} chars/s")
+    return out
 
 
 def apply_tone(path, expression, strength=1.0):
@@ -199,7 +218,7 @@ class Voice:
         self.tone_strength = float(config.get("tone_strength", 1.0))
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
-        self.smoother = ToneSmoother()
+        self.base_rate = None  # the main reference clip's pace, set once the engine loads
         key = f"{config.get('character_name')}|{config.get('ref_audio_path')}"
         self.cache_tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
         os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -228,6 +247,8 @@ class Voice:
         audio = ref.get("audio") if isinstance(ref, dict) else None
         mood_clip = bool(audio and os.path.isfile(audio) and ref.get("text"))
         if mood_clip:
+            if self.base_rate:
+                audio = paced_reference(audio, ref["text"], self.base_rate)
             wanted = (audio, ref["text"])
         else:
             wanted = (self.config["ref_audio_path"], self.config["ref_prompt_text"])
@@ -313,6 +334,10 @@ class Voice:
         self._client = tts_client
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
+        try:
+            self.base_rate = speech_rate(self.config["ref_audio_path"], self.config["ref_prompt_text"])
+        except Exception as e:  # noqa: BLE001
+            print(f"[voice] could not measure the reference pace: {e}")
         self._use_reference("")
         self.ready = True
         print("TTS model loaded.")
@@ -341,14 +366,15 @@ class Voice:
                 continue
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
-                tone = voice_mood(text, expression)
-                group = self.smoother.reference(gen_id, tone)
-                mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
+                tone = voice_mood(text, expression)  # each sentence gets its own mood clip
+                mood_clip = self._use_reference(tone)
                 self._synthesize(text, path)
-                # A mood clip already carries most of the emotion: only a light touch on top.
+                # The mood clip carries the emotion; only loudness is adjusted on top.
+                # (Speeding up for happy moods made her sound rushed.)
                 strength = self.tone_strength * (0.7 if mood_clip else 1.0)
                 if strength > 0 and os.path.isfile(path):
-                    apply_rate_gain(path, *self.smoother.values(tone, strength))
+                    _, _, gain_db = TONES.get(tone or "", ("calm", 1.0, 0.0))
+                    apply_rate_gain(path, 1.0, gain_db * strength)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
