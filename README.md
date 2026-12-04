@@ -31,6 +31,8 @@ cd ATRI_Chatbot
 
 ollama create ATRI -f ollama/ATRI.Modelfile    # downloads the base model (~5.5 GB)
 ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # optional: low-performance mode (~2.7 GB)
+# or skip Ollama and use the cloud mode: put a DeepSeek (or other OpenAI-compatible) key in
+# config.yaml as cloud_api_key, or point cloud_api_key_file at a text file holding it
 
 # optional: voice input (SenseVoice, ~160 MB, runs on the CPU)
 curl -L -o sv.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
@@ -51,7 +53,7 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 | **Double-click** head · cheek · hand · legs · feet | pat · poke · hold hands · … · tickle — some places she'd rather you didn't touch |
 | **Rub** her head | head pat |
 | `Ctrl+Alt+T` · `Ctrl+Alt+E` | translate · explain what's on the clipboard (more in 右键 → 剪贴板助手) |
-| **Right-click** her or the tray icon | input box (with the voice island) · 换装 (+ preview) · 陪伴 (affection & mood, anniversaries, proactive chat, 让她看我在干嘛, hush her) · 剪贴板助手 · 记忆 (history, long-term memory) · 模式 (high / low performance) · quit |
+| **Right-click** her or the tray icon | input box (with the voice island) · 换装 (+ preview) · 陪伴 (affection & mood, anniversaries, proactive chat, 让她看我在干嘛, hush her) · 剪贴板助手 · 记忆 (history, long-term memory) · 模式 (high / low performance / cloud) · quit |
 
 Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. She has an **affection level and a mood** that your words, touches and absences change, and they colour how she talks (陪伴 → 好感度与心情). She **remembers anniversaries** and celebrates them (陪伴 → 纪念日). With **让她看我在干嘛** on, she reads the title of the window in front (nothing leaves your PC) and chimes in now and then — or tells you to go to bed. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
 
@@ -71,7 +73,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `chat_model` | Ollama model name — must match `ollama create` |
 | `chat_url` | Ollama chat endpoint |
 | `num_ctx` · `keep_alive` | Context size and how long the model stays loaded |
-| `modes` · `mode` | High / low performance: model, persona and context per mode |
+| `modes` · `mode` | High / low performance / cloud: model, persona and context per mode. The cloud mode (`api: openai`, DeepSeek by default) uses no GPU memory; it sends the chat, her memory and (if enabled) window titles to the provider |
+| `cloud_api_key` · `cloud_api_key_file` | Key for the cloud mode, or a text file whose first line is the key (also read from `ATRI_API_KEY`) |
 | `persona_file` · `history_file` | Persona text and saved chat history |
 | `memory_file` · `memory_every` | Long-term memory and how often it is updated |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | When she talks on her own |

@@ -77,7 +77,7 @@ from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
 )
 
-from brain import ChatEngine, strip_tags
+from brain import ChatEngine, cloud_api_key, strip_tags
 from ears import Ears
 from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
@@ -130,6 +130,9 @@ DEFAULTS = {
                  "num_ctx": 8192, "history_max_messages": 30},
         "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "persona_lite.md",
                 "num_ctx": 4096, "history_max_messages": 16},
+        "cloud": {"label": "云端（不占显存）", "api": "openai", "chat_model": "deepseek-flash",
+                  "chat_url": "https://api.deepseek.com/chat/completions",
+                  "persona_file": "persona.md", "history_max_messages": 30},
     },
 }
 
@@ -153,6 +156,7 @@ def load_config():
     if not merged["chat_url"]:
         old = config.get("dialog_url", "http://localhost:11434/api/generate")
         merged["chat_url"] = old.replace("/api/generate", "/api/chat")
+    merged["ollama_url"] = merged["chat_url"]  # the local server, whatever mode is active
     return merged
 
 
@@ -161,7 +165,10 @@ config = load_config()
 
 def _mode_settings(name):
     modes = config.get("modes") or {}
-    return name if name in modes else "high", modes.get(name) or modes.get("high") or {}
+    name = name if name in modes else "high"
+    settings = {"api": "ollama", "chat_url": config["ollama_url"]}
+    settings.update(modes.get(name) or {})
+    return name, settings
 
 
 # Apply the saved mode before anything reads the model or persona settings.
@@ -1251,11 +1258,18 @@ class AtriPet(QObject):
 
         def switch():
             model = settings.get("chat_model", "")
-            try:
-                installed = requests.post(config["chat_url"].replace("/api/chat", "/api/show"),
-                                          json={"model": model}, timeout=(5, 20)).status_code == 200
-            except requests.RequestException:
-                installed = True  # Ollama not reachable: let the normal error show later
+            if settings.get("api") == "openai":
+                if not cloud_api_key(config):
+                    self.bridge.mode_failed.emit(previous, "还没有云端 API key：在 config.yaml 里填 cloud_api_key，"
+                                                           "或用 cloud_api_key_file 指向存 key 的文本文件")
+                    return
+                installed = True
+            else:
+                try:
+                    installed = requests.post(config["ollama_url"].replace("/api/chat", "/api/show"),
+                                              json={"model": model}, timeout=(5, 20)).status_code == 200
+                except requests.RequestException:
+                    installed = True  # Ollama not reachable: let the normal error show later
             if not installed:
                 modelfile = "ollama/ATRI-lite.Modelfile" if "lite" in model.lower() else "ollama/ATRI.Modelfile"
                 self.bridge.mode_failed.emit(previous, f"还没安装 {model}，先运行：ollama create "

@@ -31,6 +31,8 @@ cd ATRI_Chatbot
 
 ollama create ATRI -f ollama/ATRI.Modelfile    # 会自动下载底模（约 5.5 GB）
 ollama create ATRI-lite -f ollama/ATRI-lite.Modelfile   # 可选：低性能模式（约 2.7 GB）
+# 也可以不装 Ollama，用云端模式：在 config.yaml 填 DeepSeek（或其他 OpenAI 兼容接口）的
+# cloud_api_key，或者用 cloud_api_key_file 指向存 key 的文本文件
 
 # 可选：语音输入（SenseVoice，约 160 MB，在 CPU 上运行）
 curl -L -o sv.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2
@@ -51,7 +53,7 @@ mkdir models/asr; tar -xjf sv.tar.bz2 -C models/asr; del sv.tar.bz2
 | **双击**头 · 脸 · 手 · 腿 · 脚 | 摸头 · 戳脸 · 牵手 · 摸腿 · 挠脚心（有些地方她可不让碰） |
 | 在头上**来回划** | 摸摸头 |
 | `Ctrl+Alt+T` · `Ctrl+Alt+E` | 翻译 · 解释剪贴板里的文字（更多在 右键 → 剪贴板助手） |
-| **右键**她或托盘图标 | 输入框（旁边带语音小岛）· 换装（含表情动作预览）· 陪伴（好感度与心情、纪念日、主动找我聊天、让她看我在干嘛、让她安静）· 剪贴板助手 · 记忆（对话历史、长期记忆）· 模式（高性能 / 低性能）· 退出 |
+| **右键**她或托盘图标 | 输入框（旁边带语音小岛）· 换装（含表情动作预览）· 陪伴（好感度与心情、纪念日、主动找我聊天、让她看我在干嘛、让她安静）· 剪贴板助手 · 记忆（对话历史、长期记忆）· 模式（高性能 / 低性能 / 云端）· 退出 |
 
 回复会一句一句说出来，同时配上 31 种表情、42 种动作。你安静一会儿她会主动找你聊天，关于你的事会记在 `data/memory.md`，还有 4 套衣服：水手服、上学水手服、睡衣、泳装（直接让她换，或右键 →「换装」）。她还能**上网查资料**：搜索、读网页、查天气，来源会列在对话历史里。性格写在 [`persona.md`](persona.md)。[`preview.bat`](preview.bat) 可以用纯 CPU 渲染试看全部表情、动作和衣服。
 
@@ -73,7 +75,8 @@ venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_we
 | `chat_model` | Ollama 模型名，需与 `ollama create` 一致 |
 | `chat_url` | Ollama 对话接口地址 |
 | `num_ctx` · `keep_alive` | 上下文长度、模型常驻显存的时间 |
-| `modes` · `mode` | 高性能 / 低性能模式：各自的模型、人设和上下文长度 |
+| `modes` · `mode` | 高性能 / 低性能 / 云端模式：各自的模型、人设和上下文长度。云端模式（`api: openai`，默认 DeepSeek）不占显存，聊天内容、她的长期记忆和（开启时）窗口标题会发给服务商 |
+| `cloud_api_key` · `cloud_api_key_file` | 云端模式的 key，或第一行是 key 的文本文件（也可用环境变量 `ATRI_API_KEY`） |
 | `persona_file` · `history_file` | 人设文件、聊天记录文件 |
 | `memory_file` · `memory_every` | 长期记忆文件、多久整理一次 |
 | `idle_chat_enabled` · `idle_min_minutes` · `idle_max_minutes` | 主动说话的开关和间隔 |

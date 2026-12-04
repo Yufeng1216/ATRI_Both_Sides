@@ -1,4 +1,5 @@
-"""Conversation engine: Ollama /api/chat streaming, history, expression/action tags, sentence splitting."""
+"""Conversation engine: streaming chat (local Ollama, or a cloud model with an
+OpenAI-compatible API such as DeepSeek), history, expression/action tags, sentence splitting."""
 
 import datetime
 import json
@@ -274,10 +275,115 @@ class ReplyParser:
         self.ready = False
 
 
+def cloud_api_key(config):
+    """The cloud API key: cloud_api_key in config, else the first line of the file named by
+    cloud_api_key_file, else the ATRI_API_KEY environment variable. Never logged."""
+    key = (config.get("cloud_api_key") or "").strip()
+    path = config.get("cloud_api_key_file")
+    if not key and path:
+        try:
+            with open(os.path.expanduser(path), "r", encoding="utf-8-sig") as f:
+                key = next((line.strip() for line in f if line.strip()), "")
+        except OSError:
+            key = ""
+    return key or os.environ.get("ATRI_API_KEY", "").strip()
+
+
+class _ModelError(Exception):
+    """The model service answered with an error in the middle of a stream."""
+
+
+def _error_text(resp):
+    try:
+        data = resp.json()
+        err = data.get("error")
+        return (err.get("message") if isinstance(err, dict) else err) or resp.text[:200]
+    except ValueError:
+        return resp.text[:200]
+
+
+def _normal_tool_calls(calls):
+    """Tool calls as {"id", "type", "function": {"name", "arguments": dict}}, from either
+    backend (the cloud API sends arguments as a JSON string and needs the id back)."""
+    out = []
+    for i, call in enumerate(calls or []):
+        fn = dict(call.get("function") or {})
+        args = fn.get("arguments") or {}
+        if isinstance(args, str):
+            try:
+                args = json.loads(args) if args.strip() else {}
+            except ValueError:
+                args = {}
+        out.append({"id": call.get("id") or f"call_{i}", "type": "function",
+                    "function": {"name": fn.get("name", ""), "arguments": args}})
+    return out
+
+
+def _openai_messages(messages):
+    """History in OpenAI form: tool calls carry JSON-string arguments, results their call id."""
+    out = []
+    for m in messages:
+        if m.get("tool_calls"):
+            calls = [{"id": c["id"], "type": "function",
+                      "function": {"name": c["function"]["name"],
+                                   "arguments": json.dumps(c["function"]["arguments"], ensure_ascii=False)}}
+                     for c in _normal_tool_calls(m["tool_calls"])]
+            out.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
+        elif m.get("role") == "tool":
+            out.append({"role": "tool", "tool_call_id": m.get("tool_call_id", "call_0"), "content": m["content"]})
+        else:
+            out.append({"role": m["role"], "content": m["content"]})
+    return out
+
+
+def _ollama_pieces(resp):
+    """(text piece, finished tool calls) from Ollama's JSON-lines stream."""
+    for line in resp.iter_lines():
+        if not line:
+            continue
+        data = json.loads(line)
+        if "error" in data:
+            raise _ModelError(data["error"])
+        message = data.get("message", {})
+        yield message.get("content", ""), message.get("tool_calls") or []
+        if data.get("done"):
+            return
+
+
+def _cloud_pieces(resp):
+    """(text piece, finished tool calls) from an OpenAI-style server-sent-event stream.
+    Tool calls arrive in fragments (name first, then the arguments a few characters at
+    a time) and are handed over whole once the stream ends."""
+    calls = {}
+    for line in resp.iter_lines():
+        if not line or not line.startswith(b"data:"):
+            continue
+        data = line[5:].strip()
+        if data == b"[DONE]":
+            break
+        chunk = json.loads(data)
+        if chunk.get("error"):
+            err = chunk["error"]
+            raise _ModelError(err.get("message") if isinstance(err, dict) else err)
+        for choice in chunk.get("choices") or []:
+            delta = choice.get("delta") or {}
+            for part in delta.get("tool_calls") or []:
+                slot = calls.setdefault(part.get("index", len(calls)), {"id": "", "name": "", "arguments": ""})
+                slot["id"] = part.get("id") or slot["id"]
+                fn = part.get("function") or {}
+                slot["name"] += fn.get("name") or ""
+                slot["arguments"] += fn.get("arguments") or ""
+            # reasoning_content (a thinking model's notes) is not part of her reply
+            if delta.get("content"):
+                yield delta["content"], []
+    if calls:
+        yield "", _normal_tool_calls([{"id": c["id"], "function": {"name": c["name"], "arguments": c["arguments"]}}
+                                      for _, c in sorted(calls.items())])
+
+
 class ChatEngine:
     def __init__(self, config):
         self.config = config
-        self.url = config["chat_url"]
         self.history_path = config["history_file"]
         self.lock = threading.Lock()
         self.history = self._load_history()
@@ -290,6 +396,52 @@ class ChatEngine:
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
 
+    # ---------- backends ----------
+    # "ollama": the local model (config chat_url = .../api/chat).
+    # "openai": any OpenAI-compatible cloud API, e.g. DeepSeek (chat_url = .../chat/completions,
+    #           key from cloud_api_key, cloud_api_key_file or the ATRI_API_KEY variable).
+    def _cloud(self):
+        return self.config.get("api", "ollama") == "openai"
+
+    def _backend_name(self):
+        return "云端模型" if self._cloud() else "Ollama"
+
+    def _headers(self):
+        if not self._cloud():
+            return {}
+        return {"Authorization": f"Bearer {cloud_api_key(self.config)}", "Content-Type": "application/json"}
+
+    def _body(self, messages, stream, tools=False, max_tokens=None, temperature=None):
+        """The request body for the active backend."""
+        max_tokens = int(max_tokens or self.config["num_predict"])
+        if self._cloud():
+            body = {"model": self.config["chat_model"], "messages": _openai_messages(messages),
+                    "stream": stream, "max_tokens": max_tokens}
+            if temperature is not None:
+                body["temperature"] = temperature
+            if tools and self.tools:
+                body["tools"] = TOOL_SCHEMAS
+            body.update(self.config.get("cloud_extra") or {})  # provider-specific switches
+            return body
+        options = {"num_ctx": int(self.config["num_ctx"]), "num_predict": max_tokens}
+        if temperature is not None:
+            options["temperature"] = temperature
+        body = {"model": self.config["chat_model"], "messages": messages, "stream": stream,
+                "keep_alive": self.config["keep_alive"],
+                "think": False,  # Qwen3.5 thinks by default; replies must start right away
+                "options": options}
+        if tools and self.tools:
+            body["tools"] = TOOL_SCHEMAS
+        return body
+
+    def _complete(self, body, timeout):
+        """One non-streamed request: (content, tool_calls). Raises on failure."""
+        resp = requests.post(self.config["chat_url"], json=body, headers=self._headers(), timeout=timeout)
+        resp.raise_for_status()
+        data = resp.json()
+        message = data["choices"][0]["message"] if self._cloud() else data.get("message", {})
+        return message.get("content") or "", _normal_tool_calls(message.get("tool_calls"))
+
     @staticmethod
     def _read_persona(path):
         with open(path, "r", encoding="utf-8") as f:
@@ -298,13 +450,13 @@ class ChatEngine:
     def set_mode(self, settings):
         """Switch model / persona / context size (a performance mode). Unloads the previous
         model so its VRAM is free for the new one; warm_up() loads the new one."""
-        old_model = self.config["chat_model"]
+        old_model, old_url, was_local = self.config["chat_model"], self.config["chat_url"], not self._cloud()
         persona = self._read_persona(settings.get("persona_file", self.config["persona_file"]))
         self.config.update({k: v for k, v in settings.items() if k != "label"})
         self.persona = persona
-        if old_model != self.config["chat_model"]:
-            try:  # keep_alive 0 = unload now
-                requests.post(self.url, json={"model": old_model, "messages": [], "keep_alive": 0},
+        if was_local and old_model != self.config["chat_model"]:
+            try:  # keep_alive 0 = unload now (a cloud mode then uses no VRAM at all)
+                requests.post(old_url, json={"model": old_model, "messages": [], "keep_alive": 0},
                               timeout=(5, 30))
             except requests.RequestException as e:
                 print(f"Unloading {old_model} failed: {e}")
@@ -416,25 +568,17 @@ class ChatEngine:
             transcript = self._transcript(recent)
             if not transcript:
                 return False
-            payload = {
-                "model": self.config["chat_model"],
-                "stream": False,
-                "keep_alive": self.config["keep_alive"],
-                "think": False,  # Qwen3.5 thinks by default; replies must start right away
-                "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 400, "temperature": 0.2},
-                "messages": [
-                    {"role": "system", "content": MEMORY_RULES},
-                    {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}\n\n【主人最近说的话】\n{transcript}"},
-                ],
-            }
-            resp = requests.post(self.url, json=payload, timeout=(5, 180))
-            resp.raise_for_status()
-            answer = re.sub(r"<think>.*?</think>", "", resp.json().get("message", {}).get("content", ""), flags=re.S)
+            body = self._body([
+                {"role": "system", "content": MEMORY_RULES},
+                {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}\n\n【主人最近说的话】\n{transcript}"},
+            ], stream=False, max_tokens=400, temperature=0.2)
+            content, _ = self._complete(body, timeout=(5, 180))
+            answer = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
             new = self.merge_memory(self.memory, answer)
             if new != self.memory:
                 self._save_memory(new)
             return True
-        except (requests.RequestException, ValueError) as e:
+        except (requests.RequestException, ValueError, KeyError, IndexError) as e:
             print(f"Memory update failed: {e}")
             return False
         finally:
@@ -468,20 +612,7 @@ class ChatEngine:
         return msgs
 
     def _payload(self, messages, tools=False):
-        payload = {
-            "model": self.config["chat_model"],
-            "messages": messages,
-            "stream": True,
-            "keep_alive": self.config["keep_alive"],
-            "think": False,  # Qwen3.5 thinks by default; replies must start right away
-            "options": {
-                "num_ctx": int(self.config["num_ctx"]),
-                "num_predict": int(self.config["num_predict"]),
-            },
-        }
-        if tools and self.tools:
-            payload["tools"] = TOOL_SCHEMAS
-        return payload
+        return self._body(messages, stream=True, tools=tools)
 
     def warm_up(self):
         """Load the model and run the system prompt once, so the first reply starts quickly.
@@ -490,12 +621,12 @@ class ChatEngine:
         laptop), and the ~2000-token persona prompt is the same for every request: doing
         both here means the prompt cache already holds it when the user first talks.
         """
+        if self._cloud():
+            return  # nothing to load; the provider caches the prompt by itself
         # Same tools as a real request, so the cached prompt prefix matches.
-        payload = self._payload(self._messages("（预热）"), tools=True)
-        payload["stream"] = False
-        payload["options"]["num_predict"] = 1
+        body = self._body(self._messages("（预热）"), stream=False, tools=True, max_tokens=1)
         try:
-            requests.post(self.url, json=payload, timeout=(5, 600))
+            requests.post(self.config["chat_url"], json=body, timeout=(5, 600))
         except requests.RequestException as e:
             print(f"Warm-up failed: {e}")
 
@@ -503,38 +634,33 @@ class ChatEngine:
     def _stream(self, payload, parser, is_current, on_event, retries):
         """One streamed request. Returns (content, tool_calls, ok)."""
         content, tool_calls = "", []
+        name = self._backend_name()
         for attempt in range(retries):
             try:
-                with requests.post(self.url, json=payload, stream=True,
+                with requests.post(self.config["chat_url"], json=payload, headers=self._headers(), stream=True,
                                    timeout=(5, 120)) as resp:
                     if resp.status_code != 200:
-                        on_event("error", f"Ollama 返回 {resp.status_code}: {resp.text[:200]}")
+                        on_event("error", f"{name}返回 {resp.status_code}: {_error_text(resp)}")
                         return content, [], False
-                    for line in resp.iter_lines():
+                    pieces = _cloud_pieces(resp) if self._cloud() else _ollama_pieces(resp)
+                    for piece, calls in pieces:
                         if not is_current():
                             break
-                        if not line:
-                            continue
-                        data = json.loads(line)
-                        if "error" in data:
-                            on_event("error", f"Ollama: {data['error']}")
-                            return content, [], False
-                        message = data.get("message", {})
-                        tool_calls += message.get("tool_calls") or []
-                        piece = message.get("content", "")
+                        tool_calls += calls
                         if piece:
                             content += piece
                             for ev in parser.feed(piece):
                                 on_event(*ev)
-                        if data.get("done"):
-                            break
                 return content, tool_calls, True
             except (requests.ConnectionError, requests.Timeout) as e:
                 if content or attempt == retries - 1:
-                    on_event("error", f"连接 Ollama 失败: {e}")
+                    on_event("error", f"连接{name}失败: {e}")
                     return content, [], False
                 on_event("retry", attempt + 2, retries)
                 threading.Event().wait(1.5 * (attempt + 1))
+            except _ModelError as e:
+                on_event("error", f"{name}: {e}")
+                return content, [], False
             except Exception as e:  # noqa: BLE001 - surface anything to the UI
                 on_event("error", f"请求异常: {e}")
                 return content, [], False
@@ -547,26 +673,18 @@ class ChatEngine:
         context = [{"role": m["role"], "content": strip_tags(m["content"])} for m in recent]
         home = self.tools.home_city or "未知"
         system = f"{PLANNER_RULES}\n现在是 {now_text()}。主人常住的城市：{home}。"
-        payload = {
-            "model": self.config["chat_model"],
-            "messages": [{"role": "system", "content": system}] + context
-                        + [{"role": "user", "content": model_prompt}],
-            "tools": TOOL_SCHEMAS,
-            "stream": False,
-            "think": False,
-            "keep_alive": self.config["keep_alive"],
-            "options": {"num_ctx": int(self.config["num_ctx"]), "num_predict": 128, "temperature": 0.1},
-        }
+        body = self._body([{"role": "system", "content": system}] + context
+                          + [{"role": "user", "content": model_prompt}],
+                          stream=False, tools=True, max_tokens=128, temperature=0.1)
         try:
-            resp = requests.post(self.url, json=payload, timeout=(5, 60))
-            resp.raise_for_status()
-            return resp.json().get("message", {}).get("tool_calls") or []
-        except (requests.RequestException, ValueError) as e:
+            return self._complete(body, timeout=(5, 60))[1]
+        except (requests.RequestException, ValueError, KeyError, IndexError) as e:
             print(f"Tool planning failed: {e}")
             return []
 
     def _run_tool_calls(self, tool_calls, messages, sources, on_event):
         """Run the calls, appending the assistant call and tool results to `messages`."""
+        tool_calls = _normal_tool_calls(tool_calls)
         messages.append({"role": "assistant", "content": "", "tool_calls": tool_calls})
         for call in tool_calls:
             fn = call.get("function", {})
@@ -579,7 +697,7 @@ class ChatEngine:
             on_event("tool", name, self.tools.status_text(name, args))
             result, found = self.tools.run(name, args)
             sources += [src for src in found if src not in sources]
-            messages.append({"role": "tool", "tool_name": name, "content": result})
+            messages.append({"role": "tool", "tool_name": name, "tool_call_id": call["id"], "content": result})
 
     def chat(self, model_prompt, history_entry, is_current, on_event, retries=3):
         """Stream one reply, running tools when needed. Runs in a worker thread.
