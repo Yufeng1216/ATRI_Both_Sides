@@ -130,7 +130,7 @@ DEFAULTS = {
                  "num_ctx": 8192, "history_max_messages": 30},
         "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "persona_lite.md",
                 "num_ctx": 4096, "history_max_messages": 16},
-        "cloud": {"label": "云端（不占显存）", "api": "openai", "chat_model": "deepseek-flash",
+        "cloud": {"label": "云端", "api": "openai", "chat_model": "deepseek-flash",
                   "chat_url": "https://api.deepseek.com/chat/completions",
                   "persona_file": "persona.md", "history_max_messages": 30},
     },
