@@ -53,6 +53,8 @@ Before launching: put the converted voice model in `onnx_model/`, the reference 
 | **Double-click** head · cheek · hand · legs · feet | pat · poke · hold hands · … · tickle — some places she'd rather you didn't touch |
 | **Rub** her head | head pat |
 | `Ctrl+Alt+T` · `Ctrl+Alt+E` | translate · explain what's on the clipboard (more in 右键 → 剪贴板助手) |
+| `Ctrl+Alt+S` | 看屏幕: she reads the window you are using (its text via UI Automation, or a screenshot read by Windows OCR) and comments, explains the code or the error, or sums it up. Also by asking "帮我看看这个". Password and payment windows are skipped (`screen_skip`); only text is sent to the model, and only when you ask |
+| "打开B站" · "在B站搜…" | she opens apps and sites from the `apps` list in config.yaml, and nothing else |
 | **Right-click** her or the tray icon | input box (with the voice island) · 打电话 (call mode: the mic stays open, talk back and forth, and talking cuts her off; a green phone under her, click it to hang up; headphones work best) · 换装 (+ preview) · 陪伴 (affection & mood, anniversaries, proactive chat, 让她看我在干嘛, hush her) · 剪贴板助手 · 记忆 (history, long-term memory) · 模式 (high / low performance / cloud) · quit (the chat is folded into long-term memory, then cleared) |
 
 Replies are spoken sentence by sentence while she acts them out with 31 expressions and 42 actions. She talks on her own when you go quiet, remembers you in `data/memory.md`, and has 4 outfits — 水手服, 上学水手服, 睡衣, 泳装 (ask her, or right-click → 换装). She can also **look things up online** — web search, reading pages, weather — and lists the sources in the chat history. She has an **affection level and a mood** that your words, touches and absences change, and they colour how she talks (陪伴 → 好感度与心情). She **remembers anniversaries** and celebrates them (陪伴 → 纪念日). With **让她看我在干嘛** on, she reads the title of the window in front (nothing leaves your PC) and chimes in now and then — or tells you to go to bed. Her personality lives in [`persona.md`](persona.md). [`preview.bat`](preview.bat) shows everything with CPU-only rendering.
@@ -96,7 +98,8 @@ Full template: [`config.example.yaml`](config.example.yaml)
 gui.py                  the pet window and controller: touches, menus, chat flow, audio queue
 widgets.py              speech bubble, input bar, floating text, voice button, history, hotkeys
 brain.py                Ollama chat client, tool calls, history, long-term memory, tag parsing
-tools.py                web search, page reading, weather
+tools.py                web search, page reading, weather, looking at the screen, opening allowed apps
+screen.py               reading a window (UI Automation, OCR fallback) and opening apps
 voice.py                Genie-TTS worker
 ears.py                 voice input: microphone + SenseVoice (sherpa-onnx)
 companion.py            affection & mood, anniversaries, what's on screen

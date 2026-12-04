@@ -80,6 +80,8 @@ from PyQt5.QtWidgets import (
 from brain import MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 from call import Call
 from ears import Ears
+import screen as screen_mod
+from screen import WindowTracker
 from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
@@ -124,7 +126,7 @@ DEFAULTS = {
     "mode": "high",
     "anniversaries": [],     # [{date: "12-16", name: 主人的生日}]; editable in 陪伴 → 纪念日
     "watch_windows": False,  # 让她看我在干嘛: read the foreground window title (local only)
-    "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V"},
+    "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V", "看屏幕": "Ctrl+Alt+S"},
     # Performance modes: each picks a model, a persona and how much context to keep.
     "modes": {
         "high": {"label": "高性能", "chat_model": "ATRI:latest", "persona_file": "persona.md",
@@ -207,6 +209,7 @@ class Bridge(QObject):
     call_level = pyqtSignal(float)
     call_speech = pyqtSignal()  # you started talking during a call
     call_text = pyqtSignal(str)
+    screen_seen = pyqtSignal(object)  # what is in the window you asked her to look at
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -530,9 +533,19 @@ class AtriPet(QObject):
         self.watch_timer = QTimer(self)
         self.watch_timer.timeout.connect(self._watch_tick)
         self.watch_timer.start(5000)
+        # 看屏幕: remember the last window that is not hers, to look at when asked
+        self.window_tracker = WindowTracker()
+        self.window_timer = QTimer(self)
+        self.window_timer.timeout.connect(self.window_tracker.tick)
+        self.window_timer.start(1000)
+        if self.engine.tools:
+            self.engine.tools.window_fn = lambda: self.window_tracker.hwnd
+        self.bridge.screen_seen.connect(self._on_screen_seen)
         self.hotkeys = Hotkeys(self.app)
-        for name, combo in (config.get("hotkeys") or {}).items():
-            handler = self.toggle_voice if name == "voice" else (lambda n=name: self.clipboard_task(n))
+        hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
+        for name, combo in hotkeys.items():
+            handler = (self.toggle_voice if name == "voice" else self.look_at_screen if name == "看屏幕"
+                       else (lambda n=name: self.clipboard_task(n)))
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
@@ -585,6 +598,7 @@ class AtriPet(QObject):
         company.addSeparator()
         company.addAction("让她安静", self.hush)
 
+        menu.addAction(f"看看我的屏幕（{keys.get('看屏幕', 'Ctrl+Alt+S')}）", self.look_at_screen)
         clip = menu.addMenu("剪贴板助手")
         for kind in CLIP_TASKS:
             label = f"{kind}（{keys[kind]}）" if kind in keys else kind
@@ -1284,6 +1298,30 @@ class AtriPet(QObject):
         self.last_activity_talk = now
         self.idle_in_a_row += 1
         self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
+
+    def look_at_screen(self):
+        """看屏幕 (Ctrl+Alt+S): she reads the window you were using and says something about it."""
+        self.window_tracker.tick()
+        if not self.pet.isVisible():
+            self.pet.show()
+        self._show_bubble("让萝卜子看看~")
+        skip = config.get("screen_skip", screen_mod.DEFAULT_SKIP)
+        hwnd = self.window_tracker.hwnd
+        threading.Thread(target=lambda: self.bridge.screen_seen.emit(screen_mod.read_window(hwnd, skip)),
+                         daemon=True).start()
+
+    def _on_screen_seen(self, seen):
+        if "error" in seen:
+            self._show_bubble(seen["error"])
+            self.bubble.hide_later(5000)
+            return
+        content = seen["text"] or "（读不出文字）"
+        prompt = (f"（系统提示：主人按了快捷键，让萝卜子看看他现在的屏幕。他正在用「{seen['title']}」"
+                  f"（{seen['exe']}）。下面是窗口里的内容（{seen['how']}得到的，可能有识别错误）。"
+                  "请先说一句你看到了什么，再给出有用的点评或帮助：是代码就看看有没有问题，是报错就解释原因和改法，"
+                  "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown，不要提到“系统提示”。）"
+                  + NL + f"「{content}」")
+        self.send(f"（看屏幕：{seen['title'][:30]}）", prompt, record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）")
 
     def clipboard_task(self, kind):
         """剪贴板助手: translate / explain / summarize / polish the copied text."""

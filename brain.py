@@ -10,7 +10,7 @@ import threading
 import requests
 
 from motions import prompt_section, resolve_tag
-from tools import SCHEMAS as TOOL_SCHEMAS, TOOL_RULES, Tools
+from tools import TOOL_RULES, Tools
 
 MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
 MAX_SOURCES = 5
@@ -24,6 +24,7 @@ _NEEDS_INFO = re.compile(
     r"查|搜|找一?下|天气|气温|下雨|带伞|冷不冷|热不热|新闻|最新|最近发生|"
     r"价格|多少钱|股价|汇率|几点|什么时候|哪一?年|哪里|在哪|是谁|谁是|是什么|什么是|怎么|如何|为什么|"
     r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
+    r"看看|看一?下|帮我看|屏幕|窗口|这段|报错|打开|开一?下|放首|b站|哔哩|"
     r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
 
 # Questions about dated or changing facts. If the planner (a small model in low mode, say)
@@ -40,6 +41,7 @@ def needs_tools(text):
 
 PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后一句话之前，需不需要先调用工具。
 需要最新信息、天气、新闻、价格、具体事实或资料时，就调用合适的工具（可以同时调用多个）。
+主人让你看屏幕、看代码或报错时调用 look_at_screen；让你打开程序或网站时调用 open_app。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
@@ -422,7 +424,7 @@ class ChatEngine:
             if temperature is not None:
                 body["temperature"] = temperature
             if tools and self.tools:
-                body["tools"] = TOOL_SCHEMAS
+                body["tools"] = self.tools.schemas
             body.update(self.config.get("cloud_extra") or {})  # provider-specific switches
             return body
         options = {"num_ctx": int(self.config["num_ctx"]), "num_predict": max_tokens}
@@ -433,7 +435,7 @@ class ChatEngine:
                 "think": False,  # Qwen3.5 thinks by default; replies must start right away
                 "options": options}
         if tools and self.tools:
-            body["tools"] = TOOL_SCHEMAS
+            body["tools"] = self.tools.schemas
         return body
 
     def _complete(self, body, timeout):

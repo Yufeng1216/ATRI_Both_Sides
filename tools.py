@@ -1,6 +1,7 @@
-"""Tools the model can call: web search, reading a web page, weather.
+"""Tools the model can call: web search, reading a web page, weather, looking at the
+window you are using, and opening an app from the allowed list (config apps).
 
-All of them only read; nothing here changes files or sends anything on the user's behalf.
+None of them changes files or sends anything on the user's behalf.
 Each tool returns (text for the model, sources for the UI as [(title, url)]).
 """
 
@@ -62,8 +63,37 @@ SCHEMAS = [
     },
 ]
 
+SCREEN_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "look_at_screen",
+        "description": "看主人正在用的窗口里的内容（代码、网页、文档、聊天记录等）。主人说“看看这个”“帮我看下”“这段代码/这个报错怎么回事”“我在看什么”之类时使用。",
+        "parameters": {"type": "object", "properties": {}, "required": []},
+    },
+}
+
+
+def open_app_schema(apps):
+    return {
+        "type": "function",
+        "function": {
+            "name": "open_app",
+            "description": f"帮主人打开程序或网站，只能打开这些：{'、'.join(apps)}。主人说“打开B站”“在B站搜xxx”时使用。",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "要打开的名字", "enum": list(apps)},
+                    "query": {"type": "string", "description": "要在里面搜索的内容，没有就留空"},
+                },
+                "required": ["name"],
+            },
+        },
+    }
+
+
 TOOL_RULES = """【工具】
 你可以上网。需要最新信息、新闻、价格、教程，或者你不确定的事实时，先用 web_search 搜索；摘要不够就用 read_webpage 读一个最相关的链接；问天气用 get_weather。
+主人让你看屏幕、看代码、看报错时用 look_at_screen，看完针对内容具体地回答；让你打开程序或网站（比如B站）时用 open_app。
 查完用亚托莉的口吻简短说结论（两三句话），不要念网址、不要列长清单、不要用 Markdown（比如 **加粗**）——来源会显示在对话框里。
 只根据工具返回的内容回答：里面没有答案就老实说没查到，不要补充猜测，也不要假装查过。闲聊、撒娇、问你自己的事时不要用工具。"""
 
@@ -90,6 +120,8 @@ STATUS = {
     "web_search": "正在搜索「{query}」…",
     "read_webpage": "正在看网页 {host}…",
     "get_weather": "正在查{city}的天气…",
+    "look_at_screen": "正在看主人的屏幕…",
+    "open_app": "正在打开{name}…",
 }
 
 
@@ -100,6 +132,11 @@ class Tools:
         self.region = config.get("search_region", "cn-zh")
         self.home_city = (config.get("home_city") or "").strip()
         # Names the model sometimes passes as a "city" by mistake.
+        import screen
+        self.apps = config.get("apps") or screen.DEFAULT_APPS
+        self.screen_skip = config.get("screen_skip", screen.DEFAULT_SKIP)
+        self.window_fn = None  # set by the GUI: the window handle to look at
+        self.schemas = SCHEMAS + [open_app_schema(self.apps)] + [SCREEN_SCHEMA]
         self.not_places = {n.strip().lower() for n in (config.get("user_name"), "主人", "我", "这里", "本地", "当地")
                            if n and str(n).strip()}
 
@@ -111,7 +148,8 @@ class Tools:
         city = args.get("city") or ""
         city = "" if city.lower() in self.not_places else city
         city = city or self.home_city or "当地"
-        return fmt.format(name=name, query=args.get("query", ""), host=host, city=city)
+        return fmt.format(name=args.get("name", name) if name == "open_app" else name,
+                          query=args.get("query", ""), host=host, city=city)
 
     def run(self, name, args):
         """Run a tool by name. Never raises: errors come back as text for the model."""
@@ -123,11 +161,26 @@ class Tools:
                 return self.read_webpage(str(args.get("url", "")).strip())
             if name == "get_weather":
                 return self.get_weather(str(args.get("city", "") or "").strip())
+            if name == "look_at_screen":
+                return self.look_at_screen(), []
+            if name == "open_app":
+                import screen
+                return screen.open_app(self.apps, args.get("name", ""), args.get("query", "")), []
             return f"没有叫 {name} 的工具。", []
         except Exception as e:  # noqa: BLE001 - report any failure back to the model
             return f"{name} 出错了：{type(e).__name__}: {e}", []
 
     # ---------- tools ----------
+    def look_at_screen(self):
+        import screen
+        seen = screen.read_window(self.window_fn() if self.window_fn else None, self.screen_skip)
+        if "error" in seen:
+            return seen["error"]
+        if not seen["text"]:
+            return f"主人正在用「{seen['title']}」（{seen['exe']}），但里面读不出文字。"
+        return (f"主人正在用的窗口：「{seen['title']}」（{seen['exe']}，{seen['how']}）\n"
+                f"里面的内容：\n{seen['text']}")
+
     def _search_one(self, backend, query, max_results):
         from ddgs import DDGS
         try:
