@@ -24,8 +24,8 @@ FILLERS = ["等一下哦，萝卜子去查查~", "让我看看哦~", "唔，我�
 # Tone per expression. GPT-SoVITS copies the mood of its single reference clip, so every
 # sentence used to sound equally calm. Two things vary it now:
 #  1. emotion_refs in config.yaml: a reference clip per mood (the real fix, needs clips);
-#  2. a light change of volume, and for the slow moods of speed/pitch (resampling:
-#     slower also means lower). Fast moods are never sped up: it made her rush.
+#  2. a light change of volume, and the slow moods are a little slower (pitch kept).
+#     Fast moods are never sped up: it made her rush.
 # expression: (mood group, rate, gain dB)
 TONES = {
     "开心": ("happy", 1.0, 1.0), "大笑": ("happy", 1.0, 1.5), "期待": ("happy", 1.0, 1.0),
@@ -210,7 +210,7 @@ INTERJECTIONS = {"a", "ai", "ei", "e", "o", "ou", "en", "n", "ng", "heng", "hm",
 
 def _pinyin(text):
     from pypinyin import lazy_pinyin
-    text = re.sub(r"[^一-鿿A-Za-z0-9]", "", text.translate(TTS_RESPELL))
+    text = re.sub(r"[^一-鿿A-Za-z0-9]", "", text.translate(TTS_RESPELL)).lower()
     return [p for p in lazy_pinyin(text) if p and p not in INTERJECTIONS]
 
 
@@ -265,11 +265,13 @@ def apply_rate_gain(path, rate, gain_db):
         return
     import numpy as np
     import soundfile as sf
-    import soxr
     data, sr = sf.read(path, dtype="float32")
+    if data.ndim > 1:
+        data = data.mean(axis=1)
     if abs(rate - 1.0) >= 0.005:
-        # Fewer samples played at the same rate: shorter and higher, like a tape sped up.
-        data = soxr.resample(data, sr, sr / rate, quality="HQ")
+        # Slower without sounding lower: resampling used to drop the pitch as well,
+        # which made the slow moods sound like a darker voice.
+        data = wsola(data, rate, sr)
     if abs(gain_db) >= 0.1:
         data = data * (10 ** (gain_db / 20))
         peak = float(np.max(np.abs(data))) if data.size else 0.0
@@ -331,6 +333,63 @@ def clip_seconds(path):
     return info.frames / float(info.samplerate)
 
 
+# ---- English inside Chinese replies
+# Genie's Chinese text front end silently drops every Latin letter ("我喜欢Python" was
+# spoken as "我喜欢"). The model itself can say English, so mixed text is split into
+# Chinese and English runs, each turned into phones by its own front end, and joined,
+# as the official GPT-SoVITS does.
+_ENGLISH_RUN = re.compile(r"([A-Za-z][A-Za-z'’-]*(?:\s+[A-Za-z][A-Za-z'’-]*)*)")
+
+
+def _load_english_tagger():
+    """nltk 3.8 looks for the old pickled tagger; Genie ships the new JSON one."""
+    import json
+    from genie_tts.G2P.English import EnglishG2P
+    from nltk.tag.perceptron import PerceptronTagger
+    folder = os.path.join(EnglishG2P.English_G2P_DIR, "taggers", "averaged_perceptron_tagger_eng")
+    name = os.path.join(folder, "averaged_perceptron_tagger_eng.")
+    tagger = PerceptronTagger(load=False)
+    with open(name + "weights.json", encoding="utf-8") as f:
+        tagger.model.weights = json.load(f)
+    with open(name + "tagdict.json", encoding="utf-8") as f:
+        tagger.tagdict = json.load(f)
+    with open(name + "classes.json", encoding="utf-8") as f:
+        tagger.classes = tagger.model.classes = set(json.load(f))
+    EnglishG2P.pos_tag = lambda words, *a, **k: tagger.tag(words)
+
+
+def enable_mixed_english():
+    import numpy as np
+    import genie_tts.GetPhonesAndBert as front
+    from genie_tts.Core import Inference
+    from genie_tts.Audio import ReferenceAudio
+    _load_english_tagger()
+    original = front.get_phones_and_bert
+
+    def mixed(text, language="japanese"):
+        if language.lower() != "chinese" or not re.search(r"[A-Za-z]", text):
+            return original(text, language)
+        seqs, berts = [], []
+        for i, part in enumerate(_ENGLISH_RUN.split(text)):
+            if not part.strip():
+                continue
+            if i % 2:  # an English run
+                seq, bert = original(part.lower() if part.isupper() and len(part) > 4 else part, "english")
+            elif re.search(r"[一-鿿0-9。，！？、；：,.!?…]", part):
+                seq, bert = original(part, "chinese")
+            else:
+                continue
+            if seq.size:
+                seqs.append(seq[0])
+                berts.append(bert)
+        if not seqs:
+            return original(text, language)
+        return np.array([np.concatenate(seqs)], dtype=np.int64), np.concatenate(berts).astype(np.float32)
+
+    Inference.get_phones_and_bert = mixed
+    ReferenceAudio.get_phones_and_bert = mixed
+
+
 class Voice:
     def __init__(self, config, on_audio, on_status):
         """on_audio(gen_id, path, expression, actions) and on_status(msg) are called from the worker thread.
@@ -347,6 +406,7 @@ class Voice:
         self.current_gen = 0
         self.tone_strength = float(config.get("tone_strength", 1.0))
         self.speed = float(config.get("speech_speed", 1.05))  # overall pace, pitch unchanged
+        self.same_timbre = bool(config.get("same_timbre", True))  # every mood in the main clip's voice
         self.checker_ok = bool(config.get("tts_check", True))  # listen to each take (SenseVoice)
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
@@ -391,7 +451,28 @@ class Voice:
             self._genie.set_reference_audio(self.config["character_name"], wanted[0], wanted[1],
                                             language="chinese")
             self.current_ref = wanted
+        if mood_clip and self.same_timbre:
+            self._borrow_main_timbre(wanted)
         return mood_clip
+
+    def _borrow_main_timbre(self, wanted):
+        """Keep the mood clip's delivery but the main clip's voice.
+
+        The model works in two steps: the first copies how the reference clip speaks
+        (rhythm, emotion), the second (the vocoder) copies what the voice sounds like.
+        The mood clips come from different scenes, some muffled, some much higher, so
+        each mood used to sound like a different microphone. The second step now always
+        gets the main clip. Done on every switch: Genie may drop and reload cached clips."""
+        try:
+            from genie_tts.Audio.ReferenceAudio import ReferenceAudio
+            main_path, main_text = self.config["ref_audio_path"], self.config["ref_prompt_text"]
+            main_path = prepared_reference(main_path, main_text, self.base_rate)
+            main = ReferenceAudio(main_path, main_text, "chinese")
+            mood = ReferenceAudio(wanted[0], wanted[1], "chinese")
+            mood.audio_32k = main.audio_32k
+        except Exception as e:  # noqa: BLE001 - fall back to the mood clip's own voice
+            print(f"[voice] could not use the main clip's timbre: {e}")
+            self.same_timbre = False
 
     MAX_TAKES = 3
 
@@ -487,6 +568,10 @@ class Voice:
         self._client = tts_client
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
+        try:
+            enable_mixed_english()
+        except Exception as e:  # noqa: BLE001 - English words are then skipped, as before
+            print(f"[voice] English words will be skipped: {e}")
         try:
             self.base_rate = speech_rate(self.config["ref_audio_path"], self.config["ref_prompt_text"])
         except Exception as e:  # noqa: BLE001
