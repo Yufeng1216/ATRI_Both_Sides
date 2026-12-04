@@ -406,7 +406,8 @@ class Voice:
         self.current_gen = 0
         self.tone_strength = float(config.get("tone_strength", 1.0))
         self.speed = float(config.get("speech_speed", 1.05))  # overall pace, pitch unchanged
-        self.same_timbre = bool(config.get("same_timbre", True))  # every mood in the main clip's voice
+        self.same_timbre = bool(config.get("same_timbre", True))  # moods lean towards the main clip's voice
+        self.timbre_blend = min(1.0, max(0.0, float(config.get("timbre_blend", 0.5))))
         self.checker_ok = bool(config.get("tts_check", True))  # listen to each take (SenseVoice)
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
@@ -467,9 +468,24 @@ class Voice:
             from genie_tts.Audio.ReferenceAudio import ReferenceAudio
             main_path, main_text = self.config["ref_audio_path"], self.config["ref_prompt_text"]
             main_path = prepared_reference(main_path, main_text, self.base_rate)
+            import numpy as np
             main = ReferenceAudio(main_path, main_text, "chinese")
             mood = ReferenceAudio(wanted[0], wanted[1], "chinese")
-            mood.audio_32k = main.audio_32k
+            own = getattr(mood, "own_audio_32k", None)
+            if own is None:
+                own = mood.own_audio_32k = mood.audio_32k
+            # The vocoder averages its reference over time, so a clip made of both voices
+            # gives a voice in between: `timbre_blend` of it is the main clip.
+            blend = self.timbre_blend
+            if blend >= 0.99:
+                mood.audio_32k = main.audio_32k
+            elif blend <= 0.01:
+                mood.audio_32k = own
+            else:
+                need = int(own.shape[1] * blend / (1 - blend))
+                reps = -(-need // main.audio_32k.shape[1])
+                part = np.tile(main.audio_32k, (1, reps))[:, :need]
+                mood.audio_32k = np.concatenate([part, own], axis=1)
         except Exception as e:  # noqa: BLE001 - fall back to the mood clip's own voice
             print(f"[voice] could not use the main clip's timbre: {e}")
             self.same_timbre = False

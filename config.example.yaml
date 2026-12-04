@@ -56,8 +56,11 @@ ref_prompt_text: "Replace this sentence with the exact transcript of your refere
 tone_strength: 1.0
 # Overall speaking pace, pitch unchanged: 1.0 = as generated, 1.05 = a little faster.
 speech_speed: 1.05
-# Every mood in the main reference clip's voice; the mood clips only lend their delivery.
+# Moods lean towards the main reference clip's voice, so they sound like one person.
+# timbre_blend: how much of the main voice, 0 = each mood clip's own voice (more
+# feeling, but each sounds recorded differently), 1 = the main voice only (flatter).
 same_timbre: true
+timbre_blend: 0.5
 # Listen to each generated sentence (SenseVoice, CPU) and record it again if she ran
 # on into the reference clip's words or stopped early. Needs the models/asr model.
 tts_check: true
