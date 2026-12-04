@@ -90,7 +90,7 @@ hotkeys: {翻译: "Ctrl+Alt+T", 解释: "Ctrl+Alt+E", voice: "Ctrl+Alt+V", 看�
 # 看屏幕：标题或程序名含这些词的窗口不读（密码、付款之类）
 screen_skip: [keepass, 1password, bitwarden, lastpass, 密码, password, 银行, 支付宝]
 
-# 打开程序：她只能打开这里列出的（open 是网址或程序路径；search 里 {q} 换成要搜的词）
+# 打开程序：网站她都能开；程序只能开这里列出的（open 是网址或程序路径；search 里 {q} 换成要搜的词）
 apps:
   B站: {open: "https://www.bilibili.com", search: "https://search.bilibili.com/all?keyword={q}", aliases: [b站, bilibili, 哔哩哔哩]}
   # 记事本: {open: notepad.exe}

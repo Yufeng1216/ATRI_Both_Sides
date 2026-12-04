@@ -242,12 +242,37 @@ def find_app(apps, name):
     return None, None
 
 
-def open_app(apps, name, query=""):
-    """Open an allowed app or site (searching in it if it has a search address)."""
+def web_address(url):
+    """An http(s) address from what the model gave ("zhihu.com" -> "https://zhihu.com"),
+    or "" if it is anything else (file:, javascript:, ms-settings: ... are never opened)."""
+    import urllib.parse
+    url = str(url or "").strip()
+    if not url:
+        return ""
+    if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+        if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:(?!\d)", url):
+            return ""  # some other scheme, like ms-settings: or javascript:
+        url = "https://" + url
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or " " in parts.netloc:
+        return ""
+    return url
+
+
+def open_app(apps, name, query="", url=""):
+    """Open an app or site from the list (searching in it if it has a search address), or
+    any web page by its address. Programs only ever come from the list."""
     import urllib.parse
     app, entry = find_app(apps, name)
     if not app:
-        return f"「{name}」不在可以打开的列表里（能打开的：{'、'.join(apps) or '无'}）。主人可以在 config.yaml 的 apps 里加。"
+        address = web_address(url) or web_address(name if "." in str(name or "") else "")
+        if not address:
+            return (f"「{name}」不在程序列表里（{'、'.join(apps) or '无'}）。如果是网站，"
+                    "请带上它的完整网址（url）再打开；程序只能打开列表里的，主人可以在 config.yaml 的 apps 里加。")
+        webbrowser.open(address)
+        time.sleep(0.2)
+        return (f"已经在主人的浏览器里打开了 {address}。你看不到打开后的页面，"
+                "不要说页面上有什么，只说打开好了就行。")
     target = entry.get("open", "")
     query = str(query or "").strip()
     if query and entry.get("search"):
