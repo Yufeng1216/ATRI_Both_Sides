@@ -266,6 +266,21 @@ class PetWidget(QOpenGLWidget):
             self.param_defaults[p.id] = p.default
         self._touched = set()
 
+    LOOK_RESET_SECONDS = 1.0  # mouse still this long: she looks straight ahead again
+
+    def _look_at_cursor(self):
+        """Eyes and head follow the mouse while it moves, and turn back to the front
+        once it has been still for a second (Live2D eases the turn either way)."""
+        now = time.time()
+        pos = QCursor.pos()
+        if pos != getattr(self, "_last_cursor", None):
+            self._last_cursor, self._cursor_moved = pos, now
+        if now - getattr(self, "_cursor_moved", 0.0) < self.LOOK_RESET_SECONDS:
+            cursor = self.mapFromGlobal(pos)
+            self.model.Drag(cursor.x(), cursor.y())
+        else:
+            self.model.Drag(self.width() / 2, self.height() / 2)
+
     def resizeGL(self, w, h):
         if self.model:
             self.model.Resize(w, h)
@@ -274,8 +289,7 @@ class PetWidget(QOpenGLWidget):
         if not self.model:
             live2d.clearBuffer(0.0, 0.0, 0.0, 0.0)
             return
-        cursor = self.mapFromGlobal(QCursor.pos())
-        self.model.Drag(cursor.x(), cursor.y())  # eyes and head follow the mouse
+        self._look_at_cursor()
         # live2d-py does not restore parameters between frames, so values added last
         # frame would pile up. Put everything we touched back to its default first.
         for pid in self._touched:
