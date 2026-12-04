@@ -598,7 +598,6 @@ class AtriPet(QObject):
         company.addSeparator()
         company.addAction("让她安静", self.hush)
 
-        menu.addAction(f"看看我的屏幕（{keys.get('看屏幕', 'Ctrl+Alt+S')}）", self.look_at_screen)
         clip = menu.addMenu("剪贴板助手")
         for kind in CLIP_TASKS:
             label = f"{kind}（{keys[kind]}）" if kind in keys else kind
@@ -1259,7 +1258,7 @@ class AtriPet(QObject):
             action.setChecked(self.watching)
         self.state["watch_windows"] = self.watching
         self._save_state()
-        self.history.add_line("系统", "让她看我在干嘛：" + ("开（只读窗口标题，不截图，不外传）" if self.watching else "关"))
+        self.history.add_line("系统", "让她看我在干嘛：" + ("开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）" if self.watching else "关"))
         if not self._busy():
             self._show_bubble("嘿嘿，萝卜子会偷偷看着主人在忙什么的~" if self.watching
                               else "好吧……萝卜子不偷看了。")
@@ -1293,6 +1292,11 @@ class AtriPet(QObject):
             self.activity_said[label] = now
             prompt = (f"（系统提示：主人现在正在{label}（窗口标题：{title}）。请你像在旁边偷看一样，"
                       "用一两句话自然地搭个话、好奇地问问或者小小吐槽，别打扰太久。" + rule)
+            # Peek at what is in the window, so the remark is about it and not just the title.
+            self.last_activity_talk = now
+            self.idle_in_a_row += 1
+            self._read_screen(watch=(label, prompt))
+            return
         else:
             return
         self.last_activity_talk = now
@@ -1305,12 +1309,30 @@ class AtriPet(QObject):
         if not self.pet.isVisible():
             self.pet.show()
         self._show_bubble("让萝卜子看看~")
+        self._read_screen()
+
+    def _read_screen(self, watch=None):
+        """Read the last window you used in a worker thread; _on_screen_seen gets the result."""
         skip = config.get("screen_skip", screen_mod.DEFAULT_SKIP)
         hwnd = self.window_tracker.hwnd
-        threading.Thread(target=lambda: self.bridge.screen_seen.emit(screen_mod.read_window(hwnd, skip)),
-                         daemon=True).start()
+
+        def work():
+            seen = screen_mod.read_window(hwnd, skip)
+            seen["watch"] = watch
+            self.bridge.screen_seen.emit(seen)
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _on_screen_seen(self, seen):
+        if seen.get("watch"):  # 让她看我在干嘛: a remark about what is on screen
+            label, prompt = seen["watch"]
+            if self._busy() or time.time() - self.last_activity < 90:
+                return  # you started talking to her meanwhile
+            if seen.get("text"):
+                excerpt = seen["text"][:800]
+                prompt += f"\n（窗口里能看到的内容，可以挑一点具体的说：「{excerpt}」）"
+            self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
+            return
         if "error" in seen:
             self._show_bubble(seen["error"])
             self.bubble.hide_later(5000)
@@ -1320,7 +1342,7 @@ class AtriPet(QObject):
                   f"（{seen['exe']}）。下面是窗口里的内容（{seen['how']}得到的，可能有识别错误）。"
                   "请先说一句你看到了什么，再给出有用的点评或帮助：是代码就看看有没有问题，是报错就解释原因和改法，"
                   "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown，不要提到“系统提示”。）"
-                  + NL + f"「{content}」")
+                  + f"\n「{content}」")
         self.send(f"（看屏幕：{seen['title'][:30]}）", prompt, record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）")
 
     def clipboard_task(self, kind):
