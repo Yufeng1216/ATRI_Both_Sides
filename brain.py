@@ -560,9 +560,10 @@ class ChatEngine:
                 del items[0]
         return "\n".join(f"- {it}" for it in items)
 
-    def update_memory(self):
-        """Fold recent conversation into the memory list. Blocking; returns True on success."""
-        if not self.memory_busy.acquire(blocking=False):
+    def update_memory(self, wait=False):
+        """Fold recent conversation into the memory list. Blocking; returns True on success.
+        With wait, an update already running is waited for instead of skipped."""
+        if not self.memory_busy.acquire(blocking=wait):
             return False
         try:
             with self.lock:
@@ -585,6 +586,16 @@ class ChatEngine:
             return False
         finally:
             self.memory_busy.release()
+
+    def remember_and_forget(self):
+        """On 退出: fold this session's talk into long-term memory, then clear the chat.
+        The chat is kept if the memory could not be updated, so nothing is lost."""
+        with self.lock:
+            said = self._transcript(self.history[-(max(self.memory_every, 8) * 2 + 4):])
+        if said and not self.update_memory(wait=True):
+            return False
+        self.clear_history()
+        return True
 
     def _maybe_update_memory(self):
         self.turns_since_memory += 1

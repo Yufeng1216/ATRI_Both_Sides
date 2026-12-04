@@ -1474,15 +1474,43 @@ class AtriPet(QObject):
                       "不要提到“系统提示”。）",
                   record_as="（主人把你叫了出来）", from_user=False)
 
+    QUIT_WAIT = 30.0  # seconds to wait for the memory update before quitting anyway
+
     def quit(self):
+        """退出: she goes away at once; the chat is folded into long-term memory and cleared
+        in the background (if the model does not answer in time, the chat is kept)."""
+        if getattr(self, "quitting", False):
+            return
+        self.quitting = True
         self.interrupt()
         self.hotkeys.unregister_all()
         self.ears.cancel()
         self.call.hang_up()
         self._save_state()
-        self.tray.hide()
-        live2d.dispose()
-        self.app.quit()
+        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history):
+            w.hide()
+        self.tray.setToolTip("正在整理记忆，马上退出…")
+        done = threading.Event()
+
+        def tidy():
+            try:
+                ok = self.engine.remember_and_forget()
+                print("Memory updated, chat cleared." if ok else "Memory update failed; chat kept.")
+            finally:
+                done.set()
+
+        threading.Thread(target=tidy, daemon=True).start()
+        start = time.time()
+
+        def finish():
+            if not done.is_set() and time.time() - start < self.QUIT_WAIT:
+                QTimer.singleShot(200, finish)
+                return
+            self.tray.hide()
+            live2d.dispose()
+            self.app.quit()
+
+        finish()
 
 
 def _remove(path):
