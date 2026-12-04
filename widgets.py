@@ -68,7 +68,8 @@ class SpeechBubble(QWidget):
         self.label = QLabel(self)
         self.label.setWordWrap(True)
         self.label.setMaximumWidth(300)
-        self.label.setStyleSheet("color:#2b2b3a; font-size:14px; font-family:'Microsoft YaHei';")
+        self.label.setStyleSheet("color:#f2f2f5; font-size:14px; font-family:'Microsoft YaHei';"
+                                 "background:transparent;")
         layout.addWidget(self.label)
         self.hide_timer = QTimer(self)
         self.hide_timer.setSingleShot(True)
@@ -77,6 +78,10 @@ class SpeechBubble(QWidget):
     def set_text(self, text):
         self.hide_timer.stop()
         self.label.setText(text)
+        # Qt wraps long text at a narrow width of its own choosing; use the full width
+        # the text needs, up to the maximum, so a sentence is not stacked into four lines.
+        need = max(self.label.fontMetrics().horizontalAdvance(line) for line in (text or " ").splitlines() or [" "])
+        self.label.setFixedWidth(min(self.label.maximumWidth(), need + 4))
         self.label.adjustSize()
         self.adjustSize()
 
@@ -93,7 +98,11 @@ class SpeechBubble(QWidget):
         path.moveTo(tail_x - 8, r.bottom())
         path.lineTo(tail_x, r.bottom() + 8)
         path.lineTo(tail_x + 8, r.bottom())
-        p.fillPath(path.simplified(), QColor(255, 255, 255, 235))
+        path = path.simplified()
+        # Translucent dark glass, like the input bar under her feet.
+        p.fillPath(path, QColor(28, 28, 30, 170))
+        p.setPen(QPen(QColor(255, 255, 255, 45), 1))
+        p.drawPath(path)
 
 
 # ---------------------------------------------------------------- input bar
