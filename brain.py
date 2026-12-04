@@ -2,6 +2,7 @@
 OpenAI-compatible API such as DeepSeek), history, expression/action tags, sentence splitting."""
 
 import datetime
+import difflib
 import json
 import os
 import re
@@ -61,9 +62,10 @@ WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录。读【主人最近说的话】，找出值得长期记住的**新信息或变化**。
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
 不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
-日期要换算成具体的年月日（参考【今天】）。
+日期要换算成具体的年月日：以【今天】的日期和星期为准仔细推算（比如“下周六”就是下一个星期六），算不准就照原话写。
 输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、在做、项目、喜欢、讨厌、作息、近况、计划、约定、其他。
-如果主人的话推翻了某条已有记忆，先输出“- 删除：那条记忆的内容”，再输出新的那条。
+只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
+同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记。
 没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
 
 # Categories that hold one value: a new item replaces the old one instead of adding to it.
@@ -500,6 +502,12 @@ class ChatEngine:
 
     def _save_memory(self, text):
         os.makedirs(os.path.dirname(self.memory_path) or ".", exist_ok=True)
+        if self.memory and text != self.memory:  # the previous version, in case an update goes wrong
+            try:
+                with open(self.memory_path + ".prev", "w", encoding="utf-8") as f:
+                    f.write(self.memory)
+            except OSError:
+                pass
         tmp = self.memory_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write(text + "\n" if text else "")
@@ -532,9 +540,21 @@ class ChatEngine:
             cat, _, value = item.partition("：")
             return (cat.strip(), value.strip()) if value else ("其他", item.strip())
 
-        def same(a, b):
-            a, b = re.sub(r"\s", "", a), re.sub(r"\s", "", b)
-            return bool(a and b) and (a in b or b in a)
+        def norm(text):
+            return re.sub(r"[\s，,。.、；;！!？?“”\"'（）()]", "", text)
+
+        def likeness(a, b):
+            """0..1: how alike two memory values are. Containment counts only when the
+            shorter one is most of the longer, so "主人" never matches every item."""
+            a, b = norm(a), norm(b)
+            if not a or not b:
+                return 0.0
+            if a == b:
+                return 1.0
+            short, long_ = sorted((a, b), key=len)
+            if short in long_ and len(short) >= 0.6 * len(long_):
+                return 0.9
+            return difflib.SequenceMatcher(None, a, b).ratio()
 
         items = [re.sub(r"^-\s*", "", line).strip() for line in old_text.splitlines() if line.strip()]
         for line in answer.splitlines():
@@ -546,9 +566,17 @@ class ChatEngine:
             if not value or value.strip(" （）()") in ("", "暂无", "无", "未知", "不详", "没有"):
                 continue
             if cat == "删除":
-                items = [it for it in items if not same(split(it)[1], value) and not same(it, value)]
+                # One line deletes at most one item: the one it clearly names.
+                target = split(value)[1] if "：" in value else value
+                scores = [max(likeness(split(it)[1], target), likeness(it, value)) for it in items]
+                if scores and max(scores) >= 0.75:
+                    del items[scores.index(max(scores))]
                 continue
-            if any(same(split(it)[1], value) and split(it)[0] == cat for it in items):
+            same_cat = [i for i, it in enumerate(items) if split(it)[0] == cat]
+            best = max(same_cat, key=lambda i: likeness(split(items[i])[1], value), default=None)
+            if best is not None and likeness(split(items[best])[1], value) >= 0.75:
+                if len(norm(value)) > len(norm(split(items[best])[1])):
+                    items[best] = f"{cat}：{value}"  # the same thing, said in more detail
                 continue  # already known
             if cat in SINGLE_VALUED:
                 items = [it for it in items if split(it)[0] != cat]
@@ -580,6 +608,11 @@ class ChatEngine:
             content, _ = self._complete(body, timeout=(5, 180))
             answer = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
             new = self.merge_memory(self.memory, answer)
+            old_count = len([x for x in self.memory.splitlines() if x.strip()])
+            new_count = len([x for x in new.splitlines() if x.strip()])
+            if old_count >= 4 and new_count < old_count // 2:
+                print(f"Memory update would drop {old_count - new_count} of {old_count} items; ignored.")
+                return True
             if new != self.memory:
                 self._save_memory(new)
             return True
