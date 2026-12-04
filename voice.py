@@ -409,6 +409,7 @@ class Voice:
         self.same_timbre = bool(config.get("same_timbre", True))  # moods lean towards the main clip's voice
         self.timbre_blend = min(1.0, max(0.0, float(config.get("timbre_blend", 0.5))))
         self.checker_ok = bool(config.get("tts_check", True))  # listen to each take (SenseVoice)
+        self.quick = False  # on a call: check takes by length only (listening adds ~0.5 s a clip)
         self.emotion_refs = config.get("emotion_refs") or {}
         self.current_ref = None
         self.smoother = ToneSmoother()
@@ -523,7 +524,7 @@ class Voice:
         """(badness, what was heard) for one take; badness 0 = good."""
         if not os.path.isfile(path):
             return 99.0, ""
-        if self.checker_ok:
+        if self.checker_ok and not self.quick:
             try:
                 import soundfile as sf
                 from ears import transcribe

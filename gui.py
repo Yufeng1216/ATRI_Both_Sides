@@ -77,7 +77,7 @@ from PyQt5.QtWidgets import (
     QAction, QActionGroup, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
 )
 
-from brain import ChatEngine, cloud_api_key, strip_tags
+from brain import MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 from call import Call
 from ears import Ears
 from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
@@ -786,6 +786,9 @@ class AtriPet(QObject):
                   record_as="（主人打来了电话）", from_user=False)
 
     def _set_call_menu(self, active):
+        # A call wants quick answers: shorter first clip, takes checked by length, not by ear.
+        self.voice.quick = active
+        self.engine.first_min = 3 if active else MIN_SENTENCE
         for act in self.call_actions:
             act.setText("挂断电话" if active else "打电话")
 

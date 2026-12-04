@@ -136,7 +136,8 @@ class ReplyParser:
     Hides any <think>...</think> block.
     """
 
-    def __init__(self):
+    def __init__(self, first_min=MIN_SENTENCE):
+        self.first_min = first_min  # on a call the opening chunk may be shorter, to answer sooner
         self.pending = ""
         self.sentence = ""
         self.started = False
@@ -259,7 +260,7 @@ class ReplyParser:
             # clips let synthesis keep pace with playback instead of stalling on a long sentence.
             long_enough = speakable_count(self.sentence) >= SOFT_SPLIT or not self.emitted
             if ch in SENTENCE_END or (ch in SOFT_BREAK and long_enough):
-                if speakable_count(self.sentence) >= MIN_SENTENCE:
+                if speakable_count(self.sentence) >= (MIN_SENTENCE if self.emitted else self.first_min):
                     self.ready = True
 
     def _flush_sentence(self, events):
@@ -384,6 +385,7 @@ def _cloud_pieces(resp):
 class ChatEngine:
     def __init__(self, config):
         self.config = config
+        self.first_min = MIN_SENTENCE  # set lower on a call so she starts talking sooner
         self.history_path = config["history_file"]
         self.lock = threading.Lock()
         self.history = self._load_history()
@@ -720,7 +722,7 @@ class ChatEngine:
             if planned and is_current():
                 self._run_tool_calls(planned, messages, sources, on_event)
                 rounds = 1
-        parser = ReplyParser()
+        parser = ReplyParser(self.first_min)
         while is_current():
             # Once out of rounds no tools are offered, so she has to answer with what she found.
             payload = self._payload(messages, tools=rounds < MAX_TOOL_ROUNDS)
@@ -731,7 +733,7 @@ class ChatEngine:
             # Speak whatever she said before the tool call while it runs.
             for ev in parser.finish():
                 on_event(*ev)
-            parser = ReplyParser()
+            parser = ReplyParser(self.first_min)
             if content:
                 messages.append({"role": "assistant", "content": content})
             self._run_tool_calls(tool_calls, messages, sources, on_event)
