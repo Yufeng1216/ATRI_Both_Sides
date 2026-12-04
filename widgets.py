@@ -57,6 +57,7 @@ class Hotkeys(QAbstractNativeEventFilter):
 
 # ---------------------------------------------------------------- speech bubble
 class SpeechBubble(QWidget):
+    MAX_TEXT_WIDTH = 300  # setFixedWidth overwrites the label's own maximum, so keep it here
     def __init__(self):
         super().__init__()
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
@@ -67,7 +68,7 @@ class SpeechBubble(QWidget):
         layout.setContentsMargins(16, 12, 16, 18)
         self.label = QLabel(self)
         self.label.setWordWrap(True)
-        self.label.setMaximumWidth(300)
+        self.label.setMaximumWidth(self.MAX_TEXT_WIDTH)
         self.label.setStyleSheet("color:#f2f2f5; font-size:14px; font-family:'Microsoft YaHei';"
                                  "background:transparent;")
         layout.addWidget(self.label)
@@ -81,7 +82,7 @@ class SpeechBubble(QWidget):
         # Qt wraps long text at a narrow width of its own choosing; use the full width
         # the text needs, up to the maximum, so a sentence is not stacked into four lines.
         need = max(self.label.fontMetrics().horizontalAdvance(line) for line in (text or " ").splitlines() or [" "])
-        self.label.setFixedWidth(min(self.label.maximumWidth(), need + 4))
+        self.label.setFixedWidth(min(self.MAX_TEXT_WIDTH, need + 4))
         self.label.adjustSize()
         self.adjustSize()
 
