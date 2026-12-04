@@ -829,12 +829,16 @@ class AtriPet(QObject):
 
     def _is_her_echo(self, text):
         """Her own voice, picked up by the microphone, recognised as if you had said it."""
-        from voice import take_fit
+        import difflib
+        from voice import _pinyin
         her = strip_tags(self.heard_her or "") + strip_tags(self.reply_text or "")
-        if len(text) < 2 or not her:
+        a, b = _pinyin(text), _pinyin(her)
+        if len(a) < 3 or not b:
             return False
-        coverage, _, n = take_fit(text, her)  # how much of what was heard she was saying
-        if n and coverage >= 0.7:
+        # Echo comes back as whole runs of her words. Syllables scattered over a long reply
+        # do not count: "等一下" would otherwise be "found" in almost anything she says.
+        blocks = difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
+        if sum(m.size for m in blocks if m.size >= 3) / len(a) >= 0.7:
             print(f"[call] ignored her own echo: {text}")
             return True
         return False

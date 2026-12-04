@@ -6,8 +6,10 @@ is not enough to mean "you are talking". The controller tells the call what she 
 playing (play()); from that clip's loudness and the measured speaker-to-mic gain the
 call knows how much of what it hears is just her, and only counts what is clearly more.
 Headphones avoid the problem entirely."""
+import os
 import threading
 import time
+from collections import deque
 
 import numpy as np
 
@@ -20,6 +22,8 @@ MAX_UTTERANCE = 20.0
 START_BLOCKS_QUIET = 4        # 0.2 s of voice to count as talking while she is quiet ...
 START_BLOCKS_OVER_HER = 7     # ... and 0.35 s while she is talking (stricter: echo)
 PLAYBACK_LATENCY = 0.12       # speaker -> microphone delay, roughly
+ECHO_WINDOW = 60              # blocks (3 s of her talking) the echo gain is estimated from
+LOG_FILE = "data/call_log.txt"  # levels only (no audio, no words), to tune the detector
 
 
 class Call:
@@ -37,8 +41,11 @@ class Call:
         # what she is playing: loudness per block, and when it started
         self.play_env = None
         self.play_started = 0.0
-        self.echo_gain = 0.5   # mic level / her clip's level, learned while she talks
+        self.echo_gain = 0.3   # mic level / her clip's level, learned while she talks
+        self.ratios = deque(maxlen=ECHO_WINDOW)
         self.noise = 0.004
+        self.log = None
+        self.stats = []
 
     def _reset(self):
         self.ring = []          # recent blocks, for the pre-roll
@@ -63,6 +70,12 @@ class Call:
             self.on_error(f"打不开麦克风：{e}")
             return False
         self.active = True
+        try:
+            os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
+            self.log = open(LOG_FILE, "w", encoding="utf-8")
+            self.log.write("t  mic_max  her  threshold  echo_gain  noise  loud_blocks  talking\n")
+        except OSError:
+            self.log = None
         return True
 
     def hang_up(self):
@@ -75,6 +88,9 @@ class Call:
             except Exception:  # noqa: BLE001
                 pass
         self._reset()
+        log, self.log = self.log, None
+        if log:
+            log.close()
 
     def play(self, path):
         """She starts playing `path` now (None: she stopped)."""
@@ -115,15 +131,20 @@ class Call:
         her = self._her_level(now)
         threshold = max(float(self.config.get("asr_threshold", 0.02)), self.noise * 4.0)
         if her > 0.01:
+            if not self.talking:
+                # The echo is what is left when you are silent, so a low percentile of the
+                # recent ratios: your own voice must not count as echo, or the bar keeps
+                # rising above it and you can never cut in (headphones: ratio ~ 0).
+                self.ratios.append(min(rms / her, 3.0))
+                if len(self.ratios) >= 6:
+                    self.echo_gain = float(np.percentile(self.ratios, 20))
             # Anything up to ~2.5x the expected echo is still her.
             threshold = max(threshold, 2.5 * self.echo_gain * her + self.noise * 2)
-            if not self.talking and self.loud_blocks == 0:
-                ratio = rms / her
-                self.echo_gain += 0.08 * (min(ratio, 3.0) - self.echo_gain)
         elif not self.talking and rms < threshold:
             self.noise = max(0.002, 0.95 * self.noise + 0.05 * rms)  # the room, when nobody talks
         loud = rms > threshold
         self.on_level(min(1.0, rms * 12))
+        self._log(now, rms, her, threshold)
 
         if not self.talking:
             self.ring = (self.ring + [block])[-int(PRE_ROLL * 20):]
@@ -143,6 +164,23 @@ class Call:
             audio = np.concatenate(self.frames)
             self._reset()
             threading.Thread(target=self._recognize, args=(audio,), daemon=True).start()
+
+    def _log(self, now, rms, her, threshold):
+        """Once a second: the loudest block and the bar it had to beat."""
+        if not self.log:
+            return
+        self.stats.append((rms, her, threshold))
+        if len(self.stats) < 20:
+            return
+        i = max(range(len(self.stats)), key=lambda k: self.stats[k][0])
+        rms, her, threshold = self.stats[i]
+        self.stats = []
+        try:
+            self.log.write(f"{time.strftime('%H:%M:%S')}  {rms:.4f}  {her:.4f}  {threshold:.4f}  "
+                           f"{self.echo_gain:.3f}  {self.noise:.4f}  {self.loud_blocks}  {int(self.talking)}\n")
+            self.log.flush()
+        except (OSError, ValueError):
+            self.log = None
 
     def _recognize(self, audio):
         try:
