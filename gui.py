@@ -484,7 +484,8 @@ class AtriPet(QObject):
         self.call = Call(config, on_level=self.bridge.call_level.emit, on_speech=self.bridge.call_speech.emit,
                          on_text=self.bridge.call_text.emit, on_error=self.bridge.status.emit)
         self.call_actions = []
-        self.heard_her = ""  # what she was saying when you cut in (to recognise her own echo)
+        self.heard_her = ""
+        self.input_after_call = False  # the input bar was open when the call started  # what she was saying when you cut in (to recognise her own echo)
         self.bridge.call_level.connect(self.island.push_level)
         self.bridge.call_speech.connect(self._on_call_speech)
         self.bridge.call_text.connect(self._on_call_text)
@@ -650,6 +651,9 @@ class AtriPet(QObject):
 
     def toggle_input(self):
         self.last_activity = time.time()
+        if self.call.active:  # the bar comes back after the call
+            self.input_after_call = not self.input_after_call
+            return
         if self.input_bar.isVisible():
             self.input_bar.hide()
             if not self.ears.listening and self.island.state == "idle":
@@ -689,6 +693,13 @@ class AtriPet(QObject):
     def _place_input(self):
         """Centre the bar under her feet; if that is off screen, overlap her feet instead."""
         area, pg = self._screen_area(), self.pet.geometry()
+        if self.call.active:  # on a call the phone pill sits alone, centred under her feet
+            w = VoiceIsland.WIDTHS["call"]
+            cx = pg.left() + int(pg.width() * FEET_CENTER_X)
+            cx = min(max(cx, area.left() + w // 2), area.right() - w // 2)
+            y = min(pg.bottom() + 4, area.bottom() - VoiceIsland.HEIGHT - 4)
+            self.island.place(cx, y, center=True)
+            return
         width = max(260, min(420, int(pg.width() * 0.9)))
         self.input_bar.setFixedWidth(width)
         # She stands a little right of the window centre (feet at ~0.47-0.62 of its width).
@@ -765,7 +776,11 @@ class AtriPet(QObject):
             self.island.set_state("idle")
             self._set_call_menu(False)
             self.history.add_line("系统", "挂断了电话")
-            QTimer.singleShot(1500, self._maybe_hide_island)
+            self._place_input()
+            if self.input_after_call:
+                self.input_bar.show()
+            else:
+                self.island.hide()
             return
         if not self.ears.available():
             self._on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
@@ -776,6 +791,8 @@ class AtriPet(QObject):
             self.pet.show()
         if not self.call.start():
             return
+        self.input_after_call = self.input_bar.isVisible()
+        self.input_bar.hide()  # only the phone stays, under her
         self._set_call_menu(True)
         self._place_input()
         self.island.show()

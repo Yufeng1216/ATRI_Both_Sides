@@ -248,12 +248,13 @@ class VoiceIsland(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送；打电话时（绿点）点一下挂断")
+        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送；打电话时点绿色电话挂断")
         self.state = "idle"
         self.note = ""
         self.levels = [0.0] * 14
         self.width_now = float(self.WIDTHS["idle"])
         self.anchor_left = True  # grows to the right of the input bar (or left, at the edge)
+        self.anchor_center = False  # on a call it sits alone under her, growing both ways
         self.anchor_x = 0
         self.resize(self.WIDTHS["listening"], self.HEIGHT)
         self.tick = QTimer(self)
@@ -264,14 +265,17 @@ class VoiceIsland(QWidget):
         self.note_timer.setSingleShot(True)
         self.note_timer.timeout.connect(lambda: self.set_state("idle"))
 
-    def place(self, x, y, anchor_left=True):
-        self.anchor_x, self.anchor_left = x, anchor_left
+    def place(self, x, y, anchor_left=True, center=False):
+        self.anchor_x, self.anchor_left, self.anchor_center = x, anchor_left, center
         self._apply_geometry()
         self.move(self.x(), y)
 
     def _apply_geometry(self):
         w = int(round(self.width_now))
-        x = self.anchor_x if self.anchor_left else self.anchor_x - w
+        if self.anchor_center:
+            x = self.anchor_x - w // 2
+        else:
+            x = self.anchor_x if self.anchor_left else self.anchor_x - w
         self.setGeometry(x, self.y(), w, self.HEIGHT)
 
     def set_state(self, state, note=""):
@@ -310,23 +314,18 @@ class VoiceIsland(QWidget):
         p.setPen(QColor(255, 255, 255, 40))
         p.drawPath(path)
         c = r.center()
+        if self.state == "call":
+            self._call(p, r)
+            return
         if self.state == "idle" or r.width() < 70:
             self._mic(p, c, QColor(200, 200, 205, 210))
             return
-        if self.state in ("listening", "call"):
-            # red: one sentence of voice input; green: a call (click to hang up)
-            pulse = 0.55 + 0.45 * abs(math.sin(self.phase * (1.5 if self.state == "call" else 3)))
+        if self.state == "listening":
+            pulse = 0.55 + 0.45 * abs(math.sin(self.phase * 3))
             p.setPen(Qt.NoPen)
-            dot = (48, 209, 88) if self.state == "call" else (255, 69, 58)
-            p.setBrush(QColor(*dot, int(255 * pulse)))
+            p.setBrush(QColor(255, 69, 58, int(255 * pulse)))
             p.drawEllipse(QPointF(r.left() + 18, c.y()), 4.5, 4.5)
-            n = len(self.levels)
-            left, right = r.left() + 32, r.right() - 14
-            step = (right - left) / n
-            p.setBrush(QColor(235, 235, 240, 220))
-            for i, lv in enumerate(self.levels):
-                h = 3 + lv * (r.height() - 16)
-                p.drawRoundedRect(QRectF(left + i * step, c.y() - h / 2, max(2.0, step * 0.5), h), 1.2, 1.2)
+            self._wave(p, r, r.left() + 32)
         else:
             text = self.note if self.state == "note" else "识别中" + "·" * (1 + int(self.phase * 3) % 3)
             p.setPen(QColor(220, 220, 225))
@@ -334,6 +333,48 @@ class VoiceIsland(QWidget):
             f.setPixelSize(13)
             p.setFont(f)
             p.drawText(r, Qt.AlignCenter, text)
+
+    def _wave(self, p, r, left):
+        from PyQt5.QtCore import QRectF
+        n = len(self.levels)
+        right, cy = r.right() - 14, r.center().y()
+        step = (right - left) / n
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(235, 235, 240, 220))
+        for i, lv in enumerate(self.levels):
+            h = 3 + lv * (r.height() - 16)
+            p.drawRoundedRect(QRectF(left + i * step, cy - h / 2, max(2.0, step * 0.5), h), 1.2, 1.2)
+
+    def _call(self, p, r):
+        """On a call: a green phone (click it to hang up) and the microphone's waveform."""
+        from PyQt5.QtCore import QPointF
+        pulse = 0.7 + 0.3 * abs(math.sin(self.phase * 1.5))
+        if r.width() < 70:  # still stretching open
+            self._phone(p, r.center(), QColor(48, 209, 88, int(255 * pulse)))
+            return
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(48, 209, 88, int(255 * pulse)))
+        p.drawEllipse(QPointF(r.left() + 20, r.center().y()), 12, 12)
+        self._phone(p, QPointF(r.left() + 20, r.center().y()), QColor(255, 255, 255))
+        self._wave(p, r, r.left() + 40)
+
+    @staticmethod
+    def _phone(p, c, color):
+        """A filled telephone handset, about 14 px across, centred on c."""
+        from PyQt5.QtCore import QPointF
+        x, y = c.x(), c.y()
+        pen = QPen(color, 3.2)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        p.setBrush(Qt.NoBrush)
+        body = QPainterPath()  # the handle, bowed towards the lower left
+        body.moveTo(x - 4.5, y - 5.5)
+        body.cubicTo(x - 7.5, y - 1, x - 1, y + 7.5, x + 5.5, y + 4.5)
+        p.drawPath(body)
+        pen.setWidthF(4.2)
+        p.setPen(pen)
+        p.drawLine(QPointF(x - 4.8, y - 5.8), QPointF(x - 2.0, y - 3.0))  # earpiece
+        p.drawLine(QPointF(x + 5.8, y + 4.8), QPointF(x + 3.0, y + 2.0))  # mouthpiece
 
     @staticmethod
     def _mic(p, c, color):
