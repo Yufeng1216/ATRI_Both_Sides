@@ -91,14 +91,25 @@ class SpeechBubble(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        r = self.rect().adjusted(1, 1, -1, -8)
+        # One outline for the body and the tail, so they read as a single shape
+        # (two shapes left a seam and a border line between them).
+        x0, y0 = 1.5, 1.5
+        x1, y1 = self.width() - 1.5, self.height() - 9.5
+        rad, tail_x, tail_w, tail_h = 14.0, self.width() / 2, 8.0, 8.0
         path = QPainterPath()
-        path.addRoundedRect(r.x(), r.y(), r.width(), r.height(), 14, 14)
-        tail_x = r.center().x()
-        path.moveTo(tail_x - 8, r.bottom())
-        path.lineTo(tail_x, r.bottom() + 8)
-        path.lineTo(tail_x + 8, r.bottom())
-        path = path.simplified()
+        path.moveTo(x0 + rad, y0)
+        path.lineTo(x1 - rad, y0)
+        path.quadTo(x1, y0, x1, y0 + rad)
+        path.lineTo(x1, y1 - rad)
+        path.quadTo(x1, y1, x1 - rad, y1)
+        path.lineTo(tail_x + tail_w, y1)
+        path.lineTo(tail_x, y1 + tail_h)
+        path.lineTo(tail_x - tail_w, y1)
+        path.lineTo(x0 + rad, y1)
+        path.quadTo(x0, y1, x0, y1 - rad)
+        path.lineTo(x0, y0 + rad)
+        path.quadTo(x0, y0, x0 + rad, y0)
+        path.closeSubpath()
         # Translucent dark glass, like the input bar under her feet.
         p.fillPath(path, QColor(28, 28, 30, 170))
         p.setPen(QPen(QColor(255, 255, 255, 45), 1))
