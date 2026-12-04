@@ -239,7 +239,7 @@ class VoiceIsland(QWidget):
     clicked = pyqtSignal()
     HEIGHT = 40  # same as the input bar, and the same rounded-rect look
     RADIUS = 10
-    WIDTHS = {"idle": 40, "listening": 150, "thinking": 112, "note": 150}
+    WIDTHS = {"idle": 40, "listening": 150, "thinking": 112, "note": 150, "call": 150}
 
     def __init__(self):
         super().__init__()
@@ -248,7 +248,7 @@ class VoiceIsland(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送")
+        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送；打电话时（绿点）点一下挂断")
         self.state = "idle"
         self.note = ""
         self.levels = [0.0] * 14
@@ -278,7 +278,7 @@ class VoiceIsland(QWidget):
         self.state, self.note = state, note
         if state == "note":
             self.note_timer.start(2200)
-        if state != "listening":
+        if state not in ("listening", "call"):
             self.levels = [0.0] * len(self.levels)
         self.update()
 
@@ -313,10 +313,12 @@ class VoiceIsland(QWidget):
         if self.state == "idle" or r.width() < 70:
             self._mic(p, c, QColor(200, 200, 205, 210))
             return
-        if self.state == "listening":
-            pulse = 0.55 + 0.45 * abs(math.sin(self.phase * 3))
+        if self.state in ("listening", "call"):
+            # red: one sentence of voice input; green: a call (click to hang up)
+            pulse = 0.55 + 0.45 * abs(math.sin(self.phase * (1.5 if self.state == "call" else 3)))
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 69, 58, int(255 * pulse)))
+            dot = (48, 209, 88) if self.state == "call" else (255, 69, 58)
+            p.setBrush(QColor(*dot, int(255 * pulse)))
             p.drawEllipse(QPointF(r.left() + 18, c.y()), 4.5, 4.5)
             n = len(self.levels)
             left, right = r.left() + 32, r.right() - 14

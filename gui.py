@@ -78,6 +78,7 @@ from PyQt5.QtWidgets import (
 )
 
 from brain import ChatEngine, cloud_api_key, strip_tags
+from call import Call
 from ears import Ears
 from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
@@ -203,6 +204,9 @@ class Bridge(QObject):
     voice_level = pyqtSignal(float)
     voice_state = pyqtSignal(str)  # listening / thinking / idle
     voice_text = pyqtSignal(str)
+    call_level = pyqtSignal(float)
+    call_speech = pyqtSignal()  # you started talking during a call
+    call_text = pyqtSignal(str)
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -477,6 +481,13 @@ class AtriPet(QObject):
         self.bridge.voice_level.connect(self.island.push_level)
         self.bridge.voice_state.connect(self._on_voice_state)
         self.bridge.voice_text.connect(self._on_voice_text)
+        self.call = Call(config, on_level=self.bridge.call_level.emit, on_speech=self.bridge.call_speech.emit,
+                         on_text=self.bridge.call_text.emit, on_error=self.bridge.status.emit)
+        self.call_actions = []
+        self.heard_her = ""  # what she was saying when you cut in (to recognise her own echo)
+        self.bridge.call_level.connect(self.island.push_level)
+        self.bridge.call_speech.connect(self._on_call_speech)
+        self.bridge.call_text.connect(self._on_call_text)
         self.idle_enabled = bool(config["idle_chat_enabled"])
         self.idle_actions = []  # the menu items that show it, one per menu
         self.mode_actions = []  # (mode name, menu item) in every menu
@@ -550,6 +561,8 @@ class AtriPet(QObject):
         menu = QMenu()
         keys = config.get("hotkeys") or {}
         menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
+        call = menu.addAction("挂断电话" if self.call.active else "打电话", self.toggle_call)
+        self.call_actions.append(call)
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -706,6 +719,9 @@ class AtriPet(QObject):
 
     # ----- voice input -----
     def toggle_voice(self):
+        if self.call.active:
+            self.toggle_call()
+            return
         if self.ears.listening:
             self.ears.stop()
             return
@@ -735,8 +751,73 @@ class AtriPet(QObject):
 
     def _maybe_hide_island(self):
         """The island lives beside the input bar; alone it only shows while in use."""
-        if not (self.input_bar.isVisible() or self.ears.listening or self.island.state != "idle"):
+        if not (self.input_bar.isVisible() or self.ears.listening or self.call.active
+                or self.island.state != "idle"):
             self.island.hide()
+
+    # ----- call mode -----
+    CALL_HINT = "（这是在打电话：像打电话一样自然、口语地回答，一般一两句话就好。）"
+
+    def toggle_call(self):
+        """打电话 / 挂断: keep the microphone open and talk back and forth."""
+        if self.call.active:
+            self.call.hang_up()
+            self.island.set_state("idle")
+            self._set_call_menu(False)
+            self.history.add_line("系统", "挂断了电话")
+            QTimer.singleShot(1500, self._maybe_hide_island)
+            return
+        if not self.ears.available():
+            self._on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
+            return
+        if self.ears.listening:
+            self.ears.cancel()
+        if not self.pet.isVisible():
+            self.pet.show()
+        if not self.call.start():
+            return
+        self._set_call_menu(True)
+        self._place_input()
+        self.island.show()
+        self.island.raise_()
+        self.island.set_state("call")
+        self.history.add_line("系统", "打通了电话（戴耳机效果最好）")
+        self.send("", "（主人给你打来了电话。像接起电话一样，自然地打个招呼，一句话就好。）",
+                  record_as="（主人打来了电话）", from_user=False)
+
+    def _set_call_menu(self, active):
+        for act in self.call_actions:
+            act.setText("挂断电话" if active else "打电话")
+
+    def _on_call_speech(self):
+        """You started talking: she stops at once, like on a real call."""
+        if not self.call.active:
+            return
+        self.heard_her = self.reply_text
+        self.last_activity = time.time()
+        if self._busy():
+            self.hush()
+
+    def _on_call_text(self, text):
+        if not self.call.active:
+            return
+        text = (text or "").strip()
+        if not text or self._is_her_echo(text):
+            return
+        self.island.set_state("call")
+        self.send(text, f"{text}\n{self.CALL_HINT}", record_as=text)
+
+    def _is_her_echo(self, text):
+        """Her own voice, picked up by the microphone, recognised as if you had said it."""
+        from voice import take_fit
+        her = strip_tags(self.heard_her or "") + strip_tags(self.reply_text or "")
+        if len(text) < 2 or not her:
+            return False
+        coverage, _, n = take_fit(text, her)  # how much of what was heard she was saying
+        if n and coverage >= 0.7:
+            print(f"[call] ignored her own echo: {text}")
+            return True
+        return False
 
     def _on_voice_text(self, text):
         if text:
@@ -899,11 +980,14 @@ class AtriPet(QObject):
             self.pet.start_lipsync(path)
             self._animate(expression, actions)
             self.playing = (gen, path)
+            if self.call.active:
+                self.call.play(path)
             self.bubble.hide_timer.stop()
         elif not self.generating and self.bubble.isVisible() and not self.bubble.hide_timer.isActive():
             self.bubble.hide_later(6000)
 
     def _stop_playback(self):
+        self.call.play(None)
         if self.playing:
             pygame.mixer.music.stop()
             try:
@@ -1374,6 +1458,7 @@ class AtriPet(QObject):
         self.interrupt()
         self.hotkeys.unregister_all()
         self.ears.cancel()
+        self.call.hang_up()
         self._save_state()
         self.tray.hide()
         live2d.dispose()

@@ -1,0 +1,153 @@
+"""Call mode (打电话): the microphone stays open like a phone call. Each time you finish
+a sentence it is recognised and sent; starting to talk while she speaks cuts her off.
+
+Her voice comes out of the speakers and back into the microphone, so a loud microphone
+is not enough to mean "you are talking". The controller tells the call what she is
+playing (play()); from that clip's loudness and the measured speaker-to-mic gain the
+call knows how much of what it hears is just her, and only counts what is clearly more.
+Headphones avoid the problem entirely."""
+import threading
+import time
+
+import numpy as np
+
+from ears import RATE, transcribe
+
+BLOCK = RATE // 20            # 50 ms
+PRE_ROLL = 0.8                # seconds kept from before speech was confirmed (slower over her voice)
+SILENCE_TO_SEND = 1.0         # a pause this long ends what you were saying
+MAX_UTTERANCE = 20.0
+START_BLOCKS_QUIET = 4        # 0.2 s of voice to count as talking while she is quiet ...
+START_BLOCKS_OVER_HER = 7     # ... and 0.35 s while she is talking (stricter: echo)
+PLAYBACK_LATENCY = 0.12       # speaker -> microphone delay, roughly
+
+
+class Call:
+    """start() opens the microphone; hang_up() closes it. Callbacks run in worker threads:
+    on_level(0..1), on_speech() as soon as you start talking (to interrupt her),
+    on_text(text) for each finished sentence ("" if nothing was understood), on_error(msg)."""
+
+    def __init__(self, config, on_level, on_speech, on_text, on_error):
+        self.config = config
+        self.on_level, self.on_speech, self.on_text, self.on_error = on_level, on_speech, on_text, on_error
+        self.stream = None
+        self.active = False
+        self.lock = threading.Lock()
+        self._reset()
+        # what she is playing: loudness per block, and when it started
+        self.play_env = None
+        self.play_started = 0.0
+        self.echo_gain = 0.5   # mic level / her clip's level, learned while she talks
+        self.noise = 0.004
+
+    def _reset(self):
+        self.ring = []          # recent blocks, for the pre-roll
+        self.frames = []        # the sentence being said
+        self.loud_blocks = 0
+        self.talking = False
+        self.last_voice = 0.0
+        self.talk_started = 0.0
+
+    # ----- control -----
+    def start(self):
+        if self.active:
+            return True
+        import sounddevice as sd
+        self._reset()
+        try:
+            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32",
+                                         blocksize=BLOCK, callback=self._callback)
+            self.stream.start()
+        except Exception as e:  # noqa: BLE001
+            self.stream = None
+            self.on_error(f"打不开麦克风：{e}")
+            return False
+        self.active = True
+        return True
+
+    def hang_up(self):
+        self.active = False
+        stream, self.stream = self.stream, None
+        if stream is not None:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self._reset()
+
+    def play(self, path):
+        """She starts playing `path` now (None: she stopped)."""
+        if not path:
+            self.play_env = None
+            return
+        try:
+            import soundfile as sf
+            data, sr = sf.read(path, dtype="float32")
+            if data.ndim > 1:
+                data = data.mean(axis=1)
+            hop = max(1, sr // 20)
+            n = len(data) // hop
+            env = np.sqrt(np.mean(data[:n * hop].reshape(n, hop) ** 2, axis=1)) if n else np.zeros(1)
+            self.play_env, self.play_started = env.astype(np.float32), time.time()
+        except Exception as e:  # noqa: BLE001 - without it, echo is judged by loudness alone
+            print(f"[call] could not read {path}: {e}")
+            self.play_env = None
+
+    # ----- listening -----
+    def _her_level(self, now):
+        """How loud her voice is right now (max over a small window, for timing slack)."""
+        env = self.play_env
+        if env is None:
+            return 0.0
+        i = int((now - self.play_started - PLAYBACK_LATENCY) * 20)
+        if i < -2 or i > len(env) + 4:
+            return 0.0
+        lo, hi = max(0, i - 2), min(len(env), i + 3)
+        return float(env[lo:hi].max()) if hi > lo else 0.0
+
+    def _callback(self, data, _frames, _time, _status):
+        if not self.active:
+            return
+        block = data[:, 0].copy()
+        now = time.time()
+        rms = float(np.sqrt(np.mean(block * block)) + 1e-9)
+        her = self._her_level(now)
+        threshold = max(float(self.config.get("asr_threshold", 0.02)), self.noise * 4.0)
+        if her > 0.01:
+            # Anything up to ~2.5x the expected echo is still her.
+            threshold = max(threshold, 2.5 * self.echo_gain * her + self.noise * 2)
+            if not self.talking and self.loud_blocks == 0:
+                ratio = rms / her
+                self.echo_gain += 0.08 * (min(ratio, 3.0) - self.echo_gain)
+        elif not self.talking and rms < threshold:
+            self.noise = max(0.002, 0.95 * self.noise + 0.05 * rms)  # the room, when nobody talks
+        loud = rms > threshold
+        self.on_level(min(1.0, rms * 12))
+
+        if not self.talking:
+            self.ring = (self.ring + [block])[-int(PRE_ROLL * 20):]
+            self.loud_blocks = self.loud_blocks + 1 if loud else max(0, self.loud_blocks - 1)
+            need = START_BLOCKS_OVER_HER if her > 0.01 else START_BLOCKS_QUIET
+            if self.loud_blocks >= need:
+                self.talking, self.talk_started, self.last_voice = True, now, now
+                self.frames = list(self.ring)
+                self.ring = []
+                threading.Thread(target=self.on_speech, daemon=True).start()
+            return
+
+        self.frames.append(block)
+        if loud:
+            self.last_voice = now
+        if now - self.last_voice > SILENCE_TO_SEND or now - self.talk_started > MAX_UTTERANCE:
+            audio = np.concatenate(self.frames)
+            self._reset()
+            threading.Thread(target=self._recognize, args=(audio,), daemon=True).start()
+
+    def _recognize(self, audio):
+        try:
+            text = transcribe(self.config, audio, RATE)
+        except Exception as e:  # noqa: BLE001
+            self.on_error(f"语音识别失败：{e}")
+            text = ""
+        self.on_text(text)
