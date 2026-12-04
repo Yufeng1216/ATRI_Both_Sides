@@ -58,6 +58,7 @@ class Hotkeys(QAbstractNativeEventFilter):
 # ---------------------------------------------------------------- speech bubble
 class SpeechBubble(QWidget):
     MAX_TEXT_WIDTH = 300  # setFixedWidth overwrites the label's own maximum, so keep it here
+
     def __init__(self):
         super().__init__()
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool
