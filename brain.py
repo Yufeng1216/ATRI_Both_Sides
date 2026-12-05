@@ -7,6 +7,7 @@ import json
 import os
 import re
 import threading
+import time
 
 import requests
 
@@ -111,6 +112,29 @@ def now_text():
     return (f"{now.year}年{now.month}月{now.day}日 星期{WEEKDAYS[now.weekday()]} "
             f"{_period(now.hour)} {now.hour:02d}:{now.minute:02d}")
 
+
+def ago_text(seconds):
+    """'5 分钟' / '3 个小时' / '2 天': how long ago, in words."""
+    seconds = max(0, seconds)
+    if seconds < 3600:
+        return f"{max(1, int(seconds // 60))} 分钟"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)} 个小时"
+    return f"{int(seconds // 86400)} 天"
+
+
+def when_text(t):
+    """'12月3日 晚上 22:10' (today: '今天 晚上 22:10')."""
+    d = datetime.datetime.fromtimestamp(t)
+    day = "今天" if d.date() == datetime.date.today() else (
+        "昨天" if d.date() == datetime.date.today() - datetime.timedelta(days=1) else f"{d.month}月{d.day}日")
+    return f"{day} {_period(d.hour)} {d.hour:02d}:{d.minute:02d}"
+
+
+TIME_GAP = 20 * 60  # a pause longer than this is marked in the history she sees
+
+TIME_RULES = ("注意时间：问候和话题要符合现在的时间段（早上、深夜……）；隔了很久主人才来说话，要有反应"
+              "（想念、问他去哪了、做了什么）；刚聊过就不要说“好久不见”。聊天记录里（…）括起来的时间是那句话说的时间。")
 
 _SPEAKABLE = re.compile(r"[一-鿿぀-ヿA-Za-z0-9]")
 
@@ -393,6 +417,7 @@ class ChatEngine:
         self.history_path = config["history_file"]
         self.lock = threading.Lock()
         self.history = self._load_history()
+        self.last_talk = self._load_last_talk()
         self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
         self.memory = self._load_memory()
@@ -468,6 +493,26 @@ class ChatEngine:
                 print(f"Unloading {old_model} failed: {e}")
 
     # ---------- history ----------
+    def _last_talk_path(self):
+        return os.path.join(os.path.dirname(self.history_path) or ".", "last_talk.txt")
+
+    def _load_last_talk(self):
+        """When you last talked to her: kept apart from the chat, which 退出 clears."""
+        try:
+            with open(self._last_talk_path(), "r", encoding="utf-8") as f:
+                return float(f.read().strip())
+        except (OSError, ValueError):
+            times = [m.get("t") for m in self.history if m.get("role") == "user" and m.get("t")]
+            return max(times) if times else None
+
+    def _save_last_talk(self, t):
+        self.last_talk = t
+        try:
+            with open(self._last_talk_path(), "w", encoding="utf-8") as f:
+                f.write(str(t))
+        except OSError:
+            pass
+
     def _load_history(self):
         try:
             with open(self.history_path, "r", encoding="utf-8") as f:
@@ -645,6 +690,10 @@ class ChatEngine:
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
         tools = f"\n\n{TOOL_RULES}" if self.tools else ""
         info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
+        if self.last_talk:
+            gap = time.time() - self.last_talk
+            info += f"\n主人上一次跟你说话是{when_text(self.last_talk)}（{ago_text(gap)}前）。"
+        info += "\n" + TIME_RULES
         extra = self.context_fn() if self.context_fn else ""
         if extra:
             info += "\n" + extra
@@ -655,7 +704,13 @@ class ChatEngine:
         with self.lock:
             recent = self.history[-limit:] if limit > 0 else []
         msgs = [{"role": "system", "content": self.system_prompt()}]
-        msgs += recent
+        prev = None
+        for m in recent:  # mark long pauses, so she knows when each part was said
+            t, content = m.get("t"), m["content"]
+            if t and m["role"] == "user" and (prev is None or t - prev > TIME_GAP):
+                content = f"（{when_text(t)}）{content}"
+            prev = t or prev
+            msgs.append({"role": m["role"], "content": content})
         msgs.append({"role": "user", "content": model_prompt})
         return msgs
 
@@ -792,10 +847,13 @@ class ChatEngine:
 
         reply = re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
         if reply:
+            now = time.time()
             with self.lock:
-                self.history.append({"role": "user", "content": history_entry})
-                self.history.append({"role": "assistant", "content": reply})
+                self.history.append({"role": "user", "content": history_entry, "t": now})
+                self.history.append({"role": "assistant", "content": reply, "t": now})
             self.save_history()
+            if not history_entry.startswith("（"):  # your own words, not her proactive talk
+                self._save_last_talk(now)
         on_event("done", reply)
         if reply and not history_entry.startswith("（"):
             self._maybe_update_memory()
