@@ -37,6 +37,22 @@ _MUST_LOOK_UP = re.compile(
     r"是谁|谁是|官网|when|release|price|latest|news", re.IGNORECASE)
 
 
+# Tools that act on your computer run only when your own message asks for them, so text
+# she reads on a web page or on screen cannot make her open things.
+_ASKS_TO_OPEN = re.compile(r"打开|开一?下|帮我开|搜|放首|open", re.IGNORECASE)
+_ASKS_TO_LOOK = re.compile(r"看|屏幕|窗口|代码|报错|错误|这段|这个|look|screen", re.IGNORECASE)
+
+
+def tool_allowed(name, asked):
+    """Whether a tool call may run for the user message `asked`."""
+    own = bool(asked) and not asked.startswith("（")  # "（…" turns are written by the pet itself
+    if name == "open_app":
+        return own and bool(_ASKS_TO_OPEN.search(asked))
+    if name == "look_at_screen":
+        return own and bool(_ASKS_TO_LOOK.search(asked))
+    return True
+
+
 def needs_tools(text):
     return bool(_NEEDS_INFO.search(text.strip()))
 
@@ -785,7 +801,7 @@ class ChatEngine:
             print(f"Tool planning failed: {e}")
             return []
 
-    def _run_tool_calls(self, tool_calls, messages, sources, on_event):
+    def _run_tool_calls(self, tool_calls, messages, sources, on_event, asked=""):
         """Run the calls, appending the assistant call and tool results to `messages`."""
         tool_calls = _normal_tool_calls(tool_calls)
         messages.append({"role": "assistant", "content": "", "tool_calls": tool_calls})
@@ -797,6 +813,11 @@ class ChatEngine:
                     args = json.loads(args)
                 except ValueError:
                     args = {}
+            if not tool_allowed(name, asked):
+                print(f"[tools] {name} refused: not asked for in this message")
+                messages.append({"role": "tool", "tool_name": name, "tool_call_id": call["id"],
+                                 "content": "主人这句话没有让你这样做，所以没有执行。"})
+                continue
             on_event("tool", name, self.tools.status_text(name, args))
             result, found = self.tools.run(name, args)
             sources += [src for src in found if src not in sources]
@@ -821,7 +842,7 @@ class ChatEngine:
             if not planned and _MUST_LOOK_UP.search(model_prompt):
                 planned = [{"function": {"name": "web_search", "arguments": {"query": model_prompt.strip()[:60]}}}]
             if planned and is_current():
-                self._run_tool_calls(planned, messages, sources, on_event)
+                self._run_tool_calls(planned, messages, sources, on_event, model_prompt)
                 rounds = 1
         parser = ReplyParser(self.first_min)
         while is_current():
@@ -837,7 +858,7 @@ class ChatEngine:
             parser = ReplyParser(self.first_min)
             if content:
                 messages.append({"role": "assistant", "content": content})
-            self._run_tool_calls(tool_calls, messages, sources, on_event)
+            self._run_tool_calls(tool_calls, messages, sources, on_event, model_prompt)
             rounds += 1
 
         for ev in parser.finish():
