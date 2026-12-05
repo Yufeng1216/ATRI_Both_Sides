@@ -74,7 +74,7 @@ from live2d.utils.lipsync import WavHandler
 from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt5.QtGui import QCursor, QIcon, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QAction, QActionGroup, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
+    QAction, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
 )
 
 from brain import MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
@@ -611,12 +611,11 @@ class AtriPet(QObject):
         memory.addAction("忘掉长期记忆", self._forget_long_term)
 
         modes = menu.addMenu("模式")
-        group = QActionGroup(modes)
         for name, settings in (config.get("modes") or {}).items():
+            # A plain tick like 陪伴's (an exclusive group draws a round dot); set_mode keeps one ticked.
             act = QAction(settings.get("label", name), modes, checkable=True)
             act.setChecked(name == config["mode"])
             act.triggered.connect(lambda _, n=name: self.set_mode(n))
-            group.addAction(act)
             modes.addAction(act)
             self.mode_actions.append((name, act))
 
@@ -1401,7 +1400,9 @@ class AtriPet(QObject):
         menu = QMenu("换装", parent)
         current = self.pet.outfit.name
         for name, info in OUTFITS.items():
-            act = menu.addAction(("✓ " if name == current else "   ") + name)
+            act = QAction(name, menu, checkable=True)  # the same tick as the 陪伴 switches
+            act.setChecked(name == current)
+            menu.addAction(act)
             act.setToolTip(info["hint"])
             act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
         menu.addSeparator()
@@ -1412,7 +1413,7 @@ class AtriPet(QObject):
     def _refresh_outfit_menu(self, menu):
         current = self.pet.outfit.name
         for act, name in zip(menu.actions(), OUTFITS):
-            act.setText(("✓ " if name == current else "   ") + name)
+            act.setChecked(name == current)
 
     def set_mode(self, name):
         """Switch performance mode: model, persona and context size, from the 模式 menu."""
