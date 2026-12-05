@@ -17,9 +17,7 @@
 
 </div>
 
-<img src="docs/assets/screenshot.webp" alt="ATRI on the desktop with a speech bubble, the input bar and the voice button at her feet" width="100%" />
-
-<img src="docs/assets/how-it-works.webp" alt="Pipeline: you type, talk or call → the LLM (local Ollama or a cloud API) decides on tools such as web search, reading the screen or opening a site → Genie-TTS speaks sentence by sentence → Live2D expressions, actions and lip sync → memory" width="100%" />
+<img src="docs/assets/overview.webp" alt="ATRI on the desktop during a call, next to how it works: you, the LLM with its tools, Genie-TTS, Live2D and memory" width="100%" />
 
 ## Quick start
 

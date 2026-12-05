@@ -17,9 +17,7 @@
 
 </div>
 
-<img src="docs/assets/screenshot.webp" alt="桌面上的亚托莉，头上有对话气泡，脚下是输入框和语音按钮" width="100%" />
-
-<img src="docs/assets/how-it-works.webp" alt="流程：打字、说话或打电话 → 大模型（本地 Ollama 或云端 API）决定要不要用工具：上网搜索、看屏幕、打开网站 → Genie-TTS 一句一句说出来 → Live2D 表情、动作和口型 → 记忆" width="100%" />
+<img src="docs/assets/overview.webp" alt="通话中的亚托莉，旁边是工作流程：你、大模型和它的工具、Genie-TTS、Live2D、记忆" width="100%" />
 
 ## 快速开始
 
