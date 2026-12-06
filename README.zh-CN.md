@@ -22,8 +22,8 @@
 需要 Windows、Python 3.9、一个 Genie-TTS（GPT-SoVITS）声音模型和一段参考 `.wav`，以及 [Ollama](https://ollama.com/) 或一个 OpenAI 兼容接口的 API key（默认 DeepSeek）。
 
 ```powershell
-git clone https://github.com/Yufeng1216/ATRI_Live.git
-cd ATRI_Live
+git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
+cd ATRI_Chatbot
 ./setup.bat                                   # 创建 venv、装依赖、生成 config.yaml
 ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_api_key
 ./gui.bat
