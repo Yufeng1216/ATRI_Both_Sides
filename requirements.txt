@@ -21,7 +21,7 @@ sherpa-onnx==2.0.3
 sounddevice==0.4.6
 
 # 偶尔用摄像头看看我 (optional)
-opencv-python==4.14.0
+opencv-python==4.10.0.84  # newer builds pull in numpy 2, which breaks onnxruntime 1.18 (TTS)
 
 # Web tools: search, reading pages
 ddgs==9.8.0

@@ -127,7 +127,7 @@ DEFAULTS = {
     "auto_pajamas": True,
     "mode": "high",
     "anniversaries": [],     # [{date: "12-16", name: 主人的生日}]; editable in 陪伴 → 纪念日
-    "watch_windows": False,  # 让她看我在干嘛: read the foreground window title (local only)
+    "watch_windows": False,  # 允许她偷偷窥屏: read the foreground window title (local only)
     "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V", "看屏幕": "Ctrl+Alt+S"},
     # Performance modes: each picks a model, a persona and how much context to keep.
     "modes": {
@@ -602,7 +602,7 @@ class AtriPet(QObject):
         idle.triggered.connect(self.set_idle_chat)
         self.idle_actions.append(idle)
         company.addAction(idle)
-        watch = QAction("让她看我在干嘛", company, checkable=True)
+        watch = QAction("允许她偷偷窥屏", company, checkable=True)
         watch.setChecked(self.watching)
         watch.triggered.connect(self.set_watching)
         self.watch_actions.append(watch)
@@ -1302,7 +1302,7 @@ class AtriPet(QObject):
             action.setChecked(self.watching)
         self.state["watch_windows"] = self.watching
         self._save_state()
-        self.history.add_line("系统", "让她看我在干嘛：" + ("开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）" if self.watching else "关"))
+        self.history.add_line("系统", "允许她偷偷窥屏：" + ("开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）" if self.watching else "关"))
         if not self._busy():
             self._show_bubble("嘿嘿，萝卜子会偷偷看着主人在忙什么的~" if self.watching
                               else "好吧……萝卜子不偷看了。")
@@ -1354,7 +1354,7 @@ class AtriPet(QObject):
     def set_camera(self, enabled):
         if enabled and not camera.available():
             enabled = False
-            self.history.add_line("系统", "摄像头需要 opencv-python：在 venv 里运行 pip install \"opencv-python<5\"。")
+            self.history.add_line("系统", "摄像头需要 opencv-python：在 venv 里运行 pip install opencv-python==4.10.0.84。")
             self.show_history()
         self.camera_on = bool(enabled)
         for action in self.camera_actions:
@@ -1439,7 +1439,7 @@ class AtriPet(QObject):
         threading.Thread(target=work, daemon=True).start()
 
     def _on_screen_seen(self, seen):
-        if seen.get("watch"):  # 让她看我在干嘛: a remark about what is on screen
+        if seen.get("watch"):  # 允许她偷偷窥屏: a remark about what is on screen
             label, prompt = seen["watch"]
             if self._busy() or time.time() - self.last_activity < 90:
                 return  # you started talking to her meanwhile
