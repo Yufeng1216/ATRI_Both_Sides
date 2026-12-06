@@ -414,6 +414,7 @@ class Voice:
         self.current_ref = None
         self.smoother = ToneSmoother()
         self.base_rate = None  # the main reference clip's pace, measured once the engine loads
+        self.lines = []  # (text, expression): fixed lines to keep ready in the cache (see keep_ready)
         key = f"{config.get('character_name')}|{config.get('ref_audio_path')}"
         self.cache_tag = hashlib.md5(key.encode("utf-8")).hexdigest()[:8]
         os.makedirs(AUDIO_DIR, exist_ok=True)
@@ -424,14 +425,37 @@ class Voice:
                 pass
         threading.Thread(target=self._run, daemon=True).start()
 
-    def say(self, gen_id, text, expression, actions):
+    def say(self, gen_id, text, expression, actions, keep=False):
+        """Speak text. keep: a fixed line, played from data/voice_cache when it is there
+        (at once, even before the voice model has loaded) and saved there otherwise."""
         cleaned = clean_for_tts(text) if self.enabled else ""
         if not self.enabled:
             self.on_audio(gen_id, "", expression or "", list(actions))
             return
+        if keep and cleaned:
+            cached = self._line_path(cleaned, expression)
+            if os.path.isfile(cached):
+                path = os.path.join(AUDIO_DIR, f"tts_line_{int(time.time() * 1000)}.wav")
+                shutil.copyfile(cached, path)  # playback deletes its file when done
+                self.on_audio(gen_id, path, expression or "", list(actions))
+                return
+            self.queue.put((gen_id, cleaned, expression or "", list(actions), cached))
+            return
         pieces = split_for_tts(cleaned) if cleaned else [""]
         for i, piece in enumerate(pieces):  # the avatar acts on the first piece only
-            self.queue.put((gen_id, piece, expression or "", list(actions) if i == 0 else []))
+            self.queue.put((gen_id, piece, expression or "", list(actions) if i == 0 else [], None))
+
+    def _line_path(self, cleaned, expression):
+        key = f"{self.cache_tag}|{cleaned}|{expression or ''}"
+        return os.path.join(CACHE_DIR, f"line_{hashlib.md5(key.encode('utf-8')).hexdigest()[:12]}.wav")
+
+    def has_line(self, text, expression):
+        cleaned = clean_for_tts(text)
+        return self.enabled and bool(cleaned) and os.path.isfile(self._line_path(cleaned, expression))
+
+    def keep_ready(self, lines):
+        """Synthesise these (text, expression) lines into the cache while she is idle."""
+        self.lines = list(lines)
 
     def _use_reference(self, expression):
         """Switch to the reference clip for this expression's mood, if one is configured.
@@ -554,6 +578,41 @@ class Voice:
         self.on_audio(gen_id, path, "", [])
         return True
 
+    def _render(self, text, expression, path, gen_id=None):
+        """Synthesise one piece into path, with her mood's tone and pace."""
+        tone = voice_mood(text, expression)
+        group = self.smoother.reference(gen_id, tone)
+        mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
+        self._synthesize(text, path, gen_id)
+        # A mood clip already carries most of the emotion: only a light touch on top.
+        strength = self.tone_strength * (0.7 if mood_clip else 1.0)
+        if strength > 0 and os.path.isfile(path):
+            apply_rate_gain(path, *self.smoother.values(tone, strength))
+        speed = self.speed * MOOD_SPEED.get(group, 1.0)
+        if abs(speed - 1.0) >= 0.01 and os.path.isfile(path):
+            change_speed(path, speed)
+
+    def _make_missing_line(self):
+        """Synthesise one missing keep_ready line. Called only when nothing else is queued."""
+        for text, expression in self.lines:
+            cleaned = clean_for_tts(text)
+            cached = self._line_path(cleaned, expression)
+            if not cleaned or os.path.isfile(cached):
+                continue
+            tmp = os.path.join(AUDIO_DIR, f"tts_keep_{int(time.time() * 1000)}.wav")
+            try:
+                self._render(cleaned, expression, tmp)
+                if os.path.isfile(tmp) and os.path.getsize(tmp) > 0:
+                    os.makedirs(CACHE_DIR, exist_ok=True)
+                    shutil.copyfile(tmp, cached + ".tmp")  # Temp may be on another drive
+                    os.replace(cached + ".tmp", cached)
+            except Exception:  # noqa: BLE001 - cached lines are optional
+                traceback.print_exc()
+            finally:
+                _remove(tmp)
+            return True
+        return False
+
     def _make_missing_filler(self):
         """Synthesise one missing filler clip. Called only when nothing else is queued."""
         for i, text in enumerate(FILLERS):
@@ -609,10 +668,10 @@ class Voice:
 
         while True:
             try:
-                gen_id, text, expression, actions = self.queue.get(timeout=2.0)
+                gen_id, text, expression, actions, keep = self.queue.get(timeout=2.0)
             except queue.Empty:
                 if self.enabled and self.ready:
-                    self._make_missing_filler()
+                    self._make_missing_line() or self._make_missing_filler()
                 continue
             if gen_id < self.current_gen:
                 continue
@@ -621,22 +680,15 @@ class Voice:
                 continue
             path = os.path.join(AUDIO_DIR, f"tts_{int(time.time() * 1000)}.wav")
             try:
-                tone = voice_mood(text, expression)
-                group = self.smoother.reference(gen_id, tone)
-                mood_clip = self._use_reference(GROUP_EXPRESSION.get(group, ""))
-                self._synthesize(text, path, gen_id)
-                # A mood clip already carries most of the emotion: only a light touch on top.
-                strength = self.tone_strength * (0.7 if mood_clip else 1.0)
-                if strength > 0 and os.path.isfile(path):
-                    apply_rate_gain(path, *self.smoother.values(tone, strength))
-                speed = self.speed * MOOD_SPEED.get(group, 1.0)
-                if abs(speed - 1.0) >= 0.01 and os.path.isfile(path):
-                    change_speed(path, speed)
+                self._render(text, expression, path, gen_id)
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.on_status(f"[语音] 生成失败：{e}")
                 self.on_audio(gen_id, "", expression, actions)
                 continue
+            if keep and os.path.isfile(path) and os.path.getsize(path) > 0:
+                os.makedirs(CACHE_DIR, exist_ok=True)
+                shutil.copyfile(path, keep)
             if gen_id < self.current_gen:
                 _remove(path)
                 continue

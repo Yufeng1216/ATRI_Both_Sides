@@ -561,6 +561,9 @@ class AtriPet(QObject):
         self._setup_tray()
         if self.gated:
             QTimer.singleShot(1200, self._ask_gate)
+            # Every quiz line in the voice cache, so the next start-up speaks at once.
+            self.voice.keep_ready([(str(config["start_question"]).strip(), "期待")]
+                                  + [(line, face) for face, _, line in self.GATE_WRONG + [self.GATE_FAIL, self.GATE_PASS]])
         if PREVIEW_ONLY:
             self.show_preview()
         elif not self.gated:  # otherwise the model is loaded once the question is answered
@@ -647,15 +650,23 @@ class AtriPet(QObject):
         self.reply_text = text
         self._show_bubble(text)
         self.pet.set_expression(expression, hold=6.0, flourish=False)
-        self.voice.say(self.gen_id, text, expression, [action] if action else [])
+        self.voice.say(self.gen_id, text, expression, [action] if action else [], keep=True)
         if not self.voice.enabled:
             self.bubble.hide_later(6000)
 
-    def _ask_gate(self):
-        if self.gated:
-            if not self.pet.isVisible():
-                self.pet.show()
-            self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
+    def _ask_gate(self, since=None):
+        """Ask once her voice has loaded (a line queued earlier is lost if you click the mic)."""
+        if not self.gated:
+            return
+        since = since or time.time()
+        question = str(config["start_question"]).strip()
+        waiting = self.voice.enabled and not self.voice.ready and not self.voice.has_line(question, "期待")
+        if waiting and time.time() - since < 30:
+            QTimer.singleShot(300, lambda: self._ask_gate(since))
+            return
+        if not self.pet.isVisible():
+            self.pet.show()
+        self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
 
     def _remind_gate(self):
         self.quick_note(f"先回答萝卜子嘛：{str(config['start_question']).strip()}", 3500)
@@ -1220,9 +1231,13 @@ class AtriPet(QObject):
                                "不要重复你之前说过的句子。）")
 
     def _on_poke(self, region):
+        if self.gated:
+            return  # no reactions before the start-up question is answered
         self._touch(region, reply_cooldown=4)
 
     def _on_petted(self):
+        if self.gated:
+            return  # no reactions before the start-up question is answered
         self._touch("head", reply_cooldown=30)
 
     # ----- mood, anniversaries, what the user is doing -----
@@ -1474,6 +1489,8 @@ class AtriPet(QObject):
         self.pet.set_expression("开心", hold=4.0, flourish=False)
 
     def _on_drag_started(self):
+        if self.gated:
+            return  # no reactions before the start-up question is answered
         # Picking her up cuts off whatever she was saying.
         if self._busy():
             self.hush()
@@ -1490,6 +1507,8 @@ class AtriPet(QObject):
             self._react(self.CARRIED, cooldown=12)
 
     def _on_shaken(self):
+        if self.gated:
+            return  # no reactions before the start-up question is answered
         first = not self.was_shaken
         self.was_shaken = True
         # Shaking always wins over the "let me go" line that may be on its way.
@@ -1499,6 +1518,8 @@ class AtriPet(QObject):
         self._react(self.SHAKEN, cooldown=8)
 
     def _on_drag_finished(self, distance):
+        if self.gated:
+            return  # no reactions before the start-up question is answered
         self.last_activity = time.time()
         if self.was_shaken:
             self.pet.set_expression("委屈", hold=5.0, flourish=False)
