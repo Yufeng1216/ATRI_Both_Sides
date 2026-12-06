@@ -5,7 +5,7 @@ import random
 WIDTH, HEIGHT = 480, 150
 GROUND = 122          # y of the sand line
 PLAYER_X = 46
-STAND_H, DUCK_H, PLAYER_W = 42, 24, 24
+STAND_H, DUCK_H, PLAYER_W = 38, 24, 26  # the shiba's hitbox (pixels.py)
 GRAVITY = 2300.0      # px/s^2
 JUMP_V = 530.0        # px/s: a jump peaks about 61 px up
 START_SPEED, MAX_SPEED, SPEED_UP = 270.0, 620.0, 7.0  # px/s, px/s, px/s per second

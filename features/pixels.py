@@ -1,75 +1,69 @@
 """Pixel sprites for 萝卜子跑酷, drawn in a two-tone, black-and-white pixel style.
-All original: a chubby baby dinosaur, crabs, crates and seagulls.
-'#' is a dark pixel, '.' is empty; each sprite pixel is drawn PIXEL screen pixels wide."""
+All original: a shiba inu, crabs, crates and seagulls.
+'#' is a dark pixel, '+' a light one, '.' empty; each is drawn PIXEL screen pixels wide."""
 
 PIXEL = 2
 
-# Her runner: an original chubby baby dinosaur (big round head, back spikes), 15 x 21.
-# The spikes (the first DINO_TAIL columns) stick out past the hitbox.
-DINO_TAIL = 3
-DINO_TOP = [
-    ".......######..",
-    ".....##########",
-    "....###########",
-    "....####..#####",
-    "...#####.######",
-    "..#############",
-    "...############",
-    "..##########.##",
-    ".#.##########..",
-    ".############..",
-    "..###########..",
-    "#.##########...",
-    "############...",
-    ".###########...",
-    "..#########....",
-    "...#######.....",
-    "...##...##.....",
+# Her runner: an original pixel shiba inu, 15 x 19 ('+' = its light cheeks, chest, belly).
+# The curled tail (the first DOG_TAIL columns) is outside the hitbox.
+DOG_TAIL = 2
+DOG_TOP = [
+    ".........#..#..",
+    "........##.##..",
+    "........######.",
+    "..###..#######.",
+    ".#..#..####.##.",
+    ".#.##..#####+##",
+    "..##...###+++++",
+    "...##.####+++..",
+    "...###########.",
+    "..############.",
+    "..############.",
+    "..############.",
+    "..##########++.",
+    "...##++++++##+.",
+    "...##......##..",
 ]
-DINO_LEGS = [  # two running frames
-    ["...##...##.....",
-     "...##...##.....",
-     "...##..........",
-     "..###.........."],
-    ["...##...##.....",
-     "...##...##.....",
-     "........##.....",
-     "........###...."],
+DOG_LEGS = [  # two galloping frames
+    ["...##......##..",
+     "..##........##.",
+     ".##..........#.",
+     ".#...........##"],
+    ["...##......##..",
+     "....##....##...",
+     ".....##..##....",
+     "....###..###..."],
 ]
-DINO_JUMP = ["...##...##.....",
-             "...##...##.....",
-             "...##...##.....",
-             "..###..###....."]
-DINO_DEAD_EYE = {2: "....####.#.####", 3: "....#####.#####", 4: "...#####.#.####"}
-DINO_DUCK_BODY = [
+DOG_DEAD_EYE = {3: "..###..###.#.#.", 4: ".#..#..####.##.", 5: ".#.##..###.#.##"}
+DOG_DUCK_BODY = [
     "...............",
     "...............",
-    ".........#####.",
-    "........#######",
-    "..#.....###..##",
-    ".##.##.########",
-    "##############.",
-    ".#############.",
-    "..###########..",
-    "...#########...",
+    "..........#..#.",
+    ".###.....######",
+    "#...#....###.##",
+    "#.###...#####+#",
+    "..###########++",
+    "..###########+.",
+    "..##++++++###..",
+    "..##......##...",
 ]
-DINO_DUCK_LEGS = [["...##....##....", "..###.........."],
-                  ["...##....##....", "........###...."]]
+DOG_DUCK_LEGS = [["..##.......##..", ".##.........##."],
+                 ["...##.....##...", "...##.....##..."]]
 
 
-def dino(frame, jumping=False, dead=False):
-    """The running sprite (15 x 21)."""
-    top = list(DINO_TOP)
+def dog(frame, jumping=False, dead=False):
+    """The running sprite (15 x 19)."""
+    top = list(DOG_TOP)
     if dead:
-        for i, row in DINO_DEAD_EYE.items():
+        for i, row in DOG_DEAD_EYE.items():
             top[i] = row
-    legs = DINO_JUMP if jumping or dead else DINO_LEGS[frame % 2]
+    legs = DOG_LEGS[0] if jumping or dead else DOG_LEGS[frame % 2]
     return top + legs
 
 
-def dino_duck(frame):
-    """Ducking (15 x 12)."""
-    return DINO_DUCK_BODY + DINO_DUCK_LEGS[frame % 2]
+def dog_duck(frame):
+    """Lying low (15 x 12)."""
+    return DOG_DUCK_BODY + DOG_DUCK_LEGS[frame % 2]
 
 
 CRAB = [  # 12 x 8
@@ -126,16 +120,17 @@ def crate(w, h):
     return rows
 
 
-def draw(painter, sprite, x, y, color, pixel=PIXEL):
-    """Paint sprite rows with the top-left corner at (x, y)."""
-    painter.setPen(color)  # no-op for fillRect; kept so callers' pens are not relied on
+def draw(painter, sprite, x, y, color, light=None, pixel=PIXEL):
+    """Paint sprite rows with the top-left corner at (x, y): '#' in color, '+' in light."""
     for r, row in enumerate(sprite):
         c = 0
         while c < len(row):
-            if row[c] != "#":
+            ch = row[c]
+            fill = color if ch == "#" else light if ch == "+" else None
+            if fill is None:
                 c += 1
                 continue
             start = c
-            while c < len(row) and row[c] == "#":
+            while c < len(row) and row[c] == ch:
                 c += 1
-            painter.fillRect(int(x + start * pixel), int(y + r * pixel), (c - start) * pixel, pixel, color)
+            painter.fillRect(int(x + start * pixel), int(y + r * pixel), (c - start) * pixel, pixel, fill)
