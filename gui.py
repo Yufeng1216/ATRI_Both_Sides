@@ -74,9 +74,10 @@ from live2d.utils.lipsync import WavHandler
 from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt5.QtGui import QCursor, QIcon, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QAction, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
+    QAction, QApplication, QInputDialog, QLabel, QLineEdit, QMenu, QOpenGLWidget, QSystemTrayIcon,
 )
 
+from lock import PasswordLock
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
@@ -471,7 +472,8 @@ class AtriPet(QObject):
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
         self.pet.shaken.connect(self._on_shaken)
-        self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
+        self.pet.menu_requested.connect(
+            lambda pos: (self.locked_menu if self.locked else self.pet_menu).exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
         self.island = VoiceIsland()
@@ -492,6 +494,10 @@ class AtriPet(QObject):
         self.bridge.call_text.connect(self._on_call_text)
         self.mode_actions = []  # (mode name, menu item) in every menu
         self.state = self._load_state()
+        # 密码锁: with a password set she starts locked and answers nobody until unlocked.
+        self.lock = PasswordLock()
+        self.locked = self.lock.is_set()
+        self.greet_pending = False  # the start-up greeting waits for the unlock
         # Things she does on her own, each in its own module (features/); the floor
         # decides when any of them may speak up.
         self.floor = Floor(self, int(config["idle_max_in_a_row"]))
@@ -501,6 +507,7 @@ class AtriPet(QObject):
         self.runner = RunnerPlay(self, config)
         self.behaviors = [self.idle, self.peek, self.camera, self.runner]
         self.pet_menu = self._build_menu()
+        self.locked_menu = self._build_locked_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
         self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
@@ -537,6 +544,7 @@ class AtriPet(QObject):
         for name, combo in hotkeys.items():
             handler = (self.toggle_voice if name == "voice" else self.peek.look_now if name == "看屏幕"
                        else (lambda n=name: self.clipboard_task(n)))
+            handler = (lambda h=handler: self.ask_unlock() if self.locked else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
@@ -557,7 +565,8 @@ class AtriPet(QObject):
         self.tray = QSystemTrayIcon(QIcon(config["icon_image"]), self)
         self.tray.setToolTip(config["window_name"])
         self.tray_menu = self._build_menu()
-        self.tray.setContextMenu(self.tray_menu)
+        self.tray_locked_menu = self._build_locked_menu()
+        self.tray.setContextMenu(self.tray_locked_menu if self.locked else self.tray_menu)
         self.tray.activated.connect(
             lambda reason: self.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
         self.tray.show()
@@ -605,10 +614,112 @@ class AtriPet(QObject):
             modes.addAction(act)
             self.mode_actions.append((name, act))
 
+        lock = menu.addMenu("密码锁")
+        lock.addAction("设置 / 修改密码…", self.set_password)
+        lock.addAction("现在锁上", self.lock_now)
+        lock.addAction("取消密码…", self.clear_password)
+
         menu.addSeparator()
         menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
         menu.addAction("退出", self.quit)
         return menu
+
+    def _build_locked_menu(self):
+        menu = QMenu()
+        menu.addAction("解锁…", self.ask_unlock)
+        menu.addSeparator()
+        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
+        menu.addAction("退出", self.quit)
+        return menu
+
+    # ----- 密码锁 -----
+    @staticmethod
+    def _ask_secret(title, label):
+        """A password box; the text, or None if cancelled."""
+        dialog = QInputDialog()
+        dialog.setWindowFlags((dialog.windowFlags() & ~Qt.WindowContextHelpButtonHint) | Qt.WindowStaysOnTopHint)
+        dialog.setWindowTitle(title)
+        dialog.setLabelText(label)
+        dialog.setTextEchoMode(QLineEdit.Password)
+        dialog.resize(280, 0)
+        dialog.activateWindow()
+        return dialog.textValue() if dialog.exec_() else None
+
+    def _set_locked(self, locked):
+        self.locked = locked
+        self.tray.setContextMenu(self.tray_locked_menu if locked else self.tray_menu)
+
+    def ask_unlock(self):
+        if not self.locked:
+            return
+        wait = self.lock.wait_left()
+        if wait > 0:
+            self.quick_note(f"错太多次啦，{int(wait) + 1} 秒后再试吧", 3000)
+            return
+        password = self._ask_secret("解锁亚托莉", "密码：")
+        if password is None:
+            return
+        if not self.lock.check(password):
+            self.pet.set_expression("疑惑", hold=3.0, flourish=False)
+            self.pet.play("摇头")
+            self.quick_note("密码不对哦，萝卜子只和主人说话~", 3000)
+            return
+        self._set_locked(False)
+        self.last_activity = time.time()
+        self.pet.set_expression("开心", hold=4.0, flourish=False)
+        if self.greet_pending:
+            self.greet_pending = False
+            self._greet()
+        else:
+            self.quick_note("主人回来啦~", 2500)
+
+    def lock_now(self):
+        if not self.lock.is_set():
+            self.set_password()
+            if not self.lock.is_set():
+                return
+        if self.call.active:
+            self.toggle_call()
+        self.hush()
+        self.ears.cancel()
+        self.input_bar.hide()
+        self.island.hide()
+        self.history.hide()
+        self._set_locked(True)
+        self.quick_note("萝卜子锁上啦，只和主人说话哦~", 3000)
+
+    def set_password(self):
+        if self.lock.is_set():
+            old = self._ask_secret("修改密码", "现在的密码：")
+            if old is None:
+                return
+            if not self.lock.check(old):
+                self.quick_note("现在的密码不对哦", 3000)
+                return
+        new = self._ask_secret("设置密码", "新密码：")
+        if not new:
+            return
+        if self._ask_secret("设置密码", "再输一次：") != new:
+            self.quick_note("两次不一样，密码没有改", 3000)
+            return
+        self.lock.set(new)
+        self.history.add_line("系统", "密码锁：已设置。以后每次启动她都会先锁着，点她或右键“解锁…”输入密码。"
+                                     "忘了密码就退出后删掉 data/lock.json。")
+        self.quick_note("密码设好啦~", 2500)
+
+    def clear_password(self):
+        if not self.lock.is_set():
+            self.quick_note("还没有设置密码哦", 2500)
+            return
+        old = self._ask_secret("取消密码", "现在的密码：")
+        if old is None:
+            return
+        if not self.lock.check(old):
+            self.quick_note("密码不对哦", 3000)
+            return
+        self.lock.clear()
+        self.history.add_line("系统", "密码锁：已取消。")
+        self.quick_note("密码取消了~", 2500)
 
     def hush(self):
         """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
@@ -631,6 +742,9 @@ class AtriPet(QObject):
             self.pet.show()
 
     def toggle_input(self):
+        if self.locked:
+            self.ask_unlock()
+            return
         self.last_activity = time.time()
         if self.call.active:  # the bar comes back after the call
             self.input_after_call = not self.input_after_call
@@ -649,6 +763,8 @@ class AtriPet(QObject):
             self.input_bar.entry.setFocus()
 
     def show_history(self):
+        if self.locked:
+            return
         if not self.history.isVisible():
             area, pg = self._screen_area(), self.pet.geometry()
             frame = self.history.frameGeometry()  # includes the title bar
@@ -711,6 +827,9 @@ class AtriPet(QObject):
 
     # ----- voice input -----
     def toggle_voice(self):
+        if self.locked:
+            self.ask_unlock()
+            return
         if self.call.active:
             self.toggle_call()
             return
@@ -755,6 +874,9 @@ class AtriPet(QObject):
 
     def toggle_call(self):
         """语音聊天 / 结束: keep the microphone open and talk back and forth."""
+        if self.locked and not self.call.active:
+            self.ask_unlock()
+            return
         if self.call.active:
             self.call.hang_up()
             self.island.set_state("idle")
@@ -839,6 +961,8 @@ class AtriPet(QObject):
 
     # ----- conversation -----
     def send(self, display, prompt, record_as=None, from_user=True):
+        if self.locked:
+            return  # nothing reaches the model, the history or her voice while locked
         if PREVIEW_ONLY:
             # Preview mode never talks to Ollama (keeps the GPU free).
             self._show_bubble(f"{display}（预览模式：不连接模型）")
@@ -1102,7 +1226,8 @@ class AtriPet(QObject):
             if repeats >= 3:
                 expression, actions, display, what, ways = self.PRIVATE_ANGRY
             reply_cooldown = 3
-        self._mood_changed(self.mood.on_touch(region, repeats))
+        if not self.locked:
+            self._mood_changed(self.mood.on_touch(region, repeats))
         nth = f"（三分钟里第 {repeats} 次了）" if repeats > 1 else ""
         limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
         self._react((expression, actions, display, what + nth, ways), reply_cooldown, limits)
@@ -1237,7 +1362,7 @@ class AtriPet(QObject):
         names = self._today_anniversaries()
         if not names or self.state.get("celebrated") == today:
             return False
-        if self._busy() or not self.pet.isVisible() or not self.engine_ready:
+        if self._busy() or not self.pet.isVisible() or not self.engine_ready or self.locked:
             return False
         self.state["celebrated"] = today
         self._save_state()
@@ -1250,6 +1375,9 @@ class AtriPet(QObject):
         return True
 
     def clipboard_task(self, kind):
+        if self.locked:
+            self.ask_unlock()
+            return
         """剪贴板助手: translate / explain / summarize / polish the copied text."""
         task = CLIP_TASKS.get(kind)
         if not task:
@@ -1438,6 +1566,9 @@ class AtriPet(QObject):
             self.bridge.llm_event.emit(-1, "greet", ())
 
     def _greet(self):
+        if self.locked:
+            self.greet_pending = True
+            return
         if self._busy() or self._celebrate_if_due():
             return
         self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"
