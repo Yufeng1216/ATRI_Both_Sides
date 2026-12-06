@@ -77,7 +77,7 @@ from PyQt5.QtWidgets import (
     QAction, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
 )
 
-from brain import MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
+from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 from call import Call
 from ears import Ears
 import screen as screen_mod
@@ -607,6 +607,7 @@ class AtriPet(QObject):
         memory = menu.addMenu("记忆")
         memory.addAction("对话历史", self.show_history)
         memory.addAction("查看长期记忆", self._open_memory)
+        memory.addAction("她的日记", self._open_diary)
         memory.addSeparator()
         memory.addAction("清空聊天记录", self._clear_memory)
         memory.addAction("忘掉长期记忆", self._forget_long_term)
@@ -970,6 +971,14 @@ class AtriPet(QObject):
             self.show_history()
             return
         os.startfile(path)
+
+    def _open_diary(self):
+        """Her diary: one file per day, written when you quit (退出)."""
+        if not os.path.isdir(DIARY_DIR) or not os.listdir(DIARY_DIR):
+            self.history.add_line("系统", "她还没写过日记：多聊几句，退出时她会写下今天的事。")
+            self.show_history()
+            return
+        os.startfile(os.path.abspath(DIARY_DIR))
 
     def _forget_long_term(self):
         from PyQt5.QtWidgets import QMessageBox
@@ -1574,7 +1583,7 @@ class AtriPet(QObject):
         self._save_state()
         for w in (self.pet, self.bubble, self.input_bar, self.island, self.history):
             w.hide()
-        self.tray.setToolTip("正在整理记忆，马上退出…")
+        self.tray.setToolTip("她在写日记、整理记忆，马上退出…")
         done = threading.Event()
 
         def tidy():

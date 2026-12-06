@@ -76,6 +76,18 @@ TRAILING = set("”」』）)♡♥❤ ")
 
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
+DIARY_DIR = "data/diary"
+DIARY_RECALL = 220  # characters of her last entry she keeps in mind
+DIARY_RULES = """现在你要写今天的日记。读下面你和主人这次相处的记录，用你自己的口吻写一篇私人日记。
+- 日记是写给自己看的，不是对主人说话：不要问候主人、不要对主人喊话，用“主人”指他。
+- 第一人称“我”，保持你平时的性格和语气，可以有小情绪、小吐槽、小开心。
+- 事情发生的时间以【这次聊天】为准，不要说错是今天还是昨天。
+- 只写记录里真的发生过的事和你的感受，不要编造没有发生的事情。
+- 写你在意的一两件事和你的心情，不要逐条复述对话；150 到 300 字。
+- 不要写出密码、账号、地址、电话之类的隐私原文。
+- 只输出日记正文：不要标题、不要日期、不要动作或表情标签。"""
+
+
 MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录。读【主人最近说的话】，找出值得长期记住的**新信息或变化**。
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
 不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
@@ -494,6 +506,7 @@ class ChatEngine:
         self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
         self.memory = self._load_memory()
+        self.last_diary = self._load_last_diary()
         self.memory_every = int(config.get("memory_every", 8))
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
@@ -745,14 +758,82 @@ class ChatEngine:
             self.memory_busy.release()
 
     def remember_and_forget(self):
-        """On 退出: fold this session's talk into long-term memory, then clear the chat.
-        The chat is kept if the memory could not be updated, so nothing is lost."""
+        """On 退出: write today's diary and fold this session's talk into long-term memory
+        (at the same time), then clear the chat. The chat is kept if the memory could not
+        be updated, so nothing is lost; a failed diary entry is just skipped."""
         with self.lock:
             said = self._transcript(self.history[-(max(self.memory_every, 8) * 2 + 4):])
-        if said and not self.update_memory(wait=True):
-            return False
-        self.clear_history()
-        return True
+            session = list(self.history)
+        diary = threading.Thread(target=self.write_diary, args=(session,), daemon=True)
+        diary.start()
+        ok = not said or self.update_memory(wait=True)
+        diary.join(timeout=60)
+        if ok:
+            self.clear_history()
+        return ok
+
+    # ---------- diary ----------
+    @staticmethod
+    def _dialogue(messages, limit=4000):
+        """The session as she lived it: what the user said, what she said, what happened."""
+        lines = []
+        for m in messages:
+            content = re.sub(r"\s+", " ", strip_tags(m["content"])).strip()
+            if not content:
+                continue
+            if m["role"] == "user":
+                event = content.startswith("（") and content.endswith("）")
+                lines.append(content if event else f"主人：{content}")
+            else:
+                lines.append(f"我：{content}")
+        return "\n".join(lines)[-limit:]
+
+    @staticmethod
+    def _span(messages):
+        """When this session's talk took place, so the entry gets 今天/刚才/昨晚 right."""
+        times = [m["t"] for m in messages if m.get("t")]
+        if not times:
+            return ""
+        return f"\n【这次聊天】从{when_text(min(times))}到{when_text(max(times))}"
+
+    def write_diary(self, messages):
+        """Her diary entry for this session, appended to data/diary/<date>.md. Returns the
+        text, or "" when there was too little to write about or the model failed."""
+        if sum(1 for m in messages if m["role"] == "user") < 3:
+            return ""
+        body = self._body([
+            {"role": "system", "content": f"{self.persona}\n\n{DIARY_RULES}"},
+            {"role": "user", "content": f"【现在】{now_text()}{self._span(messages)}\n\n"
+                                        f"【这次相处的记录】\n{self._dialogue(messages)}"},
+        ], stream=False, max_tokens=600, temperature=0.8)
+        try:
+            content, _ = self._complete(body, timeout=(5, 120))
+        except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+            print(f"Diary failed: {e}")
+            return ""
+        text = strip_tags(re.sub(r"<think>.*?</think>", "", content, flags=re.S)).strip()
+        if len(text) < 20:
+            return ""
+        os.makedirs(DIARY_DIR, exist_ok=True)
+        path = os.path.join(DIARY_DIR, time.strftime("%Y-%m-%d") + ".md")
+        head = "" if os.path.exists(path) else f"# {time.strftime('%Y-%m-%d')}\n"
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{head}\n## {time.strftime('%H:%M')}\n\n{text}\n")
+        self.last_diary = text
+        return text
+
+    @staticmethod
+    def _load_last_diary():
+        """Her most recent entry, so she remembers how last time felt."""
+        try:
+            names = sorted(n for n in os.listdir(DIARY_DIR) if n.endswith(".md"))
+        except OSError:
+            return ""
+        if not names:
+            return ""
+        with open(os.path.join(DIARY_DIR, names[-1]), encoding="utf-8") as f:
+            parts = re.split(r"^## .*$", f.read(), flags=re.M)
+        return parts[-1].strip() if len(parts) > 1 else ""
 
     def _maybe_update_memory(self):
         self.turns_since_memory += 1
@@ -766,6 +847,10 @@ class ChatEngine:
         # Ollama can reuse the cached prompt up to the 【当前信息】 part.
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
         tools = f"\n\n{TOOL_RULES}" if self.tools else ""
+        if self.last_diary:
+            excerpt = self.last_diary[:DIARY_RECALL] + ("…" if len(self.last_diary) > DIARY_RECALL else "")
+            memory += ("\n\n【你上一篇日记的开头（你自己写的）】\n" + excerpt +
+                       "\n（不必刻意提起；聊到相关的事、或你主动找主人聊天时，可以自然地想起。）")
         info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
         if self.last_talk:
             gap = time.time() - self.last_talk
