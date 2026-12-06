@@ -1,60 +1,76 @@
 """Pixel sprites for 萝卜子跑酷, drawn in a two-tone, black-and-white pixel style.
-All original: a little girl with a hair sprout, crabs, crates and seagulls.
+All original: a chubby baby dinosaur, crabs, crates and seagulls.
 '#' is a dark pixel, '.' is empty; each sprite pixel is drawn PIXEL screen pixels wide."""
 
 PIXEL = 2
 
-RUN_TOP = [  # her head and dress, 12 x 17 (the eye is the gap in row 5)
-    "......#.....",
-    ".....##.....",
-    "...######...",
-    "..########..",
-    "..########..",
-    "..#####.##..",
-    "..########..",
-    "..########..",
-    "..#.#####...",
-    "..#..###....",
-    "..#.#####...",
-    "...#######..",
-    "...#######..",
-    "..#########.",
-    "..#########.",
-    ".###########",
-    ".###########",
+# Her runner: an original chubby baby dinosaur (big round head, back spikes), 15 x 21.
+# The spikes (the first DINO_TAIL columns) stick out past the hitbox.
+DINO_TAIL = 3
+DINO_TOP = [
+    ".......######..",
+    ".....##########",
+    "....###########",
+    "....####..#####",
+    "...#####.######",
+    "..#############",
+    "...############",
+    "..##########.##",
+    ".#.##########..",
+    ".############..",
+    "..###########..",
+    "#.##########...",
+    "############...",
+    ".###########...",
+    "..#########....",
+    "...#######.....",
+    "...##...##.....",
 ]
-RUN_LEGS = [  # 12 x 4, two frames
-    ["....#..#....",
-     "....#..#....",
-     "...#....#...",
-     "...#....#..."],
-    ["....#..#....",
-     ".....##.....",
-     ".....##.....",
-     ".....#.#...."],
+DINO_LEGS = [  # two running frames
+    ["...##...##.....",
+     "...##...##.....",
+     "...##..........",
+     "..###.........."],
+    ["...##...##.....",
+     "...##...##.....",
+     "........##.....",
+     "........###...."],
 ]
-JUMP_LEGS = ["....#..#....",
-             "....#..#....",
-             "....#..#....",
-             "...##..##..."]
-DEAD_EYE_ROWS = {4: "..####.#.#..", 5: "..#####.##..", 6: "..####.#.#.."}
+DINO_JUMP = ["...##...##.....",
+             "...##...##.....",
+             "...##...##.....",
+             "..###..###....."]
+DINO_DEAD_EYE = {2: "....####.#.####", 3: "....#####.#####", 4: "...#####.#.####"}
+DINO_DUCK_BODY = [
+    "...............",
+    "...............",
+    ".........#####.",
+    "........#######",
+    "..#.....###..##",
+    ".##.##.########",
+    "##############.",
+    ".#############.",
+    "..###########..",
+    "...#########...",
+]
+DINO_DUCK_LEGS = [["...##....##....", "..###.........."],
+                  ["...##....##....", "........###...."]]
 
-DUCK = [  # 12 x 12, two frames (the legs differ)
-    ["............",
-     "......#.....",
-     "....######..",
-     "...########.",
-     "...#####.##.",
-     "...########.",
-     ".##########.",
-     "############",
-     "############",
-     ".##########.",
-     "..#..#..#...",
-     "..#..#..#..."],
-    None,
-]
-DUCK[1] = DUCK[0][:10] + [".#..#..#....", ".#..#..#...."]
+
+def dino(frame, jumping=False, dead=False):
+    """The running sprite (15 x 21)."""
+    top = list(DINO_TOP)
+    if dead:
+        for i, row in DINO_DEAD_EYE.items():
+            top[i] = row
+    legs = DINO_JUMP if jumping or dead else DINO_LEGS[frame % 2]
+    return top + legs
+
+
+def dino_duck(frame):
+    """Ducking (15 x 12)."""
+    return DINO_DUCK_BODY + DINO_DUCK_LEGS[frame % 2]
+
 
 CRAB = [  # 12 x 8
     "#..........#",
@@ -108,16 +124,6 @@ def crate(w, h):
             row.append("#" if edge or brace else ".")
         rows.append("".join(row))
     return rows
-
-
-def girl(frame, jumping=False, dead=False):
-    """Her running sprite (12 x 21)."""
-    top = list(RUN_TOP)
-    if dead:
-        for i, row in DEAD_EYE_ROWS.items():
-            top[i] = row
-    legs = JUMP_LEGS if jumping or dead else RUN_LEGS[frame % 2]
-    return top + legs
 
 
 def draw(painter, sprite, x, y, color, pixel=PIXEL):

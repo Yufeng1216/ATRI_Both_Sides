@@ -174,10 +174,11 @@ class RunnerWindow(QWidget):
         x1, y1, x2, y2 = g.player_box()
         step = self.frame // 6
         if g.ducking and g.on_ground() and not g.over:
-            sprite = pixels.DUCK[step % 2]
+            sprite = pixels.dino_duck(step)
         else:
-            sprite = pixels.girl(step, jumping=not g.on_ground(), dead=g.over)
-        pixels.draw(p, sprite, x1, y2 - len(sprite) * pixels.PIXEL, self.INK)
+            sprite = pixels.dino(step, jumping=not g.on_ground(), dead=g.over)
+        x = x1 - pixels.DINO_TAIL * pixels.PIXEL
+        pixels.draw(p, sprite, x, y2 - len(sprite) * pixels.PIXEL, self.INK)
 
     def _draw_hud(self, p):
         p.setPen(self.INK)
