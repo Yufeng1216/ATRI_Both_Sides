@@ -1490,7 +1490,34 @@ def _remove(path):
         pass
 
 
+def _install_error_log():
+    """Keep her running through a bug, and leave a trace of it.
+
+    PyQt5 aborts the whole program on an uncaught exception in a slot or event handler
+    unless sys.excepthook is replaced, so this prints it and writes data/error.log instead.
+    A native crash (e.g. in a DLL) still ends the program; faulthandler records where in
+    data/crash.log."""
+    import faulthandler
+    import traceback
+    os.makedirs("data", exist_ok=True)
+    crash = open(os.path.join("data", "crash.log"), "a", encoding="utf-8")
+    faulthandler.enable(file=crash, all_threads=True)
+
+    def hook(kind, value, tb):
+        text = "".join(traceback.format_exception(kind, value, tb))
+        print(text, file=sys.stderr)
+        try:
+            with open(os.path.join("data", "error.log"), "a", encoding="utf-8") as f:
+                f.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')}\n{text}")
+        except OSError:
+            pass
+
+    sys.excepthook = hook
+    return crash  # kept open for faulthandler
+
+
 if __name__ == "__main__":
+    _crash_log = _install_error_log()
     fmt = QSurfaceFormat.defaultFormat()
     fmt.setAlphaBufferSize(8)
     QSurfaceFormat.setDefaultFormat(fmt)

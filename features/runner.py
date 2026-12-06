@@ -1,12 +1,12 @@
-"""无聊时自己玩小游戏 / 和她比跑酷: when you have ignored her for a while she opens a
+"""无聊时自己玩小游戏: when you have ignored her for a while she opens a
 little pixel runner beside her and plays a few rounds (bot in runner_game.py), pulling
-faces as she goes. You can also challenge her: Space / Up to jump, Down to duck."""
+faces as she goes. Click 我也要玩！ to take over: Space / Up to jump, Down to duck."""
 import random
 import time
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
-from PyQt5.QtWidgets import QAction, QApplication, QWidget
+from PyQt5.QtWidgets import QApplication, QWidget
 
 from . import pixels
 from .base import Behavior, guarded
@@ -234,11 +234,6 @@ class RunnerPlay(Behavior):
         self.last_session = time.time() - self.SESSION_GAP + 10 * 60  # not right after start-up
         self.last_brag = 0.0
 
-    def menu_items(self, menu):
-        act = QAction("和她比跑酷", menu)
-        act.triggered.connect(self.challenge)
-        return [act]
-
     # ----- she plays on her own -----
     def tick(self):
         h = self.host
@@ -321,7 +316,7 @@ class RunnerPlay(Behavior):
 
     # ----- you play -----
     @guarded
-    def challenge(self):
+    def challenge(self, *_):  # *_: Qt may pass a 'checked' flag
         if not self.window.isVisible():
             self._place()
         self.rounds_left = 0
