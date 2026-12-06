@@ -201,7 +201,7 @@ def anniversary_list(items, first_met=None, today=None):
         parts.append(f"{int(a['date'][:2])}月{int(a['date'][3:])}日 {a['name']}（{when}）")
     if first_met:
         met = datetime.date.fromisoformat(first_met)
-        parts.append(f"{met.year}年{met.month}月{met.day}日 你和主人第一次相遇")
+        parts.append(f"{met.year}年{met.month}月{met.day}日 你第一次醒来、见到主人")
     return "；".join(parts)
 
 
@@ -211,7 +211,7 @@ def anniversary_prompt(items, first_met=None, today=None):
     if first_met:
         met = datetime.date.fromisoformat(first_met)
         if met.year < today.year:
-            items.append({"date": met.strftime("%m-%d"), "name": f"和主人相遇 {today.year - met.year} 周年纪念日"})
+            items.append({"date": met.strftime("%m-%d"), "name": f"和主人相遇 {today.year - met.year} 周年纪念日（你第一次醒来、见到主人的日子）"})
     lines = []
     listed = anniversary_list([a for a in items if not a["name"].startswith("和主人相遇")], first_met, today)
     if listed:

@@ -13,11 +13,11 @@ OUTFITS = {
     "水手服": dict(hint="平时穿的白色水手服", garment="sailor"),
     "上学水手服": dict(hint="水手服配小皮鞋", garment="sailor", shoes="loafers"),
     "睡衣": dict(hint="吊带睡裙和南瓜裤（晚上、要睡觉）", garment="camisole"),
-    "泳装": dict(hint="泳装和凉鞋（去海边）", garment="swimsuit", shoes="sandals"),
+    "泳装": dict(hint="泳装和凉鞋（夏天、想着去海边的时候）", garment="swimsuit", shoes="sandals"),
 }
 # Names used by earlier versions (saved in data/state.json) or by the model out of habit.
 ALIASES = {"白色泳装": "泳装", "粉色睡衣": "睡衣", "星空睡衣": "睡衣"}
-DEFAULT_OUTFIT = "水手服"
+DEFAULT_OUTFIT = "泳装"
 NIGHT_OUTFIT = "睡衣"
 
 

@@ -282,7 +282,7 @@ def prompt_section():
     expr_hints = "；".join(f"{n}={h}" for n, (h, _, _) in EXPRESSIONS.items() if n not in ("平静",))
     act_hints = "；".join(f"{n}={h}" for n, (h, _, _) in ACTIONS.items())
     return f"""【表情与动作标签】
-你有一个 Live2D 身体，用方括号标签控制。标签不会被显示或念出来。
+你在屏幕上的样子（桌面形态）是一个 Live2D 形象，用方括号标签控制。标签不会被显示或念出来。
 表情（会一直保持，直到换另一个）：{exprs}
 动作（做一次就结束）：{acts}
 含义：{expr_hints}；{act_hints}
