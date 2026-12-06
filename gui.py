@@ -78,12 +78,11 @@ from PyQt5.QtWidgets import (
 )
 
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
+import selfcheck
 from call import Call
+from features import CameraGlance, Floor, IdleTalk, Peek
 from ears import Ears
-import camera
-import screen as screen_mod
-from screen import WindowTracker
-from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
+from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 from voice import Voice
@@ -211,8 +210,6 @@ class Bridge(QObject):
     call_level = pyqtSignal(float)
     call_speech = pyqtSignal()  # you started talking during a call
     call_text = pyqtSignal(str)
-    screen_seen = pyqtSignal(object)  # what is in the window you asked her to look at
-    camera_seen = pyqtSignal(str, object)  # a camera glance: description, measurements (or error)
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -451,8 +448,6 @@ class AtriPet(QObject):
         self.audio_queue = []
         self.playing = None  # (gen_id, path)
         self.last_activity = time.time()
-        self.idle_in_a_row = 0
-        self.next_idle = self._idle_delay()
 
         self.bridge = Bridge()
         self.bridge.llm_event.connect(self._on_llm_event)
@@ -495,13 +490,15 @@ class AtriPet(QObject):
         self.bridge.call_level.connect(self.island.push_level)
         self.bridge.call_speech.connect(self._on_call_speech)
         self.bridge.call_text.connect(self._on_call_text)
-        self.idle_enabled = bool(config["idle_chat_enabled"])
-        self.idle_actions = []  # the menu items that show it, one per menu
         self.mode_actions = []  # (mode name, menu item) in every menu
-        self.watch_actions = []
-        self.watching = bool(self._load_state().get("watch_windows", config["watch_windows"]))
-        self.camera_actions = []
-        self.camera_on = bool(self._load_state().get("camera_glance", False)) and camera.available()
+        self.state = self._load_state()
+        # Things she does on her own, each in its own module (features/); the floor
+        # decides when any of them may speak up.
+        self.floor = Floor(self, int(config["idle_max_in_a_row"]))
+        self.idle = IdleTalk(self, config)
+        self.peek = Peek(self, config)
+        self.camera = CameraGlance(self, config)
+        self.behaviors = [self.idle, self.peek, self.camera]
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -511,16 +508,15 @@ class AtriPet(QObject):
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
             self.history.add_line(who, strip_tags(m["content"]))
+        broken = selfcheck.problems()  # e.g. an install upgraded numpy past what TTS supports
+        if broken:
+            QTimer.singleShot(1500, lambda: self._on_status("\n".join(broken)))
 
         self.audio_timer = QTimer(self)
         self.audio_timer.timeout.connect(self._pump_audio)
         self.audio_timer.start(50)
-        self.idle_timer = QTimer(self)
-        self.idle_timer.timeout.connect(self._check_idle)
-        self.idle_timer.start(5000)
         self.next_idle_anim = time.time() + random.uniform(8, 15)
         self.pajama_state = None
-        self.state = self._load_state()
         self.last_touch_reply = 0.0
         self.was_shaken = False
         self.private_pokes = []  # times she was poked where she should not be
@@ -530,33 +526,13 @@ class AtriPet(QObject):
         if "anniversaries" not in self.state:
             self.state["anniversaries"] = list(config.get("anniversaries") or [])
         self._save_state()
-        self.activity = Activity()
-        self.watching = bool(self.state.get("watch_windows", config["watch_windows"]))
-        self.last_activity_talk = 0.0
-        self.activity_said = {}  # label -> when she last talked about it
         self.engine.context_fn = self._context_text
-        self.watch_timer = QTimer(self)
-        self.watch_timer.timeout.connect(self._watch_tick)
-        self.watch_timer.start(5000)
-        # 看屏幕: remember the last window that is not hers, to look at when asked
-        self.window_tracker = WindowTracker()
-        self.window_timer = QTimer(self)
-        self.window_timer.timeout.connect(self.window_tracker.tick)
-        self.window_timer.start(1000)
         if self.engine.tools:
-            self.engine.tools.window_fn = lambda: self.window_tracker.hwnd
-        self.bridge.screen_seen.connect(self._on_screen_seen)
-        self.bridge.camera_seen.connect(self._on_camera_seen)
-        self.glancer = camera.Glancer(self.state, int(config.get("camera_index", 0)))
-        self.next_glance = time.time() + 120
-        self.away_since = None  # when a glance last found the seat empty
-        self.camera_timer = QTimer(self)
-        self.camera_timer.timeout.connect(self._camera_tick)
-        self.camera_timer.start(30000)
+            self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
         self.hotkeys = Hotkeys(self.app)
         hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
         for name, combo in hotkeys.items():
-            handler = (self.toggle_voice if name == "voice" else self.look_at_screen if name == "看屏幕"
+            handler = (self.toggle_voice if name == "voice" else self.peek.look_now if name == "看屏幕"
                        else (lambda n=name: self.clipboard_task(n)))
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
@@ -597,21 +573,10 @@ class AtriPet(QObject):
         company.addAction("好感度与心情", self.show_mood)
         company.addAction("纪念日…", self.edit_anniversaries)
         company.addSeparator()
-        idle = QAction("主动找我聊天", company, checkable=True)
-        idle.setChecked(self.idle_enabled)
-        idle.triggered.connect(self.set_idle_chat)
-        self.idle_actions.append(idle)
-        company.addAction(idle)
-        watch = QAction("允许她偷偷窥屏", company, checkable=True)
-        watch.setChecked(self.watching)
-        watch.triggered.connect(self.set_watching)
-        self.watch_actions.append(watch)
-        company.addAction(watch)
-        cam = QAction("偶尔用摄像头看看我", company, checkable=True)
-        cam.setChecked(self.camera_on)
-        cam.triggered.connect(self.set_camera)
-        self.camera_actions.append(cam)
-        company.addAction(cam)
+        for behavior in self.behaviors:
+            company.addAction(behavior.menu_action(company))
+            for item in behavior.menu_items(company):
+                company.addAction(item)
         company.addSeparator()
         company.addAction("让她安静", self.hush)
 
@@ -641,23 +606,6 @@ class AtriPet(QObject):
         menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
         menu.addAction("退出", self.quit)
         return menu
-
-    def set_idle_chat(self, enabled):
-        """Turn proactive talk on or off, and say so, so the click visibly does something."""
-        self.idle_enabled = bool(enabled)
-        for action in self.idle_actions:
-            action.setChecked(self.idle_enabled)
-        if self.idle_enabled:
-            self.idle_in_a_row = 0
-            self.next_idle = 60.0  # first remark after about a minute of quiet
-            self.last_activity = time.time()
-            note = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
-        else:
-            note = "知道啦，萝卜子不会主动打扰主人了~"
-        self.history.add_line("系统", "主动聊天：" + ("开" if self.idle_enabled else "关"))
-        if not self._busy():
-            self._show_bubble(note)
-            self.bubble.hide_later(4000)
 
     def hush(self):
         """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
@@ -899,7 +847,7 @@ class AtriPet(QObject):
         self.reply_text = ""
         self.filler_played = False
         if from_user:
-            self.idle_in_a_row = 0
+            self.floor.user_spoke()
             self.history.add_line(config["user_name"], display)
             # "（摸了摸你的头）", "（翻译剪贴板：…）": things the pet writes itself, not words.
             if display and not display.startswith("（"):
@@ -1081,28 +1029,30 @@ class AtriPet(QObject):
     def _busy(self):
         return self.generating or self.playing is not None or bool(self.audio_queue)
 
-    # ----- proactive talk -----
-    def _idle_delay(self):
-        lo, hi = float(config["idle_min_minutes"]), float(config["idle_max_minutes"])
-        return random.uniform(lo, hi) * 60 * (1.6 ** self.idle_in_a_row)
+    # ----- what behaviours (features/) may use -----
+    def busy(self):
+        return self._busy()
 
-    def _check_idle(self):
-        if not self.idle_enabled or not self.pet.isVisible() or self._busy():
-            return
-        if self.input_bar.isVisible() and self.input_bar.entry.text().strip():
-            return  # user is typing
-        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
-            return  # wait for the user before talking again
-        silent = time.time() - self.last_activity
-        if silent < self.next_idle:
-            return
-        minutes = max(1, int(silent // 60))
-        prompt = (f"（系统提示：主人已经 {minutes} 分钟没有和你说话了，可能在忙别的事。"
-                  "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、关心主人、聊聊现在的时间，"
-                  "或者接着之前的话题。不要提到“系统提示”。）")
-        self.idle_in_a_row += 1
-        self.send("", prompt, record_as=f"（主人安静了 {minutes} 分钟）", from_user=False)
-        self.next_idle = self._idle_delay()
+    def visible(self):
+        return self.pet.isVisible()
+
+    def on_call(self):
+        return self.call.active
+
+    def typing(self):
+        return self.input_bar.isVisible() and bool(self.input_bar.entry.text().strip())
+
+    def save_state(self):
+        self._save_state()
+
+    def system_line(self, text):
+        self.history.add_line("系统", text)
+
+    def quick_note(self, text, ms=3000):
+        """A line in her bubble, hidden after ms (0: left up)."""
+        self._show_bubble(text)
+        if ms:
+            self.bubble.hide_later(ms)
 
     # ----- body language without the LLM -----
     # Your mouse is your hand: (expression, actions, what is shown, what the model is told)
@@ -1179,8 +1129,8 @@ class AtriPet(QObject):
         days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
         if days:
             parts.append(days)
-        if self.watching and self.activity.label:
-            parts.append(self.activity.prompt_text())
+        parts += [b.context() for b in self.behaviors]
+        parts = [x for x in parts if x]
         return "\n".join(parts)
 
     def _mood_changed(self, new_level):
@@ -1295,170 +1245,6 @@ class AtriPet(QObject):
                       "说出你为这一天准备的话。不要提到“系统提示”。）",
                   record_as=f"（今天是{what}，萝卜子来庆祝）", from_user=False)
         return True
-
-    def set_watching(self, enabled):
-        self.watching = bool(enabled)
-        for action in self.watch_actions:
-            action.setChecked(self.watching)
-        self.state["watch_windows"] = self.watching
-        self._save_state()
-        self.history.add_line("系统", "允许她偷偷窥屏：" + ("开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）" if self.watching else "关"))
-        if not self._busy():
-            self._show_bubble("嘿嘿，萝卜子会偷偷看着主人在忙什么的~" if self.watching
-                              else "好吧……萝卜子不偷看了。")
-            self.bubble.hide_later(4000)
-
-    def _watch_tick(self):
-        if not self.watching:
-            return
-        self.activity.poll()
-        label = self.activity.label
-        if not label or not self.idle_enabled or not self.pet.isVisible() or self._busy():
-            return
-        now = time.time()
-        if now - self.last_activity < 90 or now - self.last_activity_talk < 15 * 60:
-            return  # the user just talked to her, or she commented recently
-        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
-            return
-        minutes = self.activity.minutes()
-        hour = time.localtime(now).tm_hour
-        title = self.activity.title.strip()[:50]
-        rule = "不要提到“系统提示”和“窗口标题”这几个字。）"
-        if 1 <= hour < 5 and self.state.get("late_nag") != time.strftime("%Y-%m-%d"):
-            self.state["late_nag"] = time.strftime("%Y-%m-%d")
-            prompt = (f"（系统提示：已经凌晨 {hour} 点了，主人还在{label}。"
-                      "请又担心又有点生气地催主人快去睡觉。" + rule)
-        elif minutes >= 120 and now - self.activity_said.get(label + "#long", 0) > 2 * 3600:
-            self.activity_said[label + "#long"] = now
-            prompt = (f"（系统提示：主人已经连续{label} {minutes} 分钟了。"
-                      "请关心地提醒主人休息一下、喝口水、活动活动。" + rule)
-        elif 3 <= minutes and now - self.activity_said.get(label, 0) > 60 * 60 and random.random() < 0.5:
-            self.activity_said[label] = now
-            prompt = (f"（系统提示：主人现在正在{label}（窗口标题：{title}）。请你像在旁边偷看一样，"
-                      "用一两句话自然地搭个话、好奇地问问或者小小吐槽，别打扰太久。" + rule)
-            # Peek at what is in the window, so the remark is about it and not just the title.
-            self.last_activity_talk = now
-            self.idle_in_a_row += 1
-            self._read_screen(watch=(label, prompt))
-            return
-        else:
-            return
-        self.last_activity_talk = now
-        self.idle_in_a_row += 1
-        self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
-
-    # ----- 偶尔用摄像头看看我 -----
-    GLANCE_MINUTES = (20, 40)  # how often she peeks
-    AWAY_MINUTES = 10          # gone this long, and she says welcome back
-
-    def set_camera(self, enabled):
-        if enabled and not camera.available():
-            enabled = False
-            self.history.add_line("系统", "摄像头需要 opencv-python：在 venv 里运行 pip install opencv-python==4.10.0.84。")
-            self.show_history()
-        self.camera_on = bool(enabled)
-        for action in self.camera_actions:
-            action.setChecked(self.camera_on)
-        self.state["camera_glance"] = self.camera_on
-        self._save_state()
-        self.history.add_line("系统", "偶尔用摄像头看看我：" + (
-            "开（每二三十分钟看一眼，画面只在本机分析成一句文字，不保存、不上传）" if self.camera_on else "关"))
-        if self.camera_on:
-            self.next_glance = time.time() + 60
-        if not self._busy():
-            self._show_bubble("那萝卜子偶尔会偷偷看主人一眼哦~" if self.camera_on else "好吧，不看了……")
-            self.bubble.hide_later(4000)
-
-    def _camera_tick(self):
-        if not self.camera_on or self.call.active or not self.pet.isVisible() or self._busy():
-            return
-        now = time.time()
-        if now < self.next_glance:
-            return
-        self.next_glance = now + random.uniform(*self.GLANCE_MINUTES) * 60
-
-        def work():
-            try:
-                text, seen = self.glancer.glance()
-            except RuntimeError as e:
-                text, seen = str(e), None
-            self.bridge.camera_seen.emit(text, seen)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _on_camera_seen(self, text, seen):
-        if seen is None:
-            print(f"[camera] {text}")
-            return
-        self._save_state()  # the learned usual position
-        now = time.time()
-        if not seen["faces"] and not seen["profile"]:
-            self.away_since = self.away_since or now
-            if not seen["cat"]:
-                return  # nobody to talk to
-        back = self.away_since is not None and seen["faces"] and now - self.away_since > self.AWAY_MINUTES * 60
-        if seen["faces"] or seen["profile"]:
-            self.away_since = None
-        if not self.idle_enabled or self._busy() or now - self.last_activity < 90:
-            return
-        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
-            return
-        plain = text == "主人在电脑前"
-        if plain and not back and random.random() < 0.7:
-            return  # nothing worth a remark
-        if back:
-            what = "主人离开了一阵子，刚刚回到电脑前。" + text
-            ask = "欢迎主人回来，可以好奇地问问他刚才去干嘛了。"
-        else:
-            what = text
-            ask = "根据看到的，用一两句话自然地关心、吐槽或者搭话（看到的不一定准，别说得太肯定）。"
-        self.idle_in_a_row += 1
-        self.last_activity_talk = now
-        prompt = (f"（你刚刚偷偷用摄像头看了主人一眼，看到：{what}。{ask}"
-                  "可以承认是偷看的，但不要说“检测”“系统提示”这类词。）")
-        self.send("", prompt, record_as=f"（萝卜子偷偷看了主人一眼：{what}）", from_user=False)
-
-    def look_at_screen(self):
-        """看屏幕 (Ctrl+Alt+S): she reads the window you were using and says something about it."""
-        self.window_tracker.tick()
-        if not self.pet.isVisible():
-            self.pet.show()
-        self._show_bubble("让萝卜子看看~")
-        self._read_screen()
-
-    def _read_screen(self, watch=None):
-        """Read the last window you used in a worker thread; _on_screen_seen gets the result."""
-        skip = config.get("screen_skip", screen_mod.DEFAULT_SKIP)
-        hwnd = self.window_tracker.hwnd
-
-        def work():
-            seen = screen_mod.read_window(hwnd, skip)
-            seen["watch"] = watch
-            self.bridge.screen_seen.emit(seen)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _on_screen_seen(self, seen):
-        if seen.get("watch"):  # 允许她偷偷窥屏: a remark about what is on screen
-            label, prompt = seen["watch"]
-            if self._busy() or time.time() - self.last_activity < 90:
-                return  # you started talking to her meanwhile
-            if seen.get("text"):
-                excerpt = seen["text"][:800]
-                prompt += f"\n（窗口里能看到的内容，可以挑一点具体的说：「{excerpt}」）"
-            self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
-            return
-        if "error" in seen:
-            self._show_bubble(seen["error"])
-            self.bubble.hide_later(5000)
-            return
-        content = seen["text"] or "（读不出文字）"
-        prompt = (f"（系统提示：主人按了快捷键，让萝卜子看看他现在的屏幕。他正在用「{seen['title']}」"
-                  f"（{seen['exe']}）。下面是窗口里的内容（{seen['how']}得到的，可能有识别错误）。"
-                  "请先说一句你看到了什么，再给出有用的点评或帮助：是代码就看看有没有问题，是报错就解释原因和改法，"
-                  "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown，不要提到“系统提示”。）"
-                  + f"\n「{content}」")
-        self.send(f"（看屏幕：{seen['title'][:30]}）", prompt, record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）")
 
     def clipboard_task(self, kind):
         """剪贴板助手: translate / explain / summarize / polish the copied text."""
@@ -1663,6 +1449,8 @@ class AtriPet(QObject):
         if getattr(self, "quitting", False):
             return
         self.quitting = True
+        for behavior in self.behaviors:
+            behavior.stop()
         self.interrupt()
         self.hotkeys.unregister_all()
         self.ears.cancel()

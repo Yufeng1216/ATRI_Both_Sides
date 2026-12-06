@@ -1,0 +1,154 @@
+"""What every proactive behaviour shares.
+
+A behaviour is one thing she does on her own (talk when you are quiet, peek at your
+screen, glance through the camera, play a game when bored). Each lives in its own module
+with its own switch, timer and state, and talks to the rest of the program only through
+the host (the AtriPet controller), using this small interface:
+
+    host.state, host.save_state()       saved settings (data/state.json)
+    host.floor                          the Floor below: whether she may speak up now
+    host.visible(), host.busy()         she is on screen / talking or thinking
+    host.on_call(), host.typing()       a voice chat is on / you are typing to her
+    host.last_activity                  when you last did something with her
+    host.send(display, prompt, ...)     have her say something (through the chat model)
+    host.system_line(text)              a line in the history window
+    host.quick_note(text, ms)           a short line in her bubble
+    host.pet                            the Live2D widget (expressions, actions, geometry)
+
+A behaviour that fails only stops itself: its errors are printed, not raised into Qt
+(PyQt5 aborts the whole program on an exception in a slot)."""
+import functools
+import time
+import traceback
+
+from PyQt5.QtCore import QObject, QTimer
+from PyQt5.QtWidgets import QAction
+
+
+class Floor:
+    """Who may speak up uninvited, and when. All proactive talk goes through here, so two
+    behaviours never talk over each other, over her own reply, or over you."""
+
+    MIN_GAP = 3 * 60  # seconds between two proactive remarks, of any kind
+
+    def __init__(self, host, max_in_a_row):
+        self.host = host
+        self.max_in_a_row = max_in_a_row
+        self.in_a_row = 0    # remarks since you last said something
+        self.last = 0.0      # when the last one was made
+        self.master = None   # a callable: is proactive talk switched on at all
+
+    def user_spoke(self):
+        self.in_a_row = 0
+
+    def free(self, quiet=90.0, gap=None):
+        """True if she may speak up now: proactive talk is on, she is on screen and idle,
+        you have been quiet for `quiet` seconds and she has not just said something."""
+        h = self.host
+        if self.master is not None and not self.master():
+            return False
+        if not h.visible() or h.busy() or h.on_call() or h.typing():
+            return False
+        if self.in_a_row >= self.max_in_a_row:
+            return False  # wait for you before saying more
+        now = time.time()
+        if now - h.last_activity < quiet:
+            return False
+        return now - self.last >= (self.MIN_GAP if gap is None else gap)
+
+    def speak(self, prompt, record_as):
+        self.in_a_row += 1
+        self.last = time.time()
+        self.host.send("", prompt, record_as=record_as, from_user=False)
+
+
+def guarded(method):
+    """For timer ticks and signal handlers: print an error instead of raising into Qt."""
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        try:
+            return method(self, *args, **kwargs)
+        except Exception:  # noqa: BLE001 - one behaviour must not take the others down
+            print(f"[{type(self).__name__}] error:")
+            traceback.print_exc()
+            return None
+    return wrapper
+
+
+class Behavior(QObject):
+    """A switchable behaviour with its own timer. Subclasses set the class attributes and
+    override tick(); context() adds a line to the chat model's 【当前信息】."""
+
+    key = ""            # state.json key for the switch ("" = not saved)
+    label = ""          # menu item
+    interval = 5000     # ms between ticks while enabled
+    default = False
+    said_on = said_off = ""      # history window line when switched
+    bubble_on = bubble_off = ""  # what she says when switched
+
+    def __init__(self, host):
+        super().__init__()
+        self.host = host
+        self.actions = []  # its menu items (the pet menu and the tray menu)
+        saved = host.state.get(self.key, self.default) if self.key else self.default
+        self.enabled = bool(saved) and self.available()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(self.interval)
+
+    # ----- for subclasses -----
+    def available(self):
+        """False if something it needs is missing (then it cannot be switched on)."""
+        return True
+
+    def missing(self):
+        """What to tell the user when available() is False."""
+        return ""
+
+    def on_switched(self):
+        """Called after the switch changed."""
+
+    def tick(self):
+        """Called every `interval` ms while enabled."""
+
+    def context(self):
+        return ""
+
+    def menu_items(self, menu):
+        """Extra menu items besides the switch (none by default)."""
+        return []
+
+    # ----- shared -----
+    def menu_action(self, menu):
+        act = QAction(self.label, menu, checkable=True)
+        act.setChecked(self.enabled)
+        act.triggered.connect(self.set_enabled)
+        self.actions.append(act)
+        return act
+
+    @guarded
+    def set_enabled(self, enabled):
+        if enabled and not self.available():
+            enabled = False
+            self.host.system_line(self.missing())
+        self.enabled = bool(enabled)
+        for act in self.actions:
+            act.setChecked(self.enabled)
+        if self.key:
+            self.host.state[self.key] = self.enabled
+            self.host.save_state()
+        line = self.said_on if self.enabled else self.said_off
+        if line:
+            self.host.system_line(f"{self.label}：{line}")
+        bubble = self.bubble_on if self.enabled else self.bubble_off
+        if bubble and not self.host.busy():
+            self.host.quick_note(bubble, 4000)
+        self.on_switched()
+
+    @guarded
+    def _tick(self):
+        if self.enabled:
+            self.tick()
+
+    def stop(self):
+        self.timer.stop()

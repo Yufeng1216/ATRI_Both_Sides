@@ -1,0 +1,43 @@
+"""主动找我聊天: when you have been quiet for a while, she says something on her own.
+It is also the master switch for every other proactive behaviour (see Floor.master)."""
+import random
+import time
+
+from .base import Behavior
+
+
+class IdleTalk(Behavior):
+    label = "主动找我聊天"
+    interval = 5000
+    said_on, said_off = "开", "关"
+    bubble_on = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
+    bubble_off = "知道啦，萝卜子不会主动打扰主人了~"
+
+    def __init__(self, host, config):
+        self.config = config
+        self.default = bool(config["idle_chat_enabled"])
+        super().__init__(host)
+        host.floor.master = lambda: self.enabled
+        self.next_idle = self._delay()
+
+    def _delay(self):
+        lo, hi = float(self.config["idle_min_minutes"]), float(self.config["idle_max_minutes"])
+        return random.uniform(lo, hi) * 60 * (1.6 ** self.host.floor.in_a_row)
+
+    def on_switched(self):
+        if self.enabled:
+            self.host.floor.in_a_row = 0
+            self.next_idle = 60.0  # first remark after about a minute of quiet
+            self.host.last_activity = time.time()
+
+    def tick(self):
+        silent = time.time() - self.host.last_activity
+        if silent < self.next_idle or not self.host.floor.free(quiet=0, gap=0):
+            return
+        minutes = max(1, int(silent // 60))
+        self.host.floor.speak(
+            f"（系统提示：主人已经 {minutes} 分钟没有和你说话了，可能在忙别的事。"
+            "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、关心主人、聊聊现在的时间，"
+            "或者接着之前的话题。不要提到“系统提示”。）",
+            record_as=f"（主人安静了 {minutes} 分钟）")
+        self.next_idle = self._delay()
