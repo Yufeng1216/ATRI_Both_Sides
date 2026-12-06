@@ -80,10 +80,44 @@ MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录�
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
 不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
 日期要换算成具体的年月日：以【今天】的日期和星期为准仔细推算（比如“下周六”就是下一个星期六），算不准就照原话写。
-输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、在做、项目、喜欢、讨厌、作息、近况、计划、约定、其他。
+输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、家人朋友、喜欢、讨厌、作息、在做、项目、计划、约定、近况、其他。
 只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
 同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记。
 没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
+
+# The order categories are listed in the memory file.
+MEMORY_CATEGORIES = ["名字", "身份", "生日", "住在", "家人朋友", "喜欢", "讨厌", "作息",
+                     "在做", "项目", "计划", "约定", "近况", "其他"]
+
+
+def parse_memory(text):
+    """Memory items as "类别：内容", from the grouped file (## 类别 / - 内容) or old flat lines."""
+    items, cat = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        head = re.match(r"^#+\s*(.+?)\s*$", line)
+        if head:
+            cat = head.group(1)
+            continue
+        line = re.sub(r"^[-*•]\s*", "", line).replace(":", "：")
+        if "：" in line and line.split("：", 1)[0] in MEMORY_CATEGORIES:
+            items.append(line)
+        else:
+            items.append(f"{cat or '其他'}：{line}")
+    return items
+
+
+def format_memory(items):
+    """Grouped by category, in a fixed order, one heading each."""
+    groups = {}
+    for it in items:
+        cat, _, value = it.partition("：")
+        groups.setdefault(cat.strip() or "其他", []).append(value.strip())
+    order = MEMORY_CATEGORIES + [c for c in groups if c not in MEMORY_CATEGORIES]
+    return "\n\n".join(f"## {c}\n" + "\n".join(f"- {v}" for v in groups[c]) for c in order if c in groups)
+
 
 # Categories that hold one value: a new item replaces the old one instead of adding to it.
 SINGLE_VALUED = {"名字", "身份", "生日", "住在", "作息", "近况"}
@@ -557,7 +591,8 @@ class ChatEngine:
     def _load_memory(self):
         try:
             with open(self.memory_path, "r", encoding="utf-8") as f:
-                return f.read().strip()
+                text = f.read().strip()
+            return format_memory(parse_memory(text))  # also tidies a file written by hand
         except OSError:
             return ""
 
@@ -617,7 +652,7 @@ class ChatEngine:
                 return 0.9
             return difflib.SequenceMatcher(None, a, b).ratio()
 
-        items = [re.sub(r"^-\s*", "", line).strip() for line in old_text.splitlines() if line.strip()]
+        items = parse_memory(old_text)
         for line in answer.splitlines():
             line = line.strip()
             if not re.match(r"^[-*•]\s*", line):
@@ -632,6 +667,10 @@ class ChatEngine:
                 scores = [max(likeness(split(it)[1], target), likeness(it, value)) for it in items]
                 if scores and max(scores) >= 0.75:
                     del items[scores.index(max(scores))]
+                continue
+            moved = [i for i, it in enumerate(items) if split(it)[0] != cat and likeness(split(it)[1], value) >= 0.9]
+            if moved:  # the same fact under another category: move it to this one
+                items[moved[0]] = f"{cat}：{value}"
                 continue
             same_cat = [i for i, it in enumerate(items) if split(it)[0] == cat]
             best = max(same_cat, key=lambda i: likeness(split(items[i])[1], value), default=None)
@@ -649,7 +688,7 @@ class ChatEngine:
                     break
             else:
                 del items[0]
-        return "\n".join(f"- {it}" for it in items)
+        return format_memory(items)
 
     def update_memory(self, wait=False):
         """Fold recent conversation into the memory list. Blocking; returns True on success.
@@ -669,8 +708,7 @@ class ChatEngine:
             content, _ = self._complete(body, timeout=(5, 180))
             answer = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
             new = self.merge_memory(self.memory, answer)
-            old_count = len([x for x in self.memory.splitlines() if x.strip()])
-            new_count = len([x for x in new.splitlines() if x.strip()])
+            old_count, new_count = len(parse_memory(self.memory)), len(parse_memory(new))
             if old_count >= 4 and new_count < old_count // 2:
                 print(f"Memory update would drop {old_count - new_count} of {old_count} items; ignored.")
                 return True

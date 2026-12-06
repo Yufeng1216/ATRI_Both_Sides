@@ -779,7 +779,10 @@ class AtriPet(QObject):
             self.island.hide()
 
     # ----- call mode -----
-    CALL_HINT = "（这是在打电话：像打电话一样自然、口语地回答，一般一两句话就好。）"
+    # "打电话" is only the name of the mode: you are at your desk talking to her out loud, and
+    # she is right there on the screen, so she must not act as if you could not see her.
+    CALL_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
+                 "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
     def toggle_call(self):
         """打电话 / 挂断: keep the microphone open and talk back and forth."""
@@ -811,8 +814,9 @@ class AtriPet(QObject):
         self.island.raise_()
         self.island.set_state("call")
         self.history.add_line("系统", "打通了电话（戴耳机效果最好）")
-        self.send("", "（主人给你打来了电话。像接起电话一样，自然地打个招呼，一句话就好。）",
-                  record_as="（主人打来了电话）", from_user=False)
+        self.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
+                  "自然地打个招呼，一句话就好。）",
+                  record_as="（主人开始和你语音聊天）", from_user=False)
 
     def _set_call_menu(self, active):
         # A call wants quick answers: shorter first clip, takes checked by length, not by ear.

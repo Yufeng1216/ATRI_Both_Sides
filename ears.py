@@ -181,6 +181,11 @@ class Ears:
 
 
 def clean(text):
-    """SenseVoice may add tags like <|zh|><|NEUTRAL|>; keep only the words."""
+    """SenseVoice may add tags like <|zh|><|NEUTRAL|>; keep only the words. Noise often
+    comes back as a lone "。" or "嗯": anything without a real word counts as nothing."""
     import re
-    return re.sub(r"<\|[^|]*\|>", "", text or "").strip()
+    text = re.sub(r"<\|[^|]*\|>", "", text or "").strip()
+    words = re.sub(r"[嗯啊呃哦唔额噢喔哼]", "", text)
+    if not re.search(r"[\u4e00-\u9fffA-Za-z0-9\u3040-\u30ff\uac00-\ud7af]", words):
+        return ""
+    return text
