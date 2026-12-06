@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero.webp" alt="ATRI Live" width="100%" />
+<img src="docs/assets/hero.webp" alt="ATRI Chatbot" width="100%" />
 
-# ATRI Live
+# ATRI Chatbot
 
 **会说话的 Live2D 桌面宠物：能聊天、语音聊天、用工具，还会记住你。**
 

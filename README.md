@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero.webp" alt="ATRI Live" width="100%" />
+<img src="docs/assets/hero.webp" alt="ATRI Chatbot" width="100%" />
 
-# ATRI Live
+# ATRI Chatbot
 
 **A Live2D desktop pet with a voice. She chats, talks out loud, uses tools and remembers you.**
 
