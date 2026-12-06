@@ -668,6 +668,8 @@ class AtriPet(QObject):
             return
         if not self.pet.isVisible():
             self.pet.show()
+        if self.ears.listening:
+            self.ears.cancel()  # the mic must not take her question for your answer
         self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
 
     def _remind_gate(self):
@@ -830,12 +832,27 @@ class AtriPet(QObject):
             return
         if not self.pet.isVisible():
             self.pet.show()
+        if self.gated and self._busy():
+            # She is still asking the start-up question: listen once she has finished it.
+            self.island.show()
+            self.island.set_state("note", "等她问完…")
+            QTimer.singleShot(300, self._listen_after_question)
+            return
         self.hush()  # she must not hear herself
         self._place_input()
         self.island.show()
         self.island.raise_()
         self.last_activity = time.time()
         self.ears.start()
+
+    def _listen_after_question(self):
+        if self.ears.listening or not self.pet.isVisible():
+            return
+        if self.gated and self._busy():
+            QTimer.singleShot(300, self._listen_after_question)
+            return
+        self.island.set_state("idle")
+        self.toggle_voice()
 
     def _on_voice_state(self, state):
         if state == "idle" and self.island.state == "note":
@@ -1120,6 +1137,7 @@ class AtriPet(QObject):
                 print(f"Playback failed: {e}")
                 _remove(path)
                 return
+            print(f"[audio] playing {os.path.basename(path)}")
             self.pet.start_lipsync(path)
             self._animate(expression, actions)
             self.playing = (gen, path)
