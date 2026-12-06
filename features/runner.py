@@ -243,7 +243,7 @@ class RunnerPlay(Behavior):
             return
         if time.time() - self.last_session < self.SESSION_GAP:
             return
-        if not h.floor.free(quiet=self.BORED_QUIET, gap=0) or random.random() > self.CHANCE:
+        if not h.floor.free(quiet=self.BORED_QUIET) or random.random() > self.CHANCE:
             return
         self.last_session = time.time()
         self.rounds_left = random.randint(1, 3)

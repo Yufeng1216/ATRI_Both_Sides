@@ -8,6 +8,7 @@ from .base import Behavior
 
 class IdleTalk(Behavior):
     label = "主动找我聊天"
+    name = "主动聊天"
     interval = 5000
     said_on, said_off = "开", "关"
     bubble_on = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
@@ -32,12 +33,12 @@ class IdleTalk(Behavior):
 
     def tick(self):
         silent = time.time() - self.host.last_activity
-        if silent < self.next_idle or not self.host.floor.free(quiet=0, gap=0):
+        if silent < self.next_idle or not self.host.floor.free(quiet=0, during_call=True):
             return
         minutes = max(1, int(silent // 60))
         self.host.floor.speak(
             f"（系统提示：主人已经 {minutes} 分钟没有和你说话了，可能在忙别的事。"
             "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、关心主人、聊聊现在的时间，"
             "或者接着之前的话题。不要提到“系统提示”。）",
-            record_as=f"（主人安静了 {minutes} 分钟）")
+            record_as=f"（主人安静了 {minutes} 分钟）", kind="idle")
         self.next_idle = self._delay()

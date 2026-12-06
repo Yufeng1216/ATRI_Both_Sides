@@ -83,18 +83,25 @@ class FloorTest(unittest.TestCase):
         self.host._visible = False
         self.assertFalse(self.floor.free())
 
+    def test_voice_chat_only_when_allowed(self):
+        self.host._call = True
+        self.assertFalse(self.floor.free())
+        self.assertTrue(self.floor.free(during_call=True))
+
     def test_master_switch(self):
         self.floor.master = lambda: False
         self.assertFalse(self.floor.free())
 
     def test_gap_between_remarks_and_limit(self):
-        self.floor.speak("a", "（a）")
-        self.assertFalse(self.floor.free())          # too soon after the last one
-        self.assertTrue(self.floor.free(gap=0))
+        self.floor.speak("a", "（a）", kind="camera")
+        self.assertFalse(self.floor.free(gap=60))    # too soon after the last one
+        self.assertTrue(self.floor.free())
+        self.assertLess(self.floor.since("peek", "camera"), 5)   # peek's cooldown sees it
+        self.assertGreater(self.floor.since("idle"), 1e6)
         self.floor.speak("b", "（b）")
-        self.assertFalse(self.floor.free(gap=0))     # two in a row: wait for the user
+        self.assertFalse(self.floor.free())          # two in a row: wait for the user
         self.floor.user_spoke()
-        self.assertTrue(self.floor.free(gap=0))
+        self.assertTrue(self.floor.free())
 
     def test_recent_user_activity_blocks(self):
         self.host.last_activity = time.time()

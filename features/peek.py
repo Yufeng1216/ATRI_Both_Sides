@@ -27,7 +27,7 @@ class Peek(Behavior):
     said_off = "关"
     bubble_on = "嘿嘿，萝卜子会偷偷看着主人在忙什么的~"
     bubble_off = "好吧……萝卜子不偷看了。"
-    COOLDOWN = 15 * 60  # between two remarks about your windows
+    COOLDOWN = 15 * 60  # after a remark about your windows, or through the camera
 
     seen = pyqtSignal(object)  # a window was read (in a worker thread)
 
@@ -54,7 +54,9 @@ class Peek(Behavior):
         self.activity.poll()
         label = self.activity.label
         now = time.time()
-        if not label or now - self.last_talk < self.COOLDOWN or not self.host.floor.free(quiet=90):
+        floor = self.host.floor
+        recent = min(now - self.last_talk, floor.since("camera"))
+        if not label or recent < self.COOLDOWN or not floor.free(quiet=90, during_call=True):
             return
         minutes = self.activity.minutes()
         hour = time.localtime(now).tm_hour
@@ -79,7 +81,7 @@ class Peek(Behavior):
         else:
             return
         self.last_talk = now
-        self.host.floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）")
+        floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", kind="peek")
 
     # ----- 看屏幕 -----
     @guarded
@@ -110,11 +112,11 @@ class Peek(Behavior):
     def _on_seen(self, seen):
         if seen.get("watch"):  # a remark of her own about what is on screen
             label, prompt = seen["watch"]
-            if not self.host.floor.free(quiet=90, gap=0):
+            if not self.host.floor.free(quiet=90, during_call=True):
                 return  # you started talking to her meanwhile
             if seen.get("text"):
                 prompt += f"\n（窗口里能看到的内容，可以挑一点具体的说：「{seen['text'][:800]}」）"
-            self.host.floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）")
+            self.host.floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", kind="peek")
             return
         if "error" in seen:
             self.host.quick_note(seen["error"], 5000)

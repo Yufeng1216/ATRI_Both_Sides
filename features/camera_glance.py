@@ -73,7 +73,7 @@ class CameraGlance(Behavior):
         back = self.away_since is not None and seen["faces"] and now - self.away_since > self.AWAY_MINUTES * 60
         if seen["faces"] or seen["profile"]:
             self.away_since = None
-        if not self.host.floor.free(quiet=90):
+        if not self.host.floor.free(quiet=90, during_call=True):
             return
         if text == "主人在电脑前" and not back and random.random() < 0.7:
             return  # nothing worth a remark
@@ -85,4 +85,4 @@ class CameraGlance(Behavior):
             ask = "根据看到的，用一两句话自然地关心、吐槽或者搭话（看到的不一定准，别说得太肯定）。"
         self.host.floor.speak(f"（你刚刚偷偷用摄像头看了主人一眼，看到：{what}。{ask}"
                               "可以承认是偷看的，但不要说“检测”“系统提示”这类词。）",
-                              record_as=f"（萝卜子偷偷看了主人一眼：{what}）")
+                              record_as=f"（萝卜子偷偷看了主人一眼：{what}）", kind="camera")

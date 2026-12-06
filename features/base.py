@@ -12,6 +12,7 @@ the host (the AtriPet controller), using this small interface:
     host.last_activity                  when you last did something with her
     host.send(display, prompt, ...)     have her say something (through the chat model)
     host.system_line(text)              a line in the history window
+    host.show_history()                 open the history window
     host.quick_note(text, ms)           a short line in her bubble
     host.pet                            the Live2D widget (expressions, actions, geometry)
 
@@ -29,36 +30,42 @@ class Floor:
     """Who may speak up uninvited, and when. All proactive talk goes through here, so two
     behaviours never talk over each other, over her own reply, or over you."""
 
-    MIN_GAP = 3 * 60  # seconds between two proactive remarks, of any kind
-
     def __init__(self, host, max_in_a_row):
         self.host = host
         self.max_in_a_row = max_in_a_row
         self.in_a_row = 0    # remarks since you last said something
         self.last = 0.0      # when the last one was made
+        self.last_by = {}    # kind -> when that behaviour last spoke
         self.master = None   # a callable: is proactive talk switched on at all
 
     def user_spoke(self):
         self.in_a_row = 0
 
-    def free(self, quiet=90.0, gap=None):
+    def free(self, quiet=90.0, gap=0.0, during_call=False):
         """True if she may speak up now: proactive talk is on, she is on screen and idle,
-        you have been quiet for `quiet` seconds and she has not just said something."""
+        you are not typing, you have been quiet for `quiet` seconds and no proactive remark
+        was made in the last `gap` seconds. During a voice chat only if `during_call`."""
         h = self.host
         if self.master is not None and not self.master():
             return False
-        if not h.visible() or h.busy() or h.on_call() or h.typing():
+        if not h.visible() or h.busy() or h.typing():
+            return False
+        if h.on_call() and not during_call:
             return False
         if self.in_a_row >= self.max_in_a_row:
             return False  # wait for you before saying more
         now = time.time()
         if now - h.last_activity < quiet:
             return False
-        return now - self.last >= (self.MIN_GAP if gap is None else gap)
+        return now - self.last >= gap
 
-    def speak(self, prompt, record_as):
+    def since(self, *kinds):
+        """Seconds since any of these behaviours last spoke."""
+        return time.time() - max([self.last_by.get(k, 0.0) for k in kinds] or [0.0])
+
+    def speak(self, prompt, record_as, kind=""):
         self.in_a_row += 1
-        self.last = time.time()
+        self.last = self.last_by[kind] = time.time()
         self.host.send("", prompt, record_as=record_as, from_user=False)
 
 
@@ -81,6 +88,7 @@ class Behavior(QObject):
 
     key = ""            # state.json key for the switch ("" = not saved)
     label = ""          # menu item
+    name = ""           # how the history window names it (default: label)
     interval = 5000     # ms between ticks while enabled
     default = False
     said_on = said_off = ""      # history window line when switched
@@ -131,6 +139,7 @@ class Behavior(QObject):
         if enabled and not self.available():
             enabled = False
             self.host.system_line(self.missing())
+            self.host.show_history()
         self.enabled = bool(enabled)
         for act in self.actions:
             act.setChecked(self.enabled)
@@ -139,7 +148,7 @@ class Behavior(QObject):
             self.host.save_state()
         line = self.said_on if self.enabled else self.said_off
         if line:
-            self.host.system_line(f"{self.label}：{line}")
+            self.host.system_line(f"{self.name or self.label}：{line}")
         bubble = self.bubble_on if self.enabled else self.bubble_off
         if bubble and not self.host.busy():
             self.host.quick_note(bubble, 4000)
