@@ -1,4 +1,4 @@
-"""萝卜子跑酷: a small endless runner on a beach. Pure game rules, no Qt, so it can be
+"""萝卜子跑酷: a small endless runner (black-and-white pixel art, see pixels.py). Pure game rules, no Qt, so it can be
 tested and driven by a bot (bot.py) or by you (the window in runner.py)."""
 import random
 

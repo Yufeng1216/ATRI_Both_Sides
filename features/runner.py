@@ -1,17 +1,19 @@
 """无聊时自己玩小游戏 / 和她比跑酷: when you have ignored her for a while she opens a
-little beach runner beside her and plays a few rounds (bot in runner_game.py), pulling
+little pixel runner beside her and plays a few rounds (bot in runner_game.py), pulling
 faces as she goes. You can also challenge her: Space / Up to jump, Down to duck."""
 import random
 import time
 
 from PyQt5.QtCore import QElapsedTimer, QPointF, QRectF, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
+from PyQt5.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QAction, QApplication, QWidget
 
+from . import pixels
 from .base import Behavior, guarded
 from .runner_game import GROUND, HEIGHT, WIDTH, Bot, RunnerGame
 
 FONT = "Microsoft YaHei UI"
+MONO = "Consolas"
 
 
 class RunnerWindow(QWidget):
@@ -55,7 +57,7 @@ class RunnerWindow(QWidget):
         return QRectF(WIDTH - 26, 6, 18, 18)
 
     def _challenge_rect(self):
-        return QRectF(WIDTH - 86, HEIGHT - 26, 76, 20)
+        return QRectF(WIDTH - 86, HEIGHT - 20, 76, 17)
 
     @guarded
     def _step(self):
@@ -108,138 +110,101 @@ class RunnerWindow(QWidget):
             else:
                 self.game.jump()
 
-    # ----- drawing -----
+    # ----- drawing (two-tone pixel style, see pixels.py) -----
+    INK = QColor(83, 83, 83)
+    FAINT = QColor(190, 190, 190)
+    PAPER = QColor(247, 247, 247)
+
     @guarded
     def paintEvent(self, _):
         p = QPainter(self)
-        p.setRenderHint(QPainter.Antialiasing)
         panel = QPainterPath()
-        panel.addRoundedRect(QRectF(0.5, 0.5, WIDTH - 1, HEIGHT - 1), 14, 14)
+        panel.addRoundedRect(QRectF(0.5, 0.5, WIDTH - 1, HEIGHT - 1), 10, 10)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.fillPath(panel, self.PAPER)
         p.setClipPath(panel)
-        sky = QLinearGradient(0, 0, 0, GROUND)
-        sky.setColorAt(0, QColor(150, 205, 245))
-        sky.setColorAt(1, QColor(225, 242, 252))
-        p.fillRect(0, 0, WIDTH, HEIGHT, sky)
-        sand = GROUND - 12  # things stand a little into the beach, not on the water line
-        p.fillRect(0, sand - 24, WIDTH, 24, QColor(110, 180, 220))   # the sea
-        shift = (self.game.distance * 0.3) % 60
-        p.setPen(QPen(QColor(235, 248, 255), 2))
-        for x in range(-60, WIDTH + 60, 60):                          # waves
-            p.drawArc(QRectF(x - shift, sand - 20, 30, 8), 0, 180 * 16)
-        p.fillRect(0, sand, WIDTH, HEIGHT - sand, QColor(240, 222, 175))  # sand
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 220))
-        cloud = (self.game.distance * 0.1) % (WIDTH + 120)
-        for cx, cy in ((WIDTH - cloud, 26), ((WIDTH * 1.6 - cloud) % (WIDTH + 120), 44)):
-            p.drawEllipse(QRectF(cx, cy, 46, 14))
-            p.drawEllipse(QRectF(cx + 12, cy - 8, 26, 16))
-        for ob in self.game.obstacles:
+        p.setRenderHint(QPainter.Antialiasing, False)  # crisp pixels from here on
+        g = self.game
+        span = WIDTH + 60
+        for speed, y, offset in ((0.08, 28, 0), (0.08, 50, 260)):   # clouds drift slowly
+            x = WIDTH - ((g.distance * speed + offset) % span)
+            pixels.draw(p, pixels.CLOUD, x, y, self.FAINT)
+        self._draw_ground(p)
+        for ob in g.obstacles:
             self._draw_obstacle(p, ob)
         self._draw_her(p)
         self._draw_hud(p)
         p.setClipping(False)
-        p.setPen(QPen(QColor(255, 255, 255, 200), 1.5))
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(self.FAINT, 1))
         p.setBrush(Qt.NoBrush)
         p.drawPath(panel)
 
+    def _draw_ground(self, p):
+        """The horizon line, with bumps and pebbles scrolling past."""
+        g = self.game
+        p.fillRect(0, GROUND - 1, WIDTH, 2, self.INK)
+        shift = int(g.distance) % 480
+        rng = random.Random(7)  # the same scenery every lap
+        for _ in range(26):
+            x = (rng.randrange(480) - shift) % 480
+            kind = rng.random()
+            if kind < 0.25:                                   # a bump in the line
+                p.fillRect(x, GROUND - 3, 6, 2, self.INK)
+            elif kind < 0.7:                                  # a pebble
+                p.fillRect(x, GROUND + 3 + 2 * rng.randrange(2), 2 + 2 * rng.randrange(2), 2, self.INK)
+            else:
+                p.fillRect(x, GROUND + 4 + 2 * rng.randrange(2), 2, 2, self.FAINT)
+
     def _draw_obstacle(self, p, ob):
         x1, y1, x2, y2 = ob.box()
-        w, h = x2 - x1, y2 - y1
         if ob.kind == "crab":
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(225, 80, 60))
-            p.drawEllipse(QRectF(x1 + 3, y1 + 5, w - 6, h - 5))
-            p.drawEllipse(QRectF(x1 - 2, y1 + 1, 8, 7))       # claws
-            p.drawEllipse(QRectF(x2 - 6, y1 + 1, 8, 7))
-            p.setBrush(Qt.black)
-            p.drawEllipse(QRectF(x1 + w / 2 - 5, y1 + 6, 3, 3))
-            p.drawEllipse(QRectF(x1 + w / 2 + 2, y1 + 6, 3, 3))
-        elif ob.kind.startswith("crate"):
-            p.setPen(QPen(QColor(120, 80, 40), 1.5))
-            p.setBrush(QColor(190, 140, 85))
-            count = 2 if ob.kind == "crates" else 1
-            for i in range(count):
-                r = QRectF(x1 + i * w / count, y1, w / count, h)
-                p.drawRect(r)
-                p.drawLine(r.topLeft(), r.bottomRight())
-        else:  # a seagull, flapping
-            up = (self.frame // 8) % 2 == 0
-            p.setPen(QPen(QColor(90, 90, 100), 2.2, cap=Qt.RoundCap))
-            mid_y = y1 + h / 2
-            wing = -6 if up else 5
-            p.drawLine(QPointF(x1, mid_y + wing), QPointF(x1 + w / 2, mid_y))
-            p.drawLine(QPointF(x1 + w / 2, mid_y), QPointF(x2, mid_y + wing))
-            p.setPen(Qt.NoPen)
-            p.setBrush(Qt.white)
-            p.drawEllipse(QRectF(x1 + w / 2 - 6, mid_y - 3, 12, 7))
+            pixels.draw(p, pixels.CRAB, x1, y1, self.INK)
+        elif ob.kind == "crate":
+            pixels.draw(p, pixels.crate(11, 16), x1, y1, self.INK)
+        elif ob.kind == "crates":
+            box = pixels.crate(10, 16)
+            pixels.draw(p, box, x1, y1, self.INK)
+            pixels.draw(p, box, x1 + 20, y1, self.INK)
+        else:
+            pixels.draw(p, pixels.GULL[(self.frame // 10) % 2], x1, y1, self.INK)
 
     def _draw_her(self, p):
-        """A small original chibi girl: brown hair with a sprout, white dress, running."""
-        x1, y1, x2, y2 = self.game.player_box()
-        w, h = x2 - x1, y2 - y1
-        ducking = h < 30
-        head = 15 if not ducking else 13
-        cx = x1 + w / 2
-        legs_y = y2 - (6 if not ducking else 3)
-        p.setPen(QPen(QColor(90, 70, 60), 2.4, cap=Qt.RoundCap))
-        swing = 4 if (self.frame // 5) % 2 and self.game.on_ground() and not self.game.over else -4
-        p.drawLine(QPointF(cx - 3, legs_y), QPointF(cx - 3 + swing, y2))
-        p.drawLine(QPointF(cx + 3, legs_y), QPointF(cx + 3 - swing, y2))
-        p.setPen(QPen(QColor(200, 200, 215), 1))
-        p.setBrush(QColor(255, 255, 255))
-        dress = QPainterPath()
-        top = y1 + head - 2
-        dress.moveTo(cx - 5, top)
-        dress.lineTo(cx + 5, top)
-        dress.lineTo(cx + 10, legs_y)
-        dress.lineTo(cx - 10, legs_y)
-        dress.closeSubpath()
-        p.drawPath(dress)
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 226, 205))
-        p.drawEllipse(QRectF(cx - head / 2, y1, head, head))
-        p.setBrush(QColor(140, 100, 80))                    # hair
-        p.drawChord(QRectF(cx - head / 2 - 1, y1 - 1, head + 2, head + 2), 20 * 16, 140 * 16)
-        p.drawPie(QRectF(cx - head / 2 - 3, y1 + 1, 7, head), 90 * 16, 180 * 16)
-        p.setPen(QPen(QColor(140, 100, 80), 1.6))
-        p.drawLine(QPointF(cx, y1), QPointF(cx + 3, y1 - 4))  # the sprout
-        p.setPen(Qt.NoPen)
-        p.setBrush(QColor(200, 60, 70))
-        p.drawEllipse(QRectF(cx + head / 2 - 4, y1 + 1, 5, 5))  # ribbon
-        p.setBrush(QColor(60, 50, 50))
-        if self.game.over:
-            p.setPen(QPen(QColor(60, 50, 50), 1.2))
-            for ex in (cx + 1, cx + 5):
-                p.drawLine(QPointF(ex - 1.5, y1 + 6), QPointF(ex + 1.5, y1 + 9))
-                p.drawLine(QPointF(ex + 1.5, y1 + 6), QPointF(ex - 1.5, y1 + 9))
+        g = self.game
+        x1, y1, x2, y2 = g.player_box()
+        step = self.frame // 6
+        if g.ducking and g.on_ground() and not g.over:
+            sprite = pixels.DUCK[step % 2]
         else:
-            p.drawEllipse(QRectF(cx + 1, y1 + 6, 2.4, 3))
-            p.drawEllipse(QRectF(cx + 5, y1 + 6, 2.4, 3))
+            sprite = pixels.girl(step, jumping=not g.on_ground(), dead=g.over)
+        pixels.draw(p, sprite, x1, y2 - len(sprite) * pixels.PIXEL, self.INK)
 
     def _draw_hud(self, p):
-        p.setPen(QColor(40, 60, 90))
-        p.setFont(QFont(FONT, 9, QFont.Bold))
-        who = "萝卜子在玩" if self.mode == "her" else "你在玩 · 空格跳 ↓蹲"
-        p.drawText(QRectF(12, HEIGHT - 26, 220, 20), Qt.AlignLeft | Qt.AlignVCenter, who)
-        best = self.best[self.mode]
-        p.drawText(QRectF(WIDTH - 230, 6, 196, 18), Qt.AlignRight | Qt.AlignVCenter,
-                   f"{self.game.score:05d}   最高 {max(best, self.game.score):05d}")
-        p.setPen(QPen(QColor(40, 60, 90), 1.6))
+        p.setPen(self.INK)
+        p.setFont(QFont(MONO, 10, QFont.Bold))
+        best = max(self.best[self.mode], self.game.score)
+        p.drawText(QRectF(WIDTH - 236, 6, 200, 18), Qt.AlignRight | Qt.AlignVCenter,
+                   f"HI {best:05d}  {self.game.score:05d}")
         r = self._close_rect().adjusted(5, 5, -5, -5)
+        p.setPen(QPen(self.INK, 2))
         p.drawLine(r.topLeft(), r.bottomRight())
         p.drawLine(r.topRight(), r.bottomLeft())
+        p.setPen(self.INK)
+        p.setFont(QFont(FONT, 8))
+        who = "萝卜子在玩" if self.mode == "her" else "你在玩 · 空格跳 ↓蹲"
+        p.drawText(QRectF(12, HEIGHT - 19, 220, 16), Qt.AlignLeft | Qt.AlignVCenter, who)
         if self.mode == "her" and not self.game.over:
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, 200))
-            p.drawRoundedRect(self._challenge_rect(), 9, 9)
-            p.setPen(QColor(40, 60, 90))
-            p.setFont(QFont(FONT, 8))
-            p.drawText(self._challenge_rect(), Qt.AlignCenter, "我也要玩！")
+            r = self._challenge_rect()
+            p.setPen(QPen(self.INK, 2))
+            p.setBrush(self.PAPER)
+            p.drawRect(r.adjusted(1, 1, -1, -1))
+            p.drawText(r, Qt.AlignCenter, "我也要玩！")
         if self.game.over:
-            p.setFont(QFont(FONT, 12, QFont.Bold))
-            p.setPen(QColor(200, 60, 70))
-            text = "撞到啦！" + ("  空格 / 点击 再来" if self.mode == "you" else "")
-            p.drawText(QRectF(0, 40, WIDTH, 30), Qt.AlignCenter, text)
+            p.setFont(QFont(MONO, 13, QFont.Bold))
+            p.drawText(QRectF(0, 34, WIDTH, 24), Qt.AlignCenter, "G A M E   O V E R")
+            if self.mode == "you":
+                p.setFont(QFont(FONT, 8))
+                p.drawText(QRectF(0, 58, WIDTH, 18), Qt.AlignCenter, "空格 / 点击 再来一局")
 
 
 class RunnerPlay(Behavior):
