@@ -20,6 +20,9 @@ huggingface-hub==0.20.2
 sherpa-onnx==2.0.3
 sounddevice==0.4.6
 
+# 偶尔用摄像头看看我 (optional)
+opencv-python==4.14.0
+
 # Web tools: search, reading pages
 ddgs==9.8.0
 trafilatura==2.0.0

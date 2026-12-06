@@ -83,6 +83,8 @@ anniversaries:
 
 # 让她看我在干嘛：读取前台窗口标题（只在本机使用）。右键菜单里也能开关。
 watch_windows: false
+# 偶尔用摄像头看看我（右键 → 陪伴里开关）：画面只在本机分析成一句文字，不保存、不上传。
+camera_index: 0           # 有多个摄像头时改成 1、2…
 
 # 全局快捷键：翻译 / 解释剪贴板，语音输入
 hotkeys: {翻译: "Ctrl+Alt+T", 解释: "Ctrl+Alt+E", voice: "Ctrl+Alt+V", 看屏幕: "Ctrl+Alt+S"}

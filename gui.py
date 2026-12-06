@@ -80,6 +80,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 from call import Call
 from ears import Ears
+import camera
 import screen as screen_mod
 from screen import WindowTracker
 from companion import Activity, Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
@@ -211,6 +212,7 @@ class Bridge(QObject):
     call_speech = pyqtSignal()  # you started talking during a call
     call_text = pyqtSignal(str)
     screen_seen = pyqtSignal(object)  # what is in the window you asked her to look at
+    camera_seen = pyqtSignal(str, object)  # a camera glance: description, measurements (or error)
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -498,6 +500,8 @@ class AtriPet(QObject):
         self.mode_actions = []  # (mode name, menu item) in every menu
         self.watch_actions = []
         self.watching = bool(self._load_state().get("watch_windows", config["watch_windows"]))
+        self.camera_actions = []
+        self.camera_on = bool(self._load_state().get("camera_glance", False)) and camera.available()
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -542,6 +546,13 @@ class AtriPet(QObject):
         if self.engine.tools:
             self.engine.tools.window_fn = lambda: self.window_tracker.hwnd
         self.bridge.screen_seen.connect(self._on_screen_seen)
+        self.bridge.camera_seen.connect(self._on_camera_seen)
+        self.glancer = camera.Glancer(self.state, int(config.get("camera_index", 0)))
+        self.next_glance = time.time() + 120
+        self.away_since = None  # when a glance last found the seat empty
+        self.camera_timer = QTimer(self)
+        self.camera_timer.timeout.connect(self._camera_tick)
+        self.camera_timer.start(30000)
         self.hotkeys = Hotkeys(self.app)
         hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
         for name, combo in hotkeys.items():
@@ -596,6 +607,11 @@ class AtriPet(QObject):
         watch.triggered.connect(self.set_watching)
         self.watch_actions.append(watch)
         company.addAction(watch)
+        cam = QAction("偶尔用摄像头看看我", company, checkable=True)
+        cam.setChecked(self.camera_on)
+        cam.triggered.connect(self.set_camera)
+        self.camera_actions.append(cam)
+        company.addAction(cam)
         company.addSeparator()
         company.addAction("让她安静", self.hush)
 
@@ -1330,6 +1346,77 @@ class AtriPet(QObject):
         self.last_activity_talk = now
         self.idle_in_a_row += 1
         self.send("", prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", from_user=False)
+
+    # ----- 偶尔用摄像头看看我 -----
+    GLANCE_MINUTES = (20, 40)  # how often she peeks
+    AWAY_MINUTES = 10          # gone this long, and she says welcome back
+
+    def set_camera(self, enabled):
+        if enabled and not camera.available():
+            enabled = False
+            self.history.add_line("系统", "摄像头需要 opencv-python：在 venv 里运行 pip install \"opencv-python<5\"。")
+            self.show_history()
+        self.camera_on = bool(enabled)
+        for action in self.camera_actions:
+            action.setChecked(self.camera_on)
+        self.state["camera_glance"] = self.camera_on
+        self._save_state()
+        self.history.add_line("系统", "偶尔用摄像头看看我：" + (
+            "开（每二三十分钟看一眼，画面只在本机分析成一句文字，不保存、不上传）" if self.camera_on else "关"))
+        if self.camera_on:
+            self.next_glance = time.time() + 60
+        if not self._busy():
+            self._show_bubble("那萝卜子偶尔会偷偷看主人一眼哦~" if self.camera_on else "好吧，不看了……")
+            self.bubble.hide_later(4000)
+
+    def _camera_tick(self):
+        if not self.camera_on or self.call.active or not self.pet.isVisible() or self._busy():
+            return
+        now = time.time()
+        if now < self.next_glance:
+            return
+        self.next_glance = now + random.uniform(*self.GLANCE_MINUTES) * 60
+
+        def work():
+            try:
+                text, seen = self.glancer.glance()
+            except RuntimeError as e:
+                text, seen = str(e), None
+            self.bridge.camera_seen.emit(text, seen)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_camera_seen(self, text, seen):
+        if seen is None:
+            print(f"[camera] {text}")
+            return
+        self._save_state()  # the learned usual position
+        now = time.time()
+        if not seen["faces"] and not seen["profile"]:
+            self.away_since = self.away_since or now
+            if not seen["cat"]:
+                return  # nobody to talk to
+        back = self.away_since is not None and seen["faces"] and now - self.away_since > self.AWAY_MINUTES * 60
+        if seen["faces"] or seen["profile"]:
+            self.away_since = None
+        if not self.idle_enabled or self._busy() or now - self.last_activity < 90:
+            return
+        if self.idle_in_a_row >= int(config["idle_max_in_a_row"]):
+            return
+        plain = text == "主人在电脑前"
+        if plain and not back and random.random() < 0.7:
+            return  # nothing worth a remark
+        if back:
+            what = "主人离开了一阵子，刚刚回到电脑前。" + text
+            ask = "欢迎主人回来，可以好奇地问问他刚才去干嘛了。"
+        else:
+            what = text
+            ask = "根据看到的，用一两句话自然地关心、吐槽或者搭话（看到的不一定准，别说得太肯定）。"
+        self.idle_in_a_row += 1
+        self.last_activity_talk = now
+        prompt = (f"（你刚刚偷偷用摄像头看了主人一眼，看到：{what}。{ask}"
+                  "可以承认是偷看的，但不要说“检测”“系统提示”这类词。）")
+        self.send("", prompt, record_as=f"（萝卜子偷偷看了主人一眼：{what}）", from_user=False)
 
     def look_at_screen(self):
         """看屏幕 (Ctrl+Alt+S): she reads the window you were using and says something about it."""
