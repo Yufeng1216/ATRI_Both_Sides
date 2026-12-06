@@ -138,36 +138,5 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(selfcheck.problems(), [])
 
 
-class LockTest(unittest.TestCase):
-    def test_password_hash_and_throttle(self):
-        import tempfile
-        from lock import PasswordLock
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "lock.json")
-            lock = PasswordLock(path)
-            self.assertFalse(lock.is_set())
-            self.assertTrue(lock.check("anything"))      # no password: open
-            lock.set("团子2026")
-            self.assertNotIn("团子", open(path, encoding="utf-8").read())  # only the hash
-            self.assertTrue(PasswordLock(path).check("团子2026"))
-            for _ in range(3):
-                self.assertFalse(lock.check("wrong"))
-            self.assertGreater(lock.wait_left(), 0)
-            self.assertFalse(lock.check("团子2026"))     # waiting, even if right
-            lock.blocked_until = 0
-            self.assertTrue(lock.check("团子2026"))
-            lock.clear()
-            self.assertFalse(lock.is_set())
-
-    def test_floor_closed_while_locked(self):
-        from features.base import Floor
-        host = FakeHost()
-        floor = Floor(host, 2)
-        host.locked = True
-        self.assertFalse(floor.free())
-        host.locked = False
-        self.assertTrue(floor.free())
-
-
 if __name__ == "__main__":
     unittest.main()

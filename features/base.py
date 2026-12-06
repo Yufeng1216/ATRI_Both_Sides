@@ -46,8 +46,6 @@ class Floor:
         you are not typing, you have been quiet for `quiet` seconds and no proactive remark
         was made in the last `gap` seconds. During a voice chat only if `during_call`."""
         h = self.host
-        if getattr(h, "locked", False):
-            return False  # 密码锁: she talks to nobody until unlocked
         if self.master is not None and not self.master():
             return False
         if not h.visible() or h.busy() or h.typing():
@@ -158,7 +156,7 @@ class Behavior(QObject):
 
     @guarded
     def _tick(self):
-        if self.enabled and not getattr(self.host, "locked", False):
+        if self.enabled:
             self.tick()
 
     def stop(self):
