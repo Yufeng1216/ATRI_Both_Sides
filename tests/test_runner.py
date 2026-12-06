@@ -3,6 +3,7 @@ import os
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -116,6 +117,58 @@ class BehaviourTest(unittest.TestCase):
         self.assertEqual(host.state["runner_best_you"], 500)
         self.assertTrue(host.sent and "500" in host.sent[-1])
         r.stop()
+
+    def test_asked_in_chat_keeps_playing_while_she_answers(self):
+        from features.runner import RunnerPlay
+        host = FakeHost()
+        host.busy = lambda: True                      # she is replying to "玩给我看"
+        host.last_activity = time.time()              # you just spoke
+        r = RunnerPlay(host, {})
+        r.enabled = True
+        r.asked.emit("her")                           # same thread: delivered at once
+        self.assertEqual(r.window.mode, "her")
+        r.tick()
+        self.assertTrue(r.window.isVisible())         # not put away for being busy
+        host.busy = lambda: False
+        r.rounds_left = 1
+        r._on_finished("her", 250)
+        r._session_over()                             # talks although you spoke recently
+        self.assertTrue(host.sent and "主人让你玩" in host.sent[-1])
+        r.asked.emit("you")
+        self.assertEqual(r.window.mode, "you")
+        r.stop()
+
+
+class ToolTest(unittest.TestCase):
+    def test_guard_needs_your_own_words(self):
+        from brain import tool_allowed
+        self.assertTrue(tool_allowed("look_through_camera", "用摄像头看看我"))
+        self.assertTrue(tool_allowed("look_through_camera", "你看得见我吗"))
+        self.assertFalse(tool_allowed("look_through_camera", "今天天气怎么样"))
+        self.assertFalse(tool_allowed("look_through_camera", "（系统提示：看看我）"))
+        self.assertTrue(tool_allowed("play_game", "我们来玩跑酷吧"))
+        self.assertFalse(tool_allowed("play_game", "帮我查下新闻"))
+
+    def test_tools_report_back(self):
+        import camera
+        from tools import Tools
+        t = Tools({})
+        names = [s["function"]["name"] for s in t.schemas]
+        self.assertIn("look_through_camera", names)
+        self.assertIn("play_game", names)
+        started = []
+        t.game_fn = started.append
+        text, _ = t.run("play_game", {"mode": "you"})
+        self.assertEqual(started, ["you"])
+        self.assertIn("主人玩", text)
+        t.camera_fn = lambda: ("主人在电脑前", {})
+        with mock.patch.object(camera, "available", lambda: True):
+            self.assertIn("主人在电脑前", t.run("look_through_camera", {})[0])
+
+            def broken():
+                raise RuntimeError("打不开摄像头")
+            t.camera_fn = broken
+            self.assertIn("没看到", t.run("look_through_camera", {})[0])
 
 
 if __name__ == "__main__":

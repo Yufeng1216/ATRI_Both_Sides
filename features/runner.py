@@ -221,6 +221,8 @@ class RunnerPlay(Behavior):
     SESSION_GAP = 45 * 60     # ... and she has not played for this long
     CHANCE = 0.35             # per tick once both hold
 
+    asked = pyqtSignal(str)   # you asked her in chat ("her" or "you"); emitted from any thread
+
     def __init__(self, host, config):
         super().__init__(host)
         self.window = RunnerWindow()
@@ -229,8 +231,10 @@ class RunnerPlay(Behavior):
         self.window.finished.connect(self._on_finished)
         self.window.challenge.connect(self.challenge)
         self.window.closed.connect(self._on_closed)
+        self.asked.connect(self.play)
         self.rounds_left = 0
         self.session_best = 0
+        self.requested = False  # this session was your idea: she keeps playing while she answers
         self.last_session = time.time() - self.SESSION_GAP + 10 * 60  # not right after start-up
         self.last_brag = 0.0
 
@@ -238,15 +242,28 @@ class RunnerPlay(Behavior):
     def tick(self):
         h = self.host
         if self.window.isVisible():
-            if self.window.mode == "her" and (h.busy() or h.on_call() or not h.visible()):
+            interrupted = not h.visible() or (not self.requested and (h.busy() or h.on_call()))
+            if self.window.mode == "her" and interrupted:
                 self._put_away()  # you started talking to her: she stops playing
             return
         if time.time() - self.last_session < self.SESSION_GAP:
             return
         if not h.floor.free(quiet=self.BORED_QUIET) or random.random() > self.CHANCE:
             return
+        self._start_session(requested=False)
+
+    @guarded
+    def play(self, mode):
+        """Start the game because you asked for it in chat."""
+        if mode == "you":
+            self.challenge()
+        else:
+            self._start_session(requested=True)
+
+    def _start_session(self, requested):
         self.last_session = time.time()
-        self.rounds_left = random.randint(1, 3)
+        self.requested = requested
+        self.rounds_left = random.randint(2, 3) if requested else random.randint(1, 3)
         self.session_best = 0
         self._place()
         self.host.pet.set_expression("认真", hold=8.0, flourish=False)
@@ -305,12 +322,16 @@ class RunnerPlay(Behavior):
         QTimer.singleShot(5000, lambda: self.window.isVisible() and self.window.mode == "her" and self.window.stop())
         state = self.host.state
         best, mine, yours = self.session_best, int(state.get("runner_best_her", 0)), int(state.get("runner_best_you", 0))
-        if not self.host.floor.free(quiet=60, gap=60):
+        if self.requested:
+            if self.host.busy() or not self.host.visible():
+                return
+        elif not self.host.floor.free(quiet=60, gap=60):
             return
         about = f"刚才最好一局 {best} 分，你的历史最高是 {mine} 分"
         about += f"，主人的最高是 {yours} 分" if yours else "，主人还没玩过"
+        why = "主人让你玩给他看，你" if self.requested else "你无聊，自己"
         self.host.floor.speak(
-            f"（你无聊，自己在旁边玩了几局跑酷小游戏（沙滩上跑、跳过螃蟹和箱子、躲海鸥）。{about}。"
+            f"（{why}在旁边玩了几局跑酷小游戏（沙滩上跑、跳过螃蟹和箱子、躲海鸥）。{about}。"
             "用一两句话跟主人说说：可以得意、懊恼、找借口，或者邀请主人来比一比。不要提到“系统提示”。）",
             record_as=f"（萝卜子自己玩了几局跑酷，最好 {best} 分）")
 

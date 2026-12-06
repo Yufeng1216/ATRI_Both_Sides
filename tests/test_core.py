@@ -3,7 +3,6 @@ Run from the project folder:  venv\\Scripts\\python.exe -m unittest discover tes
 import os
 import sys
 import time
-import types
 import unittest
 from unittest import mock
 

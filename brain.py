@@ -26,7 +26,7 @@ _NEEDS_INFO = re.compile(
     r"查|搜|找一?下|天气|气温|下雨|带伞|冷不冷|热不热|新闻|最新|最近发生|"
     r"价格|多少钱|股价|汇率|几点|什么时候|哪一?年|哪里|在哪|是谁|谁是|是什么|什么是|怎么|如何|为什么|"
     r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
-    r"看看|看一?下|帮我看|屏幕|窗口|这段|报错|打开|开一?下|放首|b站|哔哩|"
+    r"看看|看一?下|帮我看|屏幕|窗口|这段|报错|打开|开一?下|放首|b站|哔哩|摄像头|镜头|看得见|看得到|看到我|游戏|跑酷|陪我玩|一起玩|玩一?[局把会下]|"
     r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
 
 # Questions about dated or changing facts. If the planner (a small model in low mode, say)
@@ -41,6 +41,8 @@ _MUST_LOOK_UP = re.compile(
 # she reads on a web page or on screen cannot make her open things.
 _ASKS_TO_OPEN = re.compile(r"打开|开一?下|帮我开|搜|放首|open", re.IGNORECASE)
 _ASKS_TO_LOOK = re.compile(r"看|屏幕|窗口|代码|报错|错误|这段|这个|look|screen", re.IGNORECASE)
+_ASKS_CAMERA = re.compile(r"摄像头|镜头|看看?我|看一?下我|瞧瞧我|看得见我|看到我|camera|webcam", re.IGNORECASE)
+_ASKS_GAME = re.compile(r"玩|游戏|跑酷|game|play", re.IGNORECASE)
 
 
 def tool_allowed(name, asked):
@@ -50,6 +52,10 @@ def tool_allowed(name, asked):
         return own and bool(_ASKS_TO_OPEN.search(asked))
     if name == "look_at_screen":
         return own and bool(_ASKS_TO_LOOK.search(asked))
+    if name == "look_through_camera":
+        return own and bool(_ASKS_CAMERA.search(asked))
+    if name == "play_game":
+        return own and bool(_ASKS_GAME.search(asked))
     return True
 
 
@@ -60,6 +66,8 @@ def needs_tools(text):
 PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后一句话之前，需不需要先调用工具。
 需要最新信息、天气、新闻、价格、具体事实或资料时，就调用合适的工具（可以同时调用多个）。
 主人让你看屏幕、看代码或报错时调用 look_at_screen；让你打开程序或网站时调用 open_app。
+主人让你用摄像头看看他（“看看我”“你看得见我吗”“我今天看起来怎么样”）时调用 look_through_camera，不是 look_at_screen。
+主人让你玩小游戏、想和你一起玩、要跟你比跑酷时调用 play_game。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.

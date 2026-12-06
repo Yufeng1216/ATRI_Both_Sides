@@ -530,6 +530,8 @@ class AtriPet(QObject):
         self.engine.context_fn = self._context_text
         if self.engine.tools:
             self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
+            self.engine.tools.camera_fn = self.camera.glancer.glance  # in the tool's thread
+            self.engine.tools.game_fn = self.runner.asked.emit         # queued onto the GUI thread
         self.hotkeys = Hotkeys(self.app)
         hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
         for name, combo in hotkeys.items():
