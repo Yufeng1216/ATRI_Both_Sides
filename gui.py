@@ -92,6 +92,7 @@ from widgets import (
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
 FEET_CENTER_X = 0.545  # where her feet are, as a fraction of the pet window's width
+SPEAKER_RELEASE = 3.0  # seconds of quiet before the audio device is let go
 
 # Icon path used before the assets/ reorganization; keeps old config.yaml files working.
 LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
@@ -437,8 +438,8 @@ class AtriPet(QObject):
     def __init__(self, app):
         super().__init__()
         self.app = app
-        pygame.mixer.init()
         live2d.init()
+        self.quiet_since = time.time()  # the speaker is opened only while she talks
 
         # state
         self.gen_id = 0
@@ -1007,6 +1008,13 @@ class AtriPet(QObject):
     def _pump_audio(self):
         if self.playing and pygame.mixer.music.get_busy():
             return
+        if not self._busy():
+            # Let the audio device go when she is quiet, so Bluetooth headphones can
+            # switch to another device instead of staying held by an idle stream.
+            if pygame.mixer.get_init() and time.time() - self.quiet_since > SPEAKER_RELEASE:
+                pygame.mixer.quit()
+        else:
+            self.quiet_since = time.time()
         if self.playing:
             self._stop_playback()
         # Tag-only items carry no audio: animate and move straight on.
@@ -1016,6 +1024,8 @@ class AtriPet(QObject):
         if self.audio_queue:
             gen, path, expression, actions = self.audio_queue.pop(0)
             try:
+                if not pygame.mixer.get_init():
+                    pygame.mixer.init()
                 pygame.mixer.music.load(path)
                 pygame.mixer.music.play()
             except pygame.error as e:
@@ -1041,6 +1051,7 @@ class AtriPet(QObject):
                 pass
             _remove(self.playing[1])
             self.playing = None
+            self.quiet_since = time.time()
 
     def _busy(self):
         return self.generating or self.playing is not None or bool(self.audio_queue)
