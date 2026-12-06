@@ -4,7 +4,7 @@
 
 # ATRI Live
 
-**A Live2D desktop pet with a voice. She chats, takes calls, uses tools and remembers you.**
+**A Live2D desktop pet with a voice. She chats, talks out loud, uses tools and remembers you.**
 
 **English** · [Chinese (Simplified)](README.zh-CN.md)
 
@@ -15,7 +15,7 @@
 
 </div>
 
-<img src="docs/assets/overview.webp" alt="ATRI on the desktop during a call, next to how it works" width="100%" />
+<img src="docs/assets/overview.webp" alt="ATRI on the desktop in voice chat, next to how it works" width="100%" />
 
 ## Quick start
 
@@ -29,14 +29,14 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.y
 ./gui.bat
 ```
 
-Put the voice model in `onnx_model/` and the reference clip in `ref/`, then point `config.yaml` at them. For voice input and calls, unpack [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) into `models/asr/`. All settings are explained in [`config.example.yaml`](config.example.yaml).
+Put the voice model in `onnx_model/` and the reference clip in `ref/`, then point `config.yaml` at them. For voice input and voice chat, unpack [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) into `models/asr/`. All settings are explained in [`config.example.yaml`](config.example.yaml).
 
 ## Using it
 
 | Do | What happens |
 | --- | --- |
 | Click her | text box at her feet, with a microphone button (`Ctrl+Alt+V`) |
-| Right-click → Call | an open-mic phone call; talk over her to cut in |
+| Right-click → Voice chat | the mic stays open; talk over her to cut in |
 | `Ctrl+Alt+S` or "take a look" | she reads the window you are using and helps with it |
 | "open Bilibili" | she opens websites, and programs listed under `apps` |
 | Drag · scroll · double-click | move · resize · touch her |

@@ -575,7 +575,7 @@ class AtriPet(QObject):
         menu = QMenu()
         keys = config.get("hotkeys") or {}
         menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
-        call = menu.addAction("挂断电话" if self.call.active else "打电话", self.toggle_call)
+        call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
         menu.addSeparator()
 
@@ -779,18 +779,18 @@ class AtriPet(QObject):
             self.island.hide()
 
     # ----- call mode -----
-    # "打电话" is only the name of the mode: you are at your desk talking to her out loud, and
+    # 语音聊天: you are at your desk talking to her out loud (no phone line), and
     # she is right there on the screen, so she must not act as if you could not see her.
     CALL_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
                  "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
     def toggle_call(self):
-        """打电话 / 挂断: keep the microphone open and talk back and forth."""
+        """语音聊天 / 结束: keep the microphone open and talk back and forth."""
         if self.call.active:
             self.call.hang_up()
             self.island.set_state("idle")
             self._set_call_menu(False)
-            self.history.add_line("系统", "挂断了电话")
+            self.history.add_line("系统", "结束了语音聊天")
             self._place_input()
             if self.input_after_call:
                 self.input_bar.show()
@@ -813,7 +813,7 @@ class AtriPet(QObject):
         self.island.show()
         self.island.raise_()
         self.island.set_state("call")
-        self.history.add_line("系统", "打通了电话（戴耳机效果最好）")
+        self.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
         self.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
                   "自然地打个招呼，一句话就好。）",
                   record_as="（主人开始和你语音聊天）", from_user=False)
@@ -823,7 +823,7 @@ class AtriPet(QObject):
         self.voice.quick = active
         self.engine.first_min = 3 if active else MIN_SENTENCE
         for act in self.call_actions:
-            act.setText("挂断电话" if active else "打电话")
+            act.setText("结束语音聊天" if active else "语音聊天")
 
     def _on_call_speech(self):
         """You started talking: she stops at once, like on a real call."""

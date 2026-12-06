@@ -248,7 +248,7 @@ class VoiceIsland(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setCursor(Qt.PointingHandCursor)
-        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送；打电话时点绿色电话挂断")
+        self.setToolTip("点一下说话（Ctrl+Alt+V），说完停一下会自动发送；语音聊天时点绿色按钮结束")
         self.state = "idle"
         self.note = ""
         self.levels = [0.0] * 14

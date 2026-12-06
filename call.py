@@ -1,4 +1,4 @@
-"""Call mode (打电话): the microphone stays open like a phone call. Each time you finish
+"""Voice chat (语音聊天): the microphone stays open, like a call. Each time you finish
 a sentence it is recognised and sent; starting to talk while she speaks cuts her off.
 
 Her voice comes out of the speakers and back into the microphone, so a loud microphone

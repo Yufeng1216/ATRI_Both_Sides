@@ -80,43 +80,66 @@ MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录�
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
 不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
 日期要换算成具体的年月日：以【今天】的日期和星期为准仔细推算（比如“下周六”就是下一个星期六），算不准就照原话写。
-输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、家人朋友、喜欢、讨厌、作息、在做、项目、计划、约定、近况、其他。
+输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、家人朋友、在做、项目、计划、喜欢、讨厌、作息、私人偏好、约定、边界、近况、其他。（边界：主人不希望你做或提起的事。）
 只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
 同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记。
 没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
 
-# The order categories are listed in the memory file.
-MEMORY_CATEGORIES = ["名字", "身份", "生日", "住在", "家人朋友", "喜欢", "讨厌", "作息",
-                     "在做", "项目", "计划", "约定", "近况", "其他"]
+# The memory file's layout: sections, each holding "- 类别：内容" lines in this order.
+# A line in a section without a known category belongs to the section itself (written as is).
+MEMORY_SECTIONS = [
+    ("基本资料", ["名字", "身份", "生日", "住在", "家人朋友"]),
+    ("学习与项目", ["在做", "项目", "计划"]),
+    ("偏好与习惯", ["喜欢", "讨厌", "作息", "私人偏好"]),
+    ("约定与边界", ["约定", "边界"]),
+    ("近况与其他", ["近况", "其他"]),
+]
+MEMORY_CATEGORIES = [c for _, cats in MEMORY_SECTIONS for c in cats]
+_SECTION_OF = {c: name for name, cats in MEMORY_SECTIONS for c in cats}
+_SECTION_NAMES = [name for name, _ in MEMORY_SECTIONS]
 
 
 def parse_memory(text):
-    """Memory items as "类别：内容", from the grouped file (## 类别 / - 内容) or old flat lines."""
-    items, cat = [], None
+    """Memory items as "类别：内容" (or "区：内容" for a line with no category), from the
+    sectioned file, the older one-heading-per-category file, or plain "- 类别：内容" lines."""
+    items, under = [], None
     for line in text.splitlines():
         line = line.strip()
         if not line:
             continue
         head = re.match(r"^#+\s*(.+?)\s*$", line)
         if head:
-            cat = head.group(1)
+            under = head.group(1)
             continue
         line = re.sub(r"^[-*•]\s*", "", line).replace(":", "：")
-        if "：" in line and line.split("：", 1)[0] in MEMORY_CATEGORIES:
+        key = line.split("：", 1)[0].strip() if "：" in line else ""
+        if key in MEMORY_CATEGORIES or (key and key in _SECTION_NAMES):
             items.append(line)
+        elif under in MEMORY_CATEGORIES or under in _SECTION_NAMES:
+            items.append(f"{under}：{line}")
         else:
-            items.append(f"{cat or '其他'}：{line}")
+            items.append(f"其他：{line}")
     return items
 
 
 def format_memory(items):
-    """Grouped by category, in a fixed order, one heading each."""
-    groups = {}
+    """The sectioned file: ## 区, then its lines, categories in a fixed order."""
+    sections = {name: [] for name in _SECTION_NAMES}
     for it in items:
         cat, _, value = it.partition("：")
-        groups.setdefault(cat.strip() or "其他", []).append(value.strip())
-    order = MEMORY_CATEGORIES + [c for c in groups if c not in MEMORY_CATEGORIES]
-    return "\n\n".join(f"## {c}\n" + "\n".join(f"- {v}" for v in groups[c]) for c in order if c in groups)
+        cat, value = cat.strip(), value.strip()
+        if cat in _SECTION_NAMES:  # a line that belongs to the section itself
+            sections[cat].append((len(MEMORY_CATEGORIES), value))
+        elif cat in _SECTION_OF:
+            sections[_SECTION_OF[cat]].append((MEMORY_CATEGORIES.index(cat), f"{cat}：{value}"))
+        else:  # a category the model made up: keep it, under 近况与其他
+            sections["近况与其他"].append((len(MEMORY_CATEGORIES), f"{cat}：{value}"))
+    blocks = []
+    for name in _SECTION_NAMES:
+        lines = [text for _, text in sorted(sections[name], key=lambda x: x[0])]
+        if lines:
+            blocks.append(f"## {name}\n\n" + "\n".join(f"- {t}" for t in lines))
+    return "\n\n".join(blocks)
 
 
 # Categories that hold one value: a new item replaces the old one instead of adding to it.

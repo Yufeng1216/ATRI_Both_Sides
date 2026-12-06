@@ -4,7 +4,7 @@
 
 # ATRI Live
 
-**会说话的 Live2D 桌面宠物：能聊天、打电话、用工具，还会记住你。**
+**会说话的 Live2D 桌面宠物：能聊天、语音聊天、用工具，还会记住你。**
 
 [English](README.md) · **简体中文**
 
@@ -29,14 +29,14 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 ./gui.bat
 ```
 
-把声音模型放进 `onnx_model/`、参考音频放进 `ref/`，再在 `config.yaml` 里填好路径。要语音输入和打电话，把 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) 解压到 `models/asr/`。所有配置项的说明都在 [`config.example.yaml`](config.example.yaml)。
+把声音模型放进 `onnx_model/`、参考音频放进 `ref/`，再在 `config.yaml` 里填好路径。要语音输入和语音聊天，把 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) 解压到 `models/asr/`。所有配置项的说明都在 [`config.example.yaml`](config.example.yaml)。
 
 ## 怎么玩
 
 | 操作 | 效果 |
 | --- | --- |
 | 单击她 | 脚下弹出输入框，旁边是麦克风（`Ctrl+Alt+V`） |
-| 右键 → 打电话 | 麦克风常开的通话，你一开口她就停 |
+| 右键 → 语音聊天 | 麦克风一直开着来回说，你一开口她就停 |
 | `Ctrl+Alt+S` 或说“帮我看看” | 她读你正在用的窗口并帮你看 |
 | “打开B站” | 网站都能开，程序只能开 `apps` 里列的 |
 | 拖动 · 滚轮 · 双击 | 移动 · 缩放 · 摸她 |
