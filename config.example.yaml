@@ -38,6 +38,12 @@ window_name: "ATRI Chatbot"
 
 # Talking on her own when you are quiet
 greet_on_start: true
+# 开场问题：一打开她就问这个，回答里带有 start_answers 里的某个词（打字或语音都行）才开始聊天；
+# 答对之前什么都不会发给模型。留空就是关闭。例如：
+#   start_question: "主人，你最喜欢萝卜子的哪里呀？"
+#   start_answers: [词一, 词二]
+start_question: ""
+start_answers: []
 idle_chat_enabled: true
 idle_min_minutes: 3
 idle_max_minutes: 8

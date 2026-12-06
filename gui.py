@@ -118,6 +118,10 @@ DEFAULTS = {
     "lip_sync_strength": 2.5,
     "tts_enabled": True,
     "greet_on_start": True,
+    # 开场问题: she asks this at start-up and only chats once an answer contains one of
+    # start_answers (typed or spoken). Empty question = off.
+    "start_question": "",
+    "start_answers": [],
     "idle_chat_enabled": True,
     "idle_min_minutes": 3,
     "idle_max_minutes": 8,
@@ -471,7 +475,8 @@ class AtriPet(QObject):
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
         self.pet.shaken.connect(self._on_shaken)
-        self.pet.menu_requested.connect(lambda pos: self.pet_menu.exec_(pos))
+        self.pet.menu_requested.connect(
+            lambda pos: (self.gate_menu if self.gated else self.pet_menu).exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
         self.island = VoiceIsland()
@@ -492,6 +497,9 @@ class AtriPet(QObject):
         self.bridge.call_text.connect(self._on_call_text)
         self.mode_actions = []  # (mode name, menu item) in every menu
         self.state = self._load_state()
+        # 开场问题: until it is answered nothing reaches the model and she does nothing on her own.
+        self.gate_answers = [str(a).strip().lower() for a in (config.get("start_answers") or []) if str(a).strip()]
+        self.gated = bool(str(config.get("start_question") or "").strip() and self.gate_answers)
         # Things she does on her own, each in its own module (features/); the floor
         # decides when any of them may speak up.
         self.floor = Floor(self, int(config["idle_max_in_a_row"]))
@@ -501,6 +509,7 @@ class AtriPet(QObject):
         self.runner = RunnerPlay(self, config)
         self.behaviors = [self.idle, self.peek, self.camera, self.runner]
         self.pet_menu = self._build_menu()
+        self.gate_menu = self._build_gate_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
         self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
@@ -537,6 +546,8 @@ class AtriPet(QObject):
         for name, combo in hotkeys.items():
             handler = (self.toggle_voice if name == "voice" else self.peek.look_now if name == "看屏幕"
                        else (lambda n=name: self.clipboard_task(n)))
+            if name != "voice":
+                handler = (lambda h=handler: self._remind_gate() if self.gated else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
@@ -547,6 +558,8 @@ class AtriPet(QObject):
         self.engine_ready = False
 
         self._setup_tray()
+        if self.gated:
+            QTimer.singleShot(1200, self._ask_gate)
         if PREVIEW_ONLY:
             self.show_preview()
         else:
@@ -557,7 +570,8 @@ class AtriPet(QObject):
         self.tray = QSystemTrayIcon(QIcon(config["icon_image"]), self)
         self.tray.setToolTip(config["window_name"])
         self.tray_menu = self._build_menu()
-        self.tray.setContextMenu(self.tray_menu)
+        self.tray_gate_menu = self._build_gate_menu()
+        self.tray.setContextMenu(self.tray_gate_menu if self.gated else self.tray_menu)
         self.tray.activated.connect(
             lambda reason: self.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
         self.tray.show()
@@ -610,6 +624,55 @@ class AtriPet(QObject):
         menu.addAction("退出", self.quit)
         return menu
 
+    def _build_gate_menu(self):
+        """While the start-up question is unanswered: only ways to answer it, and to leave."""
+        menu = QMenu()
+        menu.addAction("输入框", self.toggle_input)
+        menu.addAction("语音输入", self.toggle_voice)
+        menu.addSeparator()
+        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
+        menu.addAction("退出", self.quit)
+        return menu
+
+    # ----- 开场问题 -----
+    GATE_WRONG = [("气鼓鼓", "跺脚", "哼，才不是那里呢！主人再想想~"),
+                  ("委屈", "摇头", "呜……不对啦，主人连这个都不记得了吗？"),
+                  ("坏笑", "歪头", "诶嘿，猜错了哦~ 再给主人一次机会！"),
+                  ("疑惑", "歪头", "嗯？萝卜子没听懂，主人再说一遍嘛~")]
+
+    def _say_line(self, text, expression, action=None):
+        """A fixed line, spoken without the chat model."""
+        self.interrupt()
+        self.reply_text = text
+        self._show_bubble(text)
+        self.pet.set_expression(expression, hold=6.0, flourish=False)
+        self.voice.say(self.gen_id, text, expression, [action] if action else [])
+        if not self.voice.enabled:
+            self.bubble.hide_later(6000)
+
+    def _ask_gate(self):
+        if self.gated:
+            if not self.pet.isVisible():
+                self.pet.show()
+            self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
+
+    def _remind_gate(self):
+        self.quick_note(f"先回答萝卜子嘛：{str(config['start_question']).strip()}", 3500)
+
+    def _check_gate(self, text):
+        said = text.strip().lower()
+        if not any(a in said for a in self.gate_answers):
+            expression, action, line = random.choice(self.GATE_WRONG)
+            self._say_line(line, expression, action)
+            return
+        self.gated = False
+        self.tray.setContextMenu(self.tray_menu)
+        self.last_activity = time.time()
+        self.send("", f"（你一打开就问主人：“{str(config['start_question']).strip()}”主人回答：“{text.strip()}”——"
+                      "答对了，正是你心里的答案。开心地回应主人，再结合现在的时间打个招呼，两三句话。"
+                      "不要提到“系统提示”。）",
+                  record_as=f"（主人回答了萝卜子的开场问题：{text.strip()}）", from_user=False)
+
     def hush(self):
         """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
         self.interrupt()
@@ -643,12 +706,17 @@ class AtriPet(QObject):
             self._place_input()
             self.input_bar.show()
             self.island.show()
+            if self.gated and not self._busy():
+                self._show_bubble(str(config["start_question"]).strip())
+                self.bubble.hide_later(5000)
             if not self.ears.loaded() and self.ears.available():
                 self.ears.preload()  # ~2 s on the CPU, done before the first click
             self.input_bar.activateWindow()
             self.input_bar.entry.setFocus()
 
     def show_history(self):
+        if self.gated:
+            return
         if not self.history.isVisible():
             area, pg = self._screen_area(), self.pet.geometry()
             frame = self.history.frameGeometry()  # includes the title bar
@@ -839,6 +907,12 @@ class AtriPet(QObject):
 
     # ----- conversation -----
     def send(self, display, prompt, record_as=None, from_user=True):
+        if self.gated:
+            # Before the start-up question is answered: your words are checked here, on this
+            # computer; nothing goes to the model, the history or her memory.
+            if from_user and display and not display.startswith("（"):
+                self._check_gate(display)
+            return
         if PREVIEW_ONLY:
             # Preview mode never talks to Ollama (keeps the GPU free).
             self._show_bubble(f"{display}（预览模式：不连接模型）")
@@ -1102,7 +1176,8 @@ class AtriPet(QObject):
             if repeats >= 3:
                 expression, actions, display, what, ways = self.PRIVATE_ANGRY
             reply_cooldown = 3
-        self._mood_changed(self.mood.on_touch(region, repeats))
+        if not self.gated:
+            self._mood_changed(self.mood.on_touch(region, repeats))
         nth = f"（三分钟里第 {repeats} 次了）" if repeats > 1 else ""
         limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
         self._react((expression, actions, display, what + nth, ways), reply_cooldown, limits)
@@ -1237,7 +1312,7 @@ class AtriPet(QObject):
         names = self._today_anniversaries()
         if not names or self.state.get("celebrated") == today:
             return False
-        if self._busy() or not self.pet.isVisible() or not self.engine_ready:
+        if self._busy() or not self.pet.isVisible() or not self.engine_ready or self.gated:
             return False
         self.state["celebrated"] = today
         self._save_state()
@@ -1438,6 +1513,8 @@ class AtriPet(QObject):
             self.bridge.llm_event.emit(-1, "greet", ())
 
     def _greet(self):
+        if self.gated:
+            return  # answering the start-up question is the greeting
         if self._busy() or self._celebrate_if_due():
             return
         self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"

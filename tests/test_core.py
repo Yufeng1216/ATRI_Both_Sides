@@ -102,6 +102,12 @@ class FloorTest(unittest.TestCase):
         self.floor.user_spoke()
         self.assertTrue(self.floor.free())
 
+    def test_closed_until_the_start_question_is_answered(self):
+        self.host.gated = True
+        self.assertFalse(self.floor.free())
+        self.host.gated = False
+        self.assertTrue(self.floor.free())
+
     def test_recent_user_activity_blocks(self):
         self.host.last_activity = time.time()
         self.assertFalse(self.floor.free(quiet=90))
