@@ -80,7 +80,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
-from features import CameraGlance, Floor, IdleTalk, Peek
+from features import CameraGlance, Floor, IdleTalk, Peek, RunnerPlay
 from ears import Ears
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
@@ -498,7 +498,8 @@ class AtriPet(QObject):
         self.idle = IdleTalk(self, config)
         self.peek = Peek(self, config)
         self.camera = CameraGlance(self, config)
-        self.behaviors = [self.idle, self.peek, self.camera]
+        self.runner = RunnerPlay(self, config)
+        self.behaviors = [self.idle, self.peek, self.camera, self.runner]
         self.pet_menu = self._build_menu()
 
         screen = self.app.primaryScreen().availableGeometry()

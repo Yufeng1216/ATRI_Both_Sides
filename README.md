@@ -40,6 +40,7 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 | `Ctrl+Alt+S` or "take a look" | she reads the window you are using and helps with it |
 | "open Bilibili" | she opens websites, and programs listed under `apps` |
 | Drag · scroll · double-click | move · resize · touch her |
+| Leave her alone a while | she plays a little beach runner; challenge her from the menu |
 | Right-click | outfits, companion settings, clipboard tools, memory, mode, quit |
 
 She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, and keeps long-term memory in `data/memory.md`. Screen text is read locally and sent to the model only when you ask or when she comes over to chat; password and payment windows are skipped. The menus are in Chinese.

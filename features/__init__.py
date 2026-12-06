@@ -3,5 +3,6 @@ from .base import Behavior, Floor, guarded
 from .camera_glance import CameraGlance
 from .idle_talk import IdleTalk
 from .peek import Peek
+from .runner import RunnerPlay
 
-__all__ = ["Behavior", "Floor", "guarded", "CameraGlance", "IdleTalk", "Peek"]
+__all__ = ["Behavior", "Floor", "guarded", "CameraGlance", "IdleTalk", "Peek", "RunnerPlay"]
