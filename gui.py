@@ -119,7 +119,8 @@ DEFAULTS = {
     "tts_enabled": True,
     "greet_on_start": True,
     # 开场问题: she asks this at start-up and only chats once an answer contains one of
-    # start_answers (typed or spoken). Empty question = off.
+    # start_answers (typed or spoken); three wrong answers and she quits. Until then
+    # nothing connects to a model. Empty question = off.
     "start_question": "",
     "start_answers": [],
     "idle_chat_enabled": True,
@@ -562,7 +563,7 @@ class AtriPet(QObject):
             QTimer.singleShot(1200, self._ask_gate)
         if PREVIEW_ONLY:
             self.show_preview()
-        else:
+        elif not self.gated:  # otherwise the model is loaded once the question is answered
             threading.Thread(target=self._warm_up_then_greet, daemon=True).start()
 
     # ----- UI helpers -----
@@ -628,17 +629,17 @@ class AtriPet(QObject):
         """While the start-up question is unanswered: only ways to answer it, and to leave."""
         menu = QMenu()
         menu.addAction("输入框", self.toggle_input)
-        menu.addAction("语音输入", self.toggle_voice)
-        menu.addSeparator()
-        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
-        menu.addAction("退出", self.quit)
+        call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
+        self.call_actions.append(call)
         return menu
 
     # ----- 开场问题 -----
-    GATE_WRONG = [("气鼓鼓", "跺脚", "哼，才不是那里呢！主人再想想~"),
-                  ("委屈", "摇头", "呜……不对啦，主人连这个都不记得了吗？"),
-                  ("坏笑", "歪头", "诶嘿，猜错了哦~ 再给主人一次机会！"),
-                  ("疑惑", "歪头", "嗯？萝卜子没听懂，主人再说一遍嘛~")]
+    # Fixed lines: no model is involved until the question is answered.
+    GATE_TRIES = 3
+    GATE_WRONG = [("疑惑", "歪头", "诶？不对哦，还有两次机会~"),
+                  ("气鼓鼓", "跺脚", "又错啦！最后一次机会哦……")]
+    GATE_FAIL = ("生气", "跺脚", "你不是我的主人，走开啦！")
+    GATE_PASS = ("开心", "蹦跳", "主人，欢迎回来！")
 
     def _say_line(self, text, expression, action=None):
         """A fixed line, spoken without the chat model."""
@@ -660,18 +661,42 @@ class AtriPet(QObject):
         self.quick_note(f"先回答萝卜子嘛：{str(config['start_question']).strip()}", 3500)
 
     def _check_gate(self, text):
+        if getattr(self, "quitting", False) or getattr(self, "gate_failed", False):
+            return
         said = text.strip().lower()
-        if not any(a in said for a in self.gate_answers):
-            expression, action, line = random.choice(self.GATE_WRONG)
+        if any(a in said for a in self.gate_answers):
+            self.gated = False
+            self.tray.setContextMenu(self.tray_menu)
+            self.last_activity = time.time()
+            expression, action, line = self.GATE_PASS
+            self._say_line(line, expression, action)
+            if not PREVIEW_ONLY:  # now load the model, without the usual greeting
+                threading.Thread(target=self._warm_up_then_greet, args=(False,), daemon=True).start()
+            return
+        self.gate_wrong = getattr(self, "gate_wrong", 0) + 1
+        if self.gate_wrong < self.GATE_TRIES:
+            expression, action, line = self.GATE_WRONG[min(self.gate_wrong, len(self.GATE_WRONG)) - 1]
             self._say_line(line, expression, action)
             return
-        self.gated = False
-        self.tray.setContextMenu(self.tray_menu)
-        self.last_activity = time.time()
-        self.send("", f"（你一打开就问主人：“{str(config['start_question']).strip()}”主人回答：“{text.strip()}”——"
-                      "答对了，正是你心里的答案。开心地回应主人，再结合现在的时间打个招呼，两三句话。"
-                      "不要提到“系统提示”。）",
-                  record_as=f"（主人回答了萝卜子的开场问题：{text.strip()}）", from_user=False)
+        self.gate_failed = True
+        expression, action, line = self.GATE_FAIL
+        self._say_line(line, expression, action)
+        self._quit_after_line(self.gen_id, time.time())
+
+    def _quit_after_line(self, gen, since):
+        """Quit once that line has been spoken (or after a while if the voice is slow or off)."""
+        waited = time.time() - since
+        if self.voice.enabled and waited < 15:
+            if self.playing and self.playing[0] == gen:
+                self.gate_heard = True
+            heard = getattr(self, "gate_heard", False)
+            if not heard or self.playing or self.audio_queue:
+                QTimer.singleShot(200, lambda: self._quit_after_line(gen, since))
+                return
+        elif not self.voice.enabled and waited < 3:
+            QTimer.singleShot(200, lambda: self._quit_after_line(gen, since))
+            return
+        self.quit()
 
     def hush(self):
         """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
@@ -1506,10 +1531,10 @@ class AtriPet(QObject):
         self.preview.show()
         self.preview.raise_()
 
-    def _warm_up_then_greet(self):
+    def _warm_up_then_greet(self, greet=True):
         self.engine.warm_up()
         self.engine_ready = True
-        if config["greet_on_start"] or self._today_anniversaries():
+        if greet and (config["greet_on_start"] or self._today_anniversaries()):
             self.bridge.llm_event.emit(-1, "greet", ())
 
     def _greet(self):
@@ -1540,6 +1565,11 @@ class AtriPet(QObject):
             w.hide()
         self.tray.setToolTip("她在写日记、整理记忆，马上退出…")
         done = threading.Event()
+        if self.gated:  # nobody got past the start-up question: nothing to remember
+            self.tray.hide()
+            live2d.dispose()
+            self.app.quit()
+            return
 
         def tidy():
             try:
