@@ -634,6 +634,8 @@ class AtriPet(QObject):
         menu.addAction("输入框", self.toggle_input)
         call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
+        menu.addSeparator()
+        menu.addAction("退出", self.quit)  # before the quiz: no diary, no memory update
         return menu
 
     # ----- 开场问题 -----
