@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero.webp" alt="ATRI Chatbot" width="100%" />
+<img src="docs/assets/hero.webp" alt="ATRI Live" width="100%" />
 
-# ATRI Chatbot
+# ATRI Live
 
 **A Live2D desktop pet with a voice. She chats, takes calls, uses tools and remembers you.**
 
@@ -22,8 +22,8 @@
 Needs Windows, Python 3.9, a Genie-TTS (GPT-SoVITS) voice model with a reference `.wav`, and either [Ollama](https://ollama.com/) or an OpenAI-compatible API key (DeepSeek by default).
 
 ```powershell
-git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
-cd ATRI_Chatbot
+git clone https://github.com/Yufeng1216/ATRI_Live.git
+cd ATRI_Live
 ./setup.bat                                   # venv, dependencies, config.yaml
 ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.yaml
 ./gui.bat

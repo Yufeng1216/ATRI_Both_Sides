@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/assets/hero.webp" alt="ATRI Chatbot" width="100%" />
+<img src="docs/assets/hero.webp" alt="ATRI Live" width="100%" />
 
-# ATRI Chatbot
+# ATRI Live
 
 **会说话的 Live2D 桌面宠物：能聊天、打电话、用工具，还会记住你。**
 
@@ -22,8 +22,8 @@
 需要 Windows、Python 3.9、一个 Genie-TTS（GPT-SoVITS）声音模型和一段参考 `.wav`，以及 [Ollama](https://ollama.com/) 或一个 OpenAI 兼容接口的 API key（默认 DeepSeek）。
 
 ```powershell
-git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
-cd ATRI_Chatbot
+git clone https://github.com/Yufeng1216/ATRI_Live.git
+cd ATRI_Live
 ./setup.bat                                   # 创建 venv、装依赖、生成 config.yaml
 ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_api_key
 ./gui.bat
