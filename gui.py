@@ -93,6 +93,7 @@ from widgets import (
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
 FEET_CENTER_X = 0.545  # where her feet are, as a fraction of the pet window's width
 SPEAKER_RELEASE = 3.0  # seconds of quiet before the audio device is let go
+MIC_SETTLE = 1.5  # s after the mic closes: Bluetooth headsets leave call mode, output is lost meanwhile
 
 # Icon path used before the assets/ reorganization; keeps old config.yaml files working.
 LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
@@ -952,6 +953,7 @@ class AtriPet(QObject):
         return False
 
     def _on_voice_text(self, text):
+        self.mic_closed_at = time.time()  # see _pump_audio
         if text:
             self.island.set_state("idle")
             self.send(text, text)
@@ -1127,10 +1129,18 @@ class AtriPet(QObject):
             _, _, expression, actions = self.audio_queue.pop(0)
             self._animate(expression, actions)
         if self.audio_queue:
+            # Right after voice input a Bluetooth headset is still switching back from its
+            # hands-free mode: wait, then open the output afresh, or the line is not heard.
+            closed = getattr(self, "mic_closed_at", 0.0)
+            if not self.call.active and time.time() - closed < MIC_SETTLE:
+                return
+            if pygame.mixer.get_init() and getattr(self, "mixer_opened_at", 0.0) < closed:
+                pygame.mixer.quit()
             gen, path, expression, actions = self.audio_queue.pop(0)
             try:
                 if not pygame.mixer.get_init():
                     pygame.mixer.init()
+                    self.mixer_opened_at = time.time()
                 pygame.mixer.music.load(path)
                 pygame.mixer.music.play()
             except pygame.error as e:
