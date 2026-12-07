@@ -107,3 +107,4 @@ apps:
 asr_model_dir: models/asr
 asr_threshold: 0.02
 asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)
+mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000XM5"）；空着跟随系统默认。右键菜单“麦克风”里也能选

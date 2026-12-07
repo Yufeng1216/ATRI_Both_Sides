@@ -14,6 +14,51 @@ SILENCE_TO_STOP = 1.3  # seconds of quiet after speech ends the recording
 NO_SPEECH_TIMEOUT = 6.0  # give up if nothing was said at all
 
 
+def _mics(sd):
+    """(index, name) of each microphone, in the host API of the Windows default one."""
+    api = sd.query_devices(kind="input")["hostapi"]
+    return [(i, d["name"]) for i, d in enumerate(sd.query_devices())
+            if d["hostapi"] == api and d["max_input_channels"] > 0
+            and not any(w in d["name"] for w in ("声音映射器", "Sound Mapper"))]  # = the default
+
+
+def mic_names(refresh=True):
+    """Microphones to choose from (e.g. a Bluetooth headset's). refresh re-reads the
+    list (PortAudio reads it once) but closes any open stream: only when none is open."""
+    import sounddevice as sd
+    if refresh:
+        try:
+            sd._terminate()
+            sd._initialize()
+        except Exception:  # noqa: BLE001
+            pass
+    names = []
+    for _, name in _mics(sd):
+        if name not in names:
+            names.append(name)
+    return names
+
+
+def open_mic(config, **kw):
+    """An InputStream on config["mic_device"] (part of its name), or on the Windows
+    default mic when that one is not set, not connected, or will not open."""
+    import sounddevice as sd
+    want = (config.get("mic_device") or "").strip()
+    if want:
+        found = [i for i, name in _mics(sd) if want in name]
+        if not found:
+            mic_names()  # connected after start-up? (nothing is recording now)
+            found = [i for i, name in _mics(sd) if want in name]
+        for i in found[:1]:
+            try:
+                return sd.InputStream(device=i, **kw)
+            except Exception as e:  # noqa: BLE001
+                print(f"[mic] {want} did not open ({e}), using the default mic")
+        if not found:
+            print(f"[mic] {want} not found, using the default mic")
+    return sd.InputStream(**kw)
+
+
 _shared = {"recognizer": None}
 _load_lock = threading.Lock()
 _decode_lock = threading.Lock()
@@ -95,15 +140,14 @@ class Ears:
     def start(self):
         if self.listening:
             return
-        import sounddevice as sd
         self.frames = []
         self.stop_requested = False
         self.speech_started = 0.0
         self.loud_blocks = 0
         self.started = self.last_voice = time.time()
         try:
-            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32",
-                                         blocksize=BLOCK, callback=self._callback)
+            self.stream = open_mic(self.config, samplerate=RATE, channels=1, dtype="float32",
+                                   blocksize=BLOCK, callback=self._callback)
             self.stream.start()
         except Exception as e:  # noqa: BLE001
             self.stream = None

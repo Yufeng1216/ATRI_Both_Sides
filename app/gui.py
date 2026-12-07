@@ -81,7 +81,7 @@ from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
 from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
-from ears import Ears
+from ears import Ears, mic_names
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
@@ -500,6 +500,8 @@ class AtriPet(QObject):
         self.bridge.call_text.connect(self._on_call_text)
         self.mode_actions = []  # (mode name, menu item) in every menu
         self.state = self._load_state()
+        if "mic_device" in self.state:  # chosen in the 麦克风 menu
+            config["mic_device"] = self.state["mic_device"]
         # 开场问题: until it is answered nothing reaches the model and she does nothing on her own.
         self.gate_answers = [str(a).strip().lower() for a in (config.get("start_answers") or []) if str(a).strip()]
         self.gated = bool(str(config.get("start_question") or "").strip() and self.gate_answers)
@@ -592,6 +594,7 @@ class AtriPet(QObject):
         menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
         call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
+        menu.addMenu(self._mic_menu(menu))
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -1436,6 +1439,36 @@ class AtriPet(QObject):
             self.state["day_outfit"] = name
         if save:
             self._save_state()
+
+    def _mic_menu(self, parent=None):
+        """麦克风: which one she listens with (e.g. a Bluetooth headset's, to talk from
+        across the room). Filled each time it opens, so a headset connected later shows."""
+        menu = QMenu("麦克风", parent)
+        menu.aboutToShow.connect(lambda m=menu: self._fill_mic_menu(m))
+        return menu
+
+    def _fill_mic_menu(self, menu):
+        menu.clear()
+        current = config.get("mic_device") or ""
+        recording = self.ears.listening or self.call.active
+        names = mic_names(refresh=not recording)  # a refresh would cut the mic off
+        choices = [("跟随系统默认", "")] + [(n, n) for n in names]
+        if current and not any(current in n for n in names):
+            choices.append((f"{current}（没连上，先用默认的）", current))
+        for label, value in choices:
+            act = QAction(label, menu, checkable=True)
+            act.setChecked(value == current or bool(value and current and current in value))
+            act.triggered.connect(lambda _, v=value: self._choose_mic(v))
+            menu.addAction(act)
+        if recording:
+            menu.addSeparator()
+            menu.addAction("（正在收音：下次开麦时换）").setEnabled(False)
+
+    def _choose_mic(self, name):
+        config["mic_device"] = name
+        self.state["mic_device"] = name
+        self._save_state()
+        self.history.add_line("系统", f"麦克风：{name or '跟随系统默认'}")
 
     def _outfit_menu(self, parent=None):
         menu = QMenu("换装", parent)

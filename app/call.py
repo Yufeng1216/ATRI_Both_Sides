@@ -13,7 +13,7 @@ from collections import deque
 
 import numpy as np
 
-from ears import RATE, transcribe
+from ears import RATE, open_mic, transcribe
 
 BLOCK = RATE // 20            # 50 ms
 PRE_ROLL = 0.8                # seconds kept from before speech was confirmed (slower over her voice)
@@ -59,11 +59,10 @@ class Call:
     def start(self):
         if self.active:
             return True
-        import sounddevice as sd
         self._reset()
         try:
-            self.stream = sd.InputStream(samplerate=RATE, channels=1, dtype="float32",
-                                         blocksize=BLOCK, callback=self._callback)
+            self.stream = open_mic(self.config, samplerate=RATE, channels=1, dtype="float32",
+                                   blocksize=BLOCK, callback=self._callback)
             self.stream.start()
         except Exception as e:  # noqa: BLE001
             self.stream = None
