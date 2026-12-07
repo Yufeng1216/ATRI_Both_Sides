@@ -143,7 +143,7 @@ class PhoneServer:
         app = web.Application()
         app.router.add_get("/", self._index)
         app.router.add_get("/ws", self._socket)
-        app.router.add_get("/her.jpg", self._image)
+        app.router.add_get("/avatar", self._image)
         self.runner = web.AppRunner(app, access_log=None)
         await self.runner.setup()
         # Behind the tunnel only cloudflared (on this computer) may connect.
