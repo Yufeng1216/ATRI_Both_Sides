@@ -8,8 +8,8 @@ the host (the AtriPet controller), using this small interface:
     host.state, host.save_state()       saved settings (data/state.json)
     host.floor                          the Floor below: whether she may speak up now
     host.visible(), host.busy()         she is on screen / talking or thinking
-    host.on_call(), host.typing()       a voice chat is on / you are typing to her
-    host.on_phone()                     the call is from the phone: you are away from the computer
+    host.on_call(), host.typing()       a voice chat at the desk is on / you are typing to her
+    host.on_phone()                     a phone call is on (you are out; behaviours carry on)
     host.last_activity                  when you last did something with her
     host.send(display, prompt, ...)     have her say something (through the chat model)
     host.system_line(text)              a line in the history window
