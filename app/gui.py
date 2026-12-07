@@ -1,4 +1,12 @@
-"""ATRI desktop pet: a transparent Live2D window; click her to open the chat panel."""
+"""ATRI desktop pet: a transparent Live2D window; click her to open the chat panel.
+
+This file holds her window (PetWidget) and the controller (AtriPet) that wires the parts
+together; the parts live in their own modules:
+    brain.py         the chat model, memory, tools        voice.py      her voice (TTS)
+    playback.py      playing her clips (speakers / phone)  ears.py       voice input
+    voice_chat.py    语音聊天 and 手机通话 on the pet       call.py       the call's listening
+    phone_call.py    the phone's side of a call            menus.py      right-click and tray menus
+    features/        things she does on her own (陪伴)      widgets.py    bubble, input bar, history"""
 
 import json
 import os
@@ -67,23 +75,25 @@ if CPU_RENDER:
 
 import requests
 import yaml
-import pygame
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
 from live2d.utils.lipsync import WavHandler
 from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
 from PyQt5.QtGui import QCursor, QIcon, QSurfaceFormat
 from PyQt5.QtWidgets import (
-    QAction, QApplication, QInputDialog, QLabel, QMenu, QOpenGLWidget, QSystemTrayIcon,
+    QApplication, QInputDialog, QLabel, QOpenGLWidget,
 )
 
-from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
+from brain import DIARY_DIR, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
 from latency import Trace
-from phone_call import PhoneCall, HINT as PHONE_HINT
+from menus import Menus
+from phone_call import PhoneCall
+from playback import Playback
+from voice_chat import VoiceChat
 from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
-from ears import Ears, mic_names
+from ears import Ears
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
@@ -95,8 +105,6 @@ from widgets import (
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
 FEET_CENTER_X = 0.545  # where her feet are, as a fraction of the pet window's width
-SPEAKER_RELEASE = 3.0  # seconds of quiet before the audio device is let go
-MIC_SETTLE = 1.5  # s after the mic closes: Bluetooth headsets leave call mode, output is lost meanwhile
 
 # Icon path used before the assets/ reorganization; keeps old config.yaml files working.
 LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
@@ -453,21 +461,19 @@ class AtriPet(QObject):
         super().__init__()
         self.app = app
         live2d.init()
-        self.quiet_since = time.time()  # the speaker is opened only while she talks
 
         # state
         self.gen_id = 0
         self.generating = False
         self.reply_text = ""
         self.filler_played = False
-        self.audio_queue = []
-        self.playing = None  # (gen_id, path, on the phone)
         self.trace = Trace()  # how long she takes to answer on a call (data/latency_log.txt)
         self.last_activity = time.time()
 
         self.bridge = Bridge()
         self.bridge.llm_event.connect(self._on_llm_event)
-        self.bridge.audio_ready.connect(self._on_audio_ready)
+        self.playback = Playback(self)  # her clips, on the speakers or the phone (playback.py)
+        self.bridge.audio_ready.connect(self.playback.add)
         self.bridge.status.connect(self._on_status)
         self.bridge.status_note.connect(self._note)
         self.bridge.mode_failed.connect(self._mode_failed)
@@ -487,7 +493,7 @@ class AtriPet(QObject):
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
         self.pet.shaken.connect(self._on_shaken)
-        self.pet.menu_requested.connect(lambda pos: self._menu_now().exec_(pos))
+        self.pet.menu_requested.connect(lambda pos: self.menus.now().exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
         self.island = VoiceIsland()
@@ -500,13 +506,10 @@ class AtriPet(QObject):
         self.bridge.voice_text.connect(self._on_voice_text)
         self.call = Call(config, on_level=self.bridge.call_level.emit, on_speech=self.bridge.call_speech.emit,
                          on_text=self.bridge.call_text.emit, on_error=self.bridge.status.emit)
-        self.call_actions = []
-        self.heard_her = ""  # what she was saying when you cut in (to recognise her own echo)
-        self.input_after_call = False  # the input bar was open when the call started
+        self.voice_chat = VoiceChat(self)  # 语音聊天 / 手机通话 on the pet (voice_chat.py)
         self.bridge.call_level.connect(self.island.push_level)
-        self.bridge.call_speech.connect(self._on_call_speech)
-        self.bridge.call_text.connect(self._on_call_text)
-        self.mode_actions = []  # (mode name, menu item) in every menu
+        self.bridge.call_speech.connect(self.voice_chat.on_speech)
+        self.bridge.call_text.connect(self.voice_chat.on_text)
         self.state = self._load_state()
         if "mic_device" in self.state:  # chosen in the 麦克风 menu
             config["mic_device"] = self.state["mic_device"]
@@ -524,9 +527,7 @@ class AtriPet(QObject):
         self.browse = Browse(self, config)
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
-        self.pet_menu = self._build_menu()
-        self.phone_menu = self.phone.call_menu()
-        self.gate_menu = self._build_gate_menu()
+        self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
         screen = self.app.primaryScreen().availableGeometry()
         self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
@@ -539,9 +540,6 @@ class AtriPet(QObject):
         if broken:
             QTimer.singleShot(1500, lambda: self._on_status("\n".join(broken)))
 
-        self.audio_timer = QTimer(self)
-        self.audio_timer.timeout.connect(self._pump_audio)
-        self.audio_timer.start(50)
         self.next_idle_anim = time.time() + random.uniform(8, 15)
         self.pajama_state = None
         self.last_touch_reply = 0.0
@@ -579,7 +577,7 @@ class AtriPet(QObject):
         self.preview = None
         self.engine_ready = False
 
-        self._setup_tray()
+        self.menus.setup_tray(self)
         if self.gated:
             QTimer.singleShot(1200, self._ask_gate)
             # Every quiz line in the voice cache, so the next start-up speaks at once.
@@ -589,95 +587,6 @@ class AtriPet(QObject):
             self.show_preview()
         elif not self.gated:  # otherwise the model is loaded once the question is answered
             threading.Thread(target=self._warm_up_then_greet, daemon=True).start()
-
-    # ----- UI helpers -----
-    def _setup_tray(self):
-        self.tray = QSystemTrayIcon(QIcon(config["icon_image"]), self)
-        self.tray.setToolTip(config["window_name"])
-        self.tray_menu = self._build_menu()
-        self.tray_phone_menu = self.phone.call_menu()
-        self.tray_gate_menu = self._build_gate_menu()
-        self.tray.setContextMenu(self.tray_gate_menu if self.gated else self.tray_menu)
-        self.tray.activated.connect(
-            lambda reason: self.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
-        self.tray.show()
-
-    def _menu_now(self):
-        """Right-click: the quiz menu, the phone-call menu, or the full one."""
-        if self.gated:
-            return self.gate_menu
-        return self.phone_menu if self.on_phone() else self.pet_menu
-
-    def _sync_tray_menu(self):
-        """Which menus apply changed (a phone call began or ended, the start-up question was
-        answered): a menu still open from before would offer the wrong things, so close it."""
-        for _ in range(10):  # submenus first, then their parents
-            popup = QApplication.activePopupWidget()
-            if not isinstance(popup, QMenu):
-                break
-            popup.close()
-        tray = (self.tray_gate_menu if self.gated else self.tray_phone_menu if self.on_phone()
-                else self.tray_menu)
-        self.tray.setContextMenu(tray)
-
-    def _build_menu(self):
-        # Quick things first, then what she has and remembers, then how she runs.
-        menu = QMenu()
-        keys = config.get("hotkeys") or {}
-        menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
-        call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
-        self.call_actions.append(call)
-        menu.addSeparator()
-
-        menu.addMenu(self._outfit_menu(menu))
-
-        company = menu.addMenu("陪伴")
-        company.addAction("好感度与心情", self.show_mood)
-        company.addAction("纪念日…", self.edit_anniversaries)
-        company.addSeparator()
-        for behavior in self.behaviors:
-            company.addAction(behavior.menu_action(company))
-            for item in behavior.menu_items(company):
-                company.addAction(item)
-
-        clip = menu.addMenu("剪贴板助手")
-        for kind in CLIP_TASKS:
-            label = f"{kind}（{keys[kind]}）" if kind in keys else kind
-            clip.addAction(label, lambda k=kind: self.clipboard_task(k))
-
-        memory = menu.addMenu("记忆")
-        memory.addAction("对话历史", self.show_history)
-        memory.addAction("查看长期记忆", self._open_memory)
-        memory.addAction("她的日记", self._open_diary)
-        memory.addSeparator()
-        memory.addAction("清空聊天记录", self._clear_memory)
-        memory.addAction("忘掉长期记忆", self._forget_long_term)
-
-        menu.addSeparator()
-        settings_menu = menu.addMenu("设置")
-        modes = settings_menu.addMenu("模式")
-        for name, settings in (config.get("modes") or {}).items():
-            # A plain tick like 陪伴's (an exclusive group draws a round dot); set_mode keeps one ticked.
-            act = QAction(settings.get("label", name), modes, checkable=True)
-            act.setChecked(name == config["mode"])
-            act.triggered.connect(lambda _, n=name: self.set_mode(n))
-            modes.addAction(act)
-            self.mode_actions.append((name, act))
-        settings_menu.addMenu(self._mic_menu(settings_menu))
-        settings_menu.addMenu(self.phone.menu(settings_menu))
-
-        menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
-        menu.addAction("退出", self.quit)
-        return menu
-
-    def _build_gate_menu(self):
-        """While the start-up question is unanswered: only the text box to answer it, and a
-        way to leave. Nothing is switched on before that: no microphone, no phone line."""
-        menu = QMenu()
-        menu.addAction("输入框", self.toggle_input)
-        menu.addSeparator()
-        menu.addAction("退出", self.quit)  # before the quiz: no diary, no memory update
-        return menu
 
     # ----- 开场问题 -----
     # Fixed lines: no model is involved until the question is answered.
@@ -716,7 +625,7 @@ class AtriPet(QObject):
     def _remind_gate(self):
         self.quick_note(f"先答题再说！{str(config['start_question']).strip()}", 3500)
 
-    def _gate_needs_typing(self):
+    def gate_needs_typing(self):
         """Before the start-up question is answered the microphone stays off: type the answer."""
         self.quick_note("先在输入框里打字回答问题哦", 3500)
         if not self.input_bar.isVisible():
@@ -728,7 +637,7 @@ class AtriPet(QObject):
         said = text.strip().lower()
         if any(a in said for a in self.gate_answers):
             self.gated = False
-            self._sync_tray_menu()
+            self.menus.sync()
             self.last_activity = time.time()
             expression, action, line = self.GATE_PASS
             self._say_line(line, expression, action)
@@ -750,10 +659,11 @@ class AtriPet(QObject):
         """Quit once that line has been spoken (or after a while if the voice is slow or off)."""
         waited = time.time() - since
         if self.voice.enabled and waited < 15:
-            if self.playing and self.playing[0] == gen:
+            playing = self.playback.playing
+            if playing and playing[0] == gen:
                 self.gate_heard = True
             heard = getattr(self, "gate_heard", False)
-            if not heard or self.playing or self.audio_queue:
+            if not heard or self.playback.busy():
                 QTimer.singleShot(200, lambda: self._quit_after_line(gen, since))
                 return
         elif not self.voice.enabled and waited < 3:
@@ -784,14 +694,14 @@ class AtriPet(QObject):
     def toggle_input(self):
         self.last_activity = time.time()
         if self.call.active:  # the bar comes back after the call
-            self.input_after_call = not self.input_after_call
+            self.voice_chat.input_after_call = not self.voice_chat.input_after_call
             return
         if self.input_bar.isVisible():
             self.input_bar.hide()
             if not self.ears.listening and self.island.state == "idle":
                 self.island.hide()
         else:
-            self._place_input()
+            self.place_input()
             self.input_bar.show()
             self.island.show()
             if self.gated and not self._busy():
@@ -824,10 +734,10 @@ class AtriPet(QObject):
     def _reposition(self):
         """She was dragged or resized: keep the input bar at her feet and the bubble on her."""
         if self.input_bar.isVisible() or self.island.isVisible():
-            self._place_input()
+            self.place_input()
         self._place_bubble()
 
-    def _place_input(self):
+    def place_input(self):
         """Centre the bar under her feet; if that is off screen, overlap her feet instead."""
         area, pg = self._screen_area(), self.pet.geometry()
         if self.call.active:  # on a call the phone pill sits alone, centred under her feet
@@ -870,7 +780,7 @@ class AtriPet(QObject):
     # ----- voice input -----
     def toggle_voice(self):
         if self.gated:
-            self._gate_needs_typing()
+            self.gate_needs_typing()
             return
         if self.call.active:
             self.toggle_call()
@@ -886,7 +796,7 @@ class AtriPet(QObject):
         if not self.pet.isVisible():
             self.pet.show()
         self.hush()  # she must not hear herself
-        self._place_input()
+        self.place_input()
         self.island.show()
         self.island.raise_()
         self.last_activity = time.time()
@@ -908,119 +818,12 @@ class AtriPet(QObject):
                 or self.island.state != "idle"):
             self.island.hide()
 
-    # ----- call mode -----
-    # 语音聊天: you are at your desk talking to her out loud (no phone line), and
-    # she is right there on the screen, so she must not act as if you could not see her.
-    CALL_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
-                 "像当面说话一样自然、口语地回答，一般一两句话就好。）")
-
+    # ----- 语音聊天 / 手机通话 (voice_chat.py) -----
     def toggle_call(self, remote=False):
-        """语音聊天 / 结束: keep the microphone open and talk back and forth.
-        remote: the call comes from the phone (手机通话), which is mic and speaker."""
-        if self.gated and not self.call.active:
-            self._gate_needs_typing()
-            return
-        if self.call.active:
-            was_phone = self.call.remote
-            if was_phone:  # the rest of what she was saying would come out of the computer
-                self.hush()
-            self.call.hang_up()
-            if was_phone:
-                self.phone.ended()
-                self._sync_tray_menu()
-            self.island.set_state("idle")
-            self._set_call_menu(False)
-            self.history.add_line("系统", "手机通话结束了" if was_phone else "结束了语音聊天")
-            self._place_input()
-            if self.input_after_call:  # everything as it was before the call
-                self.input_bar.show()
-                self.island.show()  # a phone call hid it
-            else:
-                self.island.hide()
-            return
-        if not self.ears.available():
-            self._on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
-            return
-        if self.ears.listening:
-            self.ears.cancel()
-        if not self.pet.isVisible():
-            self.pet.show()
-        if remote:
-            self.hush()  # what she was saying started on the computer's speakers
-        if not self.call.start(remote=remote):
-            return
-        self.input_after_call = self.input_bar.isVisible()
-        self.input_bar.hide()  # only the phone stays, under her
-        self._set_call_menu(True)
-        self._place_input()
-        self.island.set_state("call")
-        if remote:
-            # You are out: nothing on the computer screen but her (no words, no pill).
-            self.island.hide()
-            self.bubble.hide()
-            self._sync_tray_menu()
-        else:
-            self.island.show()
-            self.island.raise_()
-        if remote:
-            self.phone.started()
-            self.history.add_line("系统", "主人用手机打来了电话")
-            prompt, record_as = self.phone.greeting()
-            self.send("", prompt, record_as=record_as, from_user=False)
-            return
-        self.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
-        self.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
-                  "自然地打个招呼，一句话就好。）",
-                  record_as="（主人开始和你语音聊天）", from_user=False)
-
-    def _set_call_menu(self, active):
-        # A call wants quick answers: shorter first clip, takes checked by length, not by ear.
-        self.voice.quick = active
-        self.engine.first_min = 3 if active else MIN_SENTENCE
-        for act in self.call_actions:
-            act.setText("结束语音聊天" if active else "语音聊天")
-
-    def _on_call_speech(self):
-        """You started talking: she stops at once, like on a real call."""
-        if not self.call.active:
-            return
-        self.heard_her = self.reply_text
-        self.last_activity = time.time()
-        if self._busy():
-            self.hush()
-
-    def _on_call_text(self, text):
-        if not self.call.active:
-            return
-        text = (text or "").strip()
-        if not text or self._is_her_echo(text):
-            return
-        self.island.set_state("call")
-        if self.call.remote:
-            self.phone.heard(text)
-        hint = PHONE_HINT if self.call.remote else self.CALL_HINT
-        if self.call.timing:
-            self.trace.begin(*self.call.timing, phone=self.call.remote)
-        self.send(text, f"{text}\n{hint}", record_as=text)
-
-    def _is_her_echo(self, text):
-        """Her own voice, picked up by the microphone, recognised as if you had said it."""
-        import difflib
-        from voice import _pinyin
-        her = strip_tags(self.heard_her or "") + strip_tags(self.reply_text or "")
-        a, b = _pinyin(text), _pinyin(her)
-        if len(a) < 3 or not b:
-            return False
-        # Echo comes back as whole runs of her words. Syllables scattered over a long reply
-        # do not count: "等一下" would otherwise be "found" in almost anything she says.
-        blocks = difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks()
-        if sum(m.size for m in blocks if m.size >= 3) / len(a) >= 0.7:
-            print(f"[call] ignored her own echo: {text}")
-            return True
-        return False
+        self.voice_chat.toggle(remote)
 
     def _on_voice_text(self, text):
-        self.mic_closed_at = time.time()  # see _pump_audio
+        self.playback.mic_closed_at = time.time()  # see Playback.pump
         if text:
             self.island.set_state("idle")
             self.send(text, text)
@@ -1072,11 +875,7 @@ class AtriPet(QObject):
         self.gen_id += 1
         self.voice.cancel_before(self.gen_id)
         self.generating = False
-        for _, path, _, _ in self.audio_queue:
-            if path:
-                _remove(path)
-        self.audio_queue.clear()
-        self._stop_playback()
+        self.playback.clear()
         self.pet.stop_lipsync()
 
     def _on_llm_event(self, gen, kind, args):
@@ -1092,14 +891,14 @@ class AtriPet(QObject):
             self._show_bubble(self.reply_text.strip() or "…")
             self.phone.said(self.reply_text, fresh)
         elif kind == "expression":
-            if not self.playing and not self.audio_queue:
+            if not self.playback.busy():
                 self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
         elif kind == "sentence":
             self.trace.mark("first_sentence")
             self.voice.say(gen, args[0], args[1], args[2])
         elif kind == "tool":
             # args: (tool name, status text). Look busy while the tool runs.
-            if not self.playing and not self.audio_queue:
+            if not self.playback.busy():
                 self.pet.set_expression("思考", hold=20.0, flourish=False)
                 self.pet.play("东张西望")
             if not self.reply_text.strip() and not self.filler_played:
@@ -1128,12 +927,12 @@ class AtriPet(QObject):
         self._show_bubble(msg)
         self.bubble.hide_later(8000)
 
-    def _clear_memory(self):
+    def clear_memory(self):
         self.engine.clear_history()
         self.history.log.clear()
         self.history.add_line("系统", "聊天记录已清空（长期记忆还在）。")
 
-    def _open_memory(self):
+    def open_memory(self):
         path = os.path.abspath(config["memory_file"])
         if not os.path.exists(path):
             self.history.add_line("系统", "还没有长期记忆：多聊几句后会自动整理。")
@@ -1141,7 +940,7 @@ class AtriPet(QObject):
             return
         os.startfile(path)
 
-    def _open_diary(self):
+    def open_diary(self):
         """Her diary: one file per day, written when you quit (退出)."""
         if not os.path.isdir(DIARY_DIR) or not os.listdir(DIARY_DIR):
             self.history.add_line("系统", "她还没写过日记：多聊几句，退出时她会写下今天的事。")
@@ -1149,7 +948,7 @@ class AtriPet(QObject):
             return
         os.startfile(os.path.abspath(DIARY_DIR))
 
-    def _forget_long_term(self):
+    def forget_long_term(self):
         from PyQt5.QtWidgets import QMessageBox
         sure = QMessageBox.question(None, "忘掉长期记忆", "真的要让她忘掉所有长期记忆吗？这一步不能撤销。",
                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
@@ -1158,16 +957,7 @@ class AtriPet(QObject):
         self.engine.clear_memory()
         self.history.add_line("系统", "长期记忆已清空。")
 
-    # ----- audio queue -----
-    def _on_audio_ready(self, gen, path, expression, actions):
-        if gen != self.gen_id:
-            if path:
-                _remove(path)
-            return
-        if path:
-            self.trace.mark("voice")
-        self.audio_queue.append((gen, path, expression, actions))
-
+    # ----- her face and moves -----
     def _animate(self, expression, actions):
         flourish = None
         if expression:
@@ -1185,89 +975,8 @@ class AtriPet(QObject):
         if flourish or actions:
             self.next_idle_anim = time.time() + random.uniform(12, 25)
 
-    def _still_playing(self):
-        if self.playing and self.playing[2]:  # on the phone
-            return self.phone.still_playing()
-        return pygame.mixer.get_init() and pygame.mixer.music.get_busy()
-
-    def _pump_audio(self):
-        if self.playing and self._still_playing():
-            return
-        if not self._busy():
-            # Let the audio device go when she is quiet, so Bluetooth headphones can
-            # switch to another device instead of staying held by an idle stream.
-            if pygame.mixer.get_init() and time.time() - self.quiet_since > SPEAKER_RELEASE:
-                pygame.mixer.quit()
-        else:
-            self.quiet_since = time.time()
-        if self.playing:
-            self._stop_playback()
-        # Tag-only items carry no audio: animate and move straight on.
-        while self.audio_queue and not self.audio_queue[0][1]:
-            _, _, expression, actions = self.audio_queue.pop(0)
-            self._animate(expression, actions)
-        if self.audio_queue:
-            # Right after voice input a Bluetooth headset is still switching back from its
-            # hands-free mode: wait, then open the output afresh, or the line is not heard.
-            closed = getattr(self, "mic_closed_at", 0.0)
-            if not self.call.active and time.time() - closed < MIC_SETTLE:
-                return
-            if pygame.mixer.get_init() and getattr(self, "mixer_opened_at", 0.0) < closed:
-                pygame.mixer.quit()
-            gen, path, expression, actions = self.audio_queue.pop(0)
-            if self.phone.takes_audio():
-                self._play_on_phone(gen, path, expression, actions)
-                return
-            try:
-                if not pygame.mixer.get_init():
-                    pygame.mixer.init()
-                    self.mixer_opened_at = time.time()
-                pygame.mixer.music.load(path)
-                pygame.mixer.music.play()
-            except pygame.error as e:
-                print(f"Playback failed: {e}")
-                _remove(path)
-                return
-            print(f"[audio] playing {os.path.basename(path)}")
-            self.trace.mark("play")
-            self.pet.start_lipsync(path)
-            self._animate(expression, actions)
-            self.playing = (gen, path, False)
-            if self.call.active:
-                self.call.play(path)
-            self.bubble.hide_timer.stop()
-        elif not self.generating and self.bubble.isVisible() and not self.bubble.hide_timer.isActive():
-            self.bubble.hide_later(6000)
-
-    def _play_on_phone(self, gen, path, expression, actions):
-        """手机通话: the clip goes to the phone; she moves and lip-syncs here as usual."""
-        if not self.phone.play(path):
-            _remove(path)
-            return
-        self.pet.start_lipsync(path)
-        self._animate(expression, actions)
-        self.playing = (gen, path, True)
-        self.trace.mark("play")
-        self.call.play(path)
-        self.bubble.hide_timer.stop()
-
-    def _stop_playback(self):
-        self.call.play(None)
-        if self.playing:
-            if self.playing[2]:
-                self.phone.stop_clip()
-            elif pygame.mixer.get_init():
-                pygame.mixer.music.stop()
-                try:
-                    pygame.mixer.music.unload()
-                except (AttributeError, pygame.error):
-                    pass
-            _remove(self.playing[1])
-            self.playing = None
-            self.quiet_since = time.time()
-
     def _busy(self):
-        return self.generating or self.playing is not None or bool(self.audio_queue)
+        return self.generating or self.playback.busy()
 
     # ----- what behaviours (features/) may use -----
     def busy(self):
@@ -1545,60 +1254,10 @@ class AtriPet(QObject):
         if save:
             self._save_state()
 
-    def _mic_menu(self, parent=None):
-        """麦克风: which one she listens with (e.g. a Bluetooth headset's, to talk from
-        across the room). Filled each time it opens, so a headset connected later shows."""
-        menu = QMenu("麦克风", parent)
-        menu.aboutToShow.connect(lambda m=menu: self._fill_mic_menu(m))
-        return menu
-
-    def _fill_mic_menu(self, menu):
-        menu.clear()
-        current = config.get("mic_device") or ""
-        recording = self.ears.listening or self.call.active
-        names = mic_names(refresh=not recording)  # a refresh would cut the mic off
-        choices = [("跟随系统默认", "")] + [(n, n) for n in names]
-        if current and not any(current in n for n in names):
-            choices.append((f"{current}（没连上，先用默认的）", current))
-        for label, value in choices:
-            act = QAction(label, menu, checkable=True)
-            act.setChecked(value == current or bool(value and current and current in value))
-            act.triggered.connect(lambda _, v=value: self._choose_mic(v))
-            menu.addAction(act)
-        if recording:
-            menu.addSeparator()
-            menu.addAction("（正在收音：下次开麦时换）").setEnabled(False)
-
-    def _choose_mic(self, name):
-        config["mic_device"] = name
-        self.state["mic_device"] = name
-        self._save_state()
-        self.history.add_line("系统", f"麦克风：{name or '跟随系统默认'}")
-
-    def _outfit_menu(self, parent=None):
-        menu = QMenu("换装", parent)
-        current = self.pet.outfit.name
-        for name, info in OUTFITS.items():
-            act = QAction(name, menu, checkable=True)  # the same tick as the 陪伴 switches
-            act.setChecked(name == current)
-            menu.addAction(act)
-            act.setToolTip(info["hint"])
-            act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
-        menu.addSeparator()
-        menu.addAction("表情动作预览", self.show_preview)
-        menu.aboutToShow.connect(lambda m=menu: self._refresh_outfit_menu(m))
-        return menu
-
-    def _refresh_outfit_menu(self, menu):
-        current = self.pet.outfit.name
-        for act, name in zip(menu.actions(), OUTFITS):
-            act.setChecked(name == current)
-
     def set_mode(self, name):
         """Switch performance mode: model, persona and context size, from the 模式 menu."""
         name, settings = _mode_settings(name)
-        for mode, action in self.mode_actions:
-            action.setChecked(mode == name)
+        self.menus.check_mode(name)
         if name == config["mode"]:
             return
         previous = config["mode"]
@@ -1643,14 +1302,8 @@ class AtriPet(QObject):
         config["mode"] = previous
         self.state["mode"] = previous
         self._save_state()
-        for mode, action in self.mode_actions:
-            action.setChecked(mode == previous)
+        self.menus.check_mode(previous)
         self._on_status(message)
-
-    def _choose_outfit(self, name):
-        self.set_outfit(name)
-        self.pet.play("摇摆")
-        self.pet.set_expression("开心", hold=4.0, flourish=False)
 
     def _on_drag_started(self):
         if self.gated or self.on_phone():
@@ -1755,10 +1408,10 @@ class AtriPet(QObject):
         self._save_state()
         for w in (self.pet, self.bubble, self.input_bar, self.island, self.history):
             w.hide()
-        self.tray.setToolTip("她在写日记、整理记忆，马上退出…")
+        self.menus.tray.setToolTip("她在写日记、整理记忆，马上退出…")
         done = threading.Event()
         if self.gated:  # nobody got past the start-up question: nothing to remember
-            self.tray.hide()
+            self.menus.tray.hide()
             live2d.dispose()
             self.app.quit()
             return
@@ -1777,18 +1430,11 @@ class AtriPet(QObject):
             if not done.is_set() and time.time() - start < self.QUIT_WAIT:
                 QTimer.singleShot(200, finish)
                 return
-            self.tray.hide()
+            self.menus.tray.hide()
             live2d.dispose()
             self.app.quit()
 
         finish()
-
-
-def _remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
 
 
 def _install_error_log():
