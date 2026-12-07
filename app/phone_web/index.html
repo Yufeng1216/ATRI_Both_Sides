@@ -13,40 +13,39 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
     font-family: -apple-system, "Helvetica Neue", "PingFang SC", sans-serif; }
-  body { display: flex; flex-direction: column; justify-content: flex-end; }
-  /* Only the lower half: a call card at the bottom, easy to reach with a thumb. */
-  #sheet { height: 50vh; height: 50dvh; min-height: 340px; display: flex; flex-direction: column;
-    align-items: center; background: #181c28; border-radius: 24px 24px 0 0;
-    padding: 18px 20px calc(env(safe-area-inset-bottom) + 18px); }
-  #top { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 520px; }
-  #top img { width: 64px; height: 64px; object-fit: contain; }
-  h1 { font-size: 20px; font-weight: 600; margin: 0 0 2px; }
-  #status { color: var(--dim); font-size: 14px; min-height: 18px; }
-  #lines { flex: 1; width: 100%; max-width: 520px; margin-top: 12px; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 8px; }
+  body { display: flex; flex-direction: column; align-items: center;
+    padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 28px); }
+  #face { width: 168px; height: 168px; margin-top: 4vh; object-fit: contain; transition: opacity .4s; }
+  body.held #face { opacity: .45; }
+  h1 { font-size: 26px; font-weight: 600; margin: 22px 0 6px; }
+  #status { color: var(--dim); font-size: 15px; min-height: 20px; text-align: center; }
+  #lines { flex: 1; width: 100%; max-width: 520px; margin-top: 24px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 10px; }
   #lines > :first-child { margin-top: auto; }
-  .line { font-size: 15px; line-height: 1.5; padding: 8px 12px; border-radius: 14px; max-width: 88%; }
-  .her { background: #252c3d; align-self: flex-start; }
+  .line { font-size: 16px; line-height: 1.5; padding: 8px 12px; border-radius: 14px; max-width: 88%; }
+  .her { background: #1f2533; align-self: flex-start; }
   .you { background: #24473a; align-self: flex-end; }
-  #call { width: 64px; height: 64px; border-radius: 50%; border: 0; margin-top: 12px; flex: none;
-    background: var(--green); color: #fff; font-size: 30px; }
+  #call { width: 76px; height: 76px; border-radius: 50%; border: 0; margin-top: 18px; flex: none;
+    background: var(--green); transition: background .2s; }
   #call.on { background: var(--red); }
-  #call svg { width: 30px; height: 30px; fill: #fff; }
+  #call svg { width: 34px; height: 34px; fill: #fff; transition: transform .2s; }
   #call.on svg { transform: rotate(135deg); }
-  #pinbox { display: none; flex-direction: column; align-items: center; gap: 12px; margin: auto 0; }
+  #pinbox { display: none; flex-direction: column; align-items: center; gap: 14px; margin-top: 30px; }
   #pin { font-size: 28px; letter-spacing: 10px; width: 220px; text-align: center; padding: 10px;
-    border-radius: 12px; border: 1px solid #333a4d; background: var(--bg); color: var(--fg); }
+    border-radius: 12px; border: 1px solid #333a4d; background: #181c28; color: var(--fg); }
   #pinbox button { font-size: 17px; padding: 10px 28px; border-radius: 12px; border: 0;
     background: var(--green); color: #fff; }
   .hint { color: var(--dim); font-size: 14px; text-align: center; line-height: 1.6; }
+  /* After switching back, iPhone may want one tap before it plays sound again. */
+  #tap { display: none; position: fixed; inset: 0; background: rgba(16,19,28,.82); z-index: 5;
+    align-items: center; justify-content: center; font-size: 20px; }
+  body.needtap #tap { display: flex; }
 </style>
 </head>
 <body>
-<div id="sheet">
-  <div id="top">
-    <img src="/her.jpg" alt="">
-    <div><h1>ATRI</h1><div id="status">Connecting…</div></div>
-  </div>
+  <img id="face" src="/her.jpg" alt="">
+  <h1>ATRI</h1>
+  <div id="status">Connecting…</div>
   <div id="pinbox">
     <div class="hint">Enter the 6-digit pairing code<br>shown on your computer</div>
     <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off">
@@ -56,7 +55,7 @@
   <button id="call" aria-label="Call" disabled>
     <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
   </button>
-</div>
+  <div id="tap">Tap to continue the call</div>
 
 <script>
 "use strict";
@@ -64,11 +63,13 @@ const RATE = 16000;
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status"), callBtn = $("call"), lines = $("lines");
 
-let ws = null, paired = false, calling = false;
+let ws = null, paired = false;
+let calling = false;        // this page is on a call (also while it is on hold)
 let ctx = null, micStream = null, micNode = null, srcNode = null;
 let playing = null, wakeLock = null, herLine = null;
 
 function setStatus(t) { statusEl.textContent = t; }
+function setHeld(h) { document.body.classList.toggle("held", h); }
 
 function addLine(who, text) {
   const div = document.createElement("div");
@@ -92,10 +93,10 @@ function connect() {
   ws.onmessage = (e) => (typeof e.data === "string" ? onJson(JSON.parse(e.data)) : onClip(e.data));
   ws.onclose = () => {
     paired = false;
-    callBtn.disabled = true;
-    if (calling) endCall(false);
-    setStatus("Can't reach your computer, retrying… (are you on the home Wi-Fi?)");
-    setTimeout(connect, 2000);
+    stopClip();
+    if (calling) { setHeld(true); setStatus("Reconnecting…"); }
+    else { callBtn.disabled = true; setStatus("Can't reach your computer, retrying…"); }
+    setTimeout(connect, document.visibilityState === "visible" ? 1000 : 3000);
   };
 }
 
@@ -116,15 +117,19 @@ $("pinok").onclick = () => {
 
 function onJson(m) {
   if (m.type === "pin") {
-    if (!m.ok) { localStorage.removeItem("atri_pin"); askPin(); setStatus("Wrong pairing code"); return; }
+    if (!m.ok) {
+      localStorage.removeItem("atri_pin");
+      askPin();
+      setStatus(m.locked ? "Too many wrong codes. Try again in an hour." : "Wrong pairing code");
+      return;
+    }
     paired = true;
     $("pinbox").style.display = "none";
     callBtn.style.display = "";
     callBtn.disabled = false;
-    setStatus(calling ? "On a call" : "Tap to call her");
+    if (!calling) setStatus("Tap to call her");
   } else if (m.type === "state") {
-    if (!m.calling && calling) endCall(false);
-    if (m.note) setStatus(m.note);
+    onState(m.call);
   } else if (m.type === "said") {          // her reply so far (grows as she talks)
     if (!herLine || m.fresh) herLine = addLine("her", m.text);
     else herLine.textContent = m.text;
@@ -137,10 +142,23 @@ function onJson(m) {
   }
 }
 
+// What the computer says about the call, e.g. after reconnecting.
+function onState(call) {
+  if (call === "idle" && calling) {          // it waited too long and hung up
+    endCall(false);
+    setStatus("The call dropped. Tap to call her again");
+  } else if (call === "held" && calling) {   // we are back: pick it up again
+    comeBack();
+  } else if (call === "active" && calling) {
+    setHeld(false);
+    setStatus("On a call");
+  }
+}
+
 // ---------------------------------------------------------------- her voice
 async function onClip(buf) {
   const id = new DataView(buf).getUint32(0, true);
-  if (!ctx) { send({ type: "played", id }); return; }
+  if (!ctx || ctx.state !== "running") { send({ type: "played", id }); return; }
   try {
     const audio = await ctx.decodeAudioData(buf.slice(4));
     stopClip();
@@ -178,55 +196,107 @@ function toRate(x, from) {
   return out;
 }
 
-async function startCall() {
-  try {
-    if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
-    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-    await ctx.resume();
-    micStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
-  } catch (err) {
-    setStatus("No microphone: " + (err.message || err) + (location.protocol !== "https:" ? " (needs https)" : ""));
-    return;
-  }
+function micAlive() {
+  return micStream && micStream.getAudioTracks().some((t) => t.readyState === "live" && !t.muted);
+}
+
+async function openMic() {
+  closeMic();
+  micStream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   srcNode = ctx.createMediaStreamSource(micStream);
   micNode = ctx.createScriptProcessor(2048, 1, 1);
   carry = 0; last = 0;
   micNode.onaudioprocess = (e) => {
-    const x = e.inputBuffer.getChannelData(0);
-    if (!calling || !ws || ws.readyState !== 1) return;
-    const y = toRate(x, ctx.sampleRate), pcm = new Int16Array(y.length);
+    if (!calling || document.body.classList.contains("held") || !ws || ws.readyState !== 1) return;
+    const y = toRate(e.inputBuffer.getChannelData(0), ctx.sampleRate), pcm = new Int16Array(y.length);
     for (let i = 0; i < y.length; i++) pcm[i] = Math.max(-1, Math.min(1, y[i])) * 32767;
     ws.send(pcm.buffer);
   };
   srcNode.connect(micNode);
   micNode.connect(ctx.destination);   // Safari only runs the node when it is connected
+}
+
+function closeMic() {
+  if (micNode) { micNode.disconnect(); micNode.onaudioprocess = null; micNode = null; }
+  if (srcNode) { srcNode.disconnect(); srcNode = null; }
+  if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+}
+
+async function keepAwake() {
+  try { if (!wakeLock && navigator.wakeLock) wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  if (wakeLock) wakeLock.addEventListener("release", () => (wakeLock = null), { once: true });
+}
+
+async function startCall() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    await ctx.resume();
+    await openMic();
+  } catch (err) {
+    setStatus("No microphone: " + (err.message || err) + (location.protocol !== "https:" ? " (needs https)" : ""));
+    return;
+  }
   calling = true;
+  setHeld(false);
   callBtn.classList.add("on");
-  setStatus("On a call");
-  try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+  setStatus("Calling…");
+  keepAwake();
   send({ type: "start" });
 }
 
 function endCall(tell) {
   calling = false;
+  setHeld(false);
+  document.body.classList.remove("needtap");
   callBtn.classList.remove("on");
   stopClip();
-  if (micNode) { micNode.disconnect(); micNode.onaudioprocess = null; micNode = null; }
-  if (srcNode) { srcNode.disconnect(); srcNode = null; }
-  if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+  closeMic();
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   if (navigator.audioSession) navigator.audioSession.type = "playback";
   if (tell) send({ type: "hangup" });
   if (paired) setStatus("Tap to call her");
 }
 
-callBtn.onclick = () => (calling ? endCall(true) : startCall());
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && calling && wakeLock === null && navigator.wakeLock)
-    navigator.wakeLock.request("screen").then((l) => (wakeLock = l)).catch(() => {});
-});
+// ---------------------------------------------------------------- switching apps
+// Going away: the computer holds the call. Coming back: sound and microphone are
+// started again and the call goes on; if iPhone wants a tap first, one tap anywhere.
+function goAway() {
+  if (!calling) return;
+  setHeld(true);
+  stopClip();
+  send({ type: "away" });
+}
 
+async function comeBack() {
+  if (!calling || document.visibilityState !== "visible") return;
+  setStatus("Getting back to the call…");
+  try {
+    if (ctx.state !== "running") await ctx.resume();
+  } catch (e) {}
+  if (ctx.state !== "running") { document.body.classList.add("needtap"); return; }
+  try {
+    if (!micAlive()) await openMic();
+  } catch (err) {
+    document.body.classList.add("needtap");
+    return;
+  }
+  document.body.classList.remove("needtap");
+  keepAwake();
+  if (paired) {
+    setHeld(false);
+    setStatus("On a call");
+    send({ type: "back" });
+  }   // not reconnected yet: "back" goes out once the computer says the call is held
+}
+
+$("tap").onclick = () => comeBack();
+document.addEventListener("visibilitychange", () =>
+  document.visibilityState === "visible" ? comeBack() : goAway());
+window.addEventListener("pagehide", goAway);
+
+callBtn.onclick = () => (calling ? endCall(true) : startCall());
 connect();
 </script>
 </body>

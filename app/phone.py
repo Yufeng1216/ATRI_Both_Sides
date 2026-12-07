@@ -1,16 +1,22 @@
-"""手机通话: a page on your phone (same Wi-Fi) to call her. The phone is only the
-microphone and the speaker; listening, thinking and her voice all happen here, so it is
-the same her, with the same memory and mood.
+"""手机通话, the transport: serves the phone page and one WebSocket to the phone.
+The phone is only the microphone and the speaker; what the call means (holding,
+resuming, her prompts) is phone_call.py's business.
 
-The page and one WebSocket are served over https when phone_cert can get a certificate
-(iPhone only allows the microphone on https pages), else over plain http (fine for a
-look, but the phone will not give the microphone). A 6-digit pairing code, shown on the
-computer, is asked once per phone.
+Three ways to be reached, picked from the config:
+- through a Cloudflare Tunnel (tunnel.py): plain http on 127.0.0.1 only; Cloudflare
+  gives the https address, from anywhere;
+- on the home Wi-Fi with a certificate for a name on your domain (phone_cert.py): https
+  on every interface (iPhone only gives the microphone to https pages);
+- neither: plain http on the home network (a look at the page; no microphone on iPhone).
 
-Phone -> here: text frames are JSON ({"type": "hello", "pin"}, "start", "hangup",
-{"type": "played", "id"}); binary frames are 16 kHz mono int16 audio.
-Here -> phone: JSON ({"type": "state" | "said" | "heard" | "stop" | "bye", ...});
-binary frames are a clip: 4-byte id (little-endian) then the wav file."""
+A 6-digit pairing code, shown on the computer, is asked once per phone. Ten wrong codes
+lock pairing for an hour, so it cannot be guessed from outside.
+
+Phone -> here: text frames are JSON {"type": ...}: "hello" (pin), "start", "hangup",
+"away" (page hidden), "back" (page visible, microphone running), "played" (id);
+binary frames are 16 kHz mono int16 audio.
+Here -> phone: JSON "pin" (ok), "state" (call: idle / active / held, note), "said",
+"heard", "stop"; binary frames are a clip: 4-byte id (little-endian), then the wav."""
 import asyncio
 import json
 import os
@@ -18,6 +24,7 @@ import random
 import ssl
 import struct
 import threading
+import time
 
 import numpy as np
 
@@ -25,6 +32,8 @@ import phone_cert
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phone_web")
 PIN_FILE = "data/phone_pin.txt"
+MAX_FAILS = 10
+LOCK_SECONDS = 3600
 
 
 def pairing_code():
@@ -42,21 +51,22 @@ def pairing_code():
 
 class PhoneServer:
     """start() runs the server in its own thread. Callbacks run in that thread:
-    on_ready(url or "", note), on_start(), on_hangup(), on_audio(float32 samples),
-    on_played(clip id), on_connected(bool)."""
+    on_ready(url or "", note); on_event(kind, data) for "connected", "disconnected",
+    "locked" and every JSON message from the paired phone; on_audio(float32 samples)."""
 
-    def __init__(self, config, image, on_ready, on_start, on_hangup, on_audio, on_played, on_connected):
+    def __init__(self, config, image, on_ready, on_event, on_audio, behind_tunnel=False):
         self.config = config
         self.image = image
-        self.on_ready, self.on_start, self.on_hangup = on_ready, on_start, on_hangup
-        self.on_audio, self.on_played, self.on_connected = on_audio, on_played, on_connected
+        self.on_ready, self.on_event, self.on_audio = on_ready, on_event, on_audio
+        self.behind_tunnel = behind_tunnel
         self.loop = None
         self.thread = None
         self.runner = None
         self.ws = None          # the paired phone, if any
         self.pin = pairing_code()
         self.url = ""
-        self.fails = 0          # wrong codes in a row: each one waits a little longer
+        self.fails = 0
+        self.locked_until = 0.0
 
     @property
     def running(self):
@@ -112,33 +122,40 @@ class PhoneServer:
             self.loop.close()
             self.loop = None
 
-    async def _serve(self):
-        from aiohttp import web
-        port = int(self.config.get("phone_port", 8765))
-        ctx = None
+    async def _tls(self):
+        """An ssl context for the home-network address, or None (with the reason)."""
+        if self.behind_tunnel:
+            return None, ""
         try:
             got = await self.loop.run_in_executor(None, phone_cert.ensure, self.config)
         except Exception as e:  # noqa: BLE001
-            got = None
-            self.on_ready("", f"https 证书没拿到（{e}），先用 http：手机上没法用麦克风")
-        if got:
-            ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-            ctx.load_cert_chain(*got)
+            return None, f"https 证书没拿到（{e}），先用 http：手机上没法用麦克风"
+        if not got:
+            return None, "没有 https（见 config 里的 phone_host），iPhone 不会给网页麦克风"
+        ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        ctx.load_cert_chain(*got)
+        return ctx, ""
+
+    async def _serve(self):
+        from aiohttp import web
+        port = int(self.config.get("phone_port", 8765))
+        ctx, note = await self._tls()
         app = web.Application()
         app.router.add_get("/", self._index)
         app.router.add_get("/ws", self._socket)
         app.router.add_get("/her.jpg", self._image)
-        app.router.add_static("/static/", WEB_DIR)
         self.runner = web.AppRunner(app, access_log=None)
         await self.runner.setup()
-        await web.TCPSite(self.runner, "0.0.0.0", port, ssl_context=ctx).start()
-        host = str(self.config.get("phone_host") or "").strip() if ctx else ""
-        if ctx:
+        # Behind the tunnel only cloudflared (on this computer) may connect.
+        bind = "127.0.0.1" if self.behind_tunnel else "0.0.0.0"
+        await web.TCPSite(self.runner, bind, port, ssl_context=ctx).start()
+        host = str(self.config.get("phone_host") or "").strip()
+        if self.behind_tunnel:
+            self.url = f"https://{host}" if host else "（Cloudflare 上设置的地址）"
+        elif ctx:
             self.url = f"https://{host}:{port}"
-            note = ""
         else:
             self.url = f"http://{phone_cert.lan_ip(self.config)}:{port}"
-            note = "没有 https（见 config 里的 phone_host），iPhone 不会给网页麦克风"
         self.on_ready(self.url, note)
         if ctx:
             self.loop.create_task(self._renew(ctx))
@@ -169,17 +186,31 @@ class PhoneServer:
         from aiohttp import web
         return web.FileResponse(self.image, headers={"Cache-Control": "no-cache"})
 
+    async def _check_pin(self, pin):
+        """True when right; wrong ones wait longer each time, and too many lock pairing."""
+        if time.time() < self.locked_until:
+            return False
+        if str(pin or "").strip() == self.pin:
+            self.fails = 0
+            return True
+        self.fails += 1
+        if self.fails >= MAX_FAILS:
+            self.fails = 0
+            self.locked_until = time.time() + LOCK_SECONDS
+            self.on_event("locked", {})
+        await asyncio.sleep(min(30, self.fails))
+        return False
+
     async def _socket(self, request):
         from aiohttp import web, WSMsgType
-        ws = web.WebSocketResponse(heartbeat=20, max_msg_size=8 * 1024 * 1024)
+        ws = web.WebSocketResponse(heartbeat=10, max_msg_size=8 * 1024 * 1024)
         await ws.prepare(request)
         paired = False
         try:
             async for msg in ws:
                 if msg.type == WSMsgType.BINARY:
                     if paired and self.ws is ws:
-                        pcm = np.frombuffer(msg.data, dtype="<i2").astype(np.float32) / 32768.0
-                        self.on_audio(pcm)
+                        self.on_audio(np.frombuffer(msg.data, dtype="<i2").astype(np.float32) / 32768.0)
                     continue
                 if msg.type != WSMsgType.TEXT:
                     continue
@@ -188,30 +219,21 @@ class PhoneServer:
                 except ValueError:
                     continue
                 kind = data.get("type")
-                if kind == "hello":
-                    if str(data.get("pin", "")).strip() != self.pin:
-                        self.fails += 1
-                        await asyncio.sleep(min(30, self.fails))
-                        await ws.send_str(json.dumps({"type": "pin", "ok": False}))
+                if kind == "hello" and not paired:
+                    if not await self._check_pin(data.get("pin")):
+                        locked = time.time() < self.locked_until
+                        await ws.send_str(json.dumps({"type": "pin", "ok": False, "locked": locked}))
                         continue
                     paired = True
-                    self.fails = 0
                     old, self.ws = self.ws, ws   # the newest phone wins
                     if old is not None and old is not ws:
                         await old.close()
                     await ws.send_str(json.dumps({"type": "pin", "ok": True}))
-                    self.on_connected(True)
-                elif not paired or self.ws is not ws:
-                    continue
-                elif kind == "start":
-                    self.on_start()
-                elif kind == "hangup":
-                    self.on_hangup()
-                elif kind == "played":
-                    self.on_played(int(data.get("id", 0)))
+                    self.on_event("connected", data)
+                elif paired and self.ws is ws:
+                    self.on_event(kind, data)
         finally:
             if self.ws is ws:
                 self.ws = None
-                self.on_hangup()
-                self.on_connected(False)
+                self.on_event("disconnected", {})
         return ws

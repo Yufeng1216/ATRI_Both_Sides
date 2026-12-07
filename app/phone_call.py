@@ -1,0 +1,286 @@
+"""手机通话: calling her from the phone. Owns the phone server (phone.py), the
+optional Cloudflare Tunnel (tunnel.py), the clips sent to the phone, and what she is
+told about the call; the pet (gui.py) only wires it in.
+
+Switching apps on the phone suspends the page, so the call is put on hold rather than
+dropped: she stops talking (what you missed is remembered), and if the phone comes back
+within HOLD_SECONDS the call simply goes on, with a word from her if you missed
+something. Only after that is it hung up, and next time she knows the line dropped.
+
+The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
+hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
+save_state(), system_line(text), show_history(), on_status(text)."""
+import os
+import time
+
+from PyQt5.QtCore import QObject, QTimer, pyqtSignal
+from PyQt5.QtWidgets import QAction, QMenu
+
+import tunnel as tunnel_mod
+from brain import strip_tags
+from phone import PhoneServer
+
+HOLD_SECONDS = 90
+SAY_SOMETHING_AFTER = 20  # back after this long: she says a word even if you missed nothing
+
+HINT = ("（这是电话：主人不在电脑前，正在外面用手机和你通话，只听得到你的声音，"
+        "看不见你，你也看不到他那边。像打电话一样自然、口语地回答，一般一两句话就好；"
+        "动作和表情他看不到，想让他知道的心情就用话说出来。）")
+CONTEXT = ("主人现在不在电脑前，正在外面用手机和你打电话：他只听得到你的声音，看不见你；"
+           "电脑屏幕上开着的东西不是他现在在做的事。")
+
+
+class PhoneCall(QObject):
+    _event = pyqtSignal(str, object)     # from the server thread
+    _ready = pyqtSignal(str, str)
+    _tunnel = pyqtSignal(str, str)
+
+    def __init__(self, host, config):
+        super().__init__()
+        self.host = host
+        self.config = config
+        self.server = None
+        self.tunnel = None
+        self.clip_id = 0
+        self.until = 0.0          # her clip on the phone counts as playing until then
+        self.held_since = None    # the phone went away mid-call
+        self.unheard = ""         # what she was saying when it went away
+        self.hold_timer = QTimer(self, singleShot=True, timeout=self._drop)
+        self._event.connect(self._on_event)
+        self._ready.connect(self._on_ready)
+        self._tunnel.connect(self._on_tunnel)
+        if host.state.get("phone_on"):
+            self.switch(True)
+
+    # ----- state -----
+    @property
+    def on(self):
+        return self.server is not None
+
+    @property
+    def active(self):
+        """A phone call is on (perhaps on hold)."""
+        return self.host.call.active and self.host.call.remote
+
+    @property
+    def held(self):
+        return self.active and self.held_since is not None
+
+    def takes_audio(self):
+        """Her next clip goes to the phone."""
+        return self.active and not self.held and self.server is not None and self.server.connected
+
+    def context(self):
+        return CONTEXT if self.active else ""
+
+    # ----- switching on and off -----
+    def switch(self, on):
+        if on and self.server is None:
+            through_tunnel = tunnel_mod.wanted(self.config)
+            image = next((p for p in (self.config.get("phone_image"), self.config.get("icon_image"))
+                          if p and os.path.exists(p)), "")
+            self.server = PhoneServer(self.config, image, on_ready=self._ready.emit,
+                                      on_event=self._event.emit, on_audio=self._audio,
+                                      behind_tunnel=through_tunnel)
+            self.server.start()
+            if through_tunnel:
+                self.tunnel = tunnel_mod.Tunnel(self.config, on_state=self._tunnel.emit)
+                self.tunnel.start()
+            self.host.system_line("手机通话：正在打开…")
+        elif not on and self.server is not None:
+            if self.active:
+                self.host.toggle_call()
+            self.server.stop()
+            self.server = None
+            if self.tunnel:
+                self.tunnel.stop()
+                self.tunnel = None
+            self.host.system_line("手机通话已关闭")
+        if self.host.state.get("phone_on") != on:
+            self.host.state["phone_on"] = on
+            self.host.save_state()
+
+    def quit(self):
+        if self.server:
+            self.server.stop()
+        if self.tunnel:
+            self.tunnel.stop()
+
+    # ----- menu -----
+    def menu(self, parent=None):
+        menu = QMenu("手机通话", parent)
+        menu.aboutToShow.connect(lambda m=menu: self._fill_menu(m))
+        return menu
+
+    def _fill_menu(self, menu):
+        menu.clear()
+        act = QAction("开启", menu, checkable=True)
+        act.setChecked(self.on)
+        act.triggered.connect(self.switch)
+        menu.addAction(act)
+        if not self.on:
+            return
+        menu.addAction(f"地址：{self.server.url or '（正在准备…）'}", self.show_info)
+        menu.addAction(f"配对码：{self.server.pin}", self.show_info)
+        if self.tunnel:
+            menu.addAction("Cloudflare 隧道：已连上" if self.tunnel.connected
+                           else "Cloudflare 隧道：还没连上").setEnabled(False)
+        state = ("通话保持中（手机切到后台了）" if self.held else "通话中" if self.active
+                 else "手机已连上" if self.server.connected else "手机还没连上")
+        menu.addAction(state).setEnabled(False)
+
+    def show_info(self):
+        if not self.server:
+            return
+        where = "在手机上" if self.tunnel else "在手机上（连家里 Wi-Fi）"
+        self.host.system_line(f"手机通话：{where}打开 {self.server.url} ，配对码 {self.server.pin}")
+        self.host.show_history()
+
+    def _on_ready(self, url, note):
+        if note:
+            self.host.system_line(f"手机通话：{note}")
+        if not url:
+            self.host.on_status(note or "手机通话没能打开")
+            return
+        self.show_info()
+
+    def _on_tunnel(self, state, note):
+        if state == "connected":
+            self.host.system_line("手机通话：Cloudflare 隧道连上了，在外面也能打电话")
+        elif state == "failed":
+            self.host.on_status(f"手机通话：{note}")
+
+    # ----- the call -----
+    def greeting(self):
+        """(prompt, record_as) for when she picks up."""
+        dropped = self.host.state.pop("phone_dropped", False)
+        if dropped:
+            self.host.save_state()
+        prompt = "（主人在外面，用手机给你打来了电话，想听听你的声音。像接起电话那样自然地打个招呼，"
+        if dropped:
+            prompt += "上次的电话是信号断掉的，不是谁挂的，可以轻轻提一句，"
+        prompt += "可以问问他在哪儿、在干什么，一两句话就好。）"
+        return prompt, "（主人在外面用手机给你打电话）"
+
+    def started(self):
+        self.held_since = None
+        self.unheard = ""
+        self._send_state()
+
+    def ended(self):
+        """The host hung up (from either side)."""
+        self.hold_timer.stop()
+        self.held_since = None
+        self.until = 0.0
+        self._send_state()
+
+    def heard(self, text):
+        if self.server:
+            self.server.send({"type": "heard", "text": text})
+
+    def said(self, reply_so_far, fresh):
+        text = strip_tags(reply_so_far).replace("**", "").strip()
+        if self.server and text and self.active:
+            self.server.send({"type": "said", "text": text, "fresh": fresh})
+
+    def _send_state(self, note=""):
+        if self.server:
+            call = "held" if self.held else "active" if self.active else "idle"
+            self.server.send({"type": "state", "call": call, "note": note})
+
+    def _audio(self, samples):
+        if not self.held:  # server thread; the call ignores it when not on a phone call
+            self.host.call.feed(samples)
+
+    def _on_event(self, kind, data):
+        if kind == "connected":
+            self.host.system_line("手机连上了")
+            self._send_state()
+        elif kind == "disconnected":
+            if self.active:
+                self._hold()
+            else:
+                self.host.system_line("手机断开了")
+        elif kind == "away":
+            if self.active:
+                self._hold()
+        elif kind == "back":
+            if self.held:
+                self._resume()
+            else:
+                self._send_state()
+        elif kind == "start":
+            if self.held:
+                self._resume()
+            elif self.active:
+                self._send_state()
+            else:
+                if self.host.call.active:  # a voice chat at the desk: the phone takes over
+                    self.host.toggle_call()
+                self.host.toggle_call(remote=True)
+        elif kind == "hangup":
+            if self.active:
+                self.host.toggle_call()
+        elif kind == "played":
+            if int(data.get("id", 0)) == self.clip_id:
+                self.until = 0.0
+        elif kind == "locked":
+            self.host.on_status("手机通话：配对码错了太多次，一小时内不能配对（可能有人在猜）")
+
+    def _hold(self):
+        if self.held_since is not None:
+            return
+        self.held_since = time.time()
+        self.unheard = strip_tags(self.host.reply_text or "").strip() if self.host.busy() else ""
+        self.host.hush()
+        self.host.call.pause()
+        self.hold_timer.start(HOLD_SECONDS * 1000)
+        self.host.system_line(f"手机切到后台了，电话先保持着（{HOLD_SECONDS} 秒内回来就能接着聊）")
+
+    def _resume(self):
+        gone = time.time() - self.held_since
+        unheard, self.unheard = self.unheard, ""
+        self.held_since = None
+        self.hold_timer.stop()
+        self.host.call.pause()  # nothing half-heard from before
+        self._send_state()
+        self.host.system_line("手机回来了，接着通话")
+        if not unheard and gone < SAY_SOMETHING_AFTER:
+            return  # a quick look at another app: just carry on
+        missed = f"你刚才正说到「{unheard[:60]}」，他没听完。" if unheard else ""
+        self.host.send("", f"（电话刚才断了一下，{int(gone)} 秒后又接上了。{missed}"
+                       "像打电话断线又接通那样自然地接一句，一句话就好。）",
+                       record_as="（电话断了一下又接上了）", from_user=False)
+
+    def _drop(self):
+        if not self.held:
+            return
+        self.host.state["phone_dropped"] = True
+        self.host.save_state()
+        self.host.system_line("手机一直没回来，电话断了")
+        self.host.toggle_call()
+
+    # ----- her voice on the phone -----
+    def play(self, path):
+        """Send a clip to the phone. False if it could not be read."""
+        import soundfile as sf
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+            seconds = sf.info(path).duration
+        except (OSError, RuntimeError) as e:
+            print(f"Phone playback failed: {e}")
+            return False
+        self.clip_id += 1
+        self.server.send_clip(self.clip_id, data)
+        self.until = time.time() + seconds + 3.0  # unless the phone says "played" sooner
+        print(f"[phone] playing {os.path.basename(path)}")
+        return True
+
+    def still_playing(self):
+        return time.time() < self.until
+
+    def stop_clip(self):
+        if self.server and time.time() < self.until:
+            self.server.send({"type": "stop"})
+        self.until = 0.0

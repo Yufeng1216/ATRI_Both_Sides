@@ -80,7 +80,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
-from phone import PhoneServer
+from phone_call import PhoneCall, HINT as PHONE_HINT
 from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears, mic_names
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
@@ -116,11 +116,12 @@ DEFAULTS = {
     "chat_robot_name": "ATRI",
     "window_name": "ATRI",
     "icon_image": "assets/icons/icon.jpg",
-    # 手机通话: a page for your phone on the home Wi-Fi (phone.py, phone_cert.py)
+    # 手机通话 (phone_call.py): see config.example.yaml
     "phone_port": 8765,
     "phone_image": "assets/icons/1.jpg",  # her picture on the phone page (the chibi one)
-    "phone_host": "",              # a name on your domain for the https certificate, e.g. atri.example.com
-    "phone_dns_token_file": "",    # Cloudflare API token (Zone → DNS → Edit), first line
+    "phone_host": "",
+    "phone_tunnel_token_file": "",
+    "phone_dns_token_file": "",
     "pet_width": 360,
     "pet_height": 480,
     "lip_sync_strength": 2.5,
@@ -223,11 +224,6 @@ class Bridge(QObject):
     call_level = pyqtSignal(float)
     call_speech = pyqtSignal()  # you started talking during a call
     call_text = pyqtSignal(str)
-    phone_ready = pyqtSignal(str, str)  # address ("" if it failed), note
-    phone_start = pyqtSignal()
-    phone_hangup = pyqtSignal()
-    phone_played = pyqtSignal(int)
-    phone_connected = pyqtSignal(bool)
 
 
 # ---------------------------------------------------------------- Live2D pet
@@ -509,17 +505,6 @@ class AtriPet(QObject):
         self.bridge.call_level.connect(self.island.push_level)
         self.bridge.call_speech.connect(self._on_call_speech)
         self.bridge.call_text.connect(self._on_call_text)
-        self.phone = None          # 手机通话 server, while switched on
-        self.phone_actions = []
-        self.phone_clip = 0        # id of the last clip sent to the phone
-        self.phone_until = 0.0     # her clip on the phone counts as playing until then (or "played")
-        self.bridge.phone_ready.connect(self._on_phone_ready)
-        self.bridge.phone_start.connect(lambda: None if self.call.active and self.call.remote
-                                        else self.toggle_call(remote=True))
-        self.bridge.phone_hangup.connect(lambda: self.toggle_call() if self.call.active and self.call.remote
-                                         else None)
-        self.bridge.phone_played.connect(self._on_phone_played)
-        self.bridge.phone_connected.connect(self._on_phone_connected)
         self.mode_actions = []  # (mode name, menu item) in every menu
         self.state = self._load_state()
         if "mic_device" in self.state:  # chosen in the 麦克风 menu
@@ -537,6 +522,7 @@ class AtriPet(QObject):
         self.thoughts = Thoughts(self, config)
         self.browse = Browse(self, config)
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
+        self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.pet_menu = self._build_menu()
         self.gate_menu = self._build_gate_menu()
 
@@ -567,8 +553,6 @@ class AtriPet(QObject):
         if "anniversaries" not in self.state:
             self.state["anniversaries"] = list(config.get("anniversaries") or [])
         self._save_state()
-        if self.state.get("phone_on"):
-            self._phone_server(True)
         self.engine.context_fn = self._context_text
         if self.engine.tools:
             self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
@@ -619,7 +603,7 @@ class AtriPet(QObject):
         call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
         menu.addMenu(self._mic_menu(menu))
-        menu.addMenu(self._phone_menu(menu))
+        menu.addMenu(self.phone.menu(menu))
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -910,13 +894,6 @@ class AtriPet(QObject):
     CALL_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
                  "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
-    # 手机通话: he is away from the computer, out somewhere, and only hears her.
-    PHONE_HINT = ("（这是电话：主人不在电脑前，正在外面用手机和你通话，只听得到你的声音，"
-                  "看不见你，你也看不到他那边。像打电话一样自然、口语地回答，一般一两句话就好；"
-                  "动作和表情他看不到，想让他知道的心情就用话说出来。）")
-    PHONE_CONTEXT = ("主人现在不在电脑前，正在外面用手机和你打电话：他只听得到你的声音，看不见你；"
-                     "电脑屏幕上开着的东西不是他现在在做的事。")
-
     def toggle_call(self, remote=False):
         """语音聊天 / 结束: keep the microphone open and talk back and forth.
         remote: the call comes from the phone (手机通话), which is mic and speaker."""
@@ -925,8 +902,8 @@ class AtriPet(QObject):
             if was_phone:  # the rest of what she was saying would come out of the computer
                 self.hush()
             self.call.hang_up()
-            if was_phone and self.phone:
-                self.phone.send({"type": "state", "calling": False})
+            if was_phone:
+                self.phone.ended()
             self.island.set_state("idle")
             self._set_call_menu(False)
             self.history.add_line("系统", "手机通话结束了" if was_phone else "结束了语音聊天")
@@ -955,10 +932,10 @@ class AtriPet(QObject):
         self.island.raise_()
         self.island.set_state("call")
         if remote:
+            self.phone.started()
             self.history.add_line("系统", "主人用手机打来了电话")
-            self.send("", "（主人在外面，用手机给你打来了电话，想听听你的声音。像接起电话那样自然地打个招呼，"
-                          "可以问问他在哪儿、在干什么，一两句话就好。）",
-                      record_as="（主人在外面用手机给你打电话）", from_user=False)
+            prompt, record_as = self.phone.greeting()
+            self.send("", prompt, record_as=record_as, from_user=False)
             return
         self.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
         self.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
@@ -988,9 +965,9 @@ class AtriPet(QObject):
         if not text or self._is_her_echo(text):
             return
         self.island.set_state("call")
-        if self.call.remote and self.phone:
-            self.phone.send({"type": "heard", "text": text})
-        hint = self.PHONE_HINT if self.call.remote else self.CALL_HINT
+        if self.call.remote:
+            self.phone.heard(text)
+        hint = PHONE_HINT if self.call.remote else self.CALL_HINT
         self.send(text, f"{text}\n{hint}", record_as=text)
 
     def _is_her_echo(self, text):
@@ -1079,9 +1056,7 @@ class AtriPet(QObject):
             fresh = not self.reply_text
             self.reply_text += args[0].replace("**", "")
             self._show_bubble(self.reply_text.strip() or "…")
-            if self.call.active and self.call.remote and self.phone and strip_tags(self.reply_text).strip():
-                self.phone.send({"type": "said", "text": strip_tags(self.reply_text).replace("**", "").strip(),
-                                 "fresh": fresh})
+            self.phone.said(self.reply_text, fresh)
         elif kind == "expression":
             if not self.playing and not self.audio_queue:
                 self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
@@ -1175,7 +1150,7 @@ class AtriPet(QObject):
 
     def _still_playing(self):
         if self.playing and self.playing[2]:  # on the phone
-            return time.time() < self.phone_until
+            return self.phone.still_playing()
         return pygame.mixer.get_init() and pygame.mixer.music.get_busy()
 
     def _pump_audio(self):
@@ -1203,7 +1178,7 @@ class AtriPet(QObject):
             if pygame.mixer.get_init() and getattr(self, "mixer_opened_at", 0.0) < closed:
                 pygame.mixer.quit()
             gen, path, expression, actions = self.audio_queue.pop(0)
-            if self.call.active and self.call.remote and self.phone and self.phone.connected:
+            if self.phone.takes_audio():
                 self._play_on_phone(gen, path, expression, actions)
                 return
             try:
@@ -1228,36 +1203,20 @@ class AtriPet(QObject):
 
     def _play_on_phone(self, gen, path, expression, actions):
         """手机通话: the clip goes to the phone; she moves and lip-syncs here as usual."""
-        import soundfile as sf
-        try:
-            with open(path, "rb") as f:
-                data = f.read()
-            seconds = sf.info(path).duration
-        except (OSError, RuntimeError) as e:
-            print(f"Phone playback failed: {e}")
+        if not self.phone.play(path):
             _remove(path)
             return
-        self.phone_clip += 1
-        self.phone.send_clip(self.phone_clip, data)
-        self.phone_until = time.time() + seconds + 3.0  # unless the phone says "played" sooner
-        print(f"[phone] playing {os.path.basename(path)}")
         self.pet.start_lipsync(path)
         self._animate(expression, actions)
         self.playing = (gen, path, True)
         self.call.play(path)
         self.bubble.hide_timer.stop()
 
-    def _on_phone_played(self, clip_id):
-        if clip_id == self.phone_clip:
-            self.phone_until = 0.0
-
     def _stop_playback(self):
         self.call.play(None)
         if self.playing:
             if self.playing[2]:
-                if self.phone and time.time() < self.phone_until:
-                    self.phone.send({"type": "stop"})
-                self.phone_until = 0.0
+                self.phone.stop_clip()
             elif pygame.mixer.get_init():
                 pygame.mixer.music.stop()
                 try:
@@ -1282,7 +1241,13 @@ class AtriPet(QObject):
         return self.call.active
 
     def on_phone(self):
-        return self.call.active and self.call.remote
+        return self.phone.active
+
+    def animate(self, expression, actions):
+        self._animate(expression, actions)
+
+    def on_status(self, msg):
+        self._on_status(msg)
 
     def typing(self):
         return self.input_bar.isVisible() and bool(self.input_bar.entry.text().strip())
@@ -1370,8 +1335,7 @@ class AtriPet(QObject):
         days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
         if days:
             parts.append(days)
-        if self.on_phone():
-            parts.append(self.PHONE_CONTEXT)
+        parts.append(self.phone.context())
         parts += [b.context() for b in self.behaviors if not (self.on_phone() and b is self.peek)]
         parts = [x for x in parts if x]
         return "\n".join(parts)
@@ -1566,63 +1530,6 @@ class AtriPet(QObject):
         self._save_state()
         self.history.add_line("系统", f"麦克风：{name or '跟随系统默认'}")
 
-    # ----- 手机通话 -----
-    def _phone_menu(self, parent=None):
-        """手机通话: a page on the home Wi-Fi to call her from the phone."""
-        menu = QMenu("手机通话", parent)
-        menu.aboutToShow.connect(lambda m=menu: self._fill_phone_menu(m))
-        return menu
-
-    def _fill_phone_menu(self, menu):
-        menu.clear()
-        on = self.phone is not None
-        act = QAction("开启", menu, checkable=True)
-        act.setChecked(on)
-        act.triggered.connect(lambda checked: self._phone_server(checked))
-        menu.addAction(act)
-        if on:
-            addr = self.phone.url or "（正在准备…）"
-            menu.addAction(f"地址：{addr}", self._show_phone_info)
-            menu.addAction(f"配对码：{self.phone.pin}", self._show_phone_info)
-            menu.addAction("手机已连上" if self.phone.connected else "手机还没连上").setEnabled(False)
-
-    def _phone_server(self, on):
-        if on and self.phone is None:
-            self.phone = PhoneServer(
-                config, next((p for p in (config.get("phone_image"), config["icon_image"]) if p and os.path.exists(p))),
-                on_ready=self.bridge.phone_ready.emit, on_start=self.bridge.phone_start.emit,
-                on_hangup=self.bridge.phone_hangup.emit, on_audio=self.call.feed,
-                on_played=self.bridge.phone_played.emit, on_connected=self.bridge.phone_connected.emit)
-            self.phone.start()
-            self.history.add_line("系统", "手机通话：正在打开…（第一次要申请证书，可能要一两分钟）")
-        elif not on and self.phone is not None:
-            if self.call.active and self.call.remote:
-                self.toggle_call()
-            self.phone.stop()
-            self.phone = None
-            self.history.add_line("系统", "手机通话已关闭")
-        if self.state.get("phone_on") != on:
-            self.state["phone_on"] = on
-            self._save_state()
-
-    def _on_phone_ready(self, url, note):
-        if note:
-            self.history.add_line("系统", f"手机通话：{note}")
-        if not url:
-            self._on_status(note or "手机通话没能打开")
-            return
-        self._show_phone_info()
-
-    def _show_phone_info(self):
-        if not self.phone:
-            return
-        self.history.add_line("系统", f"手机通话：在手机上（连家里 Wi-Fi）打开 {self.phone.url} ，"
-                                    f"配对码 {self.phone.pin}")
-        self.show_history()
-
-    def _on_phone_connected(self, connected):
-        self.history.add_line("系统", "手机连上了" if connected else "手机断开了")
-
     def _outfit_menu(self, parent=None):
         menu = QMenu("换装", parent)
         current = self.pet.outfit.name
@@ -1799,8 +1706,7 @@ class AtriPet(QObject):
         self.hotkeys.unregister_all()
         self.ears.cancel()
         self.call.hang_up()
-        if self.phone:
-            self.phone.stop()
+        self.phone.quit()
         self._save_state()
         for w in (self.pet, self.bubble, self.input_bar, self.island, self.history):
             w.hide()

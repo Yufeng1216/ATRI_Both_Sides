@@ -106,6 +106,11 @@ class Call:
         if log:
             log.close()
 
+    def pause(self):
+        """Forget anything half-heard (the phone went away, or came back)."""
+        self.pending = np.zeros(0, dtype=np.float32)
+        self._reset()
+
     def play(self, path):
         """She starts playing `path` now (None: she stopped)."""
         if not path:
