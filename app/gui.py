@@ -910,8 +910,12 @@ class AtriPet(QObject):
     CALL_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
                  "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
-    PHONE_HINT = ("（主人在用手机给你打电话，可能不在电脑前，看不见你在桌面上的样子："
-                  "像打电话一样自然、口语地回答，一般一两句话就好。）")
+    # 手机通话: he is away from the computer, out somewhere, and only hears her.
+    PHONE_HINT = ("（这是电话：主人不在电脑前，正在外面用手机和你通话，只听得到你的声音，"
+                  "看不见你，你也看不到他那边。像打电话一样自然、口语地回答，一般一两句话就好；"
+                  "动作和表情他看不到，想让他知道的心情就用话说出来。）")
+    PHONE_CONTEXT = ("主人现在不在电脑前，正在外面用手机和你打电话：他只听得到你的声音，看不见你；"
+                     "电脑屏幕上开着的东西不是他现在在做的事。")
 
     def toggle_call(self, remote=False):
         """语音聊天 / 结束: keep the microphone open and talk back and forth.
@@ -952,8 +956,9 @@ class AtriPet(QObject):
         self.island.set_state("call")
         if remote:
             self.history.add_line("系统", "主人用手机打来了电话")
-            self.send("", "（主人用手机给你打来了电话，想听听你的声音。自然地接起电话打个招呼，一句话就好。）",
-                      record_as="（主人用手机给你打电话）", from_user=False)
+            self.send("", "（主人在外面，用手机给你打来了电话，想听听你的声音。像接起电话那样自然地打个招呼，"
+                          "可以问问他在哪儿、在干什么，一两句话就好。）",
+                      record_as="（主人在外面用手机给你打电话）", from_user=False)
             return
         self.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
         self.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
@@ -1276,6 +1281,9 @@ class AtriPet(QObject):
     def on_call(self):
         return self.call.active
 
+    def on_phone(self):
+        return self.call.active and self.call.remote
+
     def typing(self):
         return self.input_bar.isVisible() and bool(self.input_bar.entry.text().strip())
 
@@ -1362,7 +1370,9 @@ class AtriPet(QObject):
         days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
         if days:
             parts.append(days)
-        parts += [b.context() for b in self.behaviors]
+        if self.on_phone():
+            parts.append(self.PHONE_CONTEXT)
+        parts += [b.context() for b in self.behaviors if not (self.on_phone() and b is self.peek)]
         parts = [x for x in parts if x]
         return "\n".join(parts)
 

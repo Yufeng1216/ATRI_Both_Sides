@@ -148,6 +148,7 @@ class FakeHost:
     visible = lambda self: self._visible
     busy = lambda self: self._busy
     on_call = lambda self: self._call
+    on_phone = lambda self: False
     typing = lambda self: self._typing
 
     def send(self, display, prompt, record_as=None, from_user=True):
