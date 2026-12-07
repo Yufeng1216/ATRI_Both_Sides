@@ -167,7 +167,7 @@ class PhoneServer:
 
     async def _image(self, _request):
         from aiohttp import web
-        return web.FileResponse(self.image)
+        return web.FileResponse(self.image, headers={"Cache-Control": "no-cache"})
 
     async def _socket(self, request):
         from aiohttp import web, WSMsgType

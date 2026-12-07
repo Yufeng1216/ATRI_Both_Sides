@@ -118,6 +118,7 @@ DEFAULTS = {
     "icon_image": "assets/icons/icon.jpg",
     # 手机通话: a page for your phone on the home Wi-Fi (phone.py, phone_cert.py)
     "phone_port": 8765,
+    "phone_image": "assets/icons/1.jpg",  # her picture on the phone page (the chibi one)
     "phone_host": "",              # a name on your domain for the https certificate, e.g. atri.example.com
     "phone_dns_token_file": "",    # Cloudflare API token (Zone → DNS → Edit), first line
     "pet_width": 360,
@@ -1578,7 +1579,7 @@ class AtriPet(QObject):
     def _phone_server(self, on):
         if on and self.phone is None:
             self.phone = PhoneServer(
-                config, config["icon_image"],
+                config, next((p for p in (config.get("phone_image"), config["icon_image"]) if p and os.path.exists(p))),
                 on_ready=self.bridge.phone_ready.emit, on_start=self.bridge.phone_start.emit,
                 on_hangup=self.bridge.phone_hangup.emit, on_audio=self.call.feed,
                 on_played=self.bridge.phone_played.emit, on_connected=self.bridge.phone_connected.emit)

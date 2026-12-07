@@ -115,6 +115,7 @@ mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000X
 #   phone_dns_token_file 指向一个文本文件，第一行是 Cloudflare API 令牌（权限：区域 → DNS → 编辑）。
 # 证书来自 Let's Encrypt（开启即同意它的用户协议），90 天有效，快到期时自动换新。
 phone_port: 8765
+phone_image: "assets/icons/1.jpg"   # 手机页面上她的头像
 phone_host: ""               # 例如 atri.example.com
 phone_dns_token_file: ""     # 例如 data/cloudflare_token.txt
 phone_lan_ip: ""             # 一般空着；电脑开了 VPN/代理导致地址认错时，填电脑在家里 Wi-Fi 上的 IP
