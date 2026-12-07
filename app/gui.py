@@ -85,6 +85,7 @@ from ears import Ears
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
+import reactions
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -533,7 +534,9 @@ class AtriPet(QObject):
         self.pajama_state = None
         self.last_touch_reply = 0.0
         self.was_shaken = False
-        self.private_pokes = []  # times she was poked where she should not be
+        self.touch_times = {}  # kind -> recent times you did it (how often decides her reaction)
+        self.last_way = {}  # kind -> how she reacted last time (not twice in a row)
+        self.reaction = None  # (kind, time, entry) of the reaction on her face now
         self.mood = Mood(self.state)
         self.mood.check_neglect()
         self.state.setdefault("first_met", time.strftime("%Y-%m-%d"))
@@ -1200,66 +1203,57 @@ class AtriPet(QObject):
             self.bubble.hide_later(ms)
 
     # ----- body language without the LLM -----
-    # Your mouse is your hand: (expression, actions, what is shown, what the model is told)
-    # region: (expression, actions, what is shown, what happened, ways she might react)
-    # No sample lines here: the model copied them word for word every time.
-    TOUCHES = {
-        "head": ("害羞", ["蹭蹭", "呆毛摇"], "（摸了摸你的头）", "主人轻轻摸了摸你的头",
-                 ["舒服得眯起眼睛", "得意地讨更多夸奖", "害羞地小声嘟囔", "开心得想蹭回去", "嘴上嫌主人把她当小孩，其实一点没躲"]),
-        "face": ("气鼓鼓", ["歪头"], "（戳了戳你的脸）", "主人用手指戳了戳你的脸颊",
-                 ["鼓起脸假装生气", "歪着头问主人想干嘛", "反过来想戳回去", "嘴上抱怨其实有点开心"]),
-        "hand": ("害羞", ["心跳", "并腿"], "（牵起你的手）", "主人轻轻牵起了你的手",
-                 ["心跳加速、说话结巴", "悄悄握紧不想放开", "红着脸假装镇定", "好奇人类牵手的意义", "嘴上问干嘛突然牵手，手却没松开"]),
-        "feet": ("大笑", ["踢腿", "晃腿"], "（挠了挠你的脚心）", "主人挠了挠你的脚心",
-                 ["笑得喘不过气求饶", "边笑边乱蹬腿", "笑着威胁要报复"]),
-        "body": ("惊讶", ["后退"], "（戳了戳你）", "主人戳了戳你",
-                 ["吓了一跳", "好奇主人有什么事", "以为主人在叫她，立刻凑过来", "嫌主人无聊，问他是不是没事干"]),
-        "legs": ("害羞", ["并腿", "后退"], "（摸了摸你的腿）", "主人摸了摸你的腿",
-                 ["有点害羞地并拢腿躲开", "红着脸小声说痒", "假装没事但耳朵都红了"]),
-        "private": ("害羞", ["后退", "扭捏"], "（戳了戳不该戳的地方）",
-                    "主人戳了你裙子前面不该碰的地方",
-                    ["慌忙按住裙摆往后躲", "整张脸红到耳朵，话都说不利索", "小声又着急地抗议，不敢看主人",
-                     "吓得一缩，红着脸假装镇定地转移话题", "捂着裙子瞪主人，又羞又急"]),
-    }
-    # Being carried or shaken: (expression, actions, what is shown, what happened, ways)
-    CARRIED = ("惊讶", ["惊吓"], "（把你拎了起来）", "主人突然把你拎起来拖着走，你双脚离地",
-               ["慌张地挣扎着让主人放开", "手脚乱蹬地抗议", "紧张地抓住主人的手，问要带你去哪",
-                "嘴上喊着放开，其实有点好玩", "气鼓鼓地说自己不是行李"])
-    SHAKEN = ("委屈", ["晕"], "（抓着你来回晃）", "主人抓着你来回使劲晃，你被晃得头晕眼花、眼前冒星星",
-              ["晕乎乎地说话都不利索了", "迷迷糊糊地求主人停下来", "晕得东倒西歪，有气无力地抱怨",
-               "说眼前好多个主人在转", "晕完了委屈巴巴地控诉主人"])
+    # Your mouse is your hand. How she reacts (face, moves, what she does) is picked in
+    # reactions.py from her affection, mood, the hour and how often you keep doing it.
+    # No sample lines there: the model copied them word for word every time.
+    REPEAT_WINDOW = {"private": 180}  # seconds in which doing it again counts (default 60)
 
-    PRIVATE_ANGRY = ("生气", ["跺脚", "后退"], "（又戳了不该戳的地方）",
-                     "主人又一次戳了你不该碰的地方，已经好几次了",
-                     ["真的生气了，叉着腰板起脸警告", "气得跺脚，眼眶都有点红了",
-                      "背过身去不想理主人，嘴上还在数落", "一字一顿、冷冷地警告主人"])
+    def _repeats(self, kind):
+        """Count this touch and return how many times in the window (this one included)."""
+        now = time.time()
+        window = self.REPEAT_WINDOW.get(kind, 60)
+        times = [t for t in self.touch_times.get(kind, []) if now - t < window] + [now]
+        self.touch_times[kind] = times
+        return len(times)
+
+    def _moments(self, repeats=1):
+        level, mood = self.mood.level()[0], self.mood.current()[0]
+        return reactions.moments(level, mood, time.localtime().tm_hour, repeats)
 
     def _touch(self, region, reply_cooldown):
-        expression, actions, display, what, ways = self.TOUCHES[region]
-        repeats = 1
+        repeats = self._repeats(region)
+        now = self._moments(repeats)  # before this touch changes her mood
         if region == "private":
-            now = time.time()
-            self.private_pokes = [t for t in self.private_pokes if now - t < 180] + [now]
-            repeats = len(self.private_pokes)
-            if repeats >= 3:
-                expression, actions, display, what, ways = self.PRIVATE_ANGRY
             reply_cooldown = 3
         if not self.gated:
             self._mood_changed(self.mood.on_touch(region, repeats))
-        nth = f"（三分钟里第 {repeats} 次了）" if repeats > 1 else ""
         limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
-        self._react((expression, actions, display, what + nth, ways), reply_cooldown, limits)
+        self._react(region, now, reply_cooldown, limits, repeats)
 
-    def _react(self, entry, cooldown, limits=""):
+    def _react(self, kind, now, cooldown, limits="", repeats=1):
         """React at once with the body; answer in words at most once every `cooldown`
-        seconds (that reply cuts off whatever she was saying)."""
-        expression, actions, display, what, ways = entry
-        self.last_activity = time.time()
+        seconds (that reply cuts off whatever she was saying). Between replies she keeps
+        the reaction she has on, so a long shake does not flicker through faces."""
+        t = time.time()
+        self.last_activity = t
+        reply = t - self.last_touch_reply > cooldown
+        held = self.reaction
+        if not reply and held and held[0] == kind and t - held[1] < 6:
+            entry = held[2]
+        else:
+            entry = reactions.pick(kind, now, self.last_way.get(kind))
+            self.last_way[kind] = entry[4]
+            self.reaction = (kind, t, entry)
+        expression, actions, display, what, way = entry
         self.pet.set_expression(expression, hold=6.0, flourish=False)
         self.pet.play(*actions)
-        if time.time() - self.last_touch_reply > cooldown:
-            self.last_touch_reply = time.time()
-            self.send(display, f"（{what}。这一次你{random.choice(ways)}。用你自己的话简短反应，{limits}"
+        if reply:
+            self.last_touch_reply = t
+            if repeats > 1:
+                window = self.REPEAT_WINDOW.get(kind, 60)
+                what += f"（{'三分钟' if window >= 180 else '一分钟'}里第 {repeats} 次了）"
+            self.send(display, f"（{what}。这一次你{way}，脸上是[{expression}]的表情。"
+                               f"用你自己的话简短反应，开头的表情标签用 [{expression}] 或相近的，{limits}"
                                "不要重复你之前说过的句子。）")
 
     def _on_poke(self, region):
@@ -1527,8 +1521,10 @@ class AtriPet(QObject):
         if self._busy():
             self.hush()
         self.was_shaken = False
-        self.pet.set_expression("惊讶", hold=3.0, flourish=False)
-        self.pet.play("惊吓")
+        self.carry_now = self._moments(self._repeats("carried"))
+        expression, actions = reactions.lifted(self.carry_now)
+        self.pet.set_expression(expression, hold=3.0, flourish=False)
+        self.pet.play(*actions)
         drag = self.drag_count = getattr(self, "drag_count", 0) + 1
         # Only a real carry gets words, not a quick nudge into place.
         QTimer.singleShot(700, lambda: self._still_carried(drag))
@@ -1536,7 +1532,7 @@ class AtriPet(QObject):
     def _still_carried(self, drag):
         if drag == self.drag_count and self.pet._dragged and self.pet._press_global is not None \
                 and not self.was_shaken:
-            self._react(self.CARRIED, cooldown=12)
+            self._react("carried", self.carry_now, cooldown=12, repeats=len(self.touch_times["carried"]))
 
     def _on_shaken(self):
         if self.gated:
@@ -1547,14 +1543,16 @@ class AtriPet(QObject):
         if first:
             self.hush()
             self.last_touch_reply = 0
-        self._react(self.SHAKEN, cooldown=8)
+            self.shake_count = self._repeats("shaken")  # one shake = one drag, however long
+        self._react("shaken", self._moments(self.shake_count), cooldown=8, repeats=self.shake_count)
 
     def _on_drag_finished(self, distance):
         if self.gated:
             return  # no reactions before the start-up question is answered
         self.last_activity = time.time()
-        if self.was_shaken:
-            self.pet.set_expression("委屈", hold=5.0, flourish=False)
+        if self.was_shaken:  # keep the face she reacted with, still dizzy
+            if self.reaction and self.reaction[0] == "shaken":
+                self.pet.set_expression(self.reaction[2][0], hold=5.0, flourish=False)
             self.pet.play("晕")
         else:
             self.pet.play("晕" if distance > 400 else "歪头")

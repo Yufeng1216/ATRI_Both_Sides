@@ -70,6 +70,33 @@ class IntentionsTest(unittest.TestCase):
         self.assertEqual(self.it.items, [])
 
 
+class ReactionsTest(unittest.TestCase):
+    def test_every_face_and_move_exists(self):
+        import reactions
+        from motions import ACTIONS, EXPRESSIONS
+        for kind, (_, _, ways) in reactions.REACTIONS.items():
+            for expression, actions, way, when in ways:
+                self.assertIn(expression, EXPRESSIONS, kind)
+                self.assertTrue(set(actions) <= set(ACTIONS), (kind, actions))
+                self.assertIn(when, (None, "upset", "close", "late", "again"), kind)
+        for expression, actions, _ in reactions.LIFTED:
+            self.assertIn(expression, EXPRESSIONS)
+            self.assertTrue(set(actions) <= set(ACTIONS))
+
+    def test_moments_shape_the_pick(self):
+        import reactions
+        self.assertEqual(reactions.moments("很喜欢", "平常", 14, 1), {"close"})
+        self.assertEqual(reactions.moments("很喜欢", "委屈", 1, 3), {"upset", "late", "again"})
+        angry = {w[2] for w in reactions.REACTIONS["private"][2] if w[3] == "again"}
+        for _ in range(30):  # poked there again and again: only the angry ways
+            self.assertIn(reactions.pick("private", {"again"})[4], angry)
+        calm = {w[2] for w in reactions.REACTIONS["head"][2] if w[3] is None}
+        for _ in range(30):  # nothing special: never the sulky or sleepy ways
+            self.assertIn(reactions.pick("head", set())[4], calm)
+        last = reactions.pick("face", set())[4]
+        self.assertNotEqual(reactions.pick("face", set(), last)[4], last)
+
+
 class CameraTest(unittest.TestCase):
     def test_describe_against_usual_position(self):
         import camera
