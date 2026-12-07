@@ -11,6 +11,7 @@ import time
 
 import requests
 
+from intentions import Intentions
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
 
@@ -105,6 +106,27 @@ MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录�
 只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
 同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记。
 没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
+
+INTENTION_RULES = """你是亚托莉。回顾【刚才的相处】，想想之后有没有你自己想主动去做、去说、去问的事。
+只记真正有由头的：
+- 主人提到的、之后会有结果的事（考试、汇报、面试、出门、看病……）：在那件事之后问问怎么样了；
+- 你自己说过或心里想着要做的事（比如“明天早上问他睡得好不好”“等他忙完再告诉他”）；
+- 让你在意、想过一阵再关心一下的事（主人压力大、身体不舒服、熬夜……）。
+不要记寒暄和玩笑，不要编造记录里没有的事；【已经记着的】里有的不要重复。没有就只输出“无”。
+时间以【现在】为准换算成具体的日期和时刻：“明天早上”写 08:30，“中午”写 12:00，“晚上”写 20:00，“过一会儿”写一小时后；
+主人的事要排在那件事结束之后。
+输出格式：每条一行“- YYYY-MM-DD HH:MM | 想做的事”，用“我”的口吻写一句话，最多 3 条。只输出这些行。"""
+
+BROWSE_RULES = """亚托莉住在主人的电脑里，闲着的时候会自己上网逛逛。替她想一个她现在好奇、想搜一搜的关键词。
+可以来自她自己的兴趣，也可以和主人最近在做的事有关，换着来。
+关键词要是公开、普通的话题：不要包含人名、隐私或成人内容；和【最近搜过的】不要重复。
+只输出关键词本身（2 到 12 个字），不要别的。"""
+
+# Her own interests, for 上网逛逛 (the persona names most of them).
+INTERESTS = ["大海", "螃蟹", "天气和季节", "机器人和仿生人", "人类的感情", "可爱的动物", "好吃的东西",
+             "星空和宇宙", "有趣的冷知识", "柴犬"]
+# Memory categories that may shape a search (never 私人偏好 / 喜欢 / 边界: searches leave the computer).
+BROWSE_MEMORY = ("在做", "项目", "计划", "身份")
 
 # The memory file's layout: sections, each holding "- 类别：内容" lines in this order.
 # A line in a section without a known category belongs to the section itself (written as is).
@@ -522,6 +544,8 @@ class ChatEngine:
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
+        self.intentions = Intentions(config.get("intentions_file", "data/intentions.json"))
+        self.plan_enabled = lambda: True  # gui: is 心事 switched on
 
     # ---------- backends ----------
     # "ollama": the local model (config chat_url = .../api/chat).
@@ -542,6 +566,9 @@ class ChatEngine:
         """The request body for the active backend."""
         max_tokens = int(max_tokens or self.config["num_predict"])
         if self._cloud():
+            # Cloud models may reason first, and that counts against max_tokens: without
+            # room for it a short request (memory, 心事) comes back empty.
+            max_tokens += int(self.config.get("cloud_reasoning_tokens", 2000))
             body = {"model": self.config["chat_model"], "messages": _openai_messages(messages),
                     "stream": stream, "max_tokens": max_tokens}
             if temperature is not None:
@@ -776,8 +803,11 @@ class ChatEngine:
             session = list(self.history)
         diary = threading.Thread(target=self.write_diary, args=(session,), daemon=True)
         diary.start()
+        thoughts = threading.Thread(target=self.plan_intentions, args=(session[-40:],), daemon=True)
+        thoughts.start()
         ok = not said or self.update_memory(wait=True)
         diary.join(timeout=60)
+        thoughts.join(timeout=30)
         if ok:
             self.clear_history()
         return ok
@@ -849,7 +879,49 @@ class ChatEngine:
         self.turns_since_memory += 1
         if self.memory_every > 0 and self.turns_since_memory >= self.memory_every:
             self.turns_since_memory = 0
-            threading.Thread(target=self.update_memory, daemon=True).start()
+            with self.lock:
+                recent = self.history[-(max(self.memory_every, 8) * 2 + 4):]
+
+            def work():
+                self.update_memory()
+                self.plan_intentions(recent)
+
+            threading.Thread(target=work, daemon=True).start()
+
+    # ---------- 心事 and 上网逛逛 ----------
+    def plan_intentions(self, messages):
+        """Note what she wants to bring up later (data/intentions.json). Blocking."""
+        if not self.plan_enabled() or sum(1 for m in messages if m["role"] == "user") < 2:
+            return 0
+        body = self._body([
+            {"role": "system", "content": INTENTION_RULES},
+            {"role": "user", "content": f"【现在】{now_text()}（{time.strftime('%Y-%m-%d %H:%M')}）\n\n"
+                                        f"【已经记着的】\n{self.intentions.listing()}\n\n"
+                                        f"【刚才的相处】\n{self._dialogue(messages, 3000)}"},
+        ], stream=False, max_tokens=300, temperature=0.3)
+        try:
+            content, _ = self._complete(body, timeout=(5, 120))
+        except (requests.RequestException, ValueError, KeyError, IndexError) as e:
+            print(f"Intentions failed: {e}")
+            return 0
+        added = self.intentions.add_from(re.sub(r"<think>.*?</think>", "", content, flags=re.S))
+        if added:
+            print(f"[thoughts] {added} new")
+        return added
+
+    def browse_query(self, recent):
+        """A search she might feel like doing now. Raises on a model error."""
+        work = [it for it in parse_memory(self.memory) if it.partition("：")[0] in BROWSE_MEMORY]
+        body = self._body([
+            {"role": "system", "content": BROWSE_RULES},
+            {"role": "user", "content": f"【现在】{now_text()}\n【她的兴趣】{'、'.join(INTERESTS)}\n"
+                                        f"【主人最近在做的事】{'；'.join(work) or '（不清楚）'}\n"
+                                        f"【最近搜过的】{'、'.join(recent) or '（没有）'}"},
+        ], stream=False, max_tokens=40, temperature=1.0)
+        content, _ = self._complete(body, timeout=(5, 60))
+        lines = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip().splitlines()
+        query = (lines[0] if lines else "").strip(" \"'“”「」《》#*-")
+        return query[:30]
 
     # ---------- prompt ----------
     def system_prompt(self):
@@ -861,6 +933,9 @@ class ChatEngine:
             excerpt = self.last_diary[:DIARY_RECALL] + ("…" if len(self.last_diary) > DIARY_RECALL else "")
             memory += ("\n\n【你上一篇日记的开头（你自己写的）】\n" + excerpt +
                        "\n（不必刻意提起；聊到相关的事、或你主动找主人聊天时，可以自然地想起。）")
+        plans = self.intentions.prompt_text() if self.plan_enabled() else ""
+        if plans:  # changes now and then, so it sits after the cached part
+            memory += "\n\n" + plans
         info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
         if self.last_talk:
             gap = time.time() - self.last_talk

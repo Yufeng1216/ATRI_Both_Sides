@@ -35,6 +35,41 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(self.parse(self.merge(old, "- 住在：上海")), ["住在：上海"])
 
 
+class IntentionsTest(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        from intentions import Intentions
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, "intentions.json")
+        self.it = Intentions(self.path)
+        self.now = time.mktime((2026, 12, 7, 9, 0, 0, 0, 0, -1))
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_parse_skip_past_and_duplicates(self):
+        answer = ("- 2026-12-07 12:00 | 中午提醒主人吃饭\n"
+                  "- 2026-12-06 08:00 | 已经过去的事\n"
+                  "- 2026-12-08 08:30 | 问主人睡得好不好\n"
+                  "随便一句不是格式的话\n"
+                  "- 2026-12-08 09:00 | 问主人睡得好不好呀")
+        self.assertEqual(self.it.add_from(answer, now=self.now), 2)
+        self.assertEqual(self.it.add_from("无", now=self.now), 0)
+        from intentions import Intentions
+        self.assertEqual(len(Intentions(self.path).items), 2)  # saved
+
+    def test_due_then_done_and_stale_dropped(self):
+        self.it.add_from("- 2026-12-07 09:30 | 问问汇报准备得怎么样", now=self.now)
+        self.assertIsNone(self.it.due(now=self.now))
+        item = self.it.due(now=self.now + 3600)
+        self.assertIn("汇报", item["text"])
+        self.it.done(item)
+        self.assertIsNone(self.it.due(now=self.now + 3600))
+        self.it.add_from("- 2026-12-07 10:00 | 提醒主人喝水", now=self.now)
+        self.assertIsNone(self.it.due(now=self.now + 3 * 86400))  # too old: dropped
+        self.assertEqual(self.it.items, [])
+
+
 class CameraTest(unittest.TestCase):
     def test_describe_against_usual_position(self):
         import camera

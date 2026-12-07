@@ -80,7 +80,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
-from features import CameraGlance, Floor, IdleTalk, Peek, RunnerPlay
+from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
@@ -509,7 +509,9 @@ class AtriPet(QObject):
         self.peek = Peek(self, config)
         self.camera = CameraGlance(self, config)
         self.runner = RunnerPlay(self, config)
-        self.behaviors = [self.idle, self.peek, self.camera, self.runner]
+        self.thoughts = Thoughts(self, config)
+        self.browse = Browse(self, config)
+        self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
         self.pet_menu = self._build_menu()
         self.gate_menu = self._build_gate_menu()
 
@@ -1593,8 +1595,10 @@ class AtriPet(QObject):
             return  # answering the start-up question is the greeting
         if self._busy() or self._celebrate_if_due():
             return
+        thought = self.thoughts.take_due()
+        also = f"另外，你心里一直记着：{thought['text']}，现在正好可以说起。" if thought else ""
         self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"
-                      "不要提到“系统提示”。）",
+                      f"{also}不要提到“系统提示”。）",
                   record_as="（主人把你叫了出来）", from_user=False)
 
     QUIT_WAIT = 30.0  # seconds to wait for the memory update before quitting anyway
