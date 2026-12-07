@@ -5,7 +5,10 @@ Her voice comes out of the speakers and back into the microphone, so a loud micr
 is not enough to mean "you are talking". The controller tells the call what she is
 playing (play()); from that clip's loudness and the measured speaker-to-mic gain the
 call knows how much of what it hears is just her, and only counts what is clearly more.
-Headphones avoid the problem entirely."""
+Headphones avoid the problem entirely.
+
+On a phone call (phone.py) the phone is the microphone: start(remote=True) opens no
+device here, and the phone's audio arrives through feed()."""
 import os
 import threading
 import time
@@ -36,6 +39,8 @@ class Call:
         self.on_level, self.on_speech, self.on_text, self.on_error = on_level, on_speech, on_text, on_error
         self.stream = None
         self.active = False
+        self.remote = False     # the phone is the microphone
+        self.pending = np.zeros(0, dtype=np.float32)
         self.lock = threading.Lock()
         self._reset()
         # what she is playing: loudness per block, and when it started
@@ -56,10 +61,16 @@ class Call:
         self.talk_started = 0.0
 
     # ----- control -----
-    def start(self):
+    def start(self, remote=False):
         if self.active:
             return True
         self._reset()
+        self.remote = remote
+        self.pending = np.zeros(0, dtype=np.float32)
+        if remote:
+            self.active = True
+            self._open_log()
+            return True
         try:
             self.stream = open_mic(self.config, samplerate=RATE, channels=1, dtype="float32",
                                    blocksize=BLOCK, callback=self._callback)
@@ -69,16 +80,20 @@ class Call:
             self.on_error(f"打不开麦克风：{e}")
             return False
         self.active = True
+        self._open_log()
+        return True
+
+    def _open_log(self):
         try:
             os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
             self.log = open(LOG_FILE, "w", encoding="utf-8")
             self.log.write("t  mic_max  her  threshold  echo_gain  noise  loud_blocks  talking\n")
         except OSError:
             self.log = None
-        return True
 
     def hang_up(self):
         self.active = False
+        self.remote = False
         stream, self.stream = self.stream, None
         if stream is not None:
             try:
@@ -121,10 +136,20 @@ class Call:
         lo, hi = max(0, i - 2), min(len(env), i + 3)
         return float(env[lo:hi].max()) if hi > lo else 0.0
 
-    def _callback(self, data, _frames, _time, _status):
-        if not self.active:
+    def feed(self, samples):
+        """Audio from the phone: float32 mono at RATE, any length."""
+        if not (self.active and self.remote):
             return
-        block = data[:, 0].copy()
+        self.pending = np.concatenate([self.pending, np.asarray(samples, dtype=np.float32)])
+        while len(self.pending) >= BLOCK:
+            block, self.pending = self.pending[:BLOCK], self.pending[BLOCK:]
+            self._block(block)
+
+    def _callback(self, data, _frames, _time, _status):
+        if self.active:
+            self._block(data[:, 0].copy())
+
+    def _block(self, block):
         now = time.time()
         rms = float(np.sqrt(np.mean(block * block)) + 1e-9)
         her = self._her_level(now)

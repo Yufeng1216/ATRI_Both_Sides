@@ -97,6 +97,33 @@ class ReactionsTest(unittest.TestCase):
         self.assertNotEqual(reactions.pick("face", set(), last)[4], last)
 
 
+class PhoneCallTest(unittest.TestCase):
+    """手机通话: the phone's audio goes through the same listening as the microphone."""
+
+    def test_remote_call_hears_phone_audio(self):
+        import numpy as np
+        import call as call_mod
+        heard = []
+        c = call_mod.Call({"asr_threshold": 0.02}, on_level=lambda v: None,
+                          on_speech=lambda: heard.append("speech"), on_text=lambda t: None, on_error=print)
+        import tempfile
+        log = os.path.join(tempfile.mkdtemp(), "call_log.txt")
+        with mock.patch.object(call_mod, "open_mic") as mic, mock.patch.object(call_mod, "LOG_FILE", log):
+            self.assertTrue(c.start(remote=True))
+            mic.assert_not_called()  # no device is opened here
+        c.feed(np.zeros(1000, dtype=np.float32))
+        self.assertEqual(len(c.pending), 1000 - call_mod.BLOCK)  # whole 50 ms blocks only
+        loud = np.sin(np.arange(call_mod.RATE) / 3.0).astype(np.float32) * 0.3
+        c.feed(loud)
+        time.sleep(0.2)
+        self.assertTrue(c.talking)
+        self.assertIn("speech", heard)
+        c.hang_up()
+        self.assertFalse(c.remote)
+        c.feed(loud)  # after hanging up: ignored
+        self.assertFalse(c.talking)
+
+
 class CameraTest(unittest.TestCase):
     def test_describe_against_usual_position(self):
         import camera

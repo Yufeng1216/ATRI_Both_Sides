@@ -108,3 +108,13 @@ asr_model_dir: models/asr
 asr_threshold: 0.02
 asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)
 mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000XM5"）；空着跟随系统默认。右键菜单“麦克风”里也能选
+
+# 手机通话：右键 → 手机通话 → 开启，手机连家里 Wi-Fi 打开显示的地址，输入配对码就能给她打电话。
+# iPhone 只在 https 网页上给麦克风，所以要用你自己的域名（DNS 在 Cloudflare 上）申请证书：
+#   phone_host 填一个子域名（会自动指向这台电脑的局域网地址，只在家里 Wi-Fi 下能用），
+#   phone_dns_token_file 指向一个文本文件，第一行是 Cloudflare API 令牌（权限：区域 → DNS → 编辑）。
+# 证书来自 Let's Encrypt（开启即同意它的用户协议），90 天有效，快到期时自动换新。
+phone_port: 8765
+phone_host: ""               # 例如 atri.example.com
+phone_dns_token_file: ""     # 例如 data/cloudflare_token.txt
+phone_lan_ip: ""             # 一般空着；电脑开了 VPN/代理导致地址认错时，填电脑在家里 Wi-Fi 上的 IP
