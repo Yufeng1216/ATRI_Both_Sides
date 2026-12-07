@@ -12,7 +12,7 @@ class IdleTalk(Behavior):
     interval = 5000
     said_on, said_off = "开", "关"
     bubble_on = "好哦~ 主人安静一会儿的话，萝卜子会主动来找你聊天！"
-    bubble_off = "知道啦，萝卜子不会主动打扰主人了~"
+    bubble_off = "哼，不找你就不找你……想我了自己来哦。"
 
     def __init__(self, host, config):
         self.config = config
@@ -38,7 +38,7 @@ class IdleTalk(Behavior):
         minutes = max(1, int(silent // 60))
         self.host.floor.speak(
             f"（系统提示：主人已经 {minutes} 分钟没有和你说话了，可能在忙别的事。"
-            "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、关心主人、聊聊现在的时间，"
+            "请你以亚托莉的身份主动对主人说一两句话：可以撒娇、吐槽、分享你自己在想的事，关心主人、聊聊现在的时间，"
             "或者接着之前的话题。不要提到“系统提示”。）",
             record_as=f"（主人安静了 {minutes} 分钟）", kind="idle")
         self.next_idle = self._delay()

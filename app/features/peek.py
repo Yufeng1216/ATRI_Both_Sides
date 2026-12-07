@@ -26,7 +26,7 @@ class Peek(Behavior):
     said_on = "开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）"
     said_off = "关"
     bubble_on = "嘿嘿，萝卜子会偷偷看着主人在忙什么的~"
-    bubble_off = "好吧……萝卜子不偷看了。"
+    bubble_off = "切，不看就不看嘛。"
     COOLDOWN = 15 * 60  # after a remark about your windows, or through the camera
 
     seen = pyqtSignal(object)  # a window was read (in a worker thread)

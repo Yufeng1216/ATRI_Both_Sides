@@ -216,7 +216,7 @@ class RunnerPlay(Behavior):
     said_on = "开（你很久没理她时，她会在旁边自己玩跑酷）"
     said_off = "关"
     bubble_on = "嘿嘿，主人不理我的时候，萝卜子就自己玩小游戏~"
-    bubble_off = "好吧，那我乖乖待着。"
+    bubble_off = "哼，不玩就不玩，无聊死了啦。"
     BORED_QUIET = 8 * 60      # you have been quiet this long ...
     SESSION_GAP = 45 * 60     # ... and she has not played for this long
     CHANCE = 0.35             # per tick once both hold
