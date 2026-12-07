@@ -120,6 +120,7 @@ DEFAULTS = {
     "phone_port": 8765,
     "phone_image": "assets/icons/1.jpg",  # her picture on the phone page (the chibi one)
     "phone_host": "",
+    "phone_tunnel_credentials": "",
     "phone_tunnel_token_file": "",
     "phone_dns_token_file": "",
     "pet_width": 360,

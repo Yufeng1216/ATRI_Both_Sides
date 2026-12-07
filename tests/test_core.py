@@ -124,6 +124,26 @@ class PhoneCallTest(unittest.TestCase):
         self.assertFalse(c.talking)
 
 
+class TunnelConfigTest(unittest.TestCase):
+    def test_routes_phone_host_to_the_page(self):
+        import json, tempfile
+        import tunnel
+        d = tempfile.mkdtemp()
+        creds = os.path.join(d, "abc.json")
+        with open(creds, "w") as f:
+            json.dump({"TunnelID": "abc-123"}, f)
+        with mock.patch.object(tunnel, "CONFIG_FILE", os.path.join(d, "t.yml")):
+            path = tunnel.write_config({"phone_host": "atri.example.com", "phone_port": 8765}, creds)
+            import yaml
+            with open(path, encoding="utf-8") as f:
+                cfg = yaml.safe_load(f)
+        self.assertEqual(cfg["tunnel"], "abc-123")
+        self.assertEqual(cfg["ingress"][0], {"hostname": "atri.example.com", "service": "http://localhost:8765"})
+        self.assertEqual(cfg["ingress"][-1], {"service": "http_status:404"})
+        self.assertTrue(tunnel.wanted({"phone_tunnel_credentials": creds}))
+        self.assertFalse(tunnel.wanted({}))
+
+
 class CameraTest(unittest.TestCase):
     def test_describe_against_usual_position(self):
         import camera

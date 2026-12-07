@@ -112,16 +112,19 @@ mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000X
 # 手机通话：右键 → 手机通话 → 开启，手机打开显示的地址，输入配对码就能给她打电话。
 # 切到别的 App 时电话先保持 90 秒，回来接着聊；太久没回来才挂断。
 # iPhone 只在 https 网页上给麦克风，两种方式选一种：
-# 1) Cloudflare Tunnel（推荐，在外面也能打）：在 Cloudflare 后台建一个隧道，Public Hostname
-#    指向 http://localhost:8765，把隧道令牌放进 phone_tunnel_token_file（第一行），
-#    phone_host 填那个地址。开启手机通话时会自动运行 cloudflared（需先安装）。
-#    建议在 Cloudflare Access 里加一条“只允许我的邮箱”。
+# 1) Cloudflare Tunnel（推荐，在外面也能打）。开启手机通话时会自动运行 cloudflared（需先安装）：
+#    a. 在本机建：cloudflared tunnel login → cloudflared tunnel create atri →
+#       cloudflared tunnel route dns atri <phone_host>；phone_tunnel_credentials 填生成的 <id>.json。
+#    b. 或在 Cloudflare 后台建：Public Hostname 指向 http://localhost:8765，隧道令牌放进
+#       phone_tunnel_token_file（第一行）。
+#    phone_host 填那个地址。建议在 Cloudflare Access 里加一条“只允许我的邮箱”。
 # 2) 只在家里 Wi-Fi：phone_host 填一个子域名，phone_dns_token_file 放 Cloudflare API 令牌
 #    （权限：区域 → DNS → 编辑），会自动向 Let's Encrypt 申请证书（开启即同意它的用户协议）。
 phone_port: 8765
 phone_image: "assets/icons/1.jpg"   # 手机页面上她的头像
 phone_host: ""                 # 例如 atri.example.com
-phone_tunnel_token_file: ""    # 方式 1，例如 data/cloudflare_tunnel_token.txt
+phone_tunnel_credentials: ""   # 方式 1a，例如 ~/.cloudflared/<隧道 id>.json
+phone_tunnel_token_file: ""    # 方式 1b，例如 data/cloudflare_tunnel_token.txt
 cloudflared_path: ""           # 一般空着，找不到 cloudflared 时填它的完整路径
 phone_dns_token_file: ""       # 方式 2，例如 data/cloudflare_token.txt
 phone_lan_ip: ""               # 方式 2：电脑开了 VPN/代理导致地址认错时，填电脑在家里 Wi-Fi 上的 IP
