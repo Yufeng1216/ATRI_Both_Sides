@@ -1,5 +1,5 @@
 # ATRI base model.
-# The persona lives in persona.md and is sent by the app, so you can edit it without re-running `ollama create`.
+# The persona lives in personas/persona.md and is sent by the app, so you can edit it without re-running `ollama create`.
 #
 # Default: Qwen3.5-9B with refusals removed via Heretic (needs a recent Ollama, ~5.5 GB, fits an 8 GB GPU).
 #   https://huggingface.co/llmfan46/Qwen3.5-9B-Ultra-Uncensored-Heretic-GGUF

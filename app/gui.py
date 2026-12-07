@@ -8,7 +8,7 @@ import threading
 import time
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the project folder
 
 
 def _relaunch_in_project_venv():
@@ -109,7 +109,7 @@ DEFAULTS = {
     "state_file": "data/state.json",
     "memory_file": "data/memory.md",
     "memory_every": 8,
-    "persona_file": "persona.md",
+    "persona_file": "personas/persona.md",
     "user_name": "主人",
     "chat_robot_name": "ATRI",
     "window_name": "ATRI",
@@ -136,13 +136,13 @@ DEFAULTS = {
     "hotkeys": {"翻译": "Ctrl+Alt+T", "解释": "Ctrl+Alt+E", "voice": "Ctrl+Alt+V", "看屏幕": "Ctrl+Alt+S"},
     # Performance modes: each picks a model, a persona and how much context to keep.
     "modes": {
-        "high": {"label": "高性能", "chat_model": "ATRI:latest", "persona_file": "persona.md",
+        "high": {"label": "高性能", "chat_model": "ATRI:latest", "persona_file": "personas/persona.md",
                  "num_ctx": 8192, "history_max_messages": 30},
-        "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "persona_lite.md",
+        "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "personas/persona_lite.md",
                 "num_ctx": 4096, "history_max_messages": 16},
         "cloud": {"label": "云端", "api": "openai", "chat_model": "deepseek-flash",
                   "chat_url": "https://api.deepseek.com/chat/completions",
-                  "persona_file": "persona.md", "history_max_messages": 30},
+                  "persona_file": "personas/persona.md", "history_max_messages": 30},
     },
 }
 

@@ -14,17 +14,17 @@ tools_enabled: true
 home_city: ""            # used when you ask about the weather without naming a city
 search_backends: "google,yahoo,bing"
 search_region: "cn-zh"
-persona_file: "persona.md"
+persona_file: "personas/persona.md"
 
 # Performance modes (switch from the right-click menu → 模式; the choice is remembered).
 mode: high
 modes:
-  high: {label: 高性能, chat_model: "ATRI:latest", persona_file: persona.md, num_ctx: 8192, history_max_messages: 30}
-  low:  {label: 低性能, chat_model: "ATRI-lite:latest", persona_file: persona_lite.md, num_ctx: 4096, history_max_messages: 16}
+  high: {label: 高性能, chat_model: "ATRI:latest", persona_file: personas/persona.md, num_ctx: 8192, history_max_messages: 30}
+  low:  {label: 低性能, chat_model: "ATRI-lite:latest", persona_file: personas/persona_lite.md, num_ctx: 4096, history_max_messages: 16}
   # 云端：OpenAI 兼容接口（默认 DeepSeek），本地不占显存。key 填 cloud_api_key，
   # 或者把 key 放进一个文本文件，用 cloud_api_key_file 指向它（只读第一行）。
   cloud: {label: 云端, api: openai, chat_model: deepseek-flash,
-          chat_url: "https://api.deepseek.com/chat/completions", persona_file: persona.md, history_max_messages: 30}
+          chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
 cloud_api_key: ""        # 或 cloud_api_key_file: "path/to/key.txt"
 
 # Desktop pet
