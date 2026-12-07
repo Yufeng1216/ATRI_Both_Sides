@@ -9,7 +9,7 @@ something. Only after that is it hung up, and next time she knows the line dropp
 
 The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
 hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
-save_state(), system_line(text), show_history(), on_status(text)."""
+save_state(), system_line(text), show_history(), on_status(text), quit()."""
 import os
 import time
 
@@ -106,7 +106,18 @@ class PhoneCall(QObject):
         if self.tunnel:
             self.tunnel.stop()
 
-    # ----- menu -----
+    # ----- menus -----
+    def call_menu(self):
+        """The whole right-click menu while you are out on a call: nobody at the computer
+        should be changing things, but the call can be ended here once you are home."""
+        menu = QMenu()
+        label = menu.addAction("正在和手机通话")
+        label.setEnabled(False)
+        menu.addSeparator()
+        menu.addAction("结束手机通话", lambda: self.host.toggle_call() if self.active else None)
+        menu.addAction("退出", self.host.quit)
+        return menu
+
     def menu(self, parent=None):
         menu = QMenu("手机通话", parent)
         menu.aboutToShow.connect(lambda m=menu: self._fill_menu(m))

@@ -486,8 +486,7 @@ class AtriPet(QObject):
         self.pet.drag_started.connect(self._on_drag_started)
         self.pet.drag_finished.connect(self._on_drag_finished)
         self.pet.shaken.connect(self._on_shaken)
-        self.pet.menu_requested.connect(
-            lambda pos: (self.gate_menu if self.gated else self.pet_menu).exec_(pos))
+        self.pet.menu_requested.connect(lambda pos: self._menu_now().exec_(pos))
         self.pet.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
         self.island = VoiceIsland()
@@ -525,6 +524,7 @@ class AtriPet(QObject):
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.pet_menu = self._build_menu()
+        self.phone_menu = self.phone.call_menu()
         self.gate_menu = self._build_gate_menu()
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -592,11 +592,23 @@ class AtriPet(QObject):
         self.tray = QSystemTrayIcon(QIcon(config["icon_image"]), self)
         self.tray.setToolTip(config["window_name"])
         self.tray_menu = self._build_menu()
+        self.tray_phone_menu = self.phone.call_menu()
         self.tray_gate_menu = self._build_gate_menu()
         self.tray.setContextMenu(self.tray_gate_menu if self.gated else self.tray_menu)
         self.tray.activated.connect(
             lambda reason: self.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
         self.tray.show()
+
+    def _menu_now(self):
+        """Right-click: the quiz menu, the phone-call menu, or the full one."""
+        if self.gated:
+            return self.gate_menu
+        return self.phone_menu if self.on_phone() else self.pet_menu
+
+    def _sync_tray_menu(self):
+        tray = (self.tray_gate_menu if self.gated else self.tray_phone_menu if self.on_phone()
+                else self.tray_menu)
+        self.tray.setContextMenu(tray)
 
     def _build_menu(self):
         # Quick things first, then what she has and remembers, then how she runs.
@@ -830,8 +842,10 @@ class AtriPet(QObject):
         bx = min(max(bx, area.left()), area.right() - self.bubble.width())
         self.bubble.move(bx, max(by, area.top()))
 
-    def _show_bubble(self, text):
-        if not self.pet.isVisible():
+    def _show_bubble(self, text, note=False):
+        """note: a short line for whoever is at the computer, shown even on a phone call
+        (her words on a phone call are not: they are for you, not for the room)."""
+        if not self.pet.isVisible() or (self.on_phone() and not note):
             return
         self.bubble.set_text(text)
         self._place_bubble()
@@ -906,12 +920,14 @@ class AtriPet(QObject):
             self.call.hang_up()
             if was_phone:
                 self.phone.ended()
+                self._sync_tray_menu()
             self.island.set_state("idle")
             self._set_call_menu(False)
             self.history.add_line("系统", "手机通话结束了" if was_phone else "结束了语音聊天")
             self._place_input()
-            if self.input_after_call:
+            if self.input_after_call:  # everything as it was before the call
                 self.input_bar.show()
+                self.island.show()  # a phone call hid it
             else:
                 self.island.hide()
             return
@@ -930,9 +946,15 @@ class AtriPet(QObject):
         self.input_bar.hide()  # only the phone stays, under her
         self._set_call_menu(True)
         self._place_input()
-        self.island.show()
-        self.island.raise_()
         self.island.set_state("call")
+        if remote:
+            # You are out: nothing on the computer screen but her (no words, no pill).
+            self.island.hide()
+            self.bubble.hide()
+            self._sync_tray_menu()
+        else:
+            self.island.show()
+            self.island.raise_()
         if remote:
             self.phone.started()
             self.history.add_line("系统", "主人用手机打来了电话")
@@ -1266,7 +1288,7 @@ class AtriPet(QObject):
 
     def quick_note(self, text, ms=3000):
         """A line in her bubble, hidden after ms (0: left up)."""
-        self._show_bubble(text)
+        self._show_bubble(text, note=True)
         if ms:
             self.bubble.hide_later(ms)
 
