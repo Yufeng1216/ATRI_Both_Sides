@@ -49,6 +49,35 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 
 She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. Screen text and camera frames are read locally: only text reaches the model, and only when you ask or when she comes over to chat. Frames are never saved, and password and payment windows are skipped. The menus are in Chinese.
 
+## How the code fits together
+
+```mermaid
+flowchart TD
+    subgraph In["You"]
+        P["iPhone page<br/>phone_web/"]
+        M["microphone<br/>ears.py"]
+        T["text box<br/>widgets.py"]
+    end
+    P -- "Cloudflare Tunnel<br/>tunnel.py" --> PS["phone.py<br/>pairing, audio"]
+    PS --> PC["phone_call.py<br/>hold, resume, prompts"]
+    PC --> C["call.py<br/>listening: VAD + ASR"]
+    M -- "voice chat" --> C
+    C --> VC["voice_chat.py<br/>the call on the pet"]
+    M -- "one sentence" --> G
+    T --> G
+    VC --> G(("gui.py<br/>AtriPet"))
+    F["features/<br/>talks first, peeks, camera,<br/>browses, plays"] -- "Floor: may she speak?" --> G
+    G --- MN["menus.py"]
+    G --> B["brain.py<br/>LLM, memory, tools.py"]
+    B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
+    B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
+    V --> PB["playback.py"]
+    PB --> S["speakers"]
+    PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
+```
+
+`gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`.
+
 ## Notice
 
 Experimental, Windows-only fan project; model weights and voice clips are not included. ATRI and related character assets belong to their respective rights holders. Not licensed for redistribution or commercial use.

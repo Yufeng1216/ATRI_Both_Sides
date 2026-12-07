@@ -49,6 +49,35 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 
 她会一句一句说话，配 31 种表情、42 种动作；能上网查资料，有心情和好感度，长期记忆存在 `data/memory.md`，退出时会在 `data/diary/` 写日记。右键“陪伴”里可以分别打开：主动找你聊天、记着心事到时候主动提起（存在 `data/intentions.json`）、自己上网逛逛再来分享、偷偷窥屏、偶尔用摄像头看你、无聊时自己玩小游戏，每个都是 `app/features/` 里独立的模块。屏幕文字和摄像头画面都在本机处理，只把文字发给模型，而且只在你要求或她过来搭话时才发；画面不保存，密码和付款类窗口不读。
 
+## 代码结构
+
+```mermaid
+flowchart TD
+    subgraph In["你"]
+        P["手机网页<br/>phone_web/"]
+        M["麦克风<br/>ears.py"]
+        T["输入框<br/>widgets.py"]
+    end
+    P -- "Cloudflare 隧道<br/>tunnel.py" --> PS["phone.py<br/>配对、传声音"]
+    PS --> PC["phone_call.py<br/>保持、恢复、提示词"]
+    PC --> C["call.py<br/>收音、断句、识别"]
+    M -- "语音聊天" --> C
+    C --> VC["voice_chat.py<br/>通话时宠物的样子"]
+    M -- "说一句" --> G
+    T --> G
+    VC --> G(("gui.py<br/>AtriPet"))
+    F["features/<br/>主动聊天、窥屏、摄像头、<br/>逛网页、玩游戏"] -- "Floor：现在能开口吗" --> G
+    G --- MN["menus.py"]
+    G --> B["brain.py<br/>大模型、记忆、tools.py"]
+    B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
+    B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
+    V --> PB["playback.py"]
+    PB --> S["音箱"]
+    PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]
+```
+
+`gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。
+
 ## 声明
 
 实验性同人项目，仅支持 Windows；不包含模型权重和声音素材。ATRI 及相关角色素材归各自权利人所有，不授权再分发或商业使用。
