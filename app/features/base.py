@@ -15,7 +15,7 @@ the host (the AtriPet controller), using this small interface:
     host.show_history()                 open the history window
     host.quick_note(text, ms)           a short line in her bubble
     host.pet                            the Live2D widget (expressions, actions, geometry)
-    host.engine                         the chat engine (memory, 心事, tools)
+    host.engine                         the chat engine: ask(), memory, tools, review_hooks
 
 A behaviour that fails only stops itself: its errors are printed, not raised into Qt
 (PyQt5 aborts the whole program on an exception in a slot)."""

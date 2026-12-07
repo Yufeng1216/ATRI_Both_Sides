@@ -3,16 +3,38 @@ something she is curious about (her own interests, or what you are working on) a
 comes over to share what she found.
 
 Only the search words leave the computer; they are picked from her interests and the
-work-related lines of her memory (never private ones), see brain.browse_query."""
+work-related lines of her memory (never private ones), see pick_query."""
 import random
 import threading
 import time
 
 from PyQt5.QtCore import pyqtSignal
 
+from brain import now_text, parse_memory
+
 from .base import Behavior, guarded
 
 RECENT = 12  # searches remembered, so she does not repeat herself
+RULES = """亚托莉住在主人的电脑里，闲着的时候会自己上网逛逛。替她想一个她现在好奇、想搜一搜的关键词。
+可以来自她自己的兴趣，也可以和主人最近在做的事有关，换着来。
+关键词要是公开、普通的话题：不要包含人名、隐私或成人内容；和【最近搜过的】不要重复。
+只输出关键词本身（2 到 12 个字），不要别的。"""
+# Her own interests (the persona names most of them).
+INTERESTS = ["大海", "螃蟹", "天气和季节", "机器人和仿生人", "人类的感情", "可爱的动物", "好吃的东西",
+             "星空和宇宙", "有趣的冷知识", "柴犬"]
+# Memory categories that may shape a search. Never 私人偏好 / 喜欢 / 边界: searches leave the computer.
+FROM_MEMORY = ("在做", "项目", "计划", "身份")
+
+
+def pick_query(ask, memory, recent):
+    """A search she might feel like doing now (ask: brain.ChatEngine.ask). Raises on errors."""
+    work = [it for it in parse_memory(memory) if it.partition("：")[0] in FROM_MEMORY]
+    answer = ask(RULES, f"【现在】{now_text()}\n【她的兴趣】{'、'.join(INTERESTS)}\n"
+                        f"【主人最近在做的事】{'；'.join(work) or '（不清楚）'}\n"
+                        f"【最近搜过的】{'、'.join(recent) or '（没有）'}",
+                 max_tokens=40, temperature=1.0, timeout=(5, 60))
+    lines = answer.splitlines()
+    return (lines[0] if lines else "").strip(" \"'“”「」《》#*-")[:30]
 
 
 class Browse(Behavior):
@@ -57,7 +79,7 @@ class Browse(Behavior):
         def work():
             query, text = "", ""
             try:
-                query = engine.browse_query(recent)
+                query = pick_query(engine.ask, engine.memory, recent)
                 if query:
                     text, _ = engine.tools.web_search(query, max_results=5)
                     if text.startswith(("没有搜到", "搜索关键词")):
