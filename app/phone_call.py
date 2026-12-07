@@ -49,7 +49,13 @@ class PhoneCall(QObject):
         self._event.connect(self._on_event)
         self._ready.connect(self._on_ready)
         self._tunnel.connect(self._on_tunnel)
-        if host.state.get("phone_on"):
+        if not getattr(host, "gated", False):
+            self.unlocked()
+
+    def unlocked(self):
+        """Past the start-up question (or there is none): switch on if it was left on.
+        Before that nothing listens, so no phone can connect."""
+        if self.host.state.get("phone_on") and self.server is None:
             self.switch(True)
 
     # ----- state -----

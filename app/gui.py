@@ -502,8 +502,8 @@ class AtriPet(QObject):
         self.call = Call(config, on_level=self.bridge.call_level.emit, on_speech=self.bridge.call_speech.emit,
                          on_text=self.bridge.call_text.emit, on_error=self.bridge.status.emit)
         self.call_actions = []
-        self.heard_her = ""
-        self.input_after_call = False  # the input bar was open when the call started  # what she was saying when you cut in (to recognise her own echo)
+        self.heard_her = ""  # what she was saying when you cut in (to recognise her own echo)
+        self.input_after_call = False  # the input bar was open when the call started
         self.bridge.call_level.connect(self.island.push_level)
         self.bridge.call_speech.connect(self._on_call_speech)
         self.bridge.call_text.connect(self._on_call_text)
@@ -665,11 +665,10 @@ class AtriPet(QObject):
         return menu
 
     def _build_gate_menu(self):
-        """While the start-up question is unanswered: only ways to answer it, and to leave."""
+        """While the start-up question is unanswered: only the text box to answer it, and a
+        way to leave. Nothing is switched on before that: no microphone, no phone line."""
         menu = QMenu()
         menu.addAction("输入框", self.toggle_input)
-        call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
-        self.call_actions.append(call)
         menu.addSeparator()
         menu.addAction("退出", self.quit)  # before the quiz: no diary, no memory update
         return menu
@@ -711,6 +710,12 @@ class AtriPet(QObject):
     def _remind_gate(self):
         self.quick_note(f"先答题再说！{str(config['start_question']).strip()}", 3500)
 
+    def _gate_needs_typing(self):
+        """Before the start-up question is answered the microphone stays off: type the answer."""
+        self.quick_note("先在输入框里打字回答问题哦", 3500)
+        if not self.input_bar.isVisible():
+            self.toggle_input()
+
     def _check_gate(self, text):
         if getattr(self, "quitting", False) or getattr(self, "gate_failed", False):
             return
@@ -721,6 +726,7 @@ class AtriPet(QObject):
             self.last_activity = time.time()
             expression, action, line = self.GATE_PASS
             self._say_line(line, expression, action)
+            self.phone.unlocked()  # the phone line only opens now
             if not PREVIEW_ONLY:  # now load the model, without the usual greeting
                 threading.Thread(target=self._warm_up_then_greet, args=(False,), daemon=True).start()
             return
@@ -857,6 +863,9 @@ class AtriPet(QObject):
 
     # ----- voice input -----
     def toggle_voice(self):
+        if self.gated:
+            self._gate_needs_typing()
+            return
         if self.call.active:
             self.toggle_call()
             return
@@ -870,27 +879,12 @@ class AtriPet(QObject):
             return
         if not self.pet.isVisible():
             self.pet.show()
-        if self.gated and self._busy():
-            # She is still asking the start-up question: listen once she has finished it.
-            self.island.show()
-            self.island.set_state("note", "等她问完…")
-            QTimer.singleShot(300, self._listen_after_question)
-            return
         self.hush()  # she must not hear herself
         self._place_input()
         self.island.show()
         self.island.raise_()
         self.last_activity = time.time()
         self.ears.start()
-
-    def _listen_after_question(self):
-        if self.ears.listening or not self.pet.isVisible():
-            return
-        if self.gated and self._busy():
-            QTimer.singleShot(300, self._listen_after_question)
-            return
-        self.island.set_state("idle")
-        self.toggle_voice()
 
     def _on_voice_state(self, state):
         if state == "idle" and self.island.state == "note":
@@ -917,6 +911,9 @@ class AtriPet(QObject):
     def toggle_call(self, remote=False):
         """语音聊天 / 结束: keep the microphone open and talk back and forth.
         remote: the call comes from the phone (手机通话), which is mic and speaker."""
+        if self.gated and not self.call.active:
+            self._gate_needs_typing()
+            return
         if self.call.active:
             was_phone = self.call.remote
             if was_phone:  # the rest of what she was saying would come out of the computer

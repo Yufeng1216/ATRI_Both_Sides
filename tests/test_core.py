@@ -123,6 +123,16 @@ class PhoneCallTest(unittest.TestCase):
         c.feed(loud)  # after hanging up: ignored
         self.assertFalse(c.talking)
 
+    def test_phone_line_waits_for_the_start_up_question(self):
+        from types import SimpleNamespace
+        import phone_call
+        host = SimpleNamespace(state={"phone_on": True}, gated=True)
+        with mock.patch.object(phone_call.PhoneCall, "switch") as switch:
+            pc = phone_call.PhoneCall(host, {})
+            switch.assert_not_called()  # nothing listens before the question is answered
+            pc.unlocked()
+            switch.assert_called_once_with(True)
+
 
 class TunnelConfigTest(unittest.TestCase):
     def test_routes_phone_host_to_the_page(self):
