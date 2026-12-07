@@ -610,6 +610,13 @@ class AtriPet(QObject):
         return self.phone_menu if self.on_phone() else self.pet_menu
 
     def _sync_tray_menu(self):
+        """Which menus apply changed (a phone call began or ended, the start-up question was
+        answered): a menu still open from before would offer the wrong things, so close it."""
+        for _ in range(10):  # submenus first, then their parents
+            popup = QApplication.activePopupWidget()
+            if not isinstance(popup, QMenu):
+                break
+            popup.close()
         tray = (self.tray_gate_menu if self.gated else self.tray_phone_menu if self.on_phone()
                 else self.tray_menu)
         self.tray.setContextMenu(tray)
@@ -722,7 +729,7 @@ class AtriPet(QObject):
         said = text.strip().lower()
         if any(a in said for a in self.gate_answers):
             self.gated = False
-            self.tray.setContextMenu(self.tray_menu)
+            self._sync_tray_menu()
             self.last_activity = time.time()
             expression, action, line = self.GATE_PASS
             self._say_line(line, expression, action)
