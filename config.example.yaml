@@ -16,7 +16,7 @@ search_backends: "google,yahoo,bing"
 search_region: "cn-zh"
 persona_file: "personas/persona.md"
 
-# Performance modes (switch from the right-click menu → 模式; the choice is remembered).
+# Performance modes (switch from the right-click menu → 设置 → 模式; the choice is remembered).
 mode: high
 modes:
   high: {label: 高性能, chat_model: "ATRI:latest", persona_file: personas/persona.md, num_ctx: 8192, history_max_messages: 30}
@@ -107,9 +107,9 @@ apps:
 asr_model_dir: models/asr
 asr_threshold: 0.02
 asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)
-mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000XM5"）；空着跟随系统默认。右键菜单“麦克风”里也能选
+mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000XM5"）；空着跟随系统默认。右键 → 设置 → 麦克风 里也能选
 
-# 手机通话：右键 → 手机通话 → 开启，手机打开显示的地址，输入配对码就能给她打电话。
+# 手机通话：右键 → 设置 → 手机通话 → 开启，手机打开显示的地址，输入配对码就能给她打电话。
 # 切到别的 App 时电话先保持 90 秒，回来接着聊；太久没回来才挂断。
 # iPhone 只在 https 网页上给麦克风，两种方式选一种：
 # 1) Cloudflare Tunnel（推荐，在外面也能打）。开启手机通话时会自动运行 cloudflared（需先安装）：

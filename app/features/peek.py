@@ -56,7 +56,8 @@ class Peek(Behavior):
         now = time.time()
         floor = self.host.floor
         recent = min(now - self.last_talk, floor.since("camera"))
-        if not label or recent < self.COOLDOWN or not floor.free(quiet=90, during_call=True)                 or self.host.on_phone():  # away from the computer: the screen is not what you are doing
+        if not label or recent < self.COOLDOWN or not floor.free(quiet=90, during_call=True) \
+                or self.host.on_phone():  # away from the computer: the screen is not what you are doing
             return
         minutes = self.activity.minutes()
         hour = time.localtime(now).tm_hour

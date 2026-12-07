@@ -598,13 +598,13 @@ class AtriPet(QObject):
         self.tray.show()
 
     def _build_menu(self):
+        # Quick things first, then what she has and remembers, then how she runs.
         menu = QMenu()
         keys = config.get("hotkeys") or {}
         menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
         call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
-        menu.addMenu(self._mic_menu(menu))
-        menu.addMenu(self.phone.menu(menu))
+        menu.addAction("让她安静", self.hush)
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -617,8 +617,6 @@ class AtriPet(QObject):
             company.addAction(behavior.menu_action(company))
             for item in behavior.menu_items(company):
                 company.addAction(item)
-        company.addSeparator()
-        company.addAction("让她安静", self.hush)
 
         clip = menu.addMenu("剪贴板助手")
         for kind in CLIP_TASKS:
@@ -633,7 +631,9 @@ class AtriPet(QObject):
         memory.addAction("清空聊天记录", self._clear_memory)
         memory.addAction("忘掉长期记忆", self._forget_long_term)
 
-        modes = menu.addMenu("模式")
+        menu.addSeparator()
+        settings_menu = menu.addMenu("设置")
+        modes = settings_menu.addMenu("模式")
         for name, settings in (config.get("modes") or {}).items():
             # A plain tick like 陪伴's (an exclusive group draws a round dot); set_mode keeps one ticked.
             act = QAction(settings.get("label", name), modes, checkable=True)
@@ -641,8 +641,9 @@ class AtriPet(QObject):
             act.triggered.connect(lambda _, n=name: self.set_mode(n))
             modes.addAction(act)
             self.mode_actions.append((name, act))
+        settings_menu.addMenu(self._mic_menu(settings_menu))
+        settings_menu.addMenu(self.phone.menu(settings_menu))
 
-        menu.addSeparator()
         menu.addAction("显示 / 隐藏亚托莉", self.toggle_pet)
         menu.addAction("退出", self.quit)
         return menu
