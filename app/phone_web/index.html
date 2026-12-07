@@ -309,14 +309,15 @@ function micAlive() {
   return micStream && micStream.getAudioTracks().some((t) => t.readyState === "live" && !t.muted);
 }
 
-async function openMic() {
+async function openMic(stream) {
   closeMic();
-  micStream = await navigator.mediaDevices.getUserMedia({
+  micStream = stream || await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
   srcNode = ctx.createMediaStreamSource(micStream);
   micNode = ctx.createScriptProcessor(2048, 1, 1);
   carry = 0; last = 0;
   micNode.onaudioprocess = (e) => {
+    lastAudio = Date.now();
     const x = e.inputBuffer.getChannelData(0);
     let sum = 0;
     for (let i = 0; i < x.length; i++) sum += x[i] * x[i];
@@ -342,17 +343,76 @@ async function keepAwake() {
   if (wakeLock) wakeLock.addEventListener("release", () => (wakeLock = null), { once: true });
 }
 
+// Sound in and out. Built afresh for each call, after the microphone is open: a Bluetooth
+// headset switches iPhone to another audio route (and rate), and an AudioContext made
+// before that switch can stay silent. If no microphone audio arrives during a call, or
+// the headphones change, it is all built again.
+let lastAudio = 0, rebuilt = 0, rebuilding = false, building = false;
+
+function dropCtx() {
+  if (!ctx) return;
+  stopClip();
+  ctx.onstatechange = null;
+  ctx.close().catch(() => {});
+  ctx = null;
+  herOut = null;
+}
+
+async function buildAudio() {
+  if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
+  building = true;
+  try {
+    closeMic();
+    dropCtx();
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    herOut = ctx.createAnalyser();     // her voice goes through here, so the wave can follow it
+    herOut.fftSize = 512;
+    herOut.connect(ctx.destination);
+    const mine = ctx;
+    mine.onstatechange = () => {     // iPhone suspends sound for a phone call, Siri, a route change…
+      if (mine === ctx && !building && calling && mine.state !== "running"
+          && document.visibilityState === "visible") comeBack();
+    };
+    await ctx.resume();
+    await openMic(stream);
+    lastAudio = Date.now();
+  } finally {
+    building = false;
+  }
+  // Which microphone and rate this call uses, for the log on the computer.
+  const t = micStream.getAudioTracks()[0], set = (t && t.getSettings) ? t.getSettings() : {};
+  send({ type: "diag", mic: (t && t.label) || "?", rate: ctx.sampleRate, mic_rate: set.sampleRate || 0,
+         state: ctx.state });
+}
+
+async function rebuildAudio() {
+  if (rebuilding) return;
+  rebuilding = true;
+  rebuilt = Date.now();
+  try { await buildAudio(); } catch (e) { document.body.classList.add("needtap"); }
+  rebuilding = false;
+}
+
+// No microphone audio for a while on a live call: build it again (and if that does not
+// help, ask for a tap: iPhone sometimes starts sound only from a tap).
+setInterval(() => {
+  if (!calling || rebuilding || building || document.visibilityState !== "visible"
+      || document.body.classList.contains("held") || Date.now() - lastAudio < 2500) return;
+  if (Date.now() - rebuilt > 8000) rebuildAudio();
+  else document.body.classList.add("needtap");
+}, 1000);
+
+if (navigator.mediaDevices) {
+  navigator.mediaDevices.addEventListener("devicechange", () => {
+    if (calling && document.visibilityState === "visible") rebuildAudio();   // headphones on or off
+  });
+}
+
 async function startCall() {
   try {
-    if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
-    if (!ctx) {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      herOut = ctx.createAnalyser();     // her voice goes through here, so the wave can follow it
-      herOut.fftSize = 512;
-      herOut.connect(ctx.destination);
-    }
-    await ctx.resume();
-    await openMic();
+    await buildAudio();
   } catch (err) {
     setStatus("No microphone: " + (err.message || err) + (location.protocol !== "https:" ? " (needs https)" : ""));
     return;
@@ -373,6 +433,7 @@ function endCall(tell) {
   document.body.classList.remove("needtap");
   stopClip();
   closeMic();
+  dropCtx();
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   if (navigator.audioSession) navigator.audioSession.type = "playback";
   if (tell) send({ type: "hangup" });
@@ -396,19 +457,15 @@ function goAway() {
 }
 
 async function comeBack() {
-  if (!calling || document.visibilityState !== "visible") return;
+  if (!calling || building || document.visibilityState !== "visible") return;
   setStatus("Getting back to the call…");
   try {
-    if (ctx.state !== "running") await ctx.resume();
+    if (ctx && ctx.state !== "running") await ctx.resume();
+    if (!ctx || ctx.state !== "running" || !micAlive()) await buildAudio();
   } catch (e) {}
-  if (ctx.state !== "running") { document.body.classList.add("needtap"); return; }
-  try {
-    if (!micAlive()) await openMic();
-  } catch (err) {
-    document.body.classList.add("needtap");
-    return;
-  }
+  if (!ctx || ctx.state !== "running") { document.body.classList.add("needtap"); return; }
   document.body.classList.remove("needtap");
+  lastAudio = Date.now();
   keepAwake();
   if (paired) {
     setHeld(false);

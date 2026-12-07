@@ -232,6 +232,11 @@ class PhoneCall(QObject):
         elif kind == "hangup":
             if self.active:
                 self.host.toggle_call()
+        elif kind == "diag":  # which microphone the phone opened for this call
+            line = (f"手机麦克风：{str(data.get('mic', '?'))[:60]}，{data.get('rate')} Hz"
+                    f"（麦克风 {data.get('mic_rate') or '?'} Hz，{data.get('state')}）")
+            print(f"[phone] {line}")
+            self.host.system_line(line)
         elif kind == "playing":
             if int(data.get("id", 0)) == self.clip_id:
                 self.host.trace.mark("phone")
