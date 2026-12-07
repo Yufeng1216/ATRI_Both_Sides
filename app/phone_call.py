@@ -149,8 +149,7 @@ class PhoneCall(QObject):
     def show_info(self):
         if not self.server:
             return
-        where = "在手机上" if self.tunnel else "在手机上（连家里 Wi-Fi）"
-        self.host.system_line(f"手机通话：{where}打开 {self.server.url} ，配对码 {self.server.pin}")
+        self.host.system_line(f"手机通话：在手机上打开 {self.server.url} ，配对码 {self.server.pin}")
         self.host.show_history()
 
     def _on_ready(self, url, note):

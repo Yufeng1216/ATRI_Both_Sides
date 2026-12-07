@@ -37,7 +37,7 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 | --- | --- |
 | Click her | text box at her feet, with a microphone button (`Ctrl+Alt+V`) |
 | Right-click → Voice chat | the mic stays open; talk over her to cut in |
-| Right-click → 设置 → 手机通话 → 开启 | call her from your phone: open the address shown, enter the 6-digit code. The phone is only mic and speaker; she still thinks and speaks on your PC. Switching apps puts the call on hold for 90 s. Reach it from anywhere through a Cloudflare Tunnel (`phone_tunnel_credentials` or `phone_tunnel_token_file`), or on the home Wi-Fi with a Let's Encrypt certificate (`phone_dns_token_file`) |
+| Right-click → 设置 → 手机通话 → 开启 | call her from your phone: open the address shown, enter the 6-digit code. The phone is only mic and speaker; she still thinks and speaks on your PC. Switching apps puts the call on hold for 90 s. Reached from anywhere through a Cloudflare Tunnel (`phone_tunnel_credentials` or `phone_tunnel_token_file`) |
 | `Ctrl+Alt+S` or "take a look" | she reads the window you are using and helps with it |
 | "open Bilibili" | she opens websites, and programs listed under `apps` |
 | "can you see me?" | one camera frame, turned into a sentence on your PC (needs `opencv-python`) |

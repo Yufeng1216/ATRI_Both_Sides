@@ -2,12 +2,10 @@
 The phone is only the microphone and the speaker; what the call means (holding,
 resuming, her prompts) is phone_call.py's business.
 
-Three ways to be reached, picked from the config:
-- through a Cloudflare Tunnel (tunnel.py): plain http on 127.0.0.1 only; Cloudflare
-  gives the https address, from anywhere;
-- on the home Wi-Fi with a certificate for a name on your domain (phone_cert.py): https
-  on every interface (iPhone only gives the microphone to https pages);
-- neither: plain http on the home network (a look at the page; no microphone on iPhone).
+It is reached through a Cloudflare Tunnel (tunnel.py): the server is plain http on
+127.0.0.1 only, and Cloudflare gives the https address the phone opens, from anywhere
+(iPhone only gives the microphone to https pages). Without a tunnel it still runs on
+127.0.0.1, which is only good for trying the page on this computer.
 
 A 6-digit pairing code, shown on the computer, is asked once per phone. Ten wrong codes
 lock pairing for an hour, so it cannot be guessed from outside.
@@ -22,14 +20,11 @@ import asyncio
 import json
 import os
 import random
-import ssl
 import struct
 import threading
 import time
 
 import numpy as np
-
-import phone_cert
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phone_web")
 PIN_FILE = "data/phone_pin.txt"
@@ -123,54 +118,24 @@ class PhoneServer:
             self.loop.close()
             self.loop = None
 
-    async def _tls(self):
-        """An ssl context for the home-network address, or None (with the reason)."""
-        if self.behind_tunnel:
-            return None, ""
-        try:
-            got = await self.loop.run_in_executor(None, phone_cert.ensure, self.config)
-        except Exception as e:  # noqa: BLE001
-            return None, f"https 证书没拿到（{e}），先用 http：手机上没法用麦克风"
-        if not got:
-            return None, "没有 https（见 config 里的 phone_host），iPhone 不会给网页麦克风"
-        ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-        ctx.load_cert_chain(*got)
-        return ctx, ""
-
     async def _serve(self):
         from aiohttp import web
         port = int(self.config.get("phone_port", 8765))
-        ctx, note = await self._tls()
         app = web.Application()
         app.router.add_get("/", self._index)
         app.router.add_get("/ws", self._socket)
         app.router.add_get("/avatar", self._image)
         self.runner = web.AppRunner(app, access_log=None)
         await self.runner.setup()
-        # Behind the tunnel only cloudflared (on this computer) may connect.
-        bind = "127.0.0.1" if self.behind_tunnel else "0.0.0.0"
-        await web.TCPSite(self.runner, bind, port, ssl_context=ctx).start()
+        # Only cloudflared (on this computer) may connect; nothing else on the network.
+        await web.TCPSite(self.runner, "127.0.0.1", port).start()
         host = str(self.config.get("phone_host") or "").strip()
         if self.behind_tunnel:
-            self.url = f"https://{host}" if host else "（Cloudflare 上设置的地址）"
-        elif ctx:
-            self.url = f"https://{host}:{port}"
+            self.url, note = (f"https://{host}" if host else "（Cloudflare 上设置的地址）"), ""
         else:
-            self.url = f"http://{phone_cert.lan_ip(self.config)}:{port}"
+            self.url = f"http://localhost:{port}"
+            note = "没设置 Cloudflare 隧道（见 config 里的 phone_tunnel_credentials），只能在这台电脑上打开"
         self.on_ready(self.url, note)
-        if ctx:
-            self.loop.create_task(self._renew(ctx))
-
-    async def _renew(self, ctx):
-        """Once a day: a fresh certificate when the old one is running out."""
-        while True:
-            await asyncio.sleep(24 * 3600)
-            try:
-                got = await self.loop.run_in_executor(None, phone_cert.ensure, self.config)
-                if got:
-                    ctx.load_cert_chain(*got)
-            except Exception as e:  # noqa: BLE001
-                print(f"[phone] renewal failed: {e}")
 
     async def _shutdown(self):
         if self.ws is not None:

@@ -123,7 +123,6 @@ DEFAULTS = {
     "phone_host": "",
     "phone_tunnel_credentials": "",
     "phone_tunnel_token_file": "",
-    "phone_dns_token_file": "",
     "pet_width": 360,
     "pet_height": 480,
     "lip_sync_strength": 2.5,
