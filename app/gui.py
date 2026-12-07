@@ -604,7 +604,6 @@ class AtriPet(QObject):
         menu.addAction("输入框", self.toggle_input)  # the voice island comes with it
         call = menu.addAction("结束语音聊天" if self.call.active else "语音聊天", self.toggle_call)
         self.call_actions.append(call)
-        menu.addAction("让她安静", self.hush)
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
@@ -734,7 +733,7 @@ class AtriPet(QObject):
         self.quit()
 
     def hush(self):
-        """让她安静: stop talking right now — voice, mouth, bubble and the reply in progress."""
+        """Stop talking right now — voice, mouth, bubble and the reply in progress."""
         self.interrupt()
         self.pet.stop_lipsync()
         self.bubble.hide_timer.stop()

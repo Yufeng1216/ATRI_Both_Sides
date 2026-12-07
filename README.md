@@ -45,7 +45,7 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 | Drag · scroll · double-click | move · resize · touch her |
 | Leave her alone a while | she plays a little pixel runner; click the button to take over |
 | Start her up | optional: she quizzes you first (`start_question`), typed or spoken; three wrong answers and she leaves. No model is used until you pass |
-| Right-click | hush her, outfits, companion settings, clipboard tools, memory, and 设置 (settings: mode, microphone, phone calls) |
+| Right-click | outfits, companion settings, clipboard tools, memory, and 设置 (settings: mode, microphone, phone calls) |
 
 She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. Screen text and camera frames are read locally: only text reaches the model, and only when you ask or when she comes over to chat. Frames are never saved, and password and payment windows are skipped. The menus are in Chinese.
 
