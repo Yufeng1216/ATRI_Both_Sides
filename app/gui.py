@@ -566,6 +566,9 @@ class AtriPet(QObject):
                        else (lambda n=name: self.clipboard_task(n)))
             if name != "voice":
                 handler = (lambda h=handler: self._remind_gate() if self.gated else h())
+            # Out on the phone: keys pressed at the computer do nothing (one could hang up the call).
+            handler = (lambda h=handler, c=combo: self.system_line(f"手机通话中，快捷键 {c} 没有执行")
+                       if self.on_phone() else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
