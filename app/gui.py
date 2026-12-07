@@ -566,6 +566,7 @@ class AtriPet(QObject):
                        else (lambda n=name: self.clipboard_task(n)))
             if name != "voice":
                 handler = (lambda h=handler: self._remind_gate() if self.gated else h())
+            handler = (lambda h=handler: self._busy_on_phone() if self.on_phone() else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
@@ -1259,6 +1260,10 @@ class AtriPet(QObject):
     def system_line(self, text):
         self.history.add_line("系统", text)
 
+    def _busy_on_phone(self):
+        """A hotkey pressed at the computer during a phone call: the call comes first."""
+        self.quick_note("在和主人打电话呢，挂了电话再说~", 3000)
+
     def quick_note(self, text, ms=3000):
         """A line in her bubble, hidden after ms (0: left up)."""
         self._show_bubble(text)
@@ -1288,7 +1293,7 @@ class AtriPet(QObject):
         now = self._moments(repeats)  # before this touch changes her mood
         if region == "private":
             reply_cooldown = 3
-        if not self.gated:
+        if not self.gated and not self.on_phone():  # on a phone call it is not you touching her
             self._mood_changed(self.mood.on_touch(region, repeats))
         limits = "要制止主人、别让主人得寸进尺，也不要顺着往下说；" if region == "private" else ""
         self._react(region, now, reply_cooldown, limits, repeats)
@@ -1298,7 +1303,8 @@ class AtriPet(QObject):
         seconds (that reply cuts off whatever she was saying). Between replies she keeps
         the reaction she has on, so a long shake does not flicker through faces."""
         t = time.time()
-        self.last_activity = t
+        if not self.on_phone():
+            self.last_activity = t
         reply = t - self.last_touch_reply > cooldown
         held = self.reaction
         if not reply and held and held[0] == kind and t - held[1] < 6:
@@ -1310,6 +1316,10 @@ class AtriPet(QObject):
         expression, actions, display, what, way = entry
         self.pet.set_expression(expression, hold=6.0, flourish=False)
         self.pet.play(*actions)
+        if self.on_phone():
+            # You are out on the phone: whoever is at the computer gets her face, but
+            # she does not talk about it down the line or stop what she is telling you.
+            return
         if reply:
             self.last_touch_reply = t
             if repeats > 1:
@@ -1611,8 +1621,8 @@ class AtriPet(QObject):
     def _on_drag_started(self):
         if self.gated:
             return  # no reactions before the start-up question is answered
-        # Picking her up cuts off whatever she was saying.
-        if self._busy():
+        # Picking her up cuts off whatever she was saying (not on a phone call: see _react).
+        if self._busy() and not self.on_phone():
             self.hush()
         self.was_shaken = False
         self.carry_now = self._moments(self._repeats("carried"))
@@ -1635,7 +1645,8 @@ class AtriPet(QObject):
         self.was_shaken = True
         # Shaking always wins over the "let me go" line that may be on its way.
         if first:
-            self.hush()
+            if not self.on_phone():
+                self.hush()
             self.last_touch_reply = 0
             self.shake_count = self._repeats("shaken")  # one shake = one drag, however long
         self._react("shaken", self._moments(self.shake_count), cooldown=8, repeats=self.shake_count)
