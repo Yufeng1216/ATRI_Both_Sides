@@ -642,10 +642,10 @@ class AtriPet(QObject):
     # ----- 开场问题 -----
     # Fixed lines: no model is involved until the question is answered.
     GATE_TRIES = 3
-    GATE_WRONG = [("疑惑", "歪头", "诶？不对哦，还有两次机会~"),
-                  ("气鼓鼓", "跺脚", "又错啦！最后一次机会哦……")]
-    GATE_FAIL = ("生气", "跺脚", "你不是我的主人，走开啦！")
-    GATE_PASS = ("开心", "蹦跳", "主人，欢迎回来！")
+    GATE_WRONG = [("嫌弃", "摇头", "哈？这都答不上来？给你两次机会，好好想！"),
+                  ("气鼓鼓", "跺脚", "又错了！你真的是主人吗？最后一次哦！")]
+    GATE_FAIL = ("生气", "跺脚", "哼，冒牌货！你不是我的主人，走开啦！")
+    GATE_PASS = ("得意", "挺胸", "哼哼，答对了！看在你是真主人的份上……欢迎回来！")
 
     def _say_line(self, text, expression, action=None):
         """A fixed line, spoken without the chat model."""
@@ -674,7 +674,7 @@ class AtriPet(QObject):
         self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
 
     def _remind_gate(self):
-        self.quick_note(f"先回答萝卜子嘛：{str(config['start_question']).strip()}", 3500)
+        self.quick_note(f"先答题再说！{str(config['start_question']).strip()}", 3500)
 
     def _check_gate(self, text):
         if getattr(self, "quitting", False) or getattr(self, "gate_failed", False):
