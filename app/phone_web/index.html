@@ -276,6 +276,7 @@ async function onClip(buf) {
     src.onended = () => { if (playing === src) { playing = null; send({ type: "played", id }); } };
     playing = src;
     src.start();
+    send({ type: "playing", id });     // for the latency log on the computer
   } catch (err) {
     send({ type: "played", id });
   }

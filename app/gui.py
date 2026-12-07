@@ -80,6 +80,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, MIN_SENTENCE, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
+from latency import Trace
 from phone_call import PhoneCall, HINT as PHONE_HINT
 from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears, mic_names
@@ -462,6 +463,7 @@ class AtriPet(QObject):
         self.filler_played = False
         self.audio_queue = []
         self.playing = None  # (gen_id, path, on the phone)
+        self.trace = Trace()  # how long she takes to answer on a call (data/latency_log.txt)
         self.last_activity = time.time()
 
         self.bridge = Bridge()
@@ -994,6 +996,8 @@ class AtriPet(QObject):
         if self.call.remote:
             self.phone.heard(text)
         hint = PHONE_HINT if self.call.remote else self.CALL_HINT
+        if self.call.timing:
+            self.trace.begin(*self.call.timing, phone=self.call.remote)
         self.send(text, f"{text}\n{hint}", record_as=text)
 
     def _is_her_echo(self, text):
@@ -1080,6 +1084,7 @@ class AtriPet(QObject):
             return
         if kind == "text":
             fresh = not self.reply_text
+            self.trace.mark("first_word")
             self.reply_text += args[0].replace("**", "")
             self._show_bubble(self.reply_text.strip() or "…")
             self.phone.said(self.reply_text, fresh)
@@ -1087,6 +1092,7 @@ class AtriPet(QObject):
             if not self.playing and not self.audio_queue:
                 self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
         elif kind == "sentence":
+            self.trace.mark("first_sentence")
             self.voice.say(gen, args[0], args[1], args[2])
         elif kind == "tool":
             # args: (tool name, status text). Look busy while the tool runs.
@@ -1155,6 +1161,8 @@ class AtriPet(QObject):
             if path:
                 _remove(path)
             return
+        if path:
+            self.trace.mark("voice")
         self.audio_queue.append((gen, path, expression, actions))
 
     def _animate(self, expression, actions):
@@ -1218,6 +1226,7 @@ class AtriPet(QObject):
                 _remove(path)
                 return
             print(f"[audio] playing {os.path.basename(path)}")
+            self.trace.mark("play")
             self.pet.start_lipsync(path)
             self._animate(expression, actions)
             self.playing = (gen, path, False)
@@ -1235,6 +1244,7 @@ class AtriPet(QObject):
         self.pet.start_lipsync(path)
         self._animate(expression, actions)
         self.playing = (gen, path, True)
+        self.trace.mark("play")
         self.call.play(path)
         self.bubble.hide_timer.stop()
 

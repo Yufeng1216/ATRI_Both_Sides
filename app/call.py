@@ -20,7 +20,7 @@ from ears import RATE, open_mic, transcribe
 
 BLOCK = RATE // 20            # 50 ms
 PRE_ROLL = 0.8                # seconds kept from before speech was confirmed (slower over her voice)
-SILENCE_TO_SEND = 1.0         # a pause this long ends what you were saying
+SILENCE_TO_SEND = 0.6         # a pause this long ends what you were saying
 MAX_UTTERANCE = 20.0
 START_BLOCKS_QUIET = 4        # 0.2 s of voice to count as talking while she is quiet ...
 START_BLOCKS_OVER_HER = 7     # ... and 0.35 s while she is talking (stricter: echo)
@@ -51,6 +51,7 @@ class Call:
         self.noise = 0.004
         self.log = None
         self.stats = []
+        self.timing = None
 
     def _reset(self):
         self.ring = []          # recent blocks, for the pre-roll
@@ -191,8 +192,9 @@ class Call:
             self.last_voice = now
         if now - self.last_voice > SILENCE_TO_SEND or now - self.talk_started > MAX_UTTERANCE:
             audio = np.concatenate(self.frames)
+            spoke_until = self.last_voice
             self._reset()
-            threading.Thread(target=self._recognize, args=(audio,), daemon=True).start()
+            threading.Thread(target=self._recognize, args=(audio, spoke_until, now), daemon=True).start()
 
     def _log(self, now, rms, her, threshold):
         """Once a second: the loudest block and the bar it had to beat."""
@@ -211,10 +213,12 @@ class Call:
         except (OSError, ValueError):
             self.log = None
 
-    def _recognize(self, audio):
+    def _recognize(self, audio, spoke_until, heard_at):
         try:
             text = transcribe(self.config, audio, RATE)
         except Exception as e:  # noqa: BLE001
             self.on_error(f"语音识别失败：{e}")
             text = ""
+        # for latency.py: you stopped talking, the pause ended it, it was recognised
+        self.timing = (spoke_until, heard_at, time.time())
         self.on_text(text)

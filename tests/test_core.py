@@ -144,6 +144,26 @@ class TunnelConfigTest(unittest.TestCase):
         self.assertFalse(tunnel.wanted({}))
 
 
+class LatencyTest(unittest.TestCase):
+    def test_one_line_per_turn_waits_for_the_phone(self):
+        import tempfile
+        from latency import Trace
+        path = os.path.join(tempfile.mkdtemp(), "latency.txt")
+        trace = Trace(path)
+        trace.mark("play")  # no turn yet: ignored
+        now = time.time()
+        trace.begin(now - 1.0, now - 0.4, now - 0.1, phone=True)
+        for step in ("first_word", "first_word", "first_sentence", "voice", "play"):
+            trace.mark(step)
+        self.assertFalse(os.path.exists(path))  # still waiting for the phone
+        trace.mark("phone")
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("heard 0.60  asr 0.90  first_word 1.", lines[0])
+        self.assertIn("phone 1.", lines[0])
+
+
 class CameraTest(unittest.TestCase):
     def test_describe_against_usual_position(self):
         import camera

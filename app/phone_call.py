@@ -9,7 +9,7 @@ something. Only after that is it hung up, and next time she knows the line dropp
 
 The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
 hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
-save_state(), system_line(text), show_history(), on_status(text), quit()."""
+save_state(), system_line(text), show_history(), on_status(text), quit(), trace (latency.py)."""
 import os
 import time
 
@@ -232,6 +232,9 @@ class PhoneCall(QObject):
         elif kind == "hangup":
             if self.active:
                 self.host.toggle_call()
+        elif kind == "playing":
+            if int(data.get("id", 0)) == self.clip_id:
+                self.host.trace.mark("phone")
         elif kind == "played":
             if int(data.get("id", 0)) == self.clip_id:
                 self.until = 0.0

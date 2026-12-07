@@ -13,7 +13,8 @@ A 6-digit pairing code, shown on the computer, is asked once per phone. Ten wron
 lock pairing for an hour, so it cannot be guessed from outside.
 
 Phone -> here: text frames are JSON {"type": ...}: "hello" (pin), "start", "hangup",
-"away" (page hidden), "back" (page visible, microphone running), "played" (id);
+"away" (page hidden), "back" (page visible, microphone running), "playing" (id),
+"played" (id);
 binary frames are 16 kHz mono int16 audio.
 Here -> phone: JSON "pin" (ok), "state" (call: idle / active / held, note), "said",
 "heard", "stop"; binary frames are a clip: 4-byte id (little-endian), then the wav."""
