@@ -1426,6 +1426,8 @@ class AtriPet(QObject):
 
     def _danmaku(self, text):
         """What you just said floats up from the input bar and fades away."""
+        if self.on_phone():
+            return  # you are out on the phone: nothing of the call shows on this screen
         if self.input_bar.isVisible():
             g = self.input_bar.geometry()
             center = QPoint(g.center().x(), g.top() - 18)
