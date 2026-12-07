@@ -33,10 +33,6 @@ class Obstacle:
         bottom = GROUND - self.lift
         return self.x, bottom - self.h, self.x + self.w, bottom
 
-    @property
-    def flying(self):
-        return self.kind.startswith("gull")
-
 
 class RunnerGame:
     def __init__(self, seed=None):

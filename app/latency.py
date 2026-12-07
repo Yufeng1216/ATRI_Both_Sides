@@ -40,11 +40,6 @@ class Trace:
                 if step in ("play", "phone") and self._finished():
                     self._write()
 
-    def cancel(self):
-        """The turn was interrupted or dropped: write what there is."""
-        with self.lock:
-            self._write()
-
     def _finished(self):
         # On the phone the line ends when the phone says it is playing.
         return "phone" in self.marks or not self.phone
