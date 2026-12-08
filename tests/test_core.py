@@ -214,6 +214,52 @@ class VisionTest(unittest.TestCase):
         self.assertIn("画面", t.schemas[-2]["function"]["description"])
 
 
+class PhonePhotoTest(unittest.TestCase):
+    """拍照分享: a photo from the phone on a call."""
+
+    def _jpeg_with_exif(self):
+        import base64, io
+        from PIL import Image
+        img = Image.new("RGB", (2000, 1000), "red")
+        exif = Image.Exif()
+        exif[0x010F] = "PhoneMaker"  # any metadata: it must not reach the model
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", exif=exif)
+        return base64.b64encode(buf.getvalue()).decode()
+
+    def test_checked_shrunk_and_metadata_dropped(self):
+        import base64, io
+        from PIL import Image
+        import phone_photo
+        out = phone_photo.picture(self._jpeg_with_exif())
+        img = Image.open(io.BytesIO(base64.b64decode(out)))
+        self.assertEqual(img.size, (1024, 512))
+        self.assertEqual(len(img.getexif()), 0)
+        self.assertIsNone(phone_photo.picture("not base64!"))
+        self.assertIsNone(phone_photo.picture(base64.b64encode(b"just text").decode()))
+
+    def test_photo_on_hold_resumes_quietly_and_reaches_her(self):
+        from types import SimpleNamespace
+        import phone_call
+        sent, lines = [], []
+        call = SimpleNamespace(active=True, remote=True, pause=lambda: None)
+        host = SimpleNamespace(state={}, gated=True, call=call, reply_text="", busy=lambda: False,
+                               hush=lambda: None, system_line=lines.append,
+                               send=lambda *a, **k: sent.append((a, k)))
+        pc = phone_call.PhoneCall(host, {})
+        pc.server = SimpleNamespace(send=lambda obj: None)
+        pc._on_event("picking", {})
+        pc._hold()  # the camera hid the page
+        pc.held_since -= 60  # long enough that a plain return would get a "line dropped" remark
+        pc._on_event("photo", {"data": self._jpeg_with_exif()})
+        self.assertFalse(pc.held)
+        self.assertEqual(len(sent), 1)  # only the photo turn, no remark
+        args, kwargs = sent[0]
+        self.assertEqual(len(kwargs["images"]), 1)
+        self.assertIn("照片", args[1])
+        self.assertIn("拍照", lines[0])
+
+
 class LatencyTest(unittest.TestCase):
     def test_one_line_per_turn_waits_for_the_phone(self):
         import tempfile

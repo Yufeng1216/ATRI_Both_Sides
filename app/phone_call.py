@@ -2,6 +2,8 @@
 optional Cloudflare Tunnel (tunnel.py), the clips sent to the phone, and what she is
 told about the call; the pet (gui.py) only wires it in.
 
+拍照分享: the page can send a photo mid-call (phone_photo.py); she sees it with that turn.
+
 Switching apps on the phone suspends the page, so the call is put on hold rather than
 dropped: she stops talking (what you missed is remembered), and if the phone comes back
 within HOLD_SECONDS the call simply goes on, with a word from her if you missed
@@ -16,7 +18,9 @@ import time
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
 from PyQt5.QtWidgets import QAction, QMenu
 
+import phone_photo
 import tunnel as tunnel_mod
+import vision
 from brain import strip_tags
 from phone import PhoneServer
 
@@ -48,6 +52,7 @@ class PhoneCall(QObject):
         self.until = 0.0          # her clip on the phone counts as playing until then
         self.held_since = None    # the phone went away mid-call
         self.unheard = ""         # what she was saying when it went away
+        self.picking = False      # the phone is taking a photo: a hold now is not a dropped line
         self.hold_timer = QTimer(self, singleShot=True, timeout=self._drop)
         self._event.connect(self._on_event)
         self._ready.connect(self._on_ready)
@@ -184,6 +189,7 @@ class PhoneCall(QObject):
     def started(self):
         self.held_since = None
         self.unheard = ""
+        self.picking = False
         self._send_state()
 
     def ended(self):
@@ -253,6 +259,32 @@ class PhoneCall(QObject):
                 self.until = 0.0
         elif kind == "locked":
             self.host.on_status("手机通话：配对码错了太多次，一小时内不能配对（可能有人在猜）")
+        elif kind == "picking":  # the camera is opening: she stops, nothing is missed
+            if self.active:
+                self.picking = True
+                self.host.hush()
+        elif kind == "photo":
+            self._photo(data.get("data"))
+
+    def _photo(self, data):
+        """拍照分享: a photo from the phone, for her to see and talk about."""
+        if self.held:  # back from the camera with the photo: no "the line dropped" remark
+            self.picking = True
+            self._resume()
+        self.picking = False
+        if not self.active:
+            return
+        if not vision.enabled(self.config):
+            self.server.send({"type": "photo", "ok": False,
+                              "note": "Photos are off on the computer (vision: false)"})
+            return
+        image = phone_photo.picture(data)
+        if not image:
+            self.server.send({"type": "photo", "ok": False, "note": "That photo couldn't be read"})
+            return
+        self.host.system_line("主人用手机发来一张照片")
+        self.host.send("（发来一张照片）", phone_photo.PROMPT, record_as=phone_photo.RECORD,
+                       images=[image])
 
     def _hold(self):
         if self.held_since is not None:
@@ -262,7 +294,10 @@ class PhoneCall(QObject):
         self.host.hush()
         self.host.call.pause()
         self.hold_timer.start(HOLD_SECONDS * 1000)
-        self.host.system_line(f"手机切到后台了，电话先保持着（{HOLD_SECONDS} 秒内回来就能接着聊）")
+        if self.picking:
+            self.host.system_line("主人在手机上拍照，电话先保持着")
+        else:
+            self.host.system_line(f"手机切到后台了，电话先保持着（{HOLD_SECONDS} 秒内回来就能接着聊）")
 
     def _resume(self):
         gone = time.time() - self.held_since
@@ -272,6 +307,9 @@ class PhoneCall(QObject):
         self.host.call.pause()  # nothing half-heard from before
         self._send_state()
         self.host.system_line("手机回来了，接着通话")
+        if self.picking:  # back from the camera: the photo (if any) is what comes next
+            self.picking = False
+            return
         if not unheard and gone < SAY_SOMETHING_AFTER:
             return  # a quick look at another app: just carry on
         missed = f"你刚才正说到「{unheard[:60]}」，他没听完。" if unheard else ""

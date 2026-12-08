@@ -12,10 +12,10 @@ lock pairing for an hour, so it cannot be guessed from outside.
 
 Phone -> here: text frames are JSON {"type": ...}: "hello" (pin), "start", "hangup",
 "away" (page hidden), "back" (page visible, microphone running), "playing" (id),
-"played" (id);
+"played" (id), "diag", "picking" (opening the camera), "photo" (data: base64 JPEG);
 binary frames are 16 kHz mono int16 audio.
 Here -> phone: JSON "pin" (ok), "state" (call: idle / active / held, note), "said",
-"heard", "stop"; binary frames are a clip: 4-byte id (little-endian), then the wav."""
+"heard", "stop", "photo" (ok, note: only when it could not be used); binary frames are a clip: 4-byte id (little-endian), then the wav."""
 import asyncio
 import json
 import os
