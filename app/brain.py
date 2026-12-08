@@ -662,9 +662,6 @@ class ChatEngine:
         os.replace(tmp, self.memory_path)
         self.memory = text
 
-    def clear_memory(self):
-        self._save_memory("")
-
     def _transcript(self, messages):
         """Only the user's own words: facts about the user come from them, and her long
         in-character replies otherwise crowd them out of the summary."""

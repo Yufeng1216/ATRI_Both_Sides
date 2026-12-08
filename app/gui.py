@@ -948,15 +948,6 @@ class AtriPet(QObject):
             return
         os.startfile(os.path.abspath(DIARY_DIR))
 
-    def forget_long_term(self):
-        from PyQt5.QtWidgets import QMessageBox
-        sure = QMessageBox.question(None, "忘掉长期记忆", "真的要让她忘掉所有长期记忆吗？这一步不能撤销。",
-                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if sure != QMessageBox.Yes:
-            return
-        self.engine.clear_memory()
-        self.history.add_line("系统", "长期记忆已清空。")
-
     # ----- her face and moves -----
     def _animate(self, expression, actions):
         flourish = None

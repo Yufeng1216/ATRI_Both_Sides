@@ -113,6 +113,19 @@ class Intentions:
                 self.items.remove(item)
                 self._save()
 
+    def snapshot(self):
+        """The list as it is now (a copy: the review thread may add to it meanwhile)."""
+        with self.lock:
+            return list(self.items)
+
+    def remove(self, items):
+        """Take these off the list (you deleted them in 她的心事)."""
+        with self.lock:
+            kept = [i for i in self.items if not any(i is x for x in items)]
+            if len(kept) != len(self.items):
+                self.items = kept
+                self._save()
+
     def prompt_text(self, now=None):
         """For her system prompt: what she is planning, so she can mention it naturally."""
         now = now or time.time()

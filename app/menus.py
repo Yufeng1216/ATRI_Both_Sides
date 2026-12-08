@@ -11,12 +11,13 @@ The host (the AtriPet controller) is used through: gated, on_phone(), call, ears
 phone, behaviors, state, save_state(), history, set_outfit(name), set_mode(name),
 toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), open_memory(), open_diary(), clear_memory(),
-forget_long_term(), show_preview(), quit()."""
+show_preview(), quit(); and thoughts (心事)."""
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QAction, QApplication, QMenu, QSystemTrayIcon
 
 from ears import mic_names
 from outfits import OUTFITS
+from thoughts_view import ThoughtsDialog
 
 
 class Menus:
@@ -99,9 +100,9 @@ class Menus:
         memory.addAction("对话历史", h.show_history)
         memory.addAction("查看长期记忆", h.open_memory)
         memory.addAction("她的日记", h.open_diary)
+        memory.addAction("她的心事", self._show_thoughts)
         memory.addSeparator()
         memory.addAction("清空聊天记录", h.clear_memory)
-        memory.addAction("忘掉长期记忆", h.forget_long_term)
 
         menu.addSeparator()
         settings_menu = menu.addMenu("设置")
@@ -128,6 +129,10 @@ class Menus:
         menu.addSeparator()
         menu.addAction("退出", self.host.quit)  # before the quiz: no diary, no memory update
         return menu
+
+    def _show_thoughts(self):
+        thoughts = self.host.thoughts
+        ThoughtsDialog(thoughts.list, thoughts.enabled).exec_()
 
     # ----- 麦克风 -----
     def _mic_menu(self, parent):

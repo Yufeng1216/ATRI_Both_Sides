@@ -69,6 +69,14 @@ class IntentionsTest(unittest.TestCase):
         self.assertIsNone(self.it.due(now=self.now + 3 * 86400))  # too old: dropped
         self.assertEqual(self.it.items, [])
 
+    def test_remove_from_the_list(self):
+        self.it.add_from("- 2026-12-07 12:00 | 中午提醒主人吃饭\n- 2026-12-08 08:30 | 问主人睡得好不好",
+                         now=self.now)
+        first = self.it.snapshot()[0]
+        self.it.remove([first])
+        from intentions import Intentions
+        self.assertEqual([i["text"] for i in Intentions(self.path).items], ["问主人睡得好不好"])
+
 
 class ReactionsTest(unittest.TestCase):
     def test_every_face_and_move_exists(self):
