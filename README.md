@@ -71,12 +71,12 @@ flowchart TD
     MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>see / delete her thoughts"]
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "notes and brings up" --- I
-    G --> B["brain.py<br/>LLM, memory, tools.py"]
-    F -- "peeking, camera" --> SC["screen.py, camera.py<br/>window text, camera"]
+    G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words"]
+    F -- "peeking, camera<br/>(no peeking on phone calls)" --> SC["screen.py, camera.py<br/>window text, camera"]
     SC -- "screenshot, frame" --> VI["vision.py<br/>shrink, encode"]
     PC -- "phone photo" --> VI
     VI -- "pictures, this request only" --> B
-    B -- "words only, no pictures" --> H["data/history.json"]
+    B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     V --> PB["playback.py"]

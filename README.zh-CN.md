@@ -71,12 +71,12 @@ flowchart TD
     MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>查看、删除心事"]
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "记下、到时提起" --- I
-    G --> B["brain.py<br/>大模型、记忆、tools.py"]
-    F -- "窥屏、偷看" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
+    G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话"]
+    F -- "窥屏、偷看<br/>（打电话时不窥屏）" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
     SC -- "截图、画面" --> VI["vision.py<br/>缩小、编码"]
     PC -- "手机照片" --> VI
     VI -- "图片，只随这一次请求" --> B
-    B -- "只存文字，不存图片" --> H["data/history.json"]
+    B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     V --> PB["playback.py"]
