@@ -51,19 +51,18 @@
   #call:disabled { opacity: .4; }
 
   /* the transcript, in a drawer */
-  #drawer { position: fixed; left: 0; right: 0; bottom: 0; height: 62vh; background: var(--panel);
+  #drawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 70vh; background: var(--panel);
     border-radius: 20px 20px 0 0; transform: translateY(105%); transition: transform .28s ease;
     display: flex; flex-direction: column; z-index: 4;
-    padding: 10px 20px calc(env(safe-area-inset-bottom) + 16px); }
+    padding: 10px 22px calc(env(safe-area-inset-bottom) + 18px); }
   body.log #drawer { transform: none; }
   #grab { width: 40px; height: 5px; border-radius: 3px; background: #3a4256; margin: 0 auto 12px; }
-  #drawer h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; color: var(--dim); }
-  #lines { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }
-  #lines > :first-child { margin-top: auto; }
-  .you { font-size: 14px; color: var(--faint); align-self: flex-end; text-align: right; max-width: 85%; }
+  /* only as tall as what is in it; both sides the same size, yours on the right in grey */
+  #lines { overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+  .you, .her { font-size: 15px; line-height: 1.6; max-width: 82%; }
+  .you { color: var(--dim); align-self: flex-end; text-align: right; }
   .you img { display: block; max-width: 160px; max-height: 160px; border-radius: 10px; margin-left: auto; }
-  .her { font-size: 16px; line-height: 1.55; max-width: 92%; }
-  .empty { color: var(--faint); font-size: 14px; text-align: center; margin: auto; }
+  .empty { color: var(--faint); font-size: 14px; text-align: center; padding: 18px 0; }
   #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none;
     transition: opacity .28s; z-index: 3; }
   body.log #shade { opacity: 1; pointer-events: auto; }
@@ -114,7 +113,6 @@
   <div id="shade"></div>
   <div id="drawer">
     <div id="grab"></div>
-    <h2>Transcript</h2>
     <div id="lines"><div class="empty">What you two say shows up here</div></div>
   </div>
   <div id="tap">Tap to continue the call</div>
