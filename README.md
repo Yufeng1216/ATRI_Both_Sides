@@ -47,7 +47,7 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 | Start her up | optional: she quizzes you first (`start_question`), typed or spoken; three wrong answers and she leaves. No model is used until you pass |
 | Right-click | outfits, companion settings, clipboard tools, memory, and 设置 (settings: mode, microphone, phone calls) |
 
-She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. Screen text and camera frames are read locally: only text reaches the model, and only when you ask or when she comes over to chat. Frames are never saved, and password and payment windows are skipped. The menus are in Chinese.
+She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`; see or delete them under 记忆 → 她的心事), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. Screen text and camera frames are read locally: only text reaches the model, and only when you ask or when she comes over to chat. Frames are never saved, and password and payment windows are skipped. The menus are in Chinese.
 
 ## How the code fits together
 
@@ -68,6 +68,9 @@ flowchart TD
     VC --> G(("gui.py<br/>AtriPet"))
     F["features/<br/>talks first, peeks, camera,<br/>browses, plays"] -- "Floor: may she speak?" --> G
     G --- MN["menus.py"]
+    MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>see / delete her thoughts"]
+    TV --- I["intentions.py<br/>data/intentions.json"]
+    F -- "notes and brings up" --- I
     G --> B["brain.py<br/>LLM, memory, tools.py"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]

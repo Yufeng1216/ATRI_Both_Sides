@@ -47,7 +47,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 | 右键 → 设置 → 手机通话 → 开启 | 用手机给她打电话：打开显示的地址、输入配对码。手机只负责听和说，她还是在电脑上想、在电脑上说话；切到别的 App 时电话保持 90 秒。走 Cloudflare 隧道，在外面也能用 |
 | 右键 | 换装、陪伴、剪贴板助手、记忆，以及“设置”（模式、麦克风、手机通话） |
 
-她会一句一句说话，配 31 种表情、42 种动作；能上网查资料，有心情和好感度，长期记忆存在 `data/memory.md`，退出时会在 `data/diary/` 写日记。右键“陪伴”里可以分别打开：主动找你聊天、记着心事到时候主动提起（存在 `data/intentions.json`）、自己上网逛逛再来分享、偷偷窥屏、偶尔用摄像头看你、无聊时自己玩小游戏，每个都是 `app/features/` 里独立的模块。屏幕文字和摄像头画面都在本机处理，只把文字发给模型，而且只在你要求或她过来搭话时才发；画面不保存，密码和付款类窗口不读。
+她会一句一句说话，配 31 种表情、42 种动作；能上网查资料，有心情和好感度，长期记忆存在 `data/memory.md`，退出时会在 `data/diary/` 写日记。右键“陪伴”里可以分别打开：主动找你聊天、记着心事到时候主动提起（存在 `data/intentions.json`，可在 记忆 → 她的心事 里查看和删除）、自己上网逛逛再来分享、偷偷窥屏、偶尔用摄像头看你、无聊时自己玩小游戏，每个都是 `app/features/` 里独立的模块。屏幕文字和摄像头画面都在本机处理，只把文字发给模型，而且只在你要求或她过来搭话时才发；画面不保存，密码和付款类窗口不读。
 
 ## 代码结构
 
@@ -68,6 +68,9 @@ flowchart TD
     VC --> G(("gui.py<br/>AtriPet"))
     F["features/<br/>主动聊天、窥屏、摄像头、<br/>逛网页、玩游戏"] -- "Floor：现在能开口吗" --> G
     G --- MN["menus.py"]
+    MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>查看、删除心事"]
+    TV --- I["intentions.py<br/>data/intentions.json"]
+    F -- "记下、到时提起" --- I
     G --> B["brain.py<br/>大模型、记忆、tools.py"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
