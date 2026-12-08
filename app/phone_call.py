@@ -23,11 +23,14 @@ from phone import PhoneServer
 HOLD_SECONDS = 90
 SAY_SOMETHING_AFTER = 20  # back after this long: she says a word even if you missed nothing
 
-HINT = ("（这是电话：主人不在电脑前，正在外面用手机和你通话，只听得到你的声音，"
-        "看不见你，你也看不到他那边。像打电话一样自然、口语地回答，一般一两句话就好；"
+# Not "out": he may be anywhere away from the computer (another room, in bed, outside).
+# Where he is, she only knows if he says so; she must not guess (not "on the way home").
+HINT = ("（这是电话：主人不在电脑旁边，用手机和你通话，只听得到你的声音，"
+        "看不见你，你也看不到他那边。他在哪儿、在做什么，他没说你就不知道，不要自己猜。"
+        "像打电话一样自然、口语地回答，一般一两句话就好；"
         "动作和表情他看不到，想让他知道的心情就用话说出来。）")
-CONTEXT = ("主人现在不在电脑前，正在外面用手机和你打电话：他只听得到你的声音，看不见你；"
-           "电脑屏幕上开着的东西不是他现在在做的事。")
+CONTEXT = ("主人现在不在电脑旁边，正用手机和你打电话（可能在别的房间，也可能在外面，他没说就不知道）："
+           "他只听得到你的声音，看不见你；电脑屏幕上开着的东西不是他现在在做的事。")
 
 
 class PhoneCall(QObject):
@@ -114,7 +117,7 @@ class PhoneCall(QObject):
 
     # ----- menus -----
     def call_menu(self):
-        """The whole right-click menu while you are out on a call: nobody at the computer
+        """The whole right-click menu while you are away on a call: nobody at the computer
         should be changing things, but the call can be ended here once you are home."""
         menu = QMenu()
         label = menu.addAction("正在和手机通话")
@@ -162,7 +165,7 @@ class PhoneCall(QObject):
 
     def _on_tunnel(self, state, note):
         if state == "connected":
-            self.host.system_line("手机通话：Cloudflare 隧道连上了，在外面也能打电话")
+            self.host.system_line("手机通话：Cloudflare 隧道连上了，不在家也能打电话")
         elif state == "failed":
             self.host.on_status(f"手机通话：{note}")
 
@@ -172,11 +175,11 @@ class PhoneCall(QObject):
         dropped = self.host.state.pop("phone_dropped", False)
         if dropped:
             self.host.save_state()
-        prompt = "（主人在外面，用手机给你打来了电话，想听听你的声音。像接起电话那样自然地打个招呼，"
+        prompt = "（主人不在电脑旁边，用手机给你打来了电话，想听听你的声音。像接起电话那样自然地打个招呼，"
         if dropped:
             prompt += "上次的电话是信号断掉的，不是谁挂的，可以轻轻提一句，"
-        prompt += "可以问问他在哪儿、在干什么，一两句话就好。）"
-        return prompt, "（主人在外面用手机给你打电话）"
+        prompt += "可以好奇地问问他在哪儿、在干什么（别自己猜），一两句话就好。）"
+        return prompt, "（主人用手机给你打电话）"
 
     def started(self):
         self.held_since = None

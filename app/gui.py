@@ -1034,7 +1034,7 @@ class AtriPet(QObject):
 
     def _touch(self, region, reply_cooldown):
         if self.on_phone():
-            return  # you are out: touches at the computer do nothing, she stays as she is
+            return  # you are away: touches at the computer do nothing, she stays as she is
         repeats = self._repeats(region)
         now = self._moments(repeats)  # before this touch changes her mood
         if region == "private":
@@ -1139,7 +1139,7 @@ class AtriPet(QObject):
     def _danmaku(self, text):
         """What you just said floats up from the input bar and fades away."""
         if self.on_phone():
-            return  # you are out on the phone: nothing of the call shows on this screen
+            return  # you are away on the phone: nothing of the call shows on this screen
         if self.input_bar.isVisible():
             g = self.input_bar.geometry()
             center = QPoint(g.center().x(), g.top() - 18)
@@ -1307,7 +1307,7 @@ class AtriPet(QObject):
 
     def _on_drag_started(self):
         if self.gated or self.on_phone():
-            return  # no reactions before the start-up question, or while you are out on the phone
+            return  # no reactions before the start-up question, or while you are away on the phone
         # Picking her up cuts off whatever she was saying.
         if self._busy():
             self.hush()
@@ -1327,7 +1327,7 @@ class AtriPet(QObject):
 
     def _on_shaken(self):
         if self.gated or self.on_phone():
-            return  # no reactions before the start-up question, or while you are out on the phone
+            return  # no reactions before the start-up question, or while you are away on the phone
         first = not self.was_shaken
         self.was_shaken = True
         # Shaking always wins over the "let me go" line that may be on its way.
