@@ -1,7 +1,7 @@
 """偶尔用摄像头看看你: one frame now and then, turned into a short description on this
-computer (OpenCV face, eye and smile detectors) so any chat model can use it, DeepSeek
-included. The picture itself is never saved or sent anywhere, and the camera is opened
-only for the moment it takes to grab a frame.
+computer (OpenCV face, eye and smile detectors). With vision on (vision.py) the frame
+itself goes to the chat model too, with that one request; it is never saved, and the
+camera is opened only for the moment it takes to grab a frame.
 
 Where your face usually is depends on where the camera sits, so "close to the screen" and
 "head down" are judged against your own usual position, learned over the glances."""
@@ -81,9 +81,16 @@ class Glancer:
     def __init__(self, state, index=0):
         self.state, self.index = state, index
 
-    def glance(self):
-        """Grab, look and describe: (description, seen). Raises RuntimeError."""
-        seen = look(grab(self.index))
+    def glance(self, image=False):
+        """Grab, look and describe: (description, seen). Raises RuntimeError.
+        image: seen["image"] is the frame for the model (vision.py), else None."""
+        frame = grab(self.index)
+        seen = look(frame)
+        if image:
+            import vision
+            seen["image"] = vision.camera_frame(frame)
+        else:
+            seen["image"] = None
         text = self.describe(seen)
         if seen["size"] is not None:
             self._learn(seen)

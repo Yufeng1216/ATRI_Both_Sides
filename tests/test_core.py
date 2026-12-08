@@ -162,6 +162,58 @@ class TunnelConfigTest(unittest.TestCase):
         self.assertFalse(tunnel.wanted({}))
 
 
+class VisionTest(unittest.TestCase):
+    """Pictures (看屏幕, the camera) go with one request, in each backend's own form."""
+
+    def test_encode_shrinks(self):
+        import base64, io
+        from PIL import Image
+        import vision
+        b64 = vision.encode(Image.new("RGB", (3000, 1500), "white"))
+        self.assertEqual(Image.open(io.BytesIO(base64.b64decode(b64))).size, (1024, 512))
+
+    def _engine(self, api):
+        import tempfile
+        import brain
+        d = tempfile.mkdtemp()
+        persona = os.path.join(d, "p.md")
+        with open(persona, "w", encoding="utf-8") as f:
+            f.write("persona")
+        config = {"history_file": os.path.join(d, "h.json"), "persona_file": persona,
+                  "memory_file": os.path.join(d, "m.md"), "history_max_messages": 10,
+                  "num_ctx": 4096, "num_predict": 100, "keep_alive": "1m", "chat_model": "m",
+                  "chat_url": "http://x", "api": api, "tools_enabled": True, "user_name": "主人"}
+        return brain.ChatEngine(config)
+
+    def test_both_backends_get_the_picture_and_history_does_not(self):
+        import brain
+        for api in ("ollama", "openai"):
+            engine = self._engine(api)
+            with mock.patch.object(brain, "cloud_api_key", lambda c: "k"):
+                body = engine._body(engine._messages("看看", ["QUJD"]), stream=True)
+            last = body["messages"][-1]
+            if api == "ollama":
+                self.assertEqual(last["images"], ["QUJD"])
+            else:
+                self.assertEqual(last["content"][1]["image_url"]["url"], "data:image/jpeg;base64,QUJD")
+            self.assertNotIn("images", engine._messages("下一句")[-1])
+
+    def test_tool_pictures_follow_the_results(self):
+        engine = self._engine("ollama")
+        engine.tools.run = lambda name, args: ("窗口文字", [], ["SU1H"])
+        messages = []
+        engine._run_tool_calls([{"function": {"name": "look_at_screen", "arguments": {}}}],
+                               messages, [], lambda *a: None, asked="看看我的屏幕")
+        self.assertEqual(messages[-1]["role"], "user")
+        self.assertEqual(messages[-1]["images"], ["SU1H"])
+
+    def test_tools_without_pictures_still_give_three(self):
+        from tools import Tools
+        t = Tools({"vision": True})
+        self.assertEqual(len(t.run("play_game", {})), 3)
+        self.assertIn("画面", t.schemas[-2]["function"]["description"])
+
+
 class LatencyTest(unittest.TestCase):
     def test_one_line_per_turn_waits_for_the_phone(self):
         import tempfile
@@ -209,7 +261,7 @@ class FakeHost:
     on_phone = lambda self: False
     typing = lambda self: self._typing
 
-    def send(self, display, prompt, record_as=None, from_user=True):
+    def send(self, display, prompt, record_as=None, from_user=True, images=None):
         self.sent.append(prompt)
 
 

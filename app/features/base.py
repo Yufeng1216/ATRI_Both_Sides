@@ -67,10 +67,10 @@ class Floor:
         """Seconds since any of these behaviours last spoke."""
         return time.time() - max([self.last_by.get(k, 0.0) for k in kinds] or [0.0])
 
-    def speak(self, prompt, record_as, kind=""):
+    def speak(self, prompt, record_as, kind="", images=None):
         self.in_a_row += 1
         self.last = self.last_by[kind] = time.time()
-        self.host.send("", prompt, record_as=record_as, from_user=False)
+        self.host.send("", prompt, record_as=record_as, from_user=False, images=images)
 
 
 def guarded(method):

@@ -38,16 +38,16 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 | Click her | text box at her feet, with a microphone button (`Ctrl+Alt+V`) |
 | Right-click → Voice chat | the mic stays open; talk over her to cut in |
 | Right-click → 设置 → 手机通话 → 开启 | call her from your phone: open the address shown, enter the 6-digit code. The phone is only mic and speaker; she still thinks and speaks on your PC. Switching apps puts the call on hold for 90 s. Reached from anywhere through a Cloudflare Tunnel (`phone_tunnel_credentials` or `phone_tunnel_token_file`) |
-| `Ctrl+Alt+S` or "take a look" | she reads the window you are using and helps with it |
+| `Ctrl+Alt+S` or "take a look" | she looks at the window you are using (its text and a screenshot) and helps with it |
 | "open Bilibili" | she opens websites, and programs listed under `apps` |
-| "can you see me?" | one camera frame, turned into a sentence on your PC (needs `opencv-python`) |
+| "can you see me?" | she sees one camera frame (needs `opencv-python`) |
 | "let's play a game" | the pixel runner opens beside her: she plays, or you do (Space jumps, Down ducks) |
 | Drag · scroll · double-click | move · resize · touch her |
 | Leave her alone a while | she plays a little pixel runner; click the button to take over |
 | Start her up | optional: she quizzes you first (`start_question`), typed or spoken; three wrong answers and she leaves. No model is used until you pass |
 | Right-click | outfits, companion settings, clipboard tools, memory, and 设置 (settings: mode, microphone, phone calls) |
 
-She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`; see or delete them under 记忆 → 她的心事), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. Screen text and camera frames are read locally: only text reaches the model, and only when you ask or when she comes over to chat. Frames are never saved, and password and payment windows are skipped. The menus are in Chinese.
+She speaks sentence by sentence with 31 expressions and 42 actions, searches the web, has a mood and an affection level, keeps long-term memory in `data/memory.md`, and writes a diary in `data/diary/` when you quit. Under 陪伴 (companion) you can let her talk first, bring up things she noted to ask you later (`data/intentions.json`; see or delete them under 记忆 → 她的心事), browse the web on her own and share what she found, peek at your windows, glance through the camera now and then, or play when bored; each is its own module in `app/features/`. She can see: 看屏幕, peeking and the camera hand her the window's screenshot or the camera frame itself (the local Qwen3.5 models and DeepSeek's `deepseek-flash` both take images; `app/vision.py`). A picture is taken only when you ask or when she comes over to chat, goes with that one request and is never saved; the chat history keeps only the words. In 云端 (cloud) mode it is sent to the cloud model's server; set `vision: false` to send text only. Password and payment windows are skipped. The menus are in Chinese.
 
 ## How the code fits together
 
@@ -72,6 +72,7 @@ flowchart TD
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "notes and brings up" --- I
     G --> B["brain.py<br/>LLM, memory, tools.py"]
+    VI["vision.py<br/>screenshots, camera frames"] -- "pictures, this request only" --> B
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     V --> PB["playback.py"]

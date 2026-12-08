@@ -6,6 +6,7 @@ Each tool returns (text for the model, sources for the UI as [(title, url)]).
 """
 
 import concurrent.futures
+import copy
 import ipaddress
 import socket
 import urllib.parse
@@ -77,7 +78,7 @@ CAMERA_SCHEMA = {
     "function": {
         "name": "look_through_camera",
         "description": ("用电脑的摄像头看主人一眼。画面只在本机分析成一句文字（在不在、离屏幕远近、有没有笑、"
-                        "光线暗不暗、有没有猫），不保存、不上传。主人说“看看我”“你看得见我吗”“用摄像头看看”时使用。"),
+                        "光线暗不暗、有没有猫），不保存。主人说“看看我”“你看得见我吗”“用摄像头看看”时使用。"),
         "parameters": {"type": "object", "properties": {}, "required": []},
     },
 }
@@ -170,7 +171,15 @@ class Tools:
         self.window_fn = None  # set by the GUI: the window handle to look at
         self.camera_fn = None  # set by the GUI: one glance -> (description, measurements)
         self.game_fn = None    # set by the GUI: start the game ("her" or "you"); thread-safe
-        self.schemas = SCHEMAS + [open_app_schema(self.apps), SCREEN_SCHEMA, CAMERA_SCHEMA, GAME_SCHEMA]
+        import vision
+        self.vision = vision.enabled(config)  # 看屏幕 and the camera also give her the picture
+        camera_schema = CAMERA_SCHEMA
+        if self.vision:
+            camera_schema = copy.deepcopy(CAMERA_SCHEMA)
+            camera_schema["function"]["description"] = (
+                "用电脑的摄像头看主人一眼，你会看到这一眼的画面（不保存）。"
+                "主人说“看看我”“你看得见我吗”“用摄像头看看”“看看我穿的/手里拿的”时使用。")
+        self.schemas = SCHEMAS + [open_app_schema(self.apps), SCREEN_SCHEMA, camera_schema, GAME_SCHEMA]
         self.not_places = {n.strip().lower() for n in (config.get("user_name"), "主人", "我", "这里", "本地", "当地")
                            if n and str(n).strip()}
 
@@ -186,8 +195,12 @@ class Tools:
                           query=args.get("query", ""), host=host, city=city)
 
     def run(self, name, args):
-        """Run a tool by name. Never raises: errors come back as text for the model."""
-        args = args or {}
+        """Run a tool by name: (text for the model, sources, pictures for her to see).
+        Never raises: errors come back as text for the model."""
+        result = self._run(name, args or {})
+        return result if len(result) == 3 else (*result, [])
+
+    def _run(self, name, args):
         try:
             if name == "web_search":
                 return self.web_search(str(args.get("query", "")).strip())
@@ -196,9 +209,11 @@ class Tools:
             if name == "get_weather":
                 return self.get_weather(str(args.get("city", "") or "").strip())
             if name == "look_at_screen":
-                return self.look_at_screen(), []
+                text, images = self.look_at_screen()
+                return text, [], images
             if name == "look_through_camera":
-                return self.look_through_camera(), []
+                text, images = self.look_through_camera()
+                return text, [], images
             if name == "play_game":
                 return self.play_game(str(args.get("mode", "her"))), []
             if name == "open_app":
@@ -213,25 +228,36 @@ class Tools:
 
     # ---------- tools ----------
     def look_at_screen(self):
+        """(text, pictures): the window's text, and with vision on a screenshot of it."""
         import screen
-        seen = screen.read_window(self.window_fn() if self.window_fn else None, self.screen_skip)
+        seen = screen.read_window(self.window_fn() if self.window_fn else None, self.screen_skip,
+                                  image=self.vision)
         if "error" in seen:
-            return seen["error"]
+            return seen["error"], []
+        images = [seen["image"]] if seen.get("image") else []
+        head = f"主人正在用的窗口：「{seen['title']}」（{seen['exe']}）"
+        if images:
+            head += "，窗口截图附在后面"
         if not seen["text"]:
-            return f"主人正在用「{seen['title']}」（{seen['exe']}），但里面读不出文字。"
-        return (f"主人正在用的窗口：「{seen['title']}」（{seen['exe']}，{seen['how']}）\n"
-                f"里面的内容：\n{seen['text']}")
+            if images:
+                return head + "。里面读不出文字，看截图吧。", images
+            return f"主人正在用「{seen['title']}」（{seen['exe']}），但里面读不出文字。", []
+        return f"{head}\n里面的文字（{seen['how']}）：\n{seen['text']}", images
 
     def look_through_camera(self):
+        """(text, pictures): what the glance found, and with vision on the frame itself."""
         import camera
         if not self.camera_fn or not camera.available():
-            return "摄像头用不了（没有装 opencv-python）。老实告诉主人你看不到他。"
+            return "摄像头用不了（没有装 opencv-python）。老实告诉主人你看不到他。", []
         try:
-            text, _ = self.camera_fn()
+            text, seen = self.camera_fn(image=self.vision)
         except RuntimeError as e:  # no camera, or another program is using it
-            return f"没看到画面：{e}。老实告诉主人你没看到他。"
+            return f"没看到画面：{e}。老实告诉主人你没看到他。", []
+        if seen.get("image"):
+            return (f"摄像头这一眼的画面附在后面（本机粗略判断：{text}，不一定准，以画面为准）。"
+                    "照你看到的说，看不清的别编造；画面没有保存。", [seen["image"]])
         return (f"摄像头这一眼看到：{text}。（只有这些：看不出衣服、表情细节和他在做什么，"
-                "别编造；画面没有保存。）")
+                "别编造；画面没有保存。）", [])
 
     def play_game(self, mode):
         if not self.game_fn:

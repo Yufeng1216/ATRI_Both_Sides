@@ -833,7 +833,8 @@ class AtriPet(QObject):
             self.pet.set_expression("疑惑", hold=3.0, flourish=False)
 
     # ----- conversation -----
-    def send(self, display, prompt, record_as=None, from_user=True):
+    def send(self, display, prompt, record_as=None, from_user=True, images=None):
+        """images: pictures she sees with this turn only (vision.py: a screenshot, a camera frame)."""
         if self.gated:
             # Before the start-up question is answered: your words are checked here, on this
             # computer; nothing goes to the model, the history or her memory.
@@ -868,7 +869,7 @@ class AtriPet(QObject):
 
         threading.Thread(target=self.engine.chat,
                          args=(prompt, record_as or display, is_current, on_event),
-                         daemon=True).start()
+                         kwargs={"images": images}, daemon=True).start()
 
     def interrupt(self):
         """Stop current speech and any reply in progress."""

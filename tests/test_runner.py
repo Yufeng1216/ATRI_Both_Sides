@@ -79,7 +79,7 @@ class FakeHost:
     def save_state(self):
         self.saved += 1
 
-    def send(self, display, prompt, record_as=None, from_user=True):
+    def send(self, display, prompt, record_as=None, from_user=True, images=None):
         self.sent.append(prompt)
 
 
@@ -158,14 +158,15 @@ class ToolTest(unittest.TestCase):
         self.assertIn("play_game", names)
         started = []
         t.game_fn = started.append
-        text, _ = t.run("play_game", {"mode": "you"})
+        text, _, _ = t.run("play_game", {"mode": "you"})
         self.assertEqual(started, ["you"])
         self.assertIn("主人玩", text)
-        t.camera_fn = lambda: ("主人在电脑前", {})
+        t.camera_fn = lambda image=False: ("主人在电脑前", {"image": "RlJN" if image else None})
         with mock.patch.object(camera, "available", lambda: True):
             self.assertIn("主人在电脑前", t.run("look_through_camera", {})[0])
+            self.assertEqual(t.run("look_through_camera", {})[2], ["RlJN"])  # vision is on by default
 
-            def broken():
+            def broken(image=False):
                 raise RuntimeError("打不开摄像头")
             t.camera_fn = broken
             self.assertIn("没看到", t.run("look_through_camera", {})[0])

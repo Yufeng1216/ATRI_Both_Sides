@@ -4,7 +4,9 @@ Reading a window: the text comes from Windows UI Automation (the accessibility i
 screen readers use: editors, browsers, chat apps, documents). If a window exposes almost
 no text (games, images, some custom-drawn apps), it is screenshotted and read with the
 OCR built into Windows. Both run locally through PowerShell; nothing is installed.
-Only text leaves the computer, and only when you ask her to look.
+With image=True (vision.py) she also gets a screenshot of the window, and then the OCR
+fallback is skipped: she reads the picture herself. Text and picture go to the model only
+when you ask her to look or when she comes over to comment; nothing is saved.
 """
 import ctypes
 import os
@@ -194,8 +196,9 @@ def _ocr(hwnd):
     return re.sub(r"(?<=[一-鿿，。！？：；、“”（）]) (?=[一-鿿，。！？：；、“”（）])", "", text)
 
 
-def read_window(hwnd, skip=None):
-    """{"title", "exe", "text", "how"} for the window, or {"error": ...}."""
+def read_window(hwnd, skip=None, image=False):
+    """{"title", "exe", "text", "how", "image"} for the window, or {"error": ...}.
+    image: also a screenshot of it (vision.py), else "image" is None."""
     if not _user32 or not hwnd or not _user32.IsWindow(hwnd):
         return {"error": "没找到主人正在用的窗口（先点一下想让我看的窗口）。"}
     title, exe = window_info(hwnd)
@@ -204,12 +207,18 @@ def read_window(hwnd, skip=None):
             return {"error": f"「{title}」看起来是密码或付款之类的窗口，按设置不看。"}
     if _user32.IsIconic(hwnd):
         return {"error": f"「{title}」最小化了，看不到内容。"}
-    how, text = "窗口文字", ""
+    how, text, shot = "窗口文字", "", None
+    if image:
+        import vision
+        try:
+            shot = vision.window_shot(_window_rect(hwnd))
+        except (OSError, ValueError) as e:
+            print(f"[screen] screenshot failed: {e}")
     try:
         text = _tidy(_powershell("uia", UIA_SCRIPT, [hwnd, MAX_CHARS * 2, UIA_SECONDS], timeout=UIA_SECONDS + 8))
     except (subprocess.TimeoutExpired, OSError) as e:
         print(f"[screen] UI Automation failed: {e}")
-    if len(text) < MIN_UIA_CHARS:
+    if len(text) < MIN_UIA_CHARS and not shot:
         try:
             ocr = _tidy(_ocr(hwnd))
             if len(ocr) > len(text):
@@ -218,7 +227,7 @@ def read_window(hwnd, skip=None):
             print(f"[screen] OCR failed: {e}")
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS] + "\n……（后面省略）"
-    return {"title": title, "exe": exe, "text": text, "how": how}
+    return {"title": title, "exe": exe, "text": text, "how": how, "image": shot}
 
 
 # ---------------------------------------------------------------- opening apps

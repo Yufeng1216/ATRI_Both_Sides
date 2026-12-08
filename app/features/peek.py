@@ -2,8 +2,9 @@
 comes over to comment on it, reading that window's text first. Also 看屏幕 (Ctrl+Alt+S,
 or asking her to take a look), which reads the window right away.
 
-Screen text is read on this computer (UI Automation, else OCR) and is only sent to the
-model when you ask or when she comes over; password and payment windows are skipped."""
+Screen text is read on this computer (UI Automation, else OCR), and with vision on
+(vision.py) she also gets a screenshot of the window. Both go to the model only when you
+ask or when she comes over, are never saved, and password and payment windows are skipped."""
 import random
 import threading
 import time
@@ -11,6 +12,7 @@ import time
 from PyQt5.QtCore import QTimer, pyqtSignal
 
 import screen as screen_mod
+import vision
 from companion import Activity
 from screen import WindowTracker
 
@@ -23,7 +25,7 @@ class Peek(Behavior):
     key = "watch_windows"
     label = "允许她偷偷窥屏"
     interval = 5000
-    said_on = "开（平时只看窗口标题；她过来搭话时会读一下那个窗口里的文字）"
+    said_on = "开（平时只看窗口标题；她过来搭话时会看一眼那个窗口）"
     said_off = "关"
     bubble_on = "嘿嘿，萝卜子会偷偷看着主人在忙什么的~"
     bubble_off = "切，不看就不看嘛。"
@@ -97,10 +99,11 @@ class Peek(Behavior):
         """Read the last window you used in a worker thread; _on_seen gets the result."""
         skip = self.config.get("screen_skip", screen_mod.DEFAULT_SKIP)
         hwnd = self.tracker.hwnd
+        image = vision.enabled(self.config)
 
         def work():
             try:
-                found = screen_mod.read_window(hwnd, skip)
+                found = screen_mod.read_window(hwnd, skip, image=image)
             except Exception as e:  # noqa: BLE001
                 found = {"error": f"读不了这个窗口：{e}"}
             found["watch"] = watch
@@ -114,18 +117,24 @@ class Peek(Behavior):
             label, prompt = seen["watch"]
             if not self.host.floor.free(quiet=90, during_call=True):
                 return  # you started talking to her meanwhile
+            images = [seen["image"]] if seen.get("image") else None
+            if images:
+                prompt += "\n（附上了那个窗口的截图，可以挑一点具体看到的东西说。）"
             if seen.get("text"):
                 prompt += f"\n（窗口里能看到的内容，可以挑一点具体的说：「{seen['text'][:800]}」）"
-            self.host.floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", kind="peek")
+            self.host.floor.speak(prompt, record_as=f"（主人在{label}，萝卜子凑过来搭话）", kind="peek",
+                                  images=images)
             return
         if "error" in seen:
             self.host.quick_note(seen["error"], 5000)
             return
-        content = seen["text"] or "（读不出文字）"
+        images = [seen["image"]] if seen.get("image") else None
+        content = seen["text"] or ("（读不出文字，看截图）" if images else "（读不出文字）")
+        shot = "窗口截图也附上了，以截图为准。" if images else ""
         prompt = (f"（系统提示：主人按了快捷键，让萝卜子看看他现在的屏幕。他正在用「{seen['title']}」"
-                  f"（{seen['exe']}）。下面是窗口里的内容（{seen['how']}得到的，可能有识别错误）。"
+                  f"（{seen['exe']}）。下面是窗口里的文字（{seen['how']}得到的，可能有识别错误）。{shot}"
                   "请先说一句你看到了什么，再给出有用的点评或帮助：是代码就看看有没有问题，是报错就解释原因和改法，"
                   "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown，不要提到“系统提示”。）"
                   + f"\n「{content}」")
         self.host.send(f"（看屏幕：{seen['title'][:30]}）", prompt,
-                       record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）")
+                       record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）", images=images)

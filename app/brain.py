@@ -13,6 +13,7 @@ import requests
 
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
+import vision
 
 MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
 MAX_SOURCES = 5
@@ -444,7 +445,8 @@ def _normal_tool_calls(calls):
 
 
 def _openai_messages(messages):
-    """History in OpenAI form: tool calls carry JSON-string arguments, results their call id."""
+    """History in OpenAI form: tool calls carry JSON-string arguments, results their call id,
+    and pictures (a message's "images", vision.py) become image_url parts."""
     out = []
     for m in messages:
         if m.get("tool_calls"):
@@ -455,6 +457,10 @@ def _openai_messages(messages):
             out.append({"role": "assistant", "content": m.get("content") or "", "tool_calls": calls})
         elif m.get("role") == "tool":
             out.append({"role": "tool", "tool_call_id": m.get("tool_call_id", "call_0"), "content": m["content"]})
+        elif m.get("images"):
+            parts = [{"type": "text", "text": m["content"]}]
+            parts += [{"type": "image_url", "image_url": {"url": vision.data_url(i)}} for i in m["images"]]
+            out.append({"role": m["role"], "content": parts})
         else:
             out.append({"role": m["role"], "content": m["content"]})
     return out
@@ -901,7 +907,7 @@ class ChatEngine:
             info += "\n" + extra
         return f"{self.persona}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}{memory}\n\n{info}"
 
-    def _messages(self, model_prompt):
+    def _messages(self, model_prompt, images=None):
         limit = int(self.config["history_max_messages"])
         with self.lock:
             recent = self.history[-limit:] if limit > 0 else []
@@ -913,7 +919,10 @@ class ChatEngine:
                 content = f"（{when_text(t)}）{content}"
             prev = t or prev
             msgs.append({"role": m["role"], "content": content})
-        msgs.append({"role": "user", "content": model_prompt})
+        last = {"role": "user", "content": model_prompt}
+        if images:  # only in this request: history keeps the words
+            last["images"] = list(images)
+        msgs.append(last)
         return msgs
 
     def _payload(self, messages, tools=False):
@@ -988,8 +997,11 @@ class ChatEngine:
             return []
 
     def _run_tool_calls(self, tool_calls, messages, sources, on_event, asked=""):
-        """Run the calls, appending the assistant call and tool results to `messages`."""
+        """Run the calls, appending the assistant call and tool results to `messages`.
+        Pictures a tool took (看屏幕, the camera) follow as one user message: both backends
+        take images there."""
         tool_calls = _normal_tool_calls(tool_calls)
+        pictures = []
         messages.append({"role": "assistant", "content": "", "tool_calls": tool_calls})
         for call in tool_calls:
             fn = call.get("function", {})
@@ -1005,11 +1017,14 @@ class ChatEngine:
                                  "content": "主人这句话没有让你这样做，所以没有执行。"})
                 continue
             on_event("tool", name, self.tools.status_text(name, args))
-            result, found = self.tools.run(name, args)
+            result, found, images = self.tools.run(name, args)
             sources += [src for src in found if src not in sources]
+            pictures += images
             messages.append({"role": "tool", "tool_name": name, "tool_call_id": call["id"], "content": result})
+        if pictures:
+            messages.append({"role": "user", "content": "（这是你刚才看到的画面。）", "images": pictures})
 
-    def chat(self, model_prompt, history_entry, is_current, on_event, retries=3):
+    def chat(self, model_prompt, history_entry, is_current, on_event, retries=3, images=None):
         """Stream one reply, running tools when needed. Runs in a worker thread.
 
         model_prompt: what the model sees as the user turn.
@@ -1017,8 +1032,9 @@ class ChatEngine:
         is_current(): False once a newer request has replaced this one.
         on_event(kind, *args): parser events plus ("tool", name, status text),
             ("sources", [(title, url)]), ("done", full) and ("error", msg).
+        images: pictures for her to see with this turn (vision.py); not kept in history.
         """
-        messages = self._messages(model_prompt)
+        messages = self._messages(model_prompt, images)
         raw = ""
         sources = []
         rounds = 0

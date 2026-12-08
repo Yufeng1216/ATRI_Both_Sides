@@ -1,5 +1,6 @@
 """偶尔用摄像头看看我: every 20-40 minutes one camera frame, described on this computer
-(camera.py) and given to her as a sentence. Nothing is saved or uploaded."""
+(camera.py) and given to her as a sentence; with vision on (vision.py) she sees the frame
+itself too. Nothing is saved."""
 import random
 import threading
 import time
@@ -7,6 +8,7 @@ import time
 from PyQt5.QtCore import pyqtSignal
 
 import camera
+import vision
 
 from .base import Behavior, guarded
 
@@ -15,7 +17,7 @@ class CameraGlance(Behavior):
     key = "camera_glance"
     label = "偶尔用摄像头看看我"
     interval = 30000
-    said_on = "开（每二三十分钟看一眼，画面只在本机分析成一句文字，不保存、不上传）"
+    said_on = "开（每二三十分钟看一眼，画面不保存）"
     said_off = "关"
     bubble_on = "那萝卜子偶尔会偷偷看主人一眼哦~"
     bubble_off = "好吧，不看了……"
@@ -27,6 +29,7 @@ class CameraGlance(Behavior):
     def __init__(self, host, config):
         super().__init__(host)
         self.glancer = camera.Glancer(host.state, int(config.get("camera_index", 0)))
+        self.vision = vision.enabled(config)
         self.next_glance = time.time() + 120
         self.away_since = None  # when a glance last found the seat empty
         self.seen.connect(self._on_seen)
@@ -52,7 +55,7 @@ class CameraGlance(Behavior):
 
         def work():
             try:
-                text, seen = self.glancer.glance()
+                text, seen = self.glancer.glance(image=self.vision)
             except Exception as e:  # noqa: BLE001 - no camera, busy camera...
                 text, seen = str(e), None
             self.seen.emit(text, seen)
@@ -83,6 +86,8 @@ class CameraGlance(Behavior):
         else:
             what = text
             ask = "根据看到的，用一两句话自然地关心、吐槽或者搭话（看到的不一定准，别说得太肯定）。"
-        self.host.floor.speak(f"（你刚刚偷偷用摄像头看了主人一眼，看到：{what}。{ask}"
+        images = [seen["image"]] if seen.get("image") else None
+        shot = "这一眼的画面附在后面，以画面为准，" if images else ""
+        self.host.floor.speak(f"（你刚刚偷偷用摄像头看了主人一眼，粗略判断：{what}。{shot}{ask}"
                               "可以承认是偷看的，但不要说“检测”“系统提示”这类词。）",
-                              record_as=f"（萝卜子偷偷看了主人一眼：{what}）", kind="camera")
+                              record_as=f"（萝卜子偷偷看了主人一眼：{what}）", kind="camera", images=images)
