@@ -1038,13 +1038,17 @@ class ChatEngine:
         raw = ""
         sources = []
         rounds = 0
+        # Whether tools are needed, and allowed, is judged by your own words only
+        # (history_entry), not by the hints the pet adds: the phone hint says "在哪", and
+        # that alone used to send every phone sentence through the tool planner first.
         # Turns the pet writes itself — touches, proactive talk, clipboard — start with "（".
-        if self.tools and needs_tools(model_prompt) and not model_prompt.startswith("（"):
-            planned = self._plan_tools(model_prompt)
-            if not planned and _MUST_LOOK_UP.search(model_prompt):
-                planned = [{"function": {"name": "web_search", "arguments": {"query": model_prompt.strip()[:60]}}}]
+        asked = history_entry or ""
+        if self.tools and needs_tools(asked) and not asked.startswith("（"):
+            planned = self._plan_tools(asked)
+            if not planned and _MUST_LOOK_UP.search(asked):
+                planned = [{"function": {"name": "web_search", "arguments": {"query": asked.strip()[:60]}}}]
             if planned and is_current():
-                self._run_tool_calls(planned, messages, sources, on_event, model_prompt)
+                self._run_tool_calls(planned, messages, sources, on_event, asked)
                 rounds = 1
         parser = ReplyParser(self.first_min)
         while is_current():
@@ -1060,7 +1064,7 @@ class ChatEngine:
             parser = ReplyParser(self.first_min)
             if content:
                 messages.append({"role": "assistant", "content": content})
-            self._run_tool_calls(tool_calls, messages, sources, on_event, model_prompt)
+            self._run_tool_calls(tool_calls, messages, sources, on_event, asked)
             rounds += 1
 
         for ev in parser.finish():

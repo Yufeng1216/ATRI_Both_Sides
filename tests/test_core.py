@@ -207,6 +207,19 @@ class VisionTest(unittest.TestCase):
         self.assertEqual(messages[-1]["role"], "user")
         self.assertEqual(messages[-1]["images"], ["SU1H"])
 
+    def test_only_your_own_words_decide_tools(self):
+        """The phone hint ("在哪", "看不见你") must not send every sentence through the planner."""
+        import phone_call
+        engine = self._engine("ollama")
+        planned = []
+        engine._plan_tools = lambda words: planned.append(words) or []
+        engine._stream = lambda *a, **k: ("嗯嗯", [], True)
+        noop = lambda *a: None
+        engine.chat(f"今天好累\n{phone_call.HINT}", "今天好累", lambda: True, noop)
+        self.assertEqual(planned, [])
+        engine.chat(f"明天天气怎么样\n{phone_call.HINT}", "明天天气怎么样", lambda: True, noop)
+        self.assertEqual(planned, ["明天天气怎么样"])
+
     def test_tools_without_pictures_still_give_three(self):
         from tools import Tools
         t = Tools({"vision": True})
