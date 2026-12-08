@@ -30,15 +30,17 @@
   #wave { width: 100%; height: 120px; }
   #who { color: var(--dim); font-size: 14px; min-height: 18px; }
 
-  /* bottom: the phone's buttons */
-  /* like a phone's call screen: a row of small buttons, and the call button alone below */
-  #controls { display: flex; flex-direction: column; align-items: center; gap: 34px; }
-  #tools { display: flex; justify-content: center; gap: 40px; transition: opacity .2s; }
-  .tool { display: flex; }
+  /* bottom: the call button, with mute and photo as quiet icons on either side */
+  #controls { display: flex; align-items: center; justify-content: center; gap: 44px; }
   .round { width: 62px; height: 62px; border-radius: 50%; border: 0; background: #252c3d; color: var(--fg);
     display: flex; align-items: center; justify-content: center; transition: background .2s, opacity .2s; }
-  .round svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2;
+  .round svg, .ghost svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8;
     stroke-linecap: round; stroke-linejoin: round; }
+  .ghost { width: 48px; height: 48px; border-radius: 50%; border: 0; background: none; color: var(--dim);
+    display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s, opacity .2s; }
+  .ghost.on { background: var(--fg); color: var(--bg); }
+  #logbtn { margin-left: auto; width: 40px; height: 40px; }
+  #logbtn svg { width: 22px; height: 22px; }
   .round.on { background: var(--fg); color: var(--bg); }
   .side { opacity: 0; pointer-events: none; }
   body.calling .side { opacity: 1; pointer-events: auto; }
@@ -82,6 +84,9 @@
   <div id="top">
     <img id="face" src="/avatar" alt="">
     <div><h1>ATRI</h1><div id="status">Connecting…</div></div>
+    <button id="logbtn" class="ghost side" aria-label="Transcript">
+      <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+    </button>
   </div>
 
   <div id="middle">
@@ -95,19 +100,14 @@
   </div>
 
   <div id="controls">
-    <div id="tools" class="side">
-      <div class="tool"><button id="mute" class="round" aria-label="Mute">
+    <button id="mute" class="ghost side" aria-label="Mute">
       <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path id="slash" d="M4 4l16 16" style="display:none"/></svg>
-    </button></div>
-      <div class="tool"><button id="photo" class="round" aria-label="Share a photo">
-      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
-    </button></div>
-      <div class="tool"><button id="logbtn" class="round" aria-label="Transcript">
-      <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
-    </button></div>
-    </div>
+    </button>
     <button id="call" class="round" aria-label="Call" disabled>
       <svg viewBox="0 0 24 24"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>
+    </button>
+    <button id="photo" class="ghost side" aria-label="Share a photo">
+      <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
     </button>
   </div>
 
