@@ -72,7 +72,11 @@ flowchart TD
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "记下、到时提起" --- I
     G --> B["brain.py<br/>大模型、记忆、tools.py"]
-    VI["vision.py<br/>窗口截图、摄像头画面"] -- "图片，只随这一次请求" --> B
+    F -- "窥屏、偷看" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
+    SC -- "截图、画面" --> VI["vision.py<br/>缩小、编码"]
+    PC -- "手机照片" --> VI
+    VI -- "图片，只随这一次请求" --> B
+    B -- "只存文字，不存图片" --> H["data/history.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     V --> PB["playback.py"]
