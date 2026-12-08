@@ -1033,8 +1033,20 @@ class ChatEngine:
         on_event(kind, *args): parser events plus ("tool", name, status text),
             ("sources", [(title, url)]), ("done", full) and ("error", msg).
         images: pictures for her to see with this turn (vision.py); not kept in history.
+
+        Your own words go into the history at once, not only with her reply: when you
+        send again before she answers, this turn is cut off, and the next one must still
+        see what you said here. What she had said by then goes right after it.
         """
         messages = self._messages(model_prompt, images)
+        own = bool(history_entry) and not history_entry.startswith("（")
+        entry = None
+        if own:
+            entry = {"role": "user", "content": history_entry, "t": time.time()}
+            with self.lock:
+                self.history.append(entry)
+            self.save_history()
+            self._save_last_talk(entry["t"])
         raw = ""
         sources = []
         rounds = 0
@@ -1076,11 +1088,16 @@ class ChatEngine:
         if reply:
             now = time.time()
             with self.lock:
-                self.history.append({"role": "user", "content": history_entry, "t": now})
-                self.history.append({"role": "assistant", "content": reply, "t": now})
+                if entry is not None:
+                    # Right after your words, even if you have said more since (cut off).
+                    at = next((i for i in range(len(self.history) - 1, -1, -1)
+                               if self.history[i] is entry), None)
+                    if at is not None:
+                        self.history.insert(at + 1, {"role": "assistant", "content": reply, "t": now})
+                elif is_current():  # her own turns (touches, remarks): only if not cut off
+                    self.history.append({"role": "user", "content": history_entry, "t": now})
+                    self.history.append({"role": "assistant", "content": reply, "t": now})
             self.save_history()
-            if not history_entry.startswith("（"):  # your own words, not her proactive talk
-                self._save_last_talk(now)
         on_event("done", reply)
-        if reply and not history_entry.startswith("（"):
+        if reply and own:
             self._maybe_update_memory()

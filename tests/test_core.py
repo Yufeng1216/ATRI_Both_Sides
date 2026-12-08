@@ -220,6 +220,30 @@ class VisionTest(unittest.TestCase):
         engine.chat(f"明天天气怎么样\n{phone_call.HINT}", "明天天气怎么样", lambda: True, noop)
         self.assertEqual(planned, ["明天天气怎么样"])
 
+    def test_messages_sent_in_a_row_all_reach_her(self):
+        """Sending again before she answers cuts the first reply off, not your first words."""
+        engine = self._engine("openai")
+        engine.tools = None
+        seen = []
+        current = {"n": 1}
+
+        def stream(payload, parser, is_current, on_event, retries):
+            seen.append([m["content"] for m in payload["messages"][1:]])
+            if current["n"] == 1:  # the first reply is cut off after a few words
+                current["n"] = 2
+                return "嗯？你", [], True
+            return "好的，两件事都记下了。", [], True
+
+        engine._stream = stream
+        engine._body = lambda messages, stream, **k: {"messages": messages}
+        first = {"n": 1}
+        engine.chat("帮我记一下买牛奶", "帮我记一下买牛奶", lambda: first["n"] == 1, lambda *a: None)
+        first["n"] = 2
+        engine.chat("还有鸡蛋", "还有鸡蛋", lambda: True, lambda *a: None)
+        self.assertTrue(any("帮我记一下买牛奶" in c for c in seen[-1]))  # still has the first words
+        self.assertEqual([m["content"] for m in engine.history],
+                         ["帮我记一下买牛奶", "嗯？你", "还有鸡蛋", "好的，两件事都记下了。"])
+
     def test_tools_without_pictures_still_give_three(self):
         from tools import Tools
         t = Tools({"vision": True})
