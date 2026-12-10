@@ -36,6 +36,9 @@ class HandsTest(unittest.TestCase):
             mock.patch.object(desktop, "type_text", self.typed.append),
             mock.patch.object(desktop, "press", self.keys.append),
             mock.patch.object(hands.time, "sleep", lambda s: None),
+            mock.patch.object(desktop, "window_at", lambda x, y: 1),
+            mock.patch.object(desktop, "is_window", lambda h: bool(h)),
+            mock.patch.object(desktop, "bring_front", lambda h: True),
         ]
         for p in patches:
             p.start()
@@ -88,6 +91,13 @@ class HandsTest(unittest.TestCase):
         self.assertTrue(hands.is_risky({"do": "click", "id": 1, "risky": True}, self.look))
         self.assertFalse(hands.is_risky({"do": "type", "text": "你好"}, chat))
 
+    def test_never_types_into_the_wrong_window(self):
+        model = Scripted('{"do":"type","text":"你好"}', '{"do":"fail","say":"切不过去"}')
+        with mock.patch.object(desktop, "bring_front", lambda h: False):
+            report = self.hands(model).run("写你好")
+        self.assertEqual(self.typed, [])
+        self.assertIn("没有打字", report)
+
     def test_stops_when_you_talk_again(self):
         model = Scripted('{"do":"click","id":1}', '{"do":"click","id":2}')
         h = self.hands(model)
@@ -107,6 +117,7 @@ class HandsTest(unittest.TestCase):
 
     def test_nonsense_answers_stop_safely(self):
         self.assertIsNone(hands.parse("我觉得应该点搜索"))
+        self.assertEqual(hands.parse('{"do":"key","keys":"enter"}\n\n{"do":"key","keys":"enter"}')["do"], "key")
         report = self.hands(Scripted("嗯……")).run("放首歌")
         self.assertIn("操作停下了", report)
         self.assertEqual(self.clicks, [])

@@ -71,11 +71,12 @@ CLOSING_KEYS = {"alt+f4", "ctrl+w", "ctrl+q", "ctrl+shift+w"}
 
 def parse(answer):
     """The model's action as a dict, or None."""
-    m = re.search(r"\{.*\}", str(answer or ""), re.S)
-    if not m:
+    text = str(answer or "")
+    start = text.find("{")
+    if start < 0:
         return None
     try:
-        action = json.loads(m.group(0))
+        action, _ = json.JSONDecoder().raw_decode(text[start:])  # the first object only
     except ValueError:
         return None
     return action if isinstance(action, dict) and action.get("do") else None
@@ -113,7 +114,7 @@ def describe(action, look):
         except (ValueError, IndexError):
             what = "点一个按钮"
     elif do in ("click", "click_xy", "double_click", "right_click"):
-        what = f"点屏幕上 ({action.get('x')}, {action.get('y')})"
+        what = "点一下"  # coordinates mean nothing to you; the why says what it is
     elif do == "type":
         what = f"输入「{str(action.get('text', ''))[:40]}」"
     elif do == "key":
@@ -171,8 +172,13 @@ class Hands:
         self.window_fn = None             # the window you were last in (not hers)
         self.confirm_fn = None            # text -> True / False, or None when nobody can answer (phone call)
         self.stop_fn = lambda: False      # True once you have said something new
+        self.current = None               # the window she is working in
 
     def _target(self):
+        """The window she is working in: the one she opened or last clicked, else the one
+        you are in (focus can jump elsewhere while she thinks)."""
+        if desktop.is_window(self.current):
+            return self.current
         hwnd = desktop.foreground(skip_pid=os.getpid())
         return hwnd or (self.window_fn() if self.window_fn else None)
 
@@ -188,6 +194,7 @@ class Hands:
         if not task:
             return "没有说要做什么。"
         steps, started = [], time.time()
+        self.current = None
         for _ in range(MAX_STEPS):
             if self.stop_fn():
                 return self._report("主人又说话了，先停下了。", steps)
@@ -235,15 +242,20 @@ class Hands:
                     point = look.to_screen(action["x"], action["y"])
                 else:
                     return "没说点哪里"
+                self.current = desktop.window_at(*point) or self.current
                 desktop.click(*point, button="right" if do == "right_click" else "left",
                               double=do == "double_click")
                 time.sleep(0.8)
             elif do == "type":
+                if not desktop.bring_front(self._target()):  # never type into whatever happens to be in front
+                    return "那个窗口没法切到前面，没有打字"
                 desktop.type_text(str(action.get("text", ""))[:500])
                 time.sleep(0.3)
             elif do == "key":
                 if not desktop.keys_valid(action.get("keys")):
                     return f"不认识的按键 {action.get('keys')}"
+                if not desktop.bring_front(self._target()):
+                    return "那个窗口没法切到前面，没有按键"
                 desktop.press(action["keys"])
                 time.sleep(0.6)
             elif do == "scroll":
@@ -258,8 +270,9 @@ class Hands:
                 found = desktop.find_program(action.get("name"))
                 if not found:
                     return f"电脑上没找到「{action.get('name')}」"
+                before = desktop.foreground(skip_pid=os.getpid())
                 desktop.start_program(found[1])
-                time.sleep(3.0)
+                self.current = desktop.wait_new_window(before, skip_pid=os.getpid()) or self.current
             elif do == "wait":
                 time.sleep(max(0.5, min(5.0, float(action.get("seconds", 2)))))
             else:

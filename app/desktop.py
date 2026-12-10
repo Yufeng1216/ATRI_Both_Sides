@@ -214,6 +214,45 @@ def foreground(skip_pid=None):
     return hwnd or None
 
 
+def is_window(hwnd):
+    return bool(hwnd) and bool(_user32.IsWindow(hwnd)) and bool(_user32.IsWindowVisible(hwnd))
+
+
+def window_at(x, y):
+    """The top-level window under a screen point."""
+    physical()
+    _user32.WindowFromPoint.argtypes = [wintypes.POINT]
+    hwnd = _user32.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+    return _user32.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+
+
+def bring_front(hwnd):
+    """Put the window in front so keys go to it. True if it is in front now."""
+    if not is_window(hwnd):
+        return False
+    if _user32.IsIconic(hwnd):
+        _user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    if _user32.GetForegroundWindow() != hwnd:
+        _send_key(0x12, 0, 0)        # a tap of Alt lets a background process take the foreground
+        _send_key(0x12, 0, 0x0002)
+        _user32.SetForegroundWindow(hwnd)
+        time.sleep(0.2)
+    return _user32.GetForegroundWindow() == hwnd
+
+
+def wait_new_window(before, seconds=10.0, skip_pid=None):
+    """After starting a program: wait until a different window is in front, then a moment
+    more for it to draw. Returns it, or None."""
+    end = time.time() + seconds
+    while time.time() < end:
+        hwnd = foreground(skip_pid)
+        if hwnd and hwnd != before:
+            time.sleep(1.5)
+            return foreground(skip_pid) or hwnd
+        time.sleep(0.3)
+    return None
+
+
 # ---------------------------------------------------------------- mouse and keyboard
 class _KeyInput(ctypes.Structure):
     _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
