@@ -536,7 +536,7 @@ class ChatEngine:
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
-        if self.tools and config.get("computer_control", True):
+        if self.tools and config.get("computer_control", False):
             from hands import Hands  # 操作电脑: she looks with this same model
             self.tools.hands = Hands(config, self.see)
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing

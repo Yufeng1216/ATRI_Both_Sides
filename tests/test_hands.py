@@ -149,6 +149,18 @@ class DesktopTest(unittest.TestCase):
         self.assertFalse(desktop.keys_valid("ctrl+banana"))
 
 
+class OpenAppTest(unittest.TestCase):
+    def test_only_listed_programs_when_off(self):
+        import screen
+        apps = {"UU远程": {"open": "x.exe", "aliases": ["远程"]}}
+        with mock.patch.object(screen.webbrowser, "open") as browser, \
+                mock.patch.object(desktop, "start_program") as start:
+            said = screen.open_app(apps, "记事本")
+        self.assertIn("不在程序列表里", said)
+        browser.assert_not_called()
+        start.assert_not_called()
+
+
 class AllowedTest(unittest.TestCase):
     def test_only_when_you_ask(self):
         from brain import tool_allowed

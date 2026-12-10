@@ -183,7 +183,7 @@ class Tools:
                 "主人说“看看我”“你看得见我吗”“用摄像头看看”“看看我穿的/手里拿的”时使用。")
         self.schemas = SCHEMAS + [open_app_schema(self.apps), SCREEN_SCHEMA, camera_schema, GAME_SCHEMA]
         self.hands = None  # 操作电脑 (hands.Hands), set by brain when computer_control is on
-        if config.get("computer_control", True):
+        if config.get("computer_control", False):
             from hands import SCHEMA as COMPUTER_SCHEMA  # 操作电脑 lives in hands.py
             self.schemas.append(COMPUTER_SCHEMA)
         self.not_places = {n.strip().lower() for n in (config.get("user_name"), "主人", "我", "这里", "本地", "当地")
@@ -238,7 +238,8 @@ class Tools:
             if name == "open_app":
                 import screen
                 name_, url = args.get("name", ""), args.get("url", "")
-                result = screen.open_app(self.apps, name_, args.get("query", ""), url)
+                result = screen.open_app(self.apps, name_, args.get("query", ""), url,
+                                         any_program=bool(self.hands))
                 address = screen.web_address(url) if not screen.find_app(self.apps, name_)[0] else ""
                 return result, ([(name_ or address, address)] if address and "已经" in result else [])
             return f"没有叫 {name} 的工具。", []

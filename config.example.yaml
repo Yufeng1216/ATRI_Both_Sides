@@ -96,8 +96,8 @@ camera_index: 0           # 有多个摄像头时改成 1、2…
 vision: true
 # 操作电脑：你让她在某个程序里做事（“在网易云放晴天”“在记事本里写…”）时，她看着屏幕一步步点、打字、按键，
 # 也能打开开始菜单里的任何程序。发消息、删除、付款、提交、关程序之前会弹窗问你；打电话时这类步骤不做。
-# 密码和付款窗口不碰；你再说话就停下。false：关掉。
-computer_control: true
+# 密码和付款窗口不碰；你再说话就停下。默认关：模型不够强时容易点错。关着时只能打开下面 apps 里列的程序。
+computer_control: false
 
 # 全局快捷键：翻译 / 解释剪贴板，语音输入
 hotkeys: {翻译: "Ctrl+Alt+T", 解释: "Ctrl+Alt+E", voice: "Ctrl+Alt+V", 看屏幕: "Ctrl+Alt+S"}
@@ -109,6 +109,7 @@ screen_skip: [keepass, 1password, bitwarden, lastpass, 密码, password, 银行,
 apps:
   B站: {open: "https://www.bilibili.com", search: "https://search.bilibili.com/all?keyword={q}", aliases: [b站, bilibili, 哔哩哔哩]}
   # 记事本: {open: notepad.exe}
+  # UU远程: {open: "D:\\path\\to\\GameViewer.exe", aliases: [uu远程, 远程]}
 
 # 语音输入：SenseVoice 模型目录（见 README），以及多大声才算在说话
 asr_model_dir: models/asr
