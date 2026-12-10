@@ -87,6 +87,7 @@ from PyQt5.QtWidgets import (
 from brain import DIARY_DIR, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
+import hands
 from latency import Trace
 from menus import Menus
 from phone_call import PhoneCall
@@ -558,6 +559,7 @@ class AtriPet(QObject):
             self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
             self.engine.tools.camera_fn = self.camera.glancer.glance  # in the tool's thread
             self.engine.tools.game_fn = self.runner.asked.emit         # queued onto the GUI thread
+            hands.attach(self)  # 操作电脑
         self.hotkeys = Hotkeys(self.app)
         hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
         for name, combo in hotkeys.items():

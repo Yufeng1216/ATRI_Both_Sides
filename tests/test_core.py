@@ -200,7 +200,7 @@ class VisionTest(unittest.TestCase):
 
     def test_tool_pictures_follow_the_results(self):
         engine = self._engine("ollama")
-        engine.tools.run = lambda name, args: ("窗口文字", [], ["SU1H"])
+        engine.tools.run = lambda name, args, **k: ("窗口文字", [], ["SU1H"])
         messages = []
         engine._run_tool_calls([{"function": {"name": "look_at_screen", "arguments": {}}}],
                                messages, [], lambda *a: None, asked="看看我的屏幕")
@@ -248,7 +248,8 @@ class VisionTest(unittest.TestCase):
         from tools import Tools
         t = Tools({"vision": True})
         self.assertEqual(len(t.run("play_game", {})), 3)
-        self.assertIn("画面", t.schemas[-2]["function"]["description"])
+        camera = next(s for s in t.schemas if s["function"]["name"] == "look_through_camera")
+        self.assertIn("画面", camera["function"]["description"])
 
 
 class PhonePhotoTest(unittest.TestCase):

@@ -28,6 +28,8 @@ _NEEDS_INFO = re.compile(
     r"价格|多少钱|股价|汇率|几点|什么时候|哪一?年|哪里|在哪|是谁|谁是|是什么|什么是|怎么|如何|为什么|"
     r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
     r"看看|看一?下|帮我看|屏幕|窗口|这段|报错|打开|开一?下|放首|b站|哔哩|摄像头|镜头|看得见|看得到|看到我|游戏|跑酷|陪我玩|一起玩|玩一?[局把会下]|"
+    r"播放|放一?首|暂停|切歌|下一首|上一首|点一?下|点开|帮我.{0,8}(写|发|输入|搜|放|点|找|关|填)|在.{1,10}(里|上)(搜|放|写|找|点|输入|打开)|"
+    r"操作|音量|"
     r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
 
 # Questions about dated or changing facts. If the planner (a small model in low mode, say)
@@ -44,6 +46,10 @@ _ASKS_TO_OPEN = re.compile(r"打开|开一?下|帮我开|搜|放首|open", re.IG
 _ASKS_TO_LOOK = re.compile(r"看|屏幕|窗口|代码|报错|错误|这段|这个|look|screen", re.IGNORECASE)
 _ASKS_CAMERA = re.compile(r"摄像头|镜头|看看?我|看一?下我|瞧瞧我|看得见我|看到我|camera|webcam", re.IGNORECASE)
 _ASKS_GAME = re.compile(r"玩|游戏|跑酷|game|play", re.IGNORECASE)
+# 操作电脑: doing things in programs. Risky steps still wait for a yes (hands.py).
+_ASKS_TO_OPERATE = re.compile(
+    r"打开|开一?下|帮我|播放|放一?首|放首|放点|暂停|切歌|下一首|上一首|点一?下|点开|输入|写|搜|找|发给|发送|"
+    r"关掉|关闭|切到|操作|音量|调|在.{1,10}(里|上)|open|play|click|type|search", re.IGNORECASE)
 
 
 def tool_allowed(name, asked):
@@ -57,6 +63,8 @@ def tool_allowed(name, asked):
         return own and bool(_ASKS_CAMERA.search(asked))
     if name == "play_game":
         return own and bool(_ASKS_GAME.search(asked))
+    if name == "use_computer":
+        return own and bool(_ASKS_TO_OPERATE.search(asked))
     return True
 
 
@@ -69,6 +77,7 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 主人让你看屏幕、看代码或报错时调用 look_at_screen；让你打开程序或网站时调用 open_app。
 主人让你用摄像头看看他（“看看我”“你看得见我吗”“我今天看起来怎么样”）时调用 look_through_camera，不是 look_at_screen。
 主人让你玩小游戏、想和你一起玩、要跟你比跑酷时调用 play_game。
+主人让你在电脑上的某个程序里做事（放歌、搜东西、点按钮、打字、发消息、调设置）时调用 use_computer，task 写清楚完整要做什么；只是打开程序或网站用 open_app。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
@@ -527,6 +536,9 @@ class ChatEngine:
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
+        if self.tools and config.get("computer_control", True):
+            from hands import Hands  # 操作电脑: she looks with this same model
+            self.tools.hands = Hands(config, self.see)
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
         # Called with (the conversation as text, how many turns were yours) after a stretch
         # of talk and on 退出, in a worker thread: behaviours that learn from it (心事).
@@ -887,6 +899,14 @@ class ChatEngine:
         content, _ = self._complete(body, timeout=timeout)
         return re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
 
+    def see(self, system, text, images, max_tokens=300):
+        """One request with pictures and without the persona (操作电脑, hands.py)."""
+        body = self._body([{"role": "system", "content": system},
+                           {"role": "user", "content": text, "images": list(images or [])}],
+                          stream=False, max_tokens=max_tokens, temperature=0.1)
+        content, _ = self._complete(body, timeout=(5, 90))
+        return re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+
     # ---------- prompt ----------
     def system_prompt(self):
         # What never changes comes first and what changes every minute comes last, so
@@ -996,7 +1016,7 @@ class ChatEngine:
             print(f"Tool planning failed: {e}")
             return []
 
-    def _run_tool_calls(self, tool_calls, messages, sources, on_event, asked=""):
+    def _run_tool_calls(self, tool_calls, messages, sources, on_event, asked="", is_current=None):
         """Run the calls, appending the assistant call and tool results to `messages`.
         Pictures a tool took (看屏幕, the camera) follow as one user message: both backends
         take images there."""
@@ -1017,7 +1037,8 @@ class ChatEngine:
                                  "content": "主人这句话没有让你这样做，所以没有执行。"})
                 continue
             on_event("tool", name, self.tools.status_text(name, args))
-            result, found, images = self.tools.run(name, args)
+            stop = (lambda: not is_current()) if is_current else None
+            result, found, images = self.tools.run(name, args, stop=stop)
             sources += [src for src in found if src not in sources]
             pictures += images
             messages.append({"role": "tool", "tool_name": name, "tool_call_id": call["id"], "content": result})
@@ -1060,7 +1081,7 @@ class ChatEngine:
             if not planned and _MUST_LOOK_UP.search(asked):
                 planned = [{"function": {"name": "web_search", "arguments": {"query": asked.strip()[:60]}}}]
             if planned and is_current():
-                self._run_tool_calls(planned, messages, sources, on_event, asked)
+                self._run_tool_calls(planned, messages, sources, on_event, asked, is_current)
                 rounds = 1
         parser = ReplyParser(self.first_min)
         while is_current():
@@ -1076,7 +1097,7 @@ class ChatEngine:
             parser = ReplyParser(self.first_min)
             if content:
                 messages.append({"role": "assistant", "content": content})
-            self._run_tool_calls(tool_calls, messages, sources, on_event, asked)
+            self._run_tool_calls(tool_calls, messages, sources, on_event, asked, is_current)
             rounds += 1
 
         for ev in parser.finish():

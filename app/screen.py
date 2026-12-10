@@ -276,6 +276,12 @@ def open_app(apps, name, query="", url=""):
     if not app:
         address = web_address(url) or web_address(name if "." in str(name or "") else "")
         if not address:
+            import desktop  # any program the Start menu lists
+            found = desktop.find_program(name)
+            if found:
+                desktop.start_program(found[1])
+                return (f"已经在主人的电脑上打开了「{found[0]}」。你看不到打开后的样子，只说打开好了就行；"
+                        "要在里面做事得用 use_computer。")
             return (f"「{name}」不在程序列表里（{'、'.join(apps) or '无'}）。如果是网站，"
                     "请带上它的完整网址（url）再打开；程序只能打开列表里的，主人可以在 config.yaml 的 apps 里加。")
         webbrowser.open(address)
