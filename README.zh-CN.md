@@ -81,6 +81,7 @@ flowchart TD
     B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
+    L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
     V --> PB["playback.py"]
     PB --> S["音箱"]
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]

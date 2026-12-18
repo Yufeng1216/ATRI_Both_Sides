@@ -99,6 +99,7 @@ from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniv
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 import reactions
+from smoke import SmokeCloud
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -572,7 +573,7 @@ class AtriPet(QObject):
                        if self.on_phone() else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
-        self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False)
+        self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False, animate=False)
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._idle_animation)
         self.anim_timer.start(1000)
@@ -1237,11 +1238,16 @@ class AtriPet(QObject):
         with open(config["state_file"], "w", encoding="utf-8") as f:
             json.dump(self.state, f, ensure_ascii=False, indent=1)
 
-    def set_outfit(self, name, save=True):
+    def set_outfit(self, name, save=True, animate=True):
         name = OUTFIT_ALIASES.get(name, name)
         if name not in OUTFITS:
             name = DEFAULT_OUTFIT  # e.g. an outfit saved in state.json that no longer exists
-        self.pet.outfit.set_outfit(name)
+        if animate and config.get("outfit_smoke", True) and self.pet.isVisible() and name != self.pet.outfit.name:
+            if not hasattr(self, "smoke"):
+                self.smoke = SmokeCloud()
+            self.smoke.play(self.pet.geometry, lambda: self.pet.outfit.set_outfit(name))  # changes behind the smoke
+        else:
+            self.pet.outfit.set_outfit(name)
         self.state["outfit"] = name
         if OUTFITS[name]["garment"] != "camisole":
             self.state["day_outfit"] = name
