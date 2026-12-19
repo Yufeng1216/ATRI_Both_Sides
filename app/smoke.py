@@ -15,10 +15,11 @@ from PyQt5.QtCore import QObject, QPointF, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QWidget
 
-DURATION = 1.0    # seconds, the whole puff
+DURATION = 1.25   # seconds, the whole puff (changing clothes)
 COVER_AT = 0.36   # the cloud is thickest: the clothes change here
 CLEAR_AT = 0.62   # it starts drifting apart
 HOLD_AT = 0.5     # where a held cloud waits (thick) until release()
+START_CLEAR = 0.35  # at start-up the held cloud clears this quickly once released
 SPILL = 0.22      # the cloud may spill this far past her window on each side
 
 OUTLINE = (92, 84, 120)
@@ -47,6 +48,7 @@ class SmokeCloud(QWidget):
         self.holding = False
         self._held_drawn = False
         self.on_done = None  # called once when the cloud has cleared away
+        self.clear_at, self.duration = CLEAR_AT, DURATION
         self.on_cover, self.rect_fn = None, None
         self.puffs, self.bits, self.sparks = [], [], []
         self.timer = QTimer(self)
@@ -58,10 +60,14 @@ class SmokeCloud(QWidget):
         if self.t is not None and self.t < COVER_AT:   # still gathering: change to the newest outfit
             self.on_cover = on_cover
             return
-        if self.t is not None and self.t < CLEAR_AT:   # she is hidden right now
+        if self.t is not None and self.t < self.clear_at:   # she is hidden right now
             on_cover()
             return
         self.rect_fn, self.on_cover, self.holding = rect_fn, on_cover, hold
+        if full:   # start-up: clears at once when released, and quickly
+            self.clear_at, self.duration = HOLD_AT, HOLD_AT + START_CLEAR
+        else:      # changing clothes: the full puff
+            self.clear_at, self.duration = CLEAR_AT, DURATION
         self._held_drawn = False
         self._place()
         self._scatter(self.width(), self.height())
@@ -101,7 +107,7 @@ class SmokeCloud(QWidget):
         if self.on_cover and self.t >= COVER_AT:
             cover, self.on_cover = self.on_cover, None
             cover()
-        if self.t >= DURATION:
+        if self.t >= self.duration:
             self.timer.stop()
             self.t = None
             self.hide()
@@ -143,14 +149,15 @@ class SmokeCloud(QWidget):
                       "speed": base * rnd.uniform(1.1, 1.5), "delay": rnd.uniform(0.02, 0.14)}
                      for _ in range(10)]
         self.sparks = [{"x": cx + rnd.uniform(-rx, rx) * 0.8, "y": cy + rnd.uniform(-ry, ry) * 0.8,
-                        "size": base * rnd.uniform(0.07, 0.11), "at": CLEAR_AT + rnd.uniform(-0.08, 0.08)}
+                        "size": base * rnd.uniform(0.07, 0.11), "at": rnd.uniform(-0.05, 0.25)}  # after clear_at
                        for _ in range(5)]
         self.center = (cx, cy)
 
     def frame(self, t):
         """The puffs to draw at time t, [(x, y, radius)], and the whole cloud's opacity."""
         out = []
-        clearing = max(0.0, (t - CLEAR_AT) / (DURATION - CLEAR_AT))
+        span = self.duration - self.clear_at
+        clearing = max(0.0, (t - self.clear_at) / span)
         for p in self.puffs:
             grow = _ease_out_back((t - p["delay"]) / 0.24)
             if grow <= 0:
@@ -159,7 +166,7 @@ class SmokeCloud(QWidget):
             r = p["r"] * grow * wob * (1 - 0.6 * clearing)
             drift = p["r"] * 1.6 * clearing ** 1.2
             out.append((p["x"] + p["dx"] * drift, p["y"] + p["dy"] * drift, r))
-        return out, 1 - clearing ** 1.1
+        return out, 1 - clearing ** (1.8 if span > 0.5 else 1.1)
 
     # ------------------------------------------------------------ drawing
     def paintEvent(self, _):
@@ -201,7 +208,8 @@ class SmokeCloud(QWidget):
         painter.setOpacity(1.0)
         painter.setRenderHint(QPainter.Antialiasing)
         for s in self.sparks:  # sparkles as it clears
-            k = (t - s["at"]) / 0.28
+            span = self.duration - self.clear_at
+            k = (t - self.clear_at - s["at"] * span / 0.63) / (0.35 * span / 0.63)
             if 0 < k < 1:
                 self._star(painter, s["x"], s["y"] - 12 * k, s["size"] * math.sin(k * math.pi), 1 - k * 0.5)
 
