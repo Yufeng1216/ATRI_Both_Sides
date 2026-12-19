@@ -81,7 +81,7 @@ flowchart TD
     B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
-    L -- "changing clothes, starting up" --> SM["smoke.py<br/>cartoon puff: changes while hidden;<br/>at start-up clears once she runs smoothly"]
+    L -- "changing clothes, starting up" --> SM["smoke.py<br/>cartoon puff: changes while hidden;<br/>hides her for 4 s at start-up"]
     V --> PB["playback.py"]
     PB --> S["speakers"]
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]

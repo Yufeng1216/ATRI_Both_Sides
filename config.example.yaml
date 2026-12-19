@@ -100,7 +100,7 @@ vision: true
 computer_control: false
 # 换衣服时冒一团卡通烟雾，烟最浓的时候换好。false：直接换。
 outfit_smoke: true
-# 刚启动时她先藏在烟雾里，等加载完、动作流畅了再散开（盖住启动时的卡顿）。false：直接出现。
+# 刚启动时她先藏在烟雾里，4 秒后散开（盖住启动时的卡顿）。false：直接出现。
 start_smoke: true
 
 # 全局快捷键：翻译 / 解释剪贴板，语音输入

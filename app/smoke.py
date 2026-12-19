@@ -1,9 +1,9 @@
 """A cartoon puff of smoke over her while she changes clothes: the cloud bursts out, the
 outfit changes while she is hidden, then it drifts apart with a few sparkles.
 
-It also hides the hitch when she first appears (cover_start): the cloud is already there
-and stands perfectly still (any movement would show the loading stutter), waits until the
-voice and model have loaded and her frames come on time, then clears.
+It also hides the hitch when she first appears (cover_start): the cloud is already there,
+stands perfectly still (any movement would show the loading stutter) for a few seconds,
+then clears quickly.
 
 A transparent, click-through window laid over the pet's window; it follows her if she is
 dragged meanwhile. Drawn with QPainter only, so it never touches the Live2D GL context."""
@@ -11,7 +11,7 @@ import math
 import random
 import time
 
-from PyQt5.QtCore import QObject, QPointF, QRect, Qt, QTimer
+from PyQt5.QtCore import QPointF, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QWidget
 
@@ -19,6 +19,7 @@ DURATION = 1.25   # seconds, the whole puff (changing clothes)
 COVER_AT = 0.36   # the cloud is thickest: the clothes change here
 CLEAR_AT = 0.62   # it starts drifting apart
 HOLD_AT = 0.5     # where a held cloud waits (thick) until release()
+START_SECONDS = 4.0  # at start-up the cloud hides her this long
 START_CLEAR = 0.35  # at start-up the held cloud clears this quickly once released
 SPILL = 0.22      # the cloud may spill this far past her window on each side
 
@@ -237,39 +238,10 @@ class SmokeCloud(QWidget):
         painter.setPen(Qt.NoPen)
 
 
-class SmoothWatch(QObject):
-    """Calls done() once loading is over: ready() is true (voice, model) and then the GUI
-    thread's timer comes on time for `calm` seconds in a row. After at least `least` and at
-    most `most` seconds."""
-
-    def __init__(self, done, ready=lambda: True, least=5.0, most=60.0, calm=3.0, late=0.035):
-        super().__init__()
-        self.done, self.ready = done, ready
-        self.least, self.most, self.calm, self.late = least, most, calm, late
-        self.start = self.last = time.time()
-        self.calm_since = None
-        self.timer = QTimer(self)
-        self.timer.timeout.connect(self._tick)
-        self.timer.start(16)
-
-    def _tick(self):
-        now = time.time()
-        gap, self.last = now - self.last, now
-        if gap > self.late or not self.ready():  # late frame, or still loading
-            self.calm_since = None
-        elif self.calm_since is None:
-            self.calm_since = now
-        waited = now - self.start
-        if waited >= self.most or (waited >= self.least and self.calm_since and now - self.calm_since >= self.calm):
-            self.timer.stop()
-            self.done()
-
-
-def cover_start(cloud, pet, ready=lambda: True, cleared=None):
-    """She appears inside the cloud; it clears once loading no longer makes her stutter.
-    ready(): whether what loads in the background (voice, model) has finished.
-    cleared(): called once she can be seen (e.g. to ask the start-up question then).
-    Call right after pet.show() (the cloud must be the window on top)."""
+def cover_start(cloud, pet, cleared=None):
+    """She appears inside the cloud, which stands still for START_SECONDS (hiding the
+    loading hitch) and then clears. cleared(): called once she can be seen (e.g. to ask
+    the start-up question then). Call right after pet.show() (the cloud must be on top)."""
     cloud.play(pet.geometry, lambda: None, hold=True, full=True)
     cloud.on_done = cleared
-    cloud.watch = SmoothWatch(cloud.release, ready)
+    QTimer.singleShot(int(START_SECONDS * 1000), cloud.release)

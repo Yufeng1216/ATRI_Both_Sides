@@ -71,7 +71,6 @@ class SmokeTest(unittest.TestCase):
     def test_says_when_she_can_be_seen(self):
         seen = []
         smoke.cover_start(self.cloud, mock_pet(), cleared=lambda: seen.append(1))
-        self.cloud.watch.timer.stop()
         self.run_to(5.0)
         self.assertEqual(seen, [])                      # still hidden: no question yet
         self.cloud.release()
@@ -81,67 +80,26 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(seen, [1])                     # once, after the cloud is gone
 
 
+class StartTimeTest(unittest.TestCase):
+    def test_clears_after_the_fixed_time(self):
+        from PyQt5.QtTest import QTest
+        cloud = smoke.SmokeCloud()
+        old, smoke.START_SECONDS = smoke.START_SECONDS, 0.05
+        try:
+            smoke.cover_start(cloud, mock_pet())
+            self.assertTrue(cloud.holding)
+            QTest.qWait(150)
+            self.assertFalse(cloud.holding)
+        finally:
+            smoke.START_SECONDS = old
+
+
 def mock_pet():
     class Pet:
         @staticmethod
         def geometry():
             return QRect(0, 0, 360, 480)
     return Pet()
-
-
-class SmoothWatchTest(unittest.TestCase):
-    def test_waits_for_frames_on_time(self):
-        clock = [100.0]
-        done = []
-        real = smoke.time.time
-        smoke.time.time = lambda: clock[0]
-        try:
-            watch = smoke.SmoothWatch(lambda: done.append(clock[0]), least=1.0, most=10.0, calm=0.8)
-            watch.timer.stop()
-
-            def frames(seconds, gap):
-                end = clock[0] + seconds
-                while clock[0] < end and not done:
-                    clock[0] += gap
-                    watch._tick()
-            frames(2.0, 0.3)        # loading: frames late
-            self.assertEqual(done, [])
-            smooth_from = clock[0]
-            frames(0.5, 0.016)      # smooth, but not for long enough yet
-            self.assertEqual(done, [])
-            frames(1.0, 0.016)
-            self.assertEqual(len(done), 1)
-            self.assertAlmostEqual(done[0] - smooth_from, 0.8, delta=0.05)
-        finally:
-            smoke.time.time = real
-
-    def test_waits_until_loaded(self):
-        clock, done, loaded = [100.0], [], [False]
-        real = smoke.time.time
-        smoke.time.time = lambda: clock[0]
-        try:
-            watch = smoke.SmoothWatch(lambda: done.append(clock[0]), ready=lambda: loaded[0],
-                                      least=0.0, most=60.0, calm=1.5)
-            watch.timer.stop()
-            for _ in range(500):    # 8 s of smooth frames, but the voice is still loading
-                clock[0] += 0.016
-                watch._tick()
-            self.assertEqual(done, [])
-            loaded[0] = True
-            start = clock[0]
-            while not done:
-                clock[0] += 0.016
-                watch._tick()
-            self.assertAlmostEqual(done[0] - start, 1.5, delta=0.05)
-        finally:
-            smoke.time.time = real
-
-    def test_gives_up_waiting(self):
-        done = []
-        watch = smoke.SmoothWatch(lambda: done.append(1), most=0.0)
-        watch.timer.stop()
-        watch._tick()
-        self.assertEqual(done, [1])
 
 
 if __name__ == "__main__":
