@@ -536,7 +536,7 @@ class AtriPet(QObject):
         self.pet.show()
         self.smoke = SmokeCloud()
         if config.get("start_smoke", True):
-            cover_start(self.smoke, self.pet)  # hides the hitch while she loads
+            cover_start(self.smoke, self.pet, self._loaded)  # hides the hitch while she loads
 
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
@@ -1373,6 +1373,12 @@ class AtriPet(QObject):
             self.preview = PreviewPanel(self.pet, self.set_outfit)
         self.preview.show()
         self.preview.raise_()
+
+    def _loaded(self):
+        """The heavy start-up loading is over: the voice model (Genie-TTS, seconds of CPU),
+        and the chat model's warm-up unless the start-up question holds it back."""
+        voice = not self.voice.enabled or self.voice.ready
+        return voice and (self.gated or getattr(self, "engine_ready", False))
 
     def _warm_up_then_greet(self, greet=True):
         self.engine.warm_up()

@@ -55,9 +55,12 @@ class SmokeTest(unittest.TestCase):
 
     def test_held_cloud_waits_then_clears(self):
         self.cloud.play(lambda: QRect(0, 0, 360, 480), lambda: None, hold=True, full=True)
-        self.assertEqual(self.cloud.t, smoke.COVER_AT)  # thick from the first frame
+        self.assertEqual(self.cloud.t, smoke.HOLD_AT)   # thick from the first frame
+        self.assertEqual(self.cloud.bits, [])           # and nothing flying about
+        still = self.cloud.frame(self.cloud.t)
         self.run_to(5.0)                                # loading takes long: still waiting
         self.assertEqual(self.cloud.t, smoke.HOLD_AT)
+        self.assertEqual(self.cloud.frame(self.cloud.t), still)  # not a puff has moved
         self.assertTrue(self.cloud.isVisible())
         self.cloud.release()
         self.cloud.t0 = smoke.time.time() - smoke.HOLD_AT  # as the held clock leaves it
@@ -89,6 +92,27 @@ class SmoothWatchTest(unittest.TestCase):
             frames(1.0, 0.016)
             self.assertEqual(len(done), 1)
             self.assertAlmostEqual(done[0] - smooth_from, 0.8, delta=0.05)
+        finally:
+            smoke.time.time = real
+
+    def test_waits_until_loaded(self):
+        clock, done, loaded = [100.0], [], [False]
+        real = smoke.time.time
+        smoke.time.time = lambda: clock[0]
+        try:
+            watch = smoke.SmoothWatch(lambda: done.append(clock[0]), ready=lambda: loaded[0],
+                                      least=0.0, most=60.0, calm=1.5)
+            watch.timer.stop()
+            for _ in range(500):    # 8 s of smooth frames, but the voice is still loading
+                clock[0] += 0.016
+                watch._tick()
+            self.assertEqual(done, [])
+            loaded[0] = True
+            start = clock[0]
+            while not done:
+                clock[0] += 0.016
+                watch._tick()
+            self.assertAlmostEqual(done[0] - start, 1.5, delta=0.05)
         finally:
             smoke.time.time = real
 
