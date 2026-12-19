@@ -68,6 +68,26 @@ class SmokeTest(unittest.TestCase):
         self.run_to(smoke.DURATION + 0.1)
         self.assertFalse(self.cloud.isVisible())
 
+    def test_says_when_she_can_be_seen(self):
+        seen = []
+        smoke.cover_start(self.cloud, mock_pet(), cleared=lambda: seen.append(1))
+        self.cloud.watch.timer.stop()
+        self.run_to(5.0)
+        self.assertEqual(seen, [])                      # still hidden: no question yet
+        self.cloud.release()
+        self.cloud.t0 = smoke.time.time() - smoke.HOLD_AT
+        self.cloud._step()
+        self.run_to(smoke.DURATION + 0.1)
+        self.assertEqual(seen, [1])                     # once, after the cloud is gone
+
+
+def mock_pet():
+    class Pet:
+        @staticmethod
+        def geometry():
+            return QRect(0, 0, 360, 480)
+    return Pet()
+
 
 class SmoothWatchTest(unittest.TestCase):
     def test_waits_for_frames_on_time(self):

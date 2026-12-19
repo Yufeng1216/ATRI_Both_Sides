@@ -15,7 +15,7 @@ from PyQt5.QtCore import QObject, QPointF, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QWidget
 
-DURATION = 1.25   # seconds, the whole puff
+DURATION = 1.0    # seconds, the whole puff
 COVER_AT = 0.36   # the cloud is thickest: the clothes change here
 CLEAR_AT = 0.62   # it starts drifting apart
 HOLD_AT = 0.5     # where a held cloud waits (thick) until release()
@@ -46,6 +46,7 @@ class SmokeCloud(QWidget):
         self.t0, self.t = 0.0, None   # t: seconds into the puff, None when idle
         self.holding = False
         self._held_drawn = False
+        self.on_done = None  # called once when the cloud has cleared away
         self.on_cover, self.rect_fn = None, None
         self.puffs, self.bits, self.sparks = [], [], []
         self.timer = QTimer(self)
@@ -104,6 +105,9 @@ class SmokeCloud(QWidget):
             self.timer.stop()
             self.t = None
             self.hide()
+            done, self.on_done = self.on_done, None
+            if done:
+                done()
             return
         self._place()
         self.update()
@@ -139,7 +143,7 @@ class SmokeCloud(QWidget):
                       "speed": base * rnd.uniform(1.1, 1.5), "delay": rnd.uniform(0.02, 0.14)}
                      for _ in range(10)]
         self.sparks = [{"x": cx + rnd.uniform(-rx, rx) * 0.8, "y": cy + rnd.uniform(-ry, ry) * 0.8,
-                        "size": base * rnd.uniform(0.07, 0.11), "at": CLEAR_AT + rnd.uniform(-0.05, 0.25)}
+                        "size": base * rnd.uniform(0.07, 0.11), "at": CLEAR_AT + rnd.uniform(-0.08, 0.08)}
                        for _ in range(5)]
         self.center = (cx, cy)
 
@@ -155,7 +159,7 @@ class SmokeCloud(QWidget):
             r = p["r"] * grow * wob * (1 - 0.6 * clearing)
             drift = p["r"] * 1.6 * clearing ** 1.2
             out.append((p["x"] + p["dx"] * drift, p["y"] + p["dy"] * drift, r))
-        return out, 1 - clearing ** 1.8
+        return out, 1 - clearing ** 1.1
 
     # ------------------------------------------------------------ drawing
     def paintEvent(self, _):
@@ -197,7 +201,7 @@ class SmokeCloud(QWidget):
         painter.setOpacity(1.0)
         painter.setRenderHint(QPainter.Antialiasing)
         for s in self.sparks:  # sparkles as it clears
-            k = (t - s["at"]) / 0.35
+            k = (t - s["at"]) / 0.28
             if 0 < k < 1:
                 self._star(painter, s["x"], s["y"] - 12 * k, s["size"] * math.sin(k * math.pi), 1 - k * 0.5)
 
@@ -253,9 +257,11 @@ class SmoothWatch(QObject):
             self.done()
 
 
-def cover_start(cloud, pet, ready=lambda: True):
+def cover_start(cloud, pet, ready=lambda: True, cleared=None):
     """She appears inside the cloud; it clears once loading no longer makes her stutter.
     ready(): whether what loads in the background (voice, model) has finished.
+    cleared(): called once she can be seen (e.g. to ask the start-up question then).
     Call right after pet.show() (the cloud must be the window on top)."""
     cloud.play(pet.geometry, lambda: None, hold=True, full=True)
+    cloud.on_done = cleared
     cloud.watch = SmoothWatch(cloud.release, ready)

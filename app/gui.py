@@ -535,8 +535,9 @@ class AtriPet(QObject):
         self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
         self.pet.show()
         self.smoke = SmokeCloud()
-        if config.get("start_smoke", True):
-            cover_start(self.smoke, self.pet, self._loaded)  # hides the hitch while she loads
+        self.start_smoke = bool(config.get("start_smoke", True))
+        if self.start_smoke:  # hides the hitch while she loads; the start-up question waits for it
+            cover_start(self.smoke, self.pet, self._loaded, cleared=lambda: self._ask_gate())
 
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
@@ -584,7 +585,7 @@ class AtriPet(QObject):
         self.engine_ready = False
 
         self.menus.setup_tray(self)
-        if self.gated:
+        if self.gated and not self.start_smoke:  # with the smoke: asked once it has cleared
             QTimer.singleShot(1200, self._ask_gate)
             # Every quiz line in the voice cache, so the next start-up speaks at once.
             self.voice.keep_ready([(str(config["start_question"]).strip(), "期待")]
