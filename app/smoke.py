@@ -1,19 +1,23 @@
 """A cartoon puff of smoke over her while she changes clothes: the cloud bursts out, the
 outfit changes while she is hidden, then it drifts apart with a few sparkles.
 
+It also hides the hitch when she first appears (cover_start): the cloud is already there,
+waits while the GUI thread is busy loading, and clears once her frames come on time.
+
 A transparent, click-through window laid over the pet's window; it follows her if she is
 dragged meanwhile. Drawn with QPainter only, so it never touches the Live2D GL context."""
 import math
 import random
 import time
 
-from PyQt5.QtCore import QPointF, QRect, Qt, QTimer
+from PyQt5.QtCore import QObject, QPointF, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QWidget
 
 DURATION = 1.25   # seconds, the whole puff
 COVER_AT = 0.36   # the cloud is thickest: the clothes change here
 CLEAR_AT = 0.62   # it starts drifting apart
+HOLD_AT = 0.5     # where a held cloud waits (thick) until release()
 SPILL = 0.22      # the cloud may spill this far past her window on each side
 
 OUTLINE = (92, 84, 120)
@@ -39,26 +43,34 @@ class SmokeCloud(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.t0, self.t = 0.0, None   # t: seconds into the puff, None when idle
+        self.w0, self.holding = 0.0, False
         self.on_cover, self.rect_fn = None, None
         self.puffs, self.bits, self.sparks = [], [], []
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._step)
 
     # ------------------------------------------------------------ control
-    def play(self, rect_fn, on_cover):
+    def play(self, rect_fn, on_cover, hold=False, full=False):
+        """hold: stay thick until release(); full: start already thick (nothing seen first)."""
         if self.t is not None and self.t < COVER_AT:   # still gathering: change to the newest outfit
             self.on_cover = on_cover
             return
         if self.t is not None and self.t < CLEAR_AT:   # she is hidden right now
             on_cover()
             return
-        self.rect_fn, self.on_cover = rect_fn, on_cover
+        self.rect_fn, self.on_cover, self.holding = rect_fn, on_cover, hold
         self._place()
         self._scatter(self.width(), self.height())
-        self.t0, self.t = time.time(), 0.0
+        self.w0 = time.time()
+        self.t = COVER_AT if full else 0.0
+        self.t0 = self.w0 - self.t
         self.show()
         self.raise_()
         self.timer.start(16)
+
+    def release(self):
+        """A held cloud may clear now."""
+        self.holding = False
 
     def _place(self):
         r = self.rect_fn()
@@ -68,7 +80,10 @@ class SmokeCloud(QWidget):
             self.setGeometry(target)
 
     def _step(self):
-        self.t = time.time() - self.t0
+        now = time.time()
+        self.t = now - self.t0
+        if self.holding and self.t > HOLD_AT:
+            self.t, self.t0 = HOLD_AT, now - HOLD_AT
         if self.on_cover and self.t >= COVER_AT:
             cover, self.on_cover = self.on_cover, None
             cover()
@@ -115,15 +130,17 @@ class SmokeCloud(QWidget):
                        for _ in range(5)]
         self.center = (cx, cy)
 
-    def frame(self, t):
-        """The puffs to draw at time t, [(x, y, radius)], and the whole cloud's opacity."""
+    def frame(self, t, wobble=None):
+        """The puffs to draw at time t, [(x, y, radius)], and the whole cloud's opacity.
+        wobble: the clock the puffs breathe by (keeps going while the cloud is held)."""
+        wobble = t if wobble is None else wobble
         out = []
         clearing = max(0.0, (t - CLEAR_AT) / (DURATION - CLEAR_AT))
         for p in self.puffs:
             grow = _ease_out_back((t - p["delay"]) / 0.24)
             if grow <= 0:
                 continue
-            wob = 1 + 0.04 * math.sin(t * 9 + p["wob"])
+            wob = 1 + 0.04 * math.sin(wobble * 9 + p["wob"])
             r = p["r"] * grow * wob * (1 - 0.6 * clearing)
             drift = p["r"] * 1.6 * clearing ** 1.2
             out.append((p["x"] + p["dx"] * drift, p["y"] + p["dy"] * drift, r))
@@ -138,7 +155,7 @@ class SmokeCloud(QWidget):
         painter.end()
 
     def draw(self, painter, t):
-        circles, opacity = self.frame(t)
+        circles, opacity = self.frame(t, time.time() - self.w0 if self.holding else None)
         cx, cy = self.center
         # The cloud is drawn solid on its own layer, then faded as one piece (no seams).
         layer = QImage(self.width(), self.height(), QImage.Format_ARGB32_Premultiplied)
@@ -195,3 +212,36 @@ class SmokeCloud(QWidget):
         painter.setBrush(QColor(*SPARK, int(255 * alpha)))
         painter.drawPath(path)
         painter.setPen(Qt.NoPen)
+
+
+class SmoothWatch(QObject):
+    """Calls done() once the GUI thread has run smoothly for a while: its timer comes on
+    time for `calm` seconds in a row (after at least `least`, at most `most` seconds)."""
+
+    def __init__(self, done, least=1.0, most=10.0, calm=0.8, late=0.05):
+        super().__init__()
+        self.done, self.least, self.most, self.calm, self.late = done, least, most, calm, late
+        self.start = self.last = time.time()
+        self.calm_since = None
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(16)
+
+    def _tick(self):
+        now = time.time()
+        gap, self.last = now - self.last, now
+        if gap > self.late:          # a frame came late: she would have stuttered
+            self.calm_since = None
+        elif self.calm_since is None:
+            self.calm_since = now
+        waited = now - self.start
+        if waited >= self.most or (waited >= self.least and self.calm_since and now - self.calm_since >= self.calm):
+            self.timer.stop()
+            self.done()
+
+
+def cover_start(cloud, pet):
+    """She appears inside the cloud; it clears once loading no longer makes her stutter.
+    Call right after pet.show() (the cloud must be the window on top)."""
+    cloud.play(pet.geometry, lambda: None, hold=True, full=True)
+    cloud.watch = SmoothWatch(cloud.release)

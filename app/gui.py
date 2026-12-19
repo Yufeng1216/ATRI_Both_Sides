@@ -99,7 +99,7 @@ from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniv
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 import reactions
-from smoke import SmokeCloud
+from smoke import SmokeCloud, cover_start
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -534,6 +534,9 @@ class AtriPet(QObject):
         screen = self.app.primaryScreen().availableGeometry()
         self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
         self.pet.show()
+        self.smoke = SmokeCloud()
+        if config.get("start_smoke", True):
+            cover_start(self.smoke, self.pet)  # hides the hitch while she loads
 
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
@@ -1243,8 +1246,6 @@ class AtriPet(QObject):
         if name not in OUTFITS:
             name = DEFAULT_OUTFIT  # e.g. an outfit saved in state.json that no longer exists
         if animate and config.get("outfit_smoke", True) and self.pet.isVisible() and name != self.pet.outfit.name:
-            if not hasattr(self, "smoke"):
-                self.smoke = SmokeCloud()
             self.smoke.play(self.pet.geometry, lambda: self.pet.outfit.set_outfit(name))  # changes behind the smoke
         else:
             self.pet.outfit.set_outfit(name)

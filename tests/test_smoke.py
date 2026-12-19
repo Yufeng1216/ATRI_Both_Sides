@@ -53,6 +53,52 @@ class SmokeTest(unittest.TestCase):
         cx, cy = self.cloud.width() / 2, self.cloud.height() / 2
         self.assertTrue(any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for x, y, r in circles))
 
+    def test_held_cloud_waits_then_clears(self):
+        self.cloud.play(lambda: QRect(0, 0, 360, 480), lambda: None, hold=True, full=True)
+        self.assertEqual(self.cloud.t, smoke.COVER_AT)  # thick from the first frame
+        self.run_to(5.0)                                # loading takes long: still waiting
+        self.assertEqual(self.cloud.t, smoke.HOLD_AT)
+        self.assertTrue(self.cloud.isVisible())
+        self.cloud.release()
+        self.cloud.t0 = smoke.time.time() - smoke.HOLD_AT  # as the held clock leaves it
+        self.cloud._step()
+        self.run_to(smoke.DURATION + 0.1)
+        self.assertFalse(self.cloud.isVisible())
+
+
+class SmoothWatchTest(unittest.TestCase):
+    def test_waits_for_frames_on_time(self):
+        clock = [100.0]
+        done = []
+        real = smoke.time.time
+        smoke.time.time = lambda: clock[0]
+        try:
+            watch = smoke.SmoothWatch(lambda: done.append(clock[0]), least=1.0, most=10.0, calm=0.8)
+            watch.timer.stop()
+
+            def frames(seconds, gap):
+                end = clock[0] + seconds
+                while clock[0] < end and not done:
+                    clock[0] += gap
+                    watch._tick()
+            frames(2.0, 0.3)        # loading: frames late
+            self.assertEqual(done, [])
+            smooth_from = clock[0]
+            frames(0.5, 0.016)      # smooth, but not for long enough yet
+            self.assertEqual(done, [])
+            frames(1.0, 0.016)
+            self.assertEqual(len(done), 1)
+            self.assertAlmostEqual(done[0] - smooth_from, 0.8, delta=0.05)
+        finally:
+            smoke.time.time = real
+
+    def test_gives_up_waiting(self):
+        done = []
+        watch = smoke.SmoothWatch(lambda: done.append(1), most=0.0)
+        watch.timer.stop()
+        watch._tick()
+        self.assertEqual(done, [1])
+
 
 if __name__ == "__main__":
     unittest.main()
