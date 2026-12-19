@@ -82,7 +82,6 @@ flowchart TD
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
-    G -- "启动" --> AP["appear.py<br/>在屏幕外等加载完、<br/>流畅了再出场"]
     V --> PB["playback.py"]
     PB --> S["音箱"]
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]

@@ -82,7 +82,6 @@ flowchart TD
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
-    G -- "start-up" --> AP["appear.py<br/>waits off screen until loaded<br/>and smooth, then steps in"]
     V --> PB["playback.py"]
     PB --> S["speakers"]
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]

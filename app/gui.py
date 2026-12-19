@@ -100,7 +100,6 @@ from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 import reactions
 from smoke import SmokeCloud
-from appear import Appear
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -533,12 +532,9 @@ class AtriPet(QObject):
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
         screen = self.app.primaryScreen().availableGeometry()
-        home = QPoint(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
+        self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
         self.pet.show()
         self.smoke = SmokeCloud()  # 换衣服时的烟雾
-        # She waits off screen until everything has loaded and runs smoothly (appear.py).
-        self.appeared = False
-        self.appear = Appear(self.pet, lambda: self.pet.move(home), self._loaded, shown=self._on_appeared)
 
         for m in self.engine.history[-10:]:
             who = config["user_name"] if m["role"] == "user" else config["chat_robot_name"]
@@ -586,7 +582,8 @@ class AtriPet(QObject):
         self.engine_ready = False
 
         self.menus.setup_tray(self)
-        if self.gated:  # the question itself is asked once she has appeared
+        if self.gated:
+            QTimer.singleShot(1200, self._ask_gate)
             # Every quiz line in the voice cache, so the next start-up speaks at once.
             self.voice.keep_ready([(str(config["start_question"]).strip(), "期待")]
                                   + [(line, face) for face, _, line in self.GATE_WRONG + [self.GATE_FAIL, self.GATE_PASS]])
@@ -1381,28 +1378,9 @@ class AtriPet(QObject):
         if greet and (config["greet_on_start"] or self._today_anniversaries()):
             self.bridge.llm_event.emit(-1, "greet", ())
 
-    def _loaded(self):
-        """The heavy start-up loading is over: her Live2D model, the voice model (Genie-TTS,
-        seconds of CPU) and the chat model's warm-up (held back by the start-up question)."""
-        voice = not self.voice.enabled or self.voice.ready
-        model = self.gated or PREVIEW_ONLY or getattr(self, "engine_ready", False)
-        return self.pet.model is not None and voice and model
-
-    def _on_appeared(self):
-        self.appeared = True
-        self._reposition()  # anything shown meanwhile (a note) comes along
-        if self.gated:
-            self._ask_gate()
-        elif getattr(self, "greet_waiting", False):
-            self.greet_waiting = False
-            self._greet()
-
     def _greet(self):
         if self.gated:
             return  # answering the start-up question is the greeting
-        if not self.appeared:  # loaded before she has stepped in: greet once she is seen
-            self.greet_waiting = True
-            return
         if self._busy() or self._celebrate_if_due():
             return
         thought = self.thoughts.take_due()
