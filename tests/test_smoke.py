@@ -53,54 +53,6 @@ class SmokeTest(unittest.TestCase):
         cx, cy = self.cloud.width() / 2, self.cloud.height() / 2
         self.assertTrue(any((x - cx) ** 2 + (y - cy) ** 2 <= r * r for x, y, r in circles))
 
-    def test_held_cloud_waits_then_clears(self):
-        self.cloud.play(lambda: QRect(0, 0, 360, 480), lambda: None, hold=True, full=True)
-        self.assertEqual(self.cloud.t, smoke.HOLD_AT)   # thick from the first frame
-        self.assertEqual(self.cloud.bits, [])           # and nothing flying about
-        still = self.cloud.frame(self.cloud.t)
-        self.run_to(5.0)                                # loading takes long: still waiting
-        self.assertEqual(self.cloud.t, smoke.HOLD_AT)
-        self.assertEqual(self.cloud.frame(self.cloud.t), still)  # not a puff has moved
-        self.assertTrue(self.cloud.isVisible())
-        self.cloud.release()
-        self.cloud.t0 = smoke.time.time() - smoke.HOLD_AT  # as the held clock leaves it
-        self.cloud._step()
-        self.run_to(smoke.DURATION + 0.1)
-        self.assertFalse(self.cloud.isVisible())
-
-    def test_says_when_she_can_be_seen(self):
-        seen = []
-        smoke.cover_start(self.cloud, mock_pet(), cleared=lambda: seen.append(1))
-        self.run_to(5.0)
-        self.assertEqual(seen, [])                      # still hidden: no question yet
-        self.cloud.release()
-        self.cloud.t0 = smoke.time.time() - smoke.HOLD_AT
-        self.cloud._step()
-        self.run_to(smoke.DURATION + 0.1)
-        self.assertEqual(seen, [1])                     # once, after the cloud is gone
-
-
-class StartTimeTest(unittest.TestCase):
-    def test_clears_after_the_fixed_time(self):
-        from PyQt5.QtTest import QTest
-        cloud = smoke.SmokeCloud()
-        old, smoke.START_SECONDS = smoke.START_SECONDS, 0.05
-        try:
-            smoke.cover_start(cloud, mock_pet())
-            self.assertTrue(cloud.holding)
-            QTest.qWait(150)
-            self.assertFalse(cloud.holding)
-        finally:
-            smoke.START_SECONDS = old
-
-
-def mock_pet():
-    class Pet:
-        @staticmethod
-        def geometry():
-            return QRect(0, 0, 360, 480)
-    return Pet()
-
 
 if __name__ == "__main__":
     unittest.main()

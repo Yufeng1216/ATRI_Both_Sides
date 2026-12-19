@@ -1,10 +1,6 @@
 """A cartoon puff of smoke over her while she changes clothes: the cloud bursts out, the
 outfit changes while she is hidden, then it drifts apart with a few sparkles.
 
-It also hides the hitch when she first appears (cover_start): the cloud is already there,
-stands perfectly still (any movement would show the loading stutter) for a few seconds,
-then clears quickly.
-
 A transparent, click-through window laid over the pet's window; it follows her if she is
 dragged meanwhile. Drawn with QPainter only, so it never touches the Live2D GL context."""
 import math
@@ -15,12 +11,9 @@ from PyQt5.QtCore import QPointF, QRect, Qt, QTimer
 from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
 from PyQt5.QtWidgets import QWidget
 
-DURATION = 1.25   # seconds, the whole puff (changing clothes)
+DURATION = 1.25   # seconds, the whole puff
 COVER_AT = 0.36   # the cloud is thickest: the clothes change here
 CLEAR_AT = 0.62   # it starts drifting apart
-HOLD_AT = 0.5     # where a held cloud waits (thick) until release()
-START_SECONDS = 4.0  # at start-up the cloud hides her this long
-START_CLEAR = 0.35  # at start-up the held cloud clears this quickly once released
 SPILL = 0.22      # the cloud may spill this far past her window on each side
 
 OUTLINE = (92, 84, 120)
@@ -46,75 +39,43 @@ class SmokeCloud(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.t0, self.t = 0.0, None   # t: seconds into the puff, None when idle
-        self.holding = False
-        self._held_drawn = False
-        self.on_done = None  # called once when the cloud has cleared away
-        self.clear_at, self.duration = CLEAR_AT, DURATION
         self.on_cover, self.rect_fn = None, None
         self.puffs, self.bits, self.sparks = [], [], []
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._step)
 
     # ------------------------------------------------------------ control
-    def play(self, rect_fn, on_cover, hold=False, full=False):
-        """hold: stay thick until release(); full: start already thick (nothing seen first)."""
+    def play(self, rect_fn, on_cover):
         if self.t is not None and self.t < COVER_AT:   # still gathering: change to the newest outfit
             self.on_cover = on_cover
             return
-        if self.t is not None and self.t < self.clear_at:   # she is hidden right now
+        if self.t is not None and self.t < CLEAR_AT:   # she is hidden right now
             on_cover()
             return
-        self.rect_fn, self.on_cover, self.holding = rect_fn, on_cover, hold
-        if full:   # start-up: clears at once when released, and quickly
-            self.clear_at, self.duration = HOLD_AT, HOLD_AT + START_CLEAR
-        else:      # changing clothes: the full puff
-            self.clear_at, self.duration = CLEAR_AT, DURATION
-        self._held_drawn = False
+        self.rect_fn, self.on_cover = rect_fn, on_cover
         self._place()
         self._scatter(self.width(), self.height())
-        if full:
-            self.bits = []  # already thick: nothing flung out, nothing moving
-        self.t = HOLD_AT if full else 0.0
-        self.t0 = time.time() - self.t
+        self.t0, self.t = time.time(), 0.0
         self.show()
         self.raise_()
         self.timer.start(16)
 
-    def release(self):
-        """A held cloud may clear now."""
-        self.holding = False
-
-    def _held_rect(self):
+    def _place(self):
         r = self.rect_fn()
         dx, dy = int(r.width() * SPILL), int(r.height() * SPILL)
-        return QRect(r.x() - dx, r.y() - dy, r.width() + 2 * dx, r.height() + 2 * dy)
-
-    def _place(self):
-        target = self._held_rect()
+        target = QRect(r.x() - dx, r.y() - dy, r.width() + 2 * dx, r.height() + 2 * dy)
         if self.geometry() != target:
             self.setGeometry(target)
 
     def _step(self):
-        now = time.time()
-        self.t = now - self.t0
-        if self.holding and self.t >= HOLD_AT:
-            self.t, self.t0 = HOLD_AT, now - HOLD_AT
-            if self.on_cover:
-                cover, self.on_cover = self.on_cover, None
-                cover()
-            if self._held_drawn and self.geometry() == self._held_rect():
-                return  # perfectly still while held: no repaint at all
-            self._held_drawn = True
+        self.t = time.time() - self.t0
         if self.on_cover and self.t >= COVER_AT:
             cover, self.on_cover = self.on_cover, None
             cover()
-        if self.t >= self.duration:
+        if self.t >= DURATION:
             self.timer.stop()
             self.t = None
             self.hide()
-            done, self.on_done = self.on_done, None
-            if done:
-                done()
             return
         self._place()
         self.update()
@@ -150,15 +111,14 @@ class SmokeCloud(QWidget):
                       "speed": base * rnd.uniform(1.1, 1.5), "delay": rnd.uniform(0.02, 0.14)}
                      for _ in range(10)]
         self.sparks = [{"x": cx + rnd.uniform(-rx, rx) * 0.8, "y": cy + rnd.uniform(-ry, ry) * 0.8,
-                        "size": base * rnd.uniform(0.07, 0.11), "at": rnd.uniform(-0.05, 0.25)}  # after clear_at
+                        "size": base * rnd.uniform(0.07, 0.11), "at": CLEAR_AT + rnd.uniform(-0.05, 0.25)}
                        for _ in range(5)]
         self.center = (cx, cy)
 
     def frame(self, t):
         """The puffs to draw at time t, [(x, y, radius)], and the whole cloud's opacity."""
         out = []
-        span = self.duration - self.clear_at
-        clearing = max(0.0, (t - self.clear_at) / span)
+        clearing = max(0.0, (t - CLEAR_AT) / (DURATION - CLEAR_AT))
         for p in self.puffs:
             grow = _ease_out_back((t - p["delay"]) / 0.24)
             if grow <= 0:
@@ -167,7 +127,7 @@ class SmokeCloud(QWidget):
             r = p["r"] * grow * wob * (1 - 0.6 * clearing)
             drift = p["r"] * 1.6 * clearing ** 1.2
             out.append((p["x"] + p["dx"] * drift, p["y"] + p["dy"] * drift, r))
-        return out, 1 - clearing ** (1.8 if span > 0.5 else 1.1)
+        return out, 1 - clearing ** 1.8
 
     # ------------------------------------------------------------ drawing
     def paintEvent(self, _):
@@ -209,8 +169,7 @@ class SmokeCloud(QWidget):
         painter.setOpacity(1.0)
         painter.setRenderHint(QPainter.Antialiasing)
         for s in self.sparks:  # sparkles as it clears
-            span = self.duration - self.clear_at
-            k = (t - self.clear_at - s["at"] * span / 0.63) / (0.35 * span / 0.63)
+            k = (t - s["at"]) / 0.35
             if 0 < k < 1:
                 self._star(painter, s["x"], s["y"] - 12 * k, s["size"] * math.sin(k * math.pi), 1 - k * 0.5)
 
@@ -236,12 +195,3 @@ class SmokeCloud(QWidget):
         painter.setBrush(QColor(*SPARK, int(255 * alpha)))
         painter.drawPath(path)
         painter.setPen(Qt.NoPen)
-
-
-def cover_start(cloud, pet, cleared=None):
-    """She appears inside the cloud, which stands still for START_SECONDS (hiding the
-    loading hitch) and then clears. cleared(): called once she can be seen (e.g. to ask
-    the start-up question then). Call right after pet.show() (the cloud must be on top)."""
-    cloud.play(pet.geometry, lambda: None, hold=True, full=True)
-    cloud.on_done = cleared
-    QTimer.singleShot(int(START_SECONDS * 1000), cloud.release)
