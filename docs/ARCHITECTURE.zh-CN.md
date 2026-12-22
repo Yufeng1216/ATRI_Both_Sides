@@ -23,10 +23,9 @@ flowchart TD
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "记下、到时提起" --- I
     G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话"]
-    B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天、日记、记忆分两路"]
-    CM -. "出错：10 分钟内<br/>用 DeepSeek" .-> B
+    B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，日记、记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
-    CB -- "要用工具<br/>pet_mcp.py（Codex 直接传）" --> B
+    CB -- "要用工具<br/>pet_mcp.py" --> B
     F -- "窥屏、偷看<br/>（打电话时不窥屏）" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
     SC -- "截图、画面" --> VI["vision.py<br/>缩小、编码"]
     PC -- "手机照片" --> VI

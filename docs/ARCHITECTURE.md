@@ -23,10 +23,9 @@ flowchart TD
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "notes and brings up" --- I
     G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words"]
-    B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk, and diary / memory on the side"]
-    CM -. "on failure: DeepSeek<br/>for 10 minutes" .-> B
+    B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; diary and memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
-    CB -- "tool calls<br/>pet_mcp.py (Codex: directly)" --> B
+    CB -- "tool calls<br/>pet_mcp.py" --> B
     F -- "peeking, camera<br/>(no peeking on phone calls)" --> SC["screen.py, camera.py<br/>window text, camera"]
     SC -- "screenshot, frame" --> VI["vision.py<br/>shrink, encode"]
     PC -- "phone photo" --> VI

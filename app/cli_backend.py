@@ -184,7 +184,7 @@ class _PerReply(_Backend):
                 return
             old, self.spare = self.spare, (system, self._start(system))
         if old:
-            old[1].kill()
+            self._discard(old[1])
 
     def _take(self, system):
         with self.guard:
@@ -192,8 +192,25 @@ class _PerReply(_Backend):
         if spare and spare[0] == system and spare[1].alive():
             return spare[1]
         if spare:
-            spare[1].kill()
+            threading.Thread(target=self._discard, args=(spare[1],)).start()
         return self._start(system)
+
+    def _discard(self, process):
+        """Stop a waiting process that was never used. agy saves an empty conversation for it."""
+        seen = []
+        while not process.lines.empty():
+            message = process.lines.get()
+            seen.append(self._conversation(message or {}))
+        process.kill()
+        try:
+            process.proc.wait(5)
+            self.forget({s for s in seen if s})
+        except (OSError, subprocess.SubprocessError) as e:
+            print(f"[cli] {e}")
+
+    @staticmethod
+    def _conversation(message):
+        return message.get("conversation_id") or message.get("init", {}).get("conversation_id")
 
     def stream(self, system, text, images, run_tool, is_current):
         with self.turn:
@@ -211,7 +228,7 @@ class _PerReply(_Backend):
                     message = process.next(is_current)
                     if message is None:
                         return
-                    seen.append(message.get("conversation_id") or message.get("init", {}).get("conversation_id"))
+                    seen.append(self._conversation(message))
                     piece, fresh, finished = self.read(message)
                     if fresh and said:
                         yield None
@@ -239,7 +256,7 @@ class _PerReply(_Backend):
             self.closed = True
             spare, self.spare = self.spare, None
         if spare:
-            spare[1].kill()
+            self._discard(spare[1])
         self.mcp.close()
         atexit.unregister(self.close)
 
