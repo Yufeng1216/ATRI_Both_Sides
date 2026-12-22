@@ -31,7 +31,7 @@ modes:
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
   astra:  {label: Astra 6.3, cli: codex, cli_model: gpt-6.3-astra, cli_effort: low, api: openai, chat_model: deepseek-flash,
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
-  helium: {label: Helium High, cli: agy, cli_model: gemini-helium-high, cli_effort: high, api: openai, chat_model: deepseek-flash,
+  helium: {label: Helium Low, cli: agy, cli_model: gemini-helium-low, cli_effort: low, api: openai, chat_model: deepseek-flash,
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
 cloud_api_key: ""        # 或 cloud_api_key_file: "path/to/key.txt"
 
