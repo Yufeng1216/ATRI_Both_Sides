@@ -12,6 +12,7 @@ import time
 import requests
 
 from cli_mode import CliMode
+from last_session import LastSession
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
 import vision
@@ -216,8 +217,8 @@ def _period(hour):
     return "深夜"
 
 
-def now_text():
-    now = datetime.datetime.now()
+def now_text(t=None):
+    now = datetime.datetime.fromtimestamp(t) if t else datetime.datetime.now()
     return (f"{now.year}年{now.month}月{now.day}日 星期{WEEKDAYS[now.weekday()]} "
             f"{_period(now.hour)} {now.hour:02d}:{now.minute:02d}")
 
@@ -532,6 +533,9 @@ class ChatEngine:
         self.lock = threading.Lock()
         self.history = self._load_history()
         self.last_talk = self._load_last_talk()
+        # Whatever is still here was not closed with 退出: a new start is a new conversation.
+        self.last_session = LastSession(os.path.join(os.path.dirname(self.history_path) or ".", "last_session.json"))
+        self._put_away()
         self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
         self.memory = self._load_memory()
@@ -664,6 +668,14 @@ class ChatEngine:
             json.dump(data, f, ensure_ascii=False, indent=1)
         os.replace(tmp, self.history_path)
 
+    def _put_away(self):
+        """End this conversation: over to last_session, and an empty chat."""
+        with self.lock:
+            session, self.history = self.history, []
+        if session:
+            self.last_session.add(session)
+            self.save_history()
+
     def clear_history(self):
         """Forget the conversation only; long-term memory is kept as it is."""
         with self.lock:
@@ -771,20 +783,22 @@ class ChatEngine:
                 del items[0]
         return format_memory(items)
 
-    def update_memory(self, wait=False):
-        """Fold recent conversation into the memory list. Blocking; returns True on success.
+    def update_memory(self, wait=False, messages=None):
+        """Fold recent conversation (or `messages`) into the memory list. Blocking; returns True on success.
         With wait, an update already running is waited for instead of skipped."""
         if not self.memory_busy.acquire(blocking=wait):
             return False
         try:
-            with self.lock:
-                recent = self.history[-(max(self.memory_every, 8) * 2 + 4):]
+            if messages is None:
+                with self.lock:
+                    messages = list(self.history)
+            recent = messages[-(max(self.memory_every, 8) * 2 + 4):]
             transcript = self._transcript(recent)
             if not transcript:
                 return False
             body = self._body([
                 {"role": "system", "content": MEMORY_RULES},
-                {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text()}\n\n【主人最近说的话】\n{transcript}"},
+                {"role": "user", "content": f"【已有记忆】\n{self.memory or '（还没有）'}\n\n【今天】{now_text(self._ended(recent))}\n\n【主人最近说的话】\n{transcript}"},
             ], stream=False, max_tokens=400, temperature=0.2)
             content, _ = self._complete(body, timeout=(5, 180))
             answer = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
@@ -803,22 +817,22 @@ class ChatEngine:
             self.memory_busy.release()
 
     def remember_and_forget(self):
-        """On 退出: write today's diary and fold this session's talk into long-term memory
-        (at the same time), then clear the chat. The chat is kept if the memory could not
-        be updated, so nothing is lost; a failed diary entry is just skipped."""
-        with self.lock:
-            said = self._transcript(self.history[-(max(self.memory_every, 8) * 2 + 4):])
-            session = list(self.history)
-        diary = threading.Thread(target=self.write_diary, args=(session,), daemon=True)
-        diary.start()
-        review = threading.Thread(target=self._review, args=(session[-40:],), daemon=True)
-        review.start()
-        ok = not said or self.update_memory(wait=True)
-        diary.join(timeout=60)
-        review.join(timeout=30)
-        if ok:
-            self.clear_history()
-        return ok
+        """On 退出: clear the chat, then write the diary and fold the talk into long-term
+        memory. What does not get done in time is done at the next start."""
+        self._put_away()
+        return self.finish_last_session()
+
+    def finish_last_session(self):
+        """Diary, memory and 心事 of sessions that are over. Blocking; True when all is done."""
+        def remember(messages):
+            review = threading.Thread(target=self._review, args=(messages[-40:],), daemon=True)
+            review.start()
+            recent = messages[-(max(self.memory_every, 8) * 2 + 4):]
+            ok = not self._transcript(recent) or self.update_memory(wait=True, messages=messages)
+            review.join(timeout=30)
+            return ok
+
+        return self.last_session.finish(self.write_diary, remember)
 
     # ---------- diary ----------
     @staticmethod
@@ -844,14 +858,21 @@ class ChatEngine:
             return ""
         return f"\n【这次聊天】从{when_text(min(times))}到{when_text(max(times))}"
 
+    @staticmethod
+    def _ended(messages):
+        """When this talk ended, if that was a while ago; None = just now."""
+        last = max((m["t"] for m in messages if m.get("t")), default=None)
+        return last if last and time.time() - last > 3600 else None
+
     def write_diary(self, messages):
         """Her diary entry for this session, appended to data/diary/<date>.md. Returns the
         text, or "" when there was too little to write about or the model failed."""
         if sum(1 for m in messages if m["role"] == "user") < 3:
             return ""
+        ended = self._ended(messages)
         body = self._body([
             {"role": "system", "content": f"{self.persona}\n\n{DIARY_RULES}"},
-            {"role": "user", "content": f"【现在】{now_text()}{self._span(messages)}\n\n"
+            {"role": "user", "content": f"【现在】{now_text(ended)}{self._span(messages)}\n\n"
                                         f"【这次相处的记录】\n{self._dialogue(messages)}"},
         ], stream=False, max_tokens=600, temperature=0.8)
         try:
@@ -863,10 +884,11 @@ class ChatEngine:
         if len(text) < 20:
             return ""
         os.makedirs(DIARY_DIR, exist_ok=True)
-        path = os.path.join(DIARY_DIR, time.strftime("%Y-%m-%d") + ".md")
-        head = "" if os.path.exists(path) else f"# {time.strftime('%Y-%m-%d')}\n"
+        at = time.localtime(ended)  # None = now
+        path = os.path.join(DIARY_DIR, time.strftime("%Y-%m-%d", at) + ".md")
+        head = "" if os.path.exists(path) else f"# {time.strftime('%Y-%m-%d', at)}\n"
         with open(path, "a", encoding="utf-8") as f:
-            f.write(f"{head}\n## {time.strftime('%H:%M')}\n\n{text}\n")
+            f.write(f"{head}\n## {time.strftime('%H:%M', at)}\n\n{text}\n")
         self.last_diary = text
         return text
 

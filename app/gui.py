@@ -160,7 +160,7 @@ DEFAULTS = {
                  "num_ctx": 8192, "history_max_messages": 30},
         "low": {"label": "低性能", "chat_model": "ATRI-lite:latest", "persona_file": "personas/persona_lite.md",
                 "num_ctx": 4096, "history_max_messages": 16},
-        "cloud": {"label": "云端", "api": "openai", "chat_model": "deepseek-flash",
+        "cloud": {"label": "DeepSeek Flash 4", "api": "openai", "chat_model": "deepseek-flash",
                   "chat_url": "https://api.deepseek.com/chat/completions",
                   "persona_file": "personas/persona.md", "history_max_messages": 30},
     },
@@ -1383,6 +1383,7 @@ class AtriPet(QObject):
         self.engine_ready = True
         if greet and (config["greet_on_start"] or self._today_anniversaries()):
             self.bridge.llm_event.emit(-1, "greet", ())
+        self.engine.finish_last_session()  # what a shutdown or crash left undone
 
     def _greet(self):
         if self.gated:
@@ -1398,8 +1399,9 @@ class AtriPet(QObject):
     QUIT_WAIT = 30.0  # seconds to wait for the memory update before quitting anyway
 
     def quit(self):
-        """退出: she goes away at once; the chat is folded into long-term memory and cleared
-        in the background (if the model does not answer in time, the chat is kept)."""
+        """退出: she goes away at once; the chat is cleared at once and folded into her
+        diary and long-term memory in the background (last_session.py; what the model does not
+        finish in time is done at the next start)."""
         if getattr(self, "quitting", False):
             return
         self.quitting = True
@@ -1424,7 +1426,7 @@ class AtriPet(QObject):
         def tidy():
             try:
                 ok = self.engine.remember_and_forget()
-                print("Memory updated, chat cleared." if ok else "Memory update failed; chat kept.")
+                print("Diary and memory done." if ok else "Memory update failed; tried again at the next start.")
             finally:
                 done.set()
 

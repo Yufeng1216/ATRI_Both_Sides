@@ -33,6 +33,7 @@ flowchart TD
     B -- "use_computer<br/>(only when you ask)" --> HA["hands.py<br/>look, act, look again;<br/>risky steps ask you"]
     HA --> DT["desktop.py<br/>programs, numbered screenshot,<br/>mouse and keys"]
     B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
+    B -- "cleared on quit, then diary and memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]

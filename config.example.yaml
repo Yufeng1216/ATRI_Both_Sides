@@ -23,13 +23,13 @@ modes:
   low:  {label: 低性能, chat_model: "ATRI-lite:latest", persona_file: personas/persona_lite.md, num_ctx: 4096, history_max_messages: 16}
   # 云端：OpenAI 兼容接口（默认 DeepSeek），本地不占显存。key 填 cloud_api_key，
   # 或者把 key 放进一个文本文件，用 cloud_api_key_file 指向它（只读第一行）。
-  cloud: {label: 云端, api: openai, chat_model: deepseek-flash,
+  cloud: {label: DeepSeek Flash 4, api: openai, chat_model: deepseek-flash,
           chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
   # 订阅的命令行（cli_backend.py）：用本机已登录的 Claude Code / Codex / Antigravity，
   # 它们自带的工具都关掉，只能用她自己的工具。选了就全部功能都用它；只有 CLI 出错时才由下面的 chat_model 临时接上。
-  opus:   {label: Opus 5.6, cli: claude, cli_model: claude-opus-5-6, cli_effort: low, api: openai, chat_model: deepseek-flash,
+  opus:   {label: Opus 5.6 Low, cli: claude, cli_model: claude-opus-5-6, cli_effort: low, api: openai, chat_model: deepseek-flash,
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
-  astra:  {label: Astra 6.3, cli: codex, cli_model: gpt-6.3-astra, cli_effort: low, api: openai, chat_model: deepseek-flash,
+  astra:  {label: Astra 6.3 Low, cli: codex, cli_model: gpt-6.3-astra, cli_effort: low, api: openai, chat_model: deepseek-flash,
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
   helium: {label: Helium Low, cli: agy, cli_model: gemini-helium-low, cli_effort: low, api: openai, chat_model: deepseek-flash,
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}

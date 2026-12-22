@@ -33,6 +33,7 @@ flowchart TD
     B -- "use_computer<br/>（只在你要求时）" --> HA["hands.py<br/>看一眼、做一步、再看；<br/>危险的步骤先问你"]
     HA --> DT["desktop.py<br/>程序、标编号的截图、<br/>鼠标键盘"]
     B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
+    B -- "退出时先清空，再写日记、记忆；<br/>没写完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
