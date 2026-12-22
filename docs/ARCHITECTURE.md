@@ -22,6 +22,9 @@ flowchart TD
     MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>see / delete her thoughts"]
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "notes and brings up" --- I
+    MN -- "设置 → 模式" --> MO["modes.py<br/>changes the model once she is done talking,<br/>goes back if it cannot"]
+    PC -- "picked on the phone" --> MO
+    B -- "switch_model" --> MO
     G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words"]
     B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; diary and memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]

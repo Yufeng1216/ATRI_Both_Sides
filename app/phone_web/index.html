@@ -39,8 +39,16 @@
   .ghost { width: 48px; height: 48px; border-radius: 50%; border: 0; background: none; color: var(--dim);
     display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s, opacity .2s; }
   .ghost.on { background: var(--fg); color: var(--bg); }
-  #logbtn { margin-left: auto; width: 40px; height: 40px; }
-  #logbtn svg { width: 22px; height: 22px; }
+  .corner { width: 40px; height: 40px; }
+  .corner svg { width: 22px; height: 22px; }
+  #top > div { margin-right: auto; }
+  #modebtn { display: none; }
+  #modebtn.busy svg { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .mode { display: flex; align-items: center; justify-content: space-between; width: 100%; border: 0;
+    background: none; color: var(--dim); font: inherit; font-size: 17px; text-align: left; padding: 13px 2px; }
+  .mode.now { color: var(--fg); }
+  .mode.now::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--her); }
   .round.on { background: var(--fg); color: var(--bg); }
   .side { opacity: 0; pointer-events: none; }
   body.calling .side { opacity: 1; pointer-events: auto; }
@@ -50,13 +58,13 @@
   body.calling #call svg { transform: rotate(135deg); }
   #call:disabled { opacity: .4; }
 
-  /* the transcript, in a drawer */
-  #drawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 70vh; background: var(--panel);
+  /* the transcript and the models, each in a drawer */
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 70vh; background: var(--panel);
     border-radius: 20px 20px 0 0; transform: translateY(105%); transition: transform .28s ease;
     display: flex; flex-direction: column; z-index: 4;
     padding: 10px 22px calc(env(safe-area-inset-bottom) + 18px); }
-  body.log #drawer { transform: none; }
-  #grab { width: 40px; height: 5px; border-radius: 3px; background: #3a4256; margin: 0 auto 12px; }
+  body.log #drawer, body.pick #picker { transform: none; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #3a4256; margin: 0 auto 12px; }
   /* only as tall as what is in it; both sides the same size, yours on the right in grey */
   #lines { overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
   .you, .her { font-size: 15px; line-height: 1.6; max-width: 82%; }
@@ -65,7 +73,7 @@
   .empty { color: var(--faint); font-size: 14px; text-align: center; padding: 18px 0; }
   #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); opacity: 0; pointer-events: none;
     transition: opacity .28s; z-index: 3; }
-  body.log #shade { opacity: 1; pointer-events: auto; }
+  body.log #shade, body.pick #shade { opacity: 1; pointer-events: auto; }
 
   #pinbox { display: none; flex-direction: column; align-items: center; gap: 14px; }
   #pin { font-size: 28px; letter-spacing: 10px; width: 220px; text-align: center; padding: 10px;
@@ -83,8 +91,11 @@
   <div id="top">
     <img id="face" src="/avatar" alt="">
     <div><h1>ATRI</h1><div id="status">Connecting…</div></div>
-    <button id="logbtn" class="ghost side" aria-label="Transcript">
+    <button id="logbtn" class="ghost corner side" aria-label="Transcript">
       <svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+    </button>
+    <button id="modebtn" class="ghost corner" aria-label="Choose the model">
+      <svg viewBox="0 0 24 24"><path d="M12 4l1.8 5.2a1.6 1.6 0 0 0 1 1L20 12l-5.2 1.8a1.6 1.6 0 0 0-1 1L12 20l-1.8-5.2a1.6 1.6 0 0 0-1-1L4 12l5.2-1.8a1.6 1.6 0 0 0 1-1z"/></svg>
     </button>
   </div>
 
@@ -111,8 +122,9 @@
   </div>
 
   <div id="shade"></div>
-  <div id="drawer">
-    <div id="grab"></div>
+  <div id="picker" class="sheet"><div class="grab"></div><div id="modes"></div></div>
+  <div id="drawer" class="sheet">
+    <div class="grab"></div>
     <div id="lines"><div class="empty">What you two say shows up here</div></div>
   </div>
   <div id="tap">Tap to continue the call</div>
@@ -255,9 +267,28 @@ function onJson(m) {
     addLine("you", m.text);
   } else if (m.type === "stop") {
     stopClip();
+  } else if (m.type === "modes") {
+    onModes(m);
   } else if (m.type === "photo" && !m.ok) {
     flash(m.note || "She couldn't see the photo");
   }
+}
+
+// The models she can think with. One is marked; the icon pulses while she changes over.
+function onModes(m) {
+  $("modebtn").style.display = "flex";
+  $("modebtn").classList.toggle("busy", m.state === "switching");
+  $("modes").replaceChildren(...m.list.map((x) => {
+    const b = document.createElement("button");
+    b.className = "mode" + (x.name === m.now ? " now" : "");
+    b.textContent = x.label;
+    b.onclick = () => {
+      document.body.classList.remove("pick");
+      if (x.name !== m.now) send({ type: "mode", name: x.name });
+    };
+    return b;
+  }));
+  if (m.state === "failed") flash(m.note);
 }
 
 // What the computer says about the call, e.g. after reconnecting.
@@ -530,8 +561,9 @@ window.addEventListener("pagehide", goAway);
 callBtn.onclick = () => (calling ? endCall(true) : startCall());
 $("mute").onclick = () => setMuted(!muted);
 $("logbtn").onclick = () => document.body.classList.toggle("log");
-$("shade").onclick = () => document.body.classList.remove("log");
-$("grab").onclick = () => document.body.classList.remove("log");
+$("modebtn").onclick = () => document.body.classList.toggle("pick");
+for (const el of [$("shade"), ...document.querySelectorAll(".grab")])
+  el.onclick = () => document.body.classList.remove("log", "pick");
 connect();
 </script>
 </body>

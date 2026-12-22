@@ -11,7 +11,8 @@ something. Only after that is it hung up, and next time she knows the line dropp
 
 The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
 hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
-save_state(), system_line(text), show_history(), on_status(text), quit(), trace (latency.py)."""
+save_state(), system_line(text), show_history(), on_status(text), quit(), trace (latency.py),
+modes (modes.py: the page can change the model)."""
 import os
 import time
 
@@ -57,6 +58,8 @@ class PhoneCall(QObject):
         self._event.connect(self._on_event)
         self._ready.connect(self._on_ready)
         self._tunnel.connect(self._on_tunnel)
+        if hasattr(host, "modes"):
+            host.modes.changed.connect(self._send_modes)
         if not getattr(host, "gated", False):
             self.unlocked()
 
@@ -213,6 +216,13 @@ class PhoneCall(QObject):
             call = "held" if self.held else "active" if self.active else "idle"
             self.server.send({"type": "state", "call": call, "note": note})
 
+    def _send_modes(self, name="", state="ready", note=""):
+        """The models the page may offer, and which one is on."""
+        if self.server:
+            modes = self.host.modes
+            self.server.send({"type": "modes", "state": state, "note": note, "now": self.config["mode"],
+                              "list": [{"name": n, "label": label} for n, label in modes.labels()]})
+
     def _audio(self, samples):
         if not self.held:  # server thread; the call ignores it when not on a phone call
             self.host.call.feed(samples)
@@ -220,6 +230,7 @@ class PhoneCall(QObject):
     def _on_event(self, kind, data):
         if kind == "connected":
             self.host.system_line("手机连上了")
+            self._send_modes()
             self._send_state()
         elif kind == "disconnected":
             if self.active:
@@ -263,6 +274,9 @@ class PhoneCall(QObject):
             if self.active:
                 self.picking = True
                 self.host.hush()
+        elif kind == "mode":
+            if data.get("name") in dict(self.host.modes.labels()):
+                self.host.modes.set(data["name"])
         elif kind == "photo":
             self._photo(data.get("data"))
 

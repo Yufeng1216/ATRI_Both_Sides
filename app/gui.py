@@ -73,7 +73,6 @@ def _use_software_opengl():
 if CPU_RENDER:
     _use_software_opengl()
 
-import requests
 import yaml
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
@@ -84,8 +83,8 @@ from PyQt5.QtWidgets import (
     QApplication, QInputDialog, QLabel, QOpenGLWidget,
 )
 
-import cli_backend
-from brain import DIARY_DIR, ChatEngine, cloud_api_key, strip_tags
+import modes
+from brain import DIARY_DIR, ChatEngine, strip_tags
 import selfcheck
 from call import Call
 import hands
@@ -193,21 +192,13 @@ def load_config():
 config = load_config()
 
 
-def _mode_settings(name):
-    modes = config.get("modes") or {}
-    name = name if name in modes else "high"
-    settings = {"api": "ollama", "chat_url": config["ollama_url"], "cli": ""}
-    settings.update(modes.get(name) or {})
-    return name, settings
-
-
 # Apply the saved mode before anything reads the model or persona settings.
 try:
     with open(config["state_file"], "r", encoding="utf-8") as _f:
         _saved_mode = json.load(_f).get("mode")
 except (OSError, ValueError):
     _saved_mode = None
-config["mode"], _settings = _mode_settings(_saved_mode or config.get("mode", "high"))
+config["mode"], _settings = modes.settings_of(config, _saved_mode or config.get("mode", "high"))
 config.update(_settings)
 if PREVIEW_ONLY:
     config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
@@ -229,7 +220,6 @@ class Bridge(QObject):
     audio_ready = pyqtSignal(int, str, str, object)  # gen_id, path, expression, actions
     status = pyqtSignal(str)
     status_note = pyqtSignal(str)  # short bubble message, not an error
-    mode_failed = pyqtSignal(str, str)  # mode to go back to, message
     voice_level = pyqtSignal(float)
     voice_state = pyqtSignal(str)  # listening / thinking / idle
     voice_text = pyqtSignal(str)
@@ -479,7 +469,6 @@ class AtriPet(QObject):
         self.bridge.audio_ready.connect(self.playback.add)
         self.bridge.status.connect(self._on_status)
         self.bridge.status_note.connect(self._note)
-        self.bridge.mode_failed.connect(self._mode_failed)
 
         self.engine = ChatEngine(config)
         self.voice = Voice(config,
@@ -529,6 +518,7 @@ class AtriPet(QObject):
         self.thoughts = Thoughts(self, config)
         self.browse = Browse(self, config)
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
+        self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
@@ -562,6 +552,7 @@ class AtriPet(QObject):
             self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
             self.engine.tools.camera_fn = self.camera.glancer.glance  # in the tool's thread
             self.engine.tools.game_fn = self.runner.asked.emit         # queued onto the GUI thread
+            self.engine.tools.add(self.modes.schema(), self.modes.ask)
             hands.attach(self)  # 操作电脑
         self.hotkeys = Hotkeys(self.app)
         hotkeys = dict(DEFAULTS["hotkeys"], **(config.get("hotkeys") or {}))
@@ -1005,6 +996,9 @@ class AtriPet(QObject):
     def system_line(self, text):
         self.history.add_line("系统", text)
 
+    def note(self, text):
+        self._note(text)
+
     def quick_note(self, text, ms=3000):
         """A line in her bubble, hidden after ms (0: left up)."""
         self._show_bubble(text, note=True)
@@ -1084,7 +1078,7 @@ class AtriPet(QObject):
         days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
         if days:
             parts.append(days)
-        parts.append(self.phone.context())
+        parts += [self.phone.context(), self.modes.context()]
         parts += [b.context() for b in self.behaviors]
         parts = [x for x in parts if x]
         return "\n".join(parts)
@@ -1253,62 +1247,6 @@ class AtriPet(QObject):
             self.state["day_outfit"] = name
         if save:
             self._save_state()
-
-    def set_mode(self, name):
-        """Switch performance mode: model, persona and context size, from the 模式 menu."""
-        name, settings = _mode_settings(name)
-        self.menus.check_mode(name)
-        if name == config["mode"]:
-            return
-        previous = config["mode"]
-        config["mode"] = name
-        self.state["mode"] = name
-        self._save_state()
-        label = settings.get("label", name)
-        self.history.add_line("系统", f"切换到{label}模式（{settings.get('cli_model') or settings.get('chat_model')}）")
-        self._note(f"切换到{label}模式…")
-
-        def switch():
-            model = settings.get("chat_model", "")
-            if settings.get("cli"):
-                if not cli_backend.find(settings["cli"]):
-                    self.bridge.mode_failed.emit(previous, f"没找到命令行程序 {settings['cli']}：先安装并登录")
-                    return
-                installed = True
-            elif settings.get("api") == "openai":
-                if not cloud_api_key(config):
-                    self.bridge.mode_failed.emit(previous, "还没有云端 API key：在 config.yaml 里填 cloud_api_key，"
-                                                           "或用 cloud_api_key_file 指向存 key 的文本文件")
-                    return
-                installed = True
-            else:
-                try:
-                    installed = requests.post(config["ollama_url"].replace("/api/chat", "/api/show"),
-                                              json={"model": model}, timeout=(5, 20)).status_code == 200
-                except requests.RequestException:
-                    installed = True  # Ollama not reachable: let the normal error show later
-            if not installed:
-                modelfile = "ollama/ATRI-lite.Modelfile" if "lite" in model.lower() else "ollama/ATRI.Modelfile"
-                self.bridge.mode_failed.emit(previous, f"还没安装 {model}，先运行：ollama create "
-                                                       f"{model.split(':')[0]} -f {modelfile}")
-                return
-            # Let a reply that is still being written finish on the old model first.
-            for _ in range(240):
-                if not self.generating:
-                    break
-                time.sleep(0.5)
-            self.engine.set_mode(settings)
-            self.engine.warm_up()
-            self.bridge.status_note.emit(f"{label}模式准备好啦~")
-
-        threading.Thread(target=switch, daemon=True).start()
-
-    def _mode_failed(self, previous, message):
-        config["mode"] = previous
-        self.state["mode"] = previous
-        self._save_state()
-        self.menus.check_mode(previous)
-        self._on_status(message)
 
     def _on_drag_started(self):
         if self.gated or self.on_phone():

@@ -8,7 +8,7 @@ Three sets, and which one shows depends on where things stand:
 When that changes, a menu still open from before is closed (sync()).
 
 The host (the AtriPet controller) is used through: gated, on_phone(), call, ears, pet,
-phone, behaviors, state, save_state(), history, set_outfit(name), set_mode(name),
+phone, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
 toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), open_memory(), open_diary(), clear_memory(),
 show_preview(), quit(); and thoughts (心事)."""
@@ -27,6 +27,7 @@ class Menus:
         self.clip_tasks = list(clip_tasks)
         self.call_actions = []  # 语音聊天 / 结束语音聊天, in every menu
         self.mode_actions = []  # (mode name, menu item) in every menu
+        host.modes.changed.connect(lambda name, *_: self.check_mode(name))
         self.pet = self._full()
         self.phone = host.phone.call_menu()
         self.gate = self._gate()
@@ -107,11 +108,11 @@ class Menus:
         menu.addSeparator()
         settings_menu = menu.addMenu("设置")
         modes = settings_menu.addMenu("模式")
-        for name, settings in (config.get("modes") or {}).items():
-            # A plain tick like 陪伴's (an exclusive group draws a round dot); set_mode keeps one ticked.
-            act = QAction(settings.get("label", name), modes, checkable=True)
+        for name, label in h.modes.labels():
+            # A plain tick like 陪伴's (an exclusive group draws a round dot); check_mode keeps one ticked.
+            act = QAction(label, modes, checkable=True)
             act.setChecked(name == config["mode"])
-            act.triggered.connect(lambda _, n=name: h.set_mode(n))
+            act.triggered.connect(lambda _, n=name: h.modes.set(n))
             modes.addAction(act)
             self.mode_actions.append((name, act))
         settings_menu.addMenu(self._mic_menu(settings_menu))

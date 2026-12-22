@@ -22,6 +22,9 @@ flowchart TD
     MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>查看、删除心事"]
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "记下、到时提起" --- I
+    MN -- "设置 → 模式" --> MO["modes.py<br/>换模型：等她说完再换，<br/>换不了就退回"]
+    PC -- "手机上选" --> MO
+    B -- "switch_model" --> MO
     G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话"]
     B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，日记、记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]

@@ -31,7 +31,7 @@ _NEEDS_INFO = re.compile(
     r"多少|几个|教程|攻略|推荐|网址|链接|官网|版本|发布|上映|比分|排名|"
     r"看看|看一?下|帮我看|屏幕|窗口|这段|报错|打开|开一?下|放首|b站|哔哩|摄像头|镜头|看得见|看得到|看到我|游戏|跑酷|陪我玩|一起玩|玩一?[局把会下]|"
     r"播放|放一?首|暂停|切歌|下一首|上一首|点一?下|点开|帮我.{0,8}(写|发|输入|搜|放|点|找|关|填)|在.{1,10}(里|上)(搜|放|写|找|点|输入|打开)|"
-    r"操作|音量|"
+    r"操作|音量|模型|模式|[换切](成|到|回|个大脑)|切换|opus|astra|helium|deepseek|"
     r"search|weather|news|how|what|when|where|who|why", re.IGNORECASE)
 
 # Questions about dated or changing facts. If the planner (a small model in low mode, say)
@@ -48,6 +48,7 @@ _ASKS_TO_OPEN = re.compile(r"打开|开一?下|帮我开|搜|放首|open", re.IG
 _ASKS_TO_LOOK = re.compile(r"看|屏幕|窗口|代码|报错|错误|这段|这个|look|screen", re.IGNORECASE)
 _ASKS_CAMERA = re.compile(r"摄像头|镜头|看看?我|看一?下我|瞧瞧我|看得见我|看到我|camera|webcam", re.IGNORECASE)
 _ASKS_GAME = re.compile(r"玩|游戏|跑酷|game|play", re.IGNORECASE)
+_ASKS_MODEL = re.compile(r"换|切|改|用|模型|模式|switch|model|change", re.IGNORECASE)
 # 操作电脑: doing things in programs. Risky steps still wait for a yes (hands.py).
 _ASKS_TO_OPERATE = re.compile(
     r"打开|开一?下|帮我|播放|放一?首|放首|放点|暂停|切歌|下一首|上一首|点一?下|点开|输入|写|搜|找|发给|发送|"
@@ -65,6 +66,8 @@ def tool_allowed(name, asked):
         return own and bool(_ASKS_CAMERA.search(asked))
     if name == "play_game":
         return own and bool(_ASKS_GAME.search(asked))
+    if name == "switch_model":
+        return own and bool(_ASKS_MODEL.search(asked))
     if name == "use_computer":
         return own and bool(_ASKS_TO_OPERATE.search(asked))
     return True
@@ -82,6 +85,7 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 主人让你看屏幕、看代码或报错时调用 look_at_screen；让你打开程序或网站时调用 open_app。
 主人让你用摄像头看看他（“看看我”“你看得见我吗”“我今天看起来怎么样”）时调用 look_through_camera，不是 look_at_screen。
 主人让你玩小游戏、想和你一起玩、要跟你比跑酷时调用 play_game。
+主人让你换模型、换模式（比如“换成 Opus”“切到高性能”）时调用 switch_model；换衣服不算。
 主人让你在电脑上的某个程序里做事（放歌、搜东西、点按钮、打字、发消息、调设置）时调用 use_computer，task 写清楚完整要做什么；只是打开程序或网站用 open_app。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
