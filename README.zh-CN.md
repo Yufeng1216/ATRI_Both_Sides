@@ -17,7 +17,7 @@
 
 ## 快速开始
 
-需要 Windows、Python 3.9、一个 Genie-TTS（GPT-SoVITS）声音模型和一段参考 `.wav`，以及 [Ollama](https://ollama.com/) 或一个 OpenAI 兼容接口的 API key（默认 DeepSeek）。
+需要 Windows、Python 3.9、一个 Genie-TTS（GPT-SoVITS）声音模型和一段参考 `.wav`，以及 [Ollama](https://ollama.com/) 或一个 OpenAI 兼容接口的 API key（默认 DeepSeek）。“模式”菜单里还可以改用本机已登录的订阅命令行（Claude Code、Codex、Antigravity）来回答。
 
 ```powershell
 git clone https://github.com/Yufeng1216/ATRI_Chatbot.git

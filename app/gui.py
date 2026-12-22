@@ -84,6 +84,7 @@ from PyQt5.QtWidgets import (
     QApplication, QInputDialog, QLabel, QOpenGLWidget,
 )
 
+import cli_backend
 from brain import DIARY_DIR, ChatEngine, cloud_api_key, strip_tags
 import selfcheck
 from call import Call
@@ -195,7 +196,7 @@ config = load_config()
 def _mode_settings(name):
     modes = config.get("modes") or {}
     name = name if name in modes else "high"
-    settings = {"api": "ollama", "chat_url": config["ollama_url"]}
+    settings = {"api": "ollama", "chat_url": config["ollama_url"], "cli": ""}
     settings.update(modes.get(name) or {})
     return name, settings
 
@@ -207,7 +208,7 @@ try:
 except (OSError, ValueError):
     _saved_mode = None
 config["mode"], _settings = _mode_settings(_saved_mode or config.get("mode", "high"))
-config.update({k: v for k, v in _settings.items() if k != "label"})
+config.update(_settings)
 if PREVIEW_ONLY:
     config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
                   idle_animations=False, pet_width=760, pet_height=1013)
@@ -1264,12 +1265,17 @@ class AtriPet(QObject):
         self.state["mode"] = name
         self._save_state()
         label = settings.get("label", name)
-        self.history.add_line("系统", f"切换到{label}模式（{settings.get('chat_model')}）")
+        self.history.add_line("系统", f"切换到{label}模式（{settings.get('cli_model') or settings.get('chat_model')}）")
         self._note(f"切换到{label}模式…")
 
         def switch():
             model = settings.get("chat_model", "")
-            if settings.get("api") == "openai":
+            if settings.get("cli"):
+                if not cli_backend.find(settings["cli"]):
+                    self.bridge.mode_failed.emit(previous, f"没找到命令行程序 {settings['cli']}：先安装并登录")
+                    return
+                installed = True
+            elif settings.get("api") == "openai":
                 if not cloud_api_key(config):
                     self.bridge.mode_failed.emit(previous, "还没有云端 API key：在 config.yaml 里填 cloud_api_key，"
                                                            "或用 cloud_api_key_file 指向存 key 的文本文件")

@@ -17,7 +17,7 @@
 
 ## Quick start
 
-Needs Windows, Python 3.9, a Genie-TTS (GPT-SoVITS) voice model with a reference `.wav`, and either [Ollama](https://ollama.com/) or an OpenAI-compatible API key (DeepSeek by default).
+Needs Windows, Python 3.9, a Genie-TTS (GPT-SoVITS) voice model with a reference `.wav`, and either [Ollama](https://ollama.com/) or an OpenAI-compatible API key (DeepSeek by default). The 模式 menu can also answer through a subscription CLI you are signed in to (Claude Code, Codex, Antigravity).
 
 ```powershell
 git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
