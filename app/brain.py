@@ -11,15 +11,13 @@ import time
 
 import requests
 
-import cli_backend
+from cli_mode import CliMode
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
 import vision
 
 MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
 MAX_SOURCES = 5
-MAX_CLI_CALLS = 6     # tool calls per reply in a CLI mode
-CLI_REST = 600        # s on the ordinary model after the CLI failed (out of quota, signed out)
 
 # The persona prompt makes the model start talking at once, so it rarely stops to call a
 # tool and sometimes pretends it looked something up. A short, persona-free planning call
@@ -545,8 +543,8 @@ class ChatEngine:
         if self.tools and config.get("computer_control", False):
             from hands import Hands  # 操作电脑: she looks with this same model
             self.tools.hands = Hands(config, self.see)
-        self.cli = self._make_cli()
-        self.cli_rest_until = 0.0
+        self.cli = CliMode(config, lambda: self.tools.schemas if self.tools else [],
+                           lambda: bool(cloud_api_key(self.config)))
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
         # Called with (the conversation as text, how many turns were yours) after a stretch
         # of talk and on 退出, in a worker thread: behaviours that learn from it (心事).
@@ -556,17 +554,7 @@ class ChatEngine:
     # "ollama": the local model (config chat_url = .../api/chat).
     # "openai": any OpenAI-compatible cloud API, e.g. DeepSeek (chat_url = .../chat/completions,
     #           key from cloud_api_key, cloud_api_key_file or the ATRI_API_KEY variable).
-    # A mode with `cli:` answers your own words through cli_backend.py. What she starts
-    # herself, the diary, memory and so on stay on the mode's "openai" model, which also
-    # takes over when the CLI fails. Without a cloud key the CLI does all of it.
-    def _make_cli(self):
-        return cli_backend.make(self.config, lambda: self.tools.schemas if self.tools else [])
-
-    def _cli_for(self, own):
-        if not self.cli:
-            return False
-        return not cloud_api_key(self.config) or (own and time.time() >= self.cli_rest_until)
-
+    # A mode with `cli:` goes through cli_mode.py first; these are then only its fallback.
     def _cloud(self):
         return self.config.get("api", "ollama") == "openai"
 
@@ -606,13 +594,12 @@ class ChatEngine:
 
     def _complete(self, body, timeout):
         """One non-streamed request: (content, tool_calls). Raises on failure."""
-        if self.cli and not cloud_api_key(self.config):
-            system, text, images = cli_backend.split_prompt(body["messages"])
-            try:
-                return "".join(p or "\n" for p in self.cli.stream(
-                    system, text, images, lambda name, args: ("现在不能用工具。", []), lambda: True)), []
-            except (cli_backend.CliError, OSError) as e:
-                raise requests.RequestException(str(e))
+        if self.cli.ready() and not body.get("tools"):
+            answer = self.cli.complete(body["messages"])
+            if answer:
+                return answer, []
+            if not cloud_api_key(self.config):
+                raise requests.RequestException("命令行没有回答")
         resp = requests.post(self.config["chat_url"], json=body, headers=self._headers(), timeout=timeout)
         resp.raise_for_status()
         data = resp.json()
@@ -631,9 +618,7 @@ class ChatEngine:
         persona = self._read_persona(settings.get("persona_file", self.config["persona_file"]))
         self.config.update(settings)
         self.persona = persona
-        old_cli, self.cli, self.cli_rest_until = self.cli, self._make_cli(), 0.0
-        if old_cli:
-            old_cli.close()
+        self.cli.switch()
         if was_local and old_model != self.config["chat_model"]:
             try:  # keep_alive 0 = unload now (a cloud mode then uses no VRAM at all)
                 requests.post(old_url, json={"model": old_model, "messages": [], "keep_alive": 0},
@@ -984,11 +969,8 @@ class ChatEngine:
         laptop), and the ~2000-token persona prompt is the same for every request: doing
         both here means the prompt cache already holds it when the user first talks.
         """
-        if self.cli:
-            try:
-                self.cli.warm_up(cli_backend.split_prompt(self._messages("（预热）"))[0])
-            except (cli_backend.CliError, OSError) as e:
-                print(f"Warm-up failed: {e}")
+        if self.cli.active():
+            self.cli.warm_up(self._messages("（预热）"))
             return
         if self._cloud():
             return  # nothing to load; the provider caches the prompt by itself
@@ -1084,52 +1066,6 @@ class ChatEngine:
         sources += [src for src in found if src not in sources]
         return result, images
 
-    def _cli_reply(self, messages, sources, on_event, asked, is_current):
-        """One reply from the CLI, which calls the tools itself: (text, answered?)."""
-        calls = []
-
-        def run_tool(name, args):
-            calls.append(name)
-            if not is_current():
-                return "主人已经说了别的，不用继续了。", []
-            if not self.tools or len(calls) > MAX_CLI_CALLS:
-                return "不能再用工具了，直接回答主人。", []
-            if not tool_allowed(name, asked):
-                print(f"[tools] {name} refused: not asked for in this message")
-                return NOT_ASKED, []
-            return self._use_tool(name, args, sources, on_event, is_current)
-
-        raw, parser = "", ReplyParser(self.first_min)
-        try:
-            system, text, images = cli_backend.split_prompt(messages)
-            for piece in self.cli.stream(system, text, images, run_tool, is_current):
-                if not is_current():
-                    break
-                if piece is None:  # speak what she said before the tool
-                    events, parser = parser.finish(), ReplyParser(self.first_min)
-                else:
-                    raw += piece
-                    events = parser.feed(piece)
-                for ev in events:
-                    on_event(*ev)
-            if raw.strip() or not is_current():
-                for ev in parser.finish():
-                    on_event(*ev)
-                return raw, True
-            problem = "没有回答"
-        except (cli_backend.CliError, OSError) as e:
-            problem = str(e)
-        label = self.config.get("label", self.config["cli"])
-        if raw.strip() or not cloud_api_key(self.config):
-            for ev in parser.finish():
-                on_event(*ev)
-            on_event("error", f"{label}出错了：{problem}")
-            return raw, True
-        self.cli_rest_until = time.time() + CLI_REST
-        print(f"[cli] {problem}")
-        on_event("tool", "cli", f"{label}暂时用不了（{problem[:60]}），先用{self.config['chat_model']}")
-        return "", False
-
     def chat(self, model_prompt, history_entry, is_current, on_event, retries=3, images=None):
         """Stream one reply, running tools when needed. Runs in a worker thread.
 
@@ -1162,8 +1098,15 @@ class ChatEngine:
         # Turns the pet writes itself — touches, proactive talk, clipboard — start with "（".
         asked = history_entry or ""
         answered = False
-        if self._cli_for(own):
-            raw, answered = self._cli_reply(messages, sources, on_event, asked, is_current)
+        if self.cli.ready():
+            def use_tool(name, args):
+                if not tool_allowed(name, asked):
+                    print(f"[tools] {name} refused: not asked for in this message")
+                    return NOT_ASKED, []
+                return self._use_tool(name, args, sources, on_event, is_current)
+
+            raw, answered = self.cli.reply(messages, use_tool, lambda: ReplyParser(self.first_min),
+                                           on_event, is_current)
         if not answered and self.tools and needs_tools(asked) and not asked.startswith("（"):
             planned = self._plan_tools(asked)
             if not planned and _MUST_LOOK_UP.search(asked):

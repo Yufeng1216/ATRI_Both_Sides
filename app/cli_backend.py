@@ -55,14 +55,20 @@ def find(kind):
 def split_prompt(messages):
     """The pet's messages -> (fixed system prompt, this turn as text, its pictures)."""
     fixed, mark, info = messages[0]["content"].partition(INFO_MARK)
+    last, images = messages[-1]["content"], list(messages[-1].get("images") or [])
+    if isinstance(last, list):  # already in OpenAI form (brain._openai_messages)
+        images = [p["image_url"]["url"].partition("base64,")[2] for p in last if p["type"] == "image_url"]
+        last = "\n".join(p["text"] for p in last if p["type"] == "text")
+    if not mark and len(messages) == 2:  # a plain task: memory, diary, 心事
+        return fixed.rstrip(), last, images
     parts = []
     if len(messages) > 2:
         said = "\n".join(("主人：" if m["role"] == "user" else "你：") + m["content"] for m in messages[1:-1])
         parts.append(f"【之前的对话】\n{said}")
     if mark:
         parts.append(mark + info)
-    parts.append(f"【现在】直接回复下面这句，不要重复之前说过的话：\n{messages[-1]['content']}")
-    return fixed.rstrip(), "\n\n".join(parts), list(messages[-1].get("images") or [])
+    parts.append(f"【现在】直接回复下面这句，不要重复之前说过的话：\n{last}")
+    return fixed.rstrip(), "\n\n".join(parts), images
 
 
 class _Process:
@@ -128,9 +134,10 @@ class _Process:
 class _Backend:
     kind = ""
 
-    def __init__(self, exe, model, effort, schemas):
+    def __init__(self, exe, model, effort, schemas, side=False):
         self.exe, self.model, self.effort, self.schemas = exe, model, effort, schemas
-        self.dir = os.path.join(WORK_DIR, self.kind)
+        self.side = side  # for tasks, each with its own prompt: nothing to keep waiting
+        self.dir = os.path.join(WORK_DIR, self.kind + ("_side" if side else ""))
         os.makedirs(self.dir, exist_ok=True)
         self.turn = threading.Lock()   # one reply at a time
         self.guard = threading.Lock()  # around the waiting process
@@ -222,7 +229,8 @@ class _PerReply(_Backend):
         try:
             process.proc.wait(5)
             self.forget({s for s in seen if s})
-            self.warm_up(system)
+            if not self.side:
+                self.warm_up(system)
         except (OSError, subprocess.SubprocessError) as e:
             print(f"[cli] {e}")
 
@@ -442,7 +450,7 @@ class Codex(_Backend):
 KINDS = {c.kind: c for c in (ClaudeCode, Codex, Antigravity)}
 
 
-def make(config, schemas):
+def make(config, schemas, side=False):
     """The backend of the current mode (its `cli:` setting), or None."""
     kind = config.get("cli")
     if not kind:
@@ -451,4 +459,4 @@ def make(config, schemas):
     if not exe:
         print(f"[cli] {kind} is not installed")
         return None
-    return KINDS[kind](exe, config["cli_model"], config.get("cli_effort", "low"), schemas)
+    return KINDS[kind](exe, config["cli_model"], config.get("cli_effort", "low"), schemas, side)
