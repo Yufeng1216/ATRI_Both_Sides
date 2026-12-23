@@ -26,6 +26,91 @@ window.WarsFar = (() => {
     disc(f, iron, x, y + h / 2, z, .064, h, .018); repeat(3, j => disc(f, tin, x, y + h * (.1 + j * .18), z, .105 - j * .018, .07))
     light(f, () => f.ball(.069, red, x, y + h, z))
   }
+  // Radial impeller behind a stepped guard
+  function fan (f, x, y, z, r, rim) {
+    f.at(x, y, z, 0, r, () => {
+      pin(f, rim, 0, 0, 0, 1, .26)
+      pin(f, ink, 0, 0, .14, .85, .08)
+      repeat(8, (i, a) => slab(f, iron, .51 * sin(a), .51 * cos(a), .2, .14, .51, .052, 0, 0, .48 - a))
+      pin(f, gold, 0, 0, .25, .29, .18)
+    })
+  }
+  // Louvred access cover with a top hinge
+  function vent (f, x, y, z, w, h, c) {
+    f.box(w, h, .09, ink, x, y, z)
+    repeat(4, j => f.box(w * .86, h * .12, .1, c, x, y + (j - 1.5) * h * .23, z + .075, -.28))
+  }
+  // Weathered hauler with a boiler, service ladder and roof lookout
+  function boiler (f) {
+    f.at(0, 0, 0, P, () => {
+      slab(f, wood, 0, 2.24, 2.48, 2.84, 2.84, .12)
+      slab(f, clay, -.35, 2.42, 2.59, 1.89, 2.32, .12)
+      fan(f, -.34, 2.72, 2.72, .77, rust)
+      vent(f, -.34, 1.57, 2.69, 1.5, .43, tin)
+      for (const x of [.79, 1.32]) f.tube([[x, .96, 2.52], [x, 1.12, 2.81], [x, 3.92, 2.81], [x, 4.11, 2.51], [x, 3.95, 2.2]], .054, tin)
+      repeat(10, i => f.box(.54, .058, .085, gold, 1.055, 1.23 + i * .28, 2.81))
+      for (const s of sides) {
+        f.box(.77, .25, .17, iron, s * 1.39, .93, 2.65)
+        light(f, () => pin(f, red, s * 1.4, .93, 2.76, .092, .08))
+      }
+    })
+    for (const s of sides) {
+      f.at(s * 1.78, 2.53, 0, s * H, () => f.turn(0, 0, 0, .184, 0, 0, 1, () => {
+        f.box(4.83, .14, .21, wood, 0, -.94, .083)
+        f.box(4.87, .09, .2, gold, 0, .96, .08)
+        vent(f, -s * 1.54, -.08, .135, 1.08, .83, rust)
+        slab(f, rust, s * .06, -.04, .15, 1.4, 1.23, .09)
+        pin(f, wood, 0, .02, .24, .46, .11)
+        pin(f, gold, 0, .02, .31, .34, .06)
+        pin(f, iron, 0, .02, .36, .21, .06)
+        for (const k of sides) {
+          f.box(.1, .98, .13, tin, k * .58, -.04, .24)
+          f.box(.46, .19, .09, sand, s * 1.55, k * .19, .14, 0, 0, -.3)
+          f.box(4.74, .055, .08, rust, 0, -1.05 + k * .07, .1)
+        }
+      }))
+      const height = s < 0 ? .86 : .55
+      disc(f, wood, s * 1.27, 3.92 + height / 2, -1.53, .23, height, .19)
+      disc(f, iron, s * 1.27, 3.92 + height, -1.53, .25, .14)
+      disc(f, ink, s * 1.27, 4 + height, -1.53, .17, .03)
+      fan(f, s * 1.32, 2.56, 2.47, .31, wood)
+    }
+    slab(f, wood, 0, 4.12, 1.59, 2.64, .39, 1.26)
+    slab(f, ink, 0, 4.42, 1.59, 2.32, .25, 1.13)
+    light(f, () => repeat(4, j => f.box(.46, .14, .045, fire, (j - 1.5) * .54, 4.43, 2.16)))
+    slab(f, clay, 0, 4.6, 1.59, 2.76, .13, 1.43)
+    mast(f, -.89, 4.67, 1.39, .89)
+  }
+  // Pressure ribs and observation ports follow the ellipsoid
+  function observatory (f) {
+    f.at(0, -.12, -.74, 0, [3.47, 3.32, 2.56], () => {
+      for (const y of [.16, .55, .83]) {
+        const r = Math.sqrt(1 - y * y)
+        disc(f, y === .55 ? reef : tin, 0, y, 0, r + .023, .047, r + .023 - .047 * y / r, 0, 0, 40)
+      }
+      radial(f, 12, j => {
+        if (j < 2 || j > 10) return
+        f.tube(Array.from({ length: 9 }, (_, k) => [0, sin(k * .17), cos(k * .17)]), .022, tin)
+      })
+      repeat(8, j => f.at(0, 0, 0, (j + 2.5) * P / 6, () => f.turn(0, .36, .92, -.37, 0, 0, 1, () => {
+        pin(f, iron, 0, 0, 0, .153, .09)
+        pin(f, snow, 0, 0, .047, .125, .024)
+        light(f, () => pin(f, j % 3 ? gold : blue, 0, 0, .064, .099, .019))
+        f.box(.205, .015, .014, iron, 0, 0, .076)
+      })))
+    })
+    disc(f, reef, 0, 3.15, -.74, .82, .15, .71)
+    disc(f, iron, 0, 3.34, -.74, .61, .24)
+    f.at(0, 3.34, -.74, () => light(f, () => radial(f, 10, () => f.box(.26, .11, .055, blue, 0, 0, .61))))
+    disc(f, snow, 0, 3.54, -.74, .77, .17, .53)
+    vent(f, 0, 2.19, 1.94, 1.52, .44, reef)
+    for (const s of sides) {
+      slab(f, reef, s * .47, 1, 2.025, .66, .51, .08)
+      pin(f, iron, s * .31, 1, 2.11, .15, .09)
+      light(f, () => pin(f, gold, s * .31, 1, 2.17, .09, .045))
+    }
+  }
+  // Armoured freighter and swamp scout
   function walker (four) {
     return f => {
       const h = four ? 3.9 : 2.6, z = four ? 2.18 : .35; f.shade(four ? 2.6 : 1.45); for (const s of sides) for (const k of four ? sides : [0]) {
@@ -46,6 +131,23 @@ window.WarsFar = (() => {
       if (!four) for (const s of sides) {
         disc(f, iron, s * .84, h + 1, z, .29, .15, .29, 0, H); repeat(4, j => slab(f, pearl, s * .93, h + .88 + j * .08, z, .04, .031, .3))
       }
+      if (four) {
+        f.at(0, h + .35, -1.73, P, () => {
+          slab(f, tin, 0, 0, 0, 1.67, 1.37, .13)
+          fan(f, 0, .17, .11, .49, iron)
+          vent(f, 0, -.46, .11, 1.27, .28, rust)
+        })
+        for (const s of sides) f.at(s * 1.15, h, 0, s * H, () => {
+          vent(f, 0, .46, .04, .49, .97, iron)
+          for (const k of sides) {
+            slab(f, k < 0 ? rust : pearl, k * .63, .29, .04, .43, .69, .08)
+            pin(f, iron, k * 1.26, .29, .05, .21, .12)
+            light(f, () => pin(f, blue, k * 1.26, .29, .13, .104, .05))
+          }
+          f.box(2.86, .11, .14, iron, 0, -.2, .03)
+          fan(f, -s * z, 1, -.34, .41, tin)
+        })
+      }
       mast(f, -.54, h + 1.54, z - .32, .72)
     }
   }
@@ -53,12 +155,59 @@ window.WarsFar = (() => {
     // Broken stern rising from a bank of ochre sand
     { r: 4.6, n: 1, solid: 5, where: dunes, draw: f => {
       f.shade(3.9); f.turn(0, 3.3, .8, -.94, 0, -.08, 1, () => {
-        f.plate([[-3.72, 0], [-2.8, -1], [2.8, -1], [3.72, 0], [1, 1.24], [-1, 1.24]], 1.04, tin); f.plate([[-3.63, .46], [0, -7], [3.63, .46]], 1.65, iron, 0, 0, 0, H)
+        f.plate([[-3.72, 0], [-2.8, -1], [2.8, -1], [3.72, 0], [1, 1.24], [-1, 1.24]], 1.04, tin)
+        // Short hull sections keep the buried end from bending the exposed armour
+        repeat(8, j => {
+          const a = .46 - j * .9325, b = a - .9325, w = (8 - j) * .45375, v = Math.max(.005, w - .45375)
+          f.plate([[-w, a], [-v, b], [v, b], [w, a]], 1.65, iron, 0, 0, 0, H, 0, 0, 0)
+        })
+        // Sloping gunwales, service bays and underside keel
+        for (const s of sides) {
+          f.at(s * 1.964, 0, -3, s * (P - 1.118), () => {
+            f.box(5.25, 1.36, .095, tin, 0, 0, 0)
+            for (const k of sides) f.box(5.32, .1, .14, rust, 0, k * .68, .035)
+            repeat(5, i => {
+              const x = (i - 2) * 1.02
+              if (i % 2) vent(f, x, 0, .084, .91, 1, iron)
+              else {
+                slab(f, pearl, x, 0, .08, .88, 1.12, .08)
+                fan(f, x, 0, .16, .37, iron)
+              }
+            })
+          })
+          repeat(5, j => {
+            const w = 2.47 - j * .46
+            const z = -1.13 - j * .96, x = s * (w / 2 + .16)
+            f.box(w, .09, .86, j === 1 ? rust : tin, x, -.85, z)
+            f.box(w * .79, .08, .39, iron, x, -.928, z)
+            repeat(3, t => f.box(w * .16, .063, .27, j === 1 ? gold : pearl, x + (t - 1) * w * .241, -.983, z))
+          })
+        }
+        f.box(.308, .22, 5.27, ink, 0, -.87, -3.11)
+        repeat(6, j => f.box(.14, .07, .48, gold, 0, -.99, -1.08 - j * .74))
         for (const s of sides) repeat(6, j => {
-          const w = 3.05 - j * .43; slab(f, j === (s > 0 ? 1 : 3) ? ink : j % 2 ? tin : pearl, s * w / 2, .85, -.96 - j * .88, w - .08, .1, .75)
-          slab(f, iron, s * .42, .94, -.96 - j * .88, .64, .13, .12)
-        }); for (const x of [-2.3, 0, 2.3]) {
+          const w = 2.84 - j * .43
+          slab(f, j === (s > 0 ? 1 : 3) ? ink : j % 2 ? tin : pearl, s * w / 2, .85, -.96 - j * .88, w - .08, .1, .75)
+          const z = -.96 - j * .88
+          if (j < 4) f.at(s * (w - .61), .94, z, () => {
+            f.box(.68, .075, .54, iron, 0, 0, 0)
+            repeat(4, t => f.box(.076, .067, .39, j === 1 ? gold : tin, (t - 1.5) * .149, .063, 0, 0, -.19))
+          })
+          if (j < 3) {
+            f.box(.23, .067, .68, rust, s * .69, .96, z)
+            pin(f, tin, s * .25, 1.014, z, .095, .892)
+          } else if (j > 3) slab(f, iron, s * .28, .94, z, .45, .13, .12)
+        })
+        f.at(0, 1, -3.59, () => {
+          disc(f, rust, 0, 0, 0, .53, .19, .44)
+          disc(f, tin, 0, .13, 0, .37, .11)
+          f.box(.43, .095, .1, iron, 0, .22, 0)
+        })
+        for (const x of [-2.3, 0, 2.3]) {
           f.lathe([[.72, 0], [.76, .19], [.64, .25], [.59, .57], [.48, .57], [.4, .19], [0, .17]], iron, x, 0, .48, H); pin(f, ink, x, 0, .72, .46, .06)
+          pin(f, rust, x, 0, .77, .29, .08)
+          pin(f, iron, x, 0, .84, .21, .1)
+          repeat(8, (j, a) => f.box(.074, .092, .32, tin, x + .601 * cos(a), .601 * sin(a), .87, 0, 0, a))
           repeat(10, (j, a) => pin(f, tin, x + .68 * cos(a), .68 * sin(a), .72, .046, .07))
         }
         for (const s of sides) for (const y of [-.43, .43]) {
@@ -67,6 +216,7 @@ window.WarsFar = (() => {
       }); repeat(7, j => f.rock(.81, .45, .72, sand, j - 3, 0, -1.35 + sin(j) * .43, { seed: j, fine: 1 })) } },
     // Rusted caravan with shoes around each track
     { r: 4, n: 1, solid: 4, where: dunes, draw: f => {
+      boiler(f)
       f.shade(3.2); f.plate([[-1.42, .72], [1.42, .72], [1.94, 3.52], [1.66, 3.93], [-1.66, 3.93], [-1.94, 3.52]], 4.85, rust); for (const s of sides) {
         f.soft(.86, 1.19, 5.24, .42, ink, s * 1.42, .5, 0); repeat(8, j => {
           const z = j * .62 - 2.17; disc(f, rust, s * 1.86, .49, z, .29, .14, .29, 0, H); disc(f, iron, s * 1.95, .49, z, .14, .1, .14, 0, H)
@@ -74,7 +224,7 @@ window.WarsFar = (() => {
         }); repeat(5, j => slab(f, iron, s * 1.42, j * .19 + .11, 2.61, .76, .085, .11))
       }
       slab(f, wood, 0, 1.49, 2.46, 2, 1.59, .08); repeat(6, j => slab(f, rust, 0, .89 + j * .24, 2.54, 1.84, .14, .08)); slab(f, ink, 0, 3.31, 2.46, 3.41, .45, .11)
-      light(f, () => repeat(9, j => slab(f, fire, (j - 4) * .36, 3.32, 2.54, .26, .21, .03))); repeat(6, j => slab(f, wood, 0, 3.97, j * .56 - 1.7, 1.84, .05, .23)) } },
+      light(f, () => repeat(9, j => slab(f, fire, (j - 4) * .36, 3.32, 2.54, .26, .21, .03))); repeat(5, j => slab(f, wood, 0, 3.945, j * .56 - 1.7, 1.84, .05, .23)) } },
     // Glacier shelter and a zigzag parapet
     { r: 4, n: 1, solid: 3, where: ice, draw: f => {
       f.shade(3.4); oval(f, snow, 0, -.12, -.74, 3.47, 3.32, 2.56, 0, 20); for (const [w, c, z] of [[2.12, tin, 1.1], [1.86, ink, 1.38], [1.69, iron, 1.47]]) {
@@ -86,6 +236,7 @@ window.WarsFar = (() => {
           const z = j * .55 + .63, x = s * (2.81 - j * .2); slab(f, tin, x, .35, z, .54, 1.01, .56, 0, -s * .34); oval(f, snow, x, .89, z, .43, .21, .41)
         }); light(f, () => pin(f, gold, s * 1.36, 2.06, 1.95, .104, .14))
       }
+      observatory(f)
       mast(f, -.92, 2.89, -.72, 1.8); pin(f, reef, -.92, 4.25, -.72, .32, .12) } },
     // Stairway to the rain shrine
     { r: 4, n: 1, solid: 5, where: forest, draw: f => {
@@ -108,6 +259,34 @@ window.WarsFar = (() => {
           f.plate([[s * .79, 4.12], [s * 1.24, 7.51], [s * 1.28, 4.12]], .1, ink, 0, 0, k * .69)
           light(f, () => repeat(6, j => slab(f, red, s * 1.09, 4.44 + j * .39, k * .76, .16, .24, .04)))
         }
+      }
+      // Furnace galleries and the two opposing gatehouses
+      for (const y of [1.52, 2.89, 4.26]) {
+        const r = 2.08 - (y - 1.18) * .268
+        disc(f, iron, 0, y, 0, r, .17, r - .05, 0, 0, 8)
+        light(f, () => disc(f, fire, 0, y - .12, 0, r - .024, .072, r - .04, 0, 0, 8))
+      }
+      for (const s of sides) {
+        f.at(0, 0, 0, s * H, () => {
+          f.turn(0, 5.26, 1.476, -.069, 0, 0, 1, () => {
+            slab(f, ink, 0, 0, 0, 1.04, 4.45, .11)
+            for (const k of [-1, 0, 1]) {
+              const tall = k ? 2.48 : 3.86
+              light(f, () => f.box(.107, tall, .055, k ? red : fire, k * .31, 0, .09))
+            }
+            repeat(4, j => f.box(1.18, .105, .24, iron, 0, j * .68 - 1.94, .091))
+          })
+        })
+        f.at(0, 0, 0, s > 0 ? 0 : P, () => {
+          f.plate([[-.68, 1.66], [-.56, 3.28], [0, 3.71], [.56, 3.28], [.68, 1.66]], .24, ink, 0, 0, 2.42, -.26)
+          for (const k of sides) {
+            slab(f, iron, k * .33, 2.34, 1.99, .47, 1.31, .16, -.26)
+            light(f, () => f.box(.08, 1.1, .06, fire, k * .16, 2.34, 2.12, -.26))
+          }
+          pin(f, rust, 0, 3.24, 1.8, .35, .22)
+          light(f, () => pin(f, fire, 0, 3.24, 1.93, .22, .07))
+          pin(f, ink, 0, 3.24, 1.98, .11, .04)
+        })
       }
       radial(f, 8, () => {
         slab(f, iron, 0, 2.43, 1.51, .23, 2.52, .36, -.26); light(f, () => slab(f, red, 0, 3.84, 1.18, .55, .12, .08))
@@ -165,6 +344,17 @@ window.WarsFar = (() => {
       f.shade(1.98); disc(f, tin, 0, .53, 0, 1.81, 1.34, 1.34, 0, 0, 20); f.dome(1.32, snow, 0, 1.31, 0); f.rod(1.39, 1.39, .22, iron, 0, 1.25, 0); radial(f, 14, j => {
         slab(f, snow, 0, .57, 1.58, .44, .88, .13, -.34); pin(f, j % 3 ? iron : gold, 0, .75, 1.61, .076, .11)
       }); pin(f, iron, 0, 1.93, 1.38, .21, 1.77); repeat(7, j => pin(f, tin, 0, 1.93, 1.22 + j * .14, .35 - j * .016, .073))
+      for (const s of sides) {
+        f.at(0, 0, 0, s * H, () => {
+          pin(f, iron, 0, 1.83, 1.16, .42, .29)
+          pin(f, reef, 0, 1.83, 1.33, .31, .09)
+          pin(f, tin, 0, 1.83, 1.4, .19, .07)
+          repeat(3, i => f.box(.19, .038, .054, ink, 0, 1.75 + i * .08, 1.446))
+        })
+        f.box(.106, .14, .87, reef, s * .31, 1.93, 1.62)
+      }
+      pin(f, iron, 0, 1.93, 2.212, .284, .116)
+      pin(f, gold, 0, 1.93, 2.27, .223, .044)
       light(f, () => pin(f, blue, 0, 1.93, 2.29, .139, .061)); mast(f, -.57, 2.42, -.27, .71) } },
     // Sand trap with independently swaying feelers
     { r: 2.4, n: 1, where: dunes, move: g => {
@@ -228,8 +418,16 @@ window.WarsFar = (() => {
       }); disc(f, iron, 0, 1.57, 0, .61, 3.45, .54, 0, 0, 6) } },
     // Varved hoodoos
     { r: 1.4, n: 5, solid: 4, where: canyon, draw: (f, random, i) => {
+      // Flaked ledges and a fan of scree below each stack
+      radial(f, 7, j => {
+        const h = .21 + .34 * (1 + sin(i + j * 13))
+        f.rock(.31, h, .3, j % 2 ? clay : rust, 0, .13, 1.02, { seed: j, fine: 1 })
+      })
       const l = .32 + random() * .27; f.shade(1.21); repeat(9, j => {
         const r = .91 + .21 * cos(j * .74); disc(f, [rust, clay, sand, clay][(i + j) % 4], .11 * sin(j), j * l + l * .31, 0, r, l + .13, r * .93, 0, 0, 7)
+        if (j % 3 === 1) f.at(0, j * l + .06, 0, i + j, () => {
+          f.rock(.49, .144, .36, sand, 0, 0, r * .87, { seed: i + j, fine: 1 })
+        })
       }) } },
     // Rime clusters
     { r: 1, n: 7, where: ice, draw: (f, random, i) => {

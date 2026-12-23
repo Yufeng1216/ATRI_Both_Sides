@@ -1,5 +1,5 @@
 // What stands in the way on each planet: for whoever walks, as unseen barrier blocks (../island.js,
-// ../planets.js), and for the camera, which must not look out from inside a wall (home.js).
+// ../planets.js).
 // The far sides are strewn by far.js; ../far.json, made from the window itself, tells where.
 'use strict'
 const Solids = (() => {

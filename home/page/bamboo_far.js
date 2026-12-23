@@ -2,7 +2,7 @@
 'use strict'
 window.BambooFar = (() => {
   const { PI,sin,cos,atan2 } = Math, H = PI/2, both = [-1,1]
-  const { dou,tile,beam,lacquer,lime,brass,stone,leaf,pine:deep,red,each,shade,pole,bulb,sheet,roof,lantern,lattice,door } = TimberKit
+  const { dou,tile,beam,lacquer,lime,brass,stone,leaf,pine:deep,red,each,shade,pole,bulb,sheet,roof,lantern,lattice,door,cloud } = TimberKit
   // Red sandstone escarpment carrying a hanging gallery
   function cliff (f,i) {
     const y = i?4.1:5.98
@@ -228,9 +228,7 @@ window.BambooFar = (() => {
   }
   // Low drifting wisps between the sandstone columns
   function vapour (g,random,i) {
-    const bank = Shapes.form(f => f.as('glass',() => each(6,j => {
-      bulb(f,0xf1ffeb,(j-2.5)*.57,.21*sin(i+j),0,.89,.29+.11*cos(j*4),.56)
-    })))
+    const bank = Shapes.form(f => f.at(0,0,0,0,.8,() => cloud(f,i)))
     g.add(bank)
     return t => bank.position.set(.81*sin(.46*t+i),1.74+.33*cos(.53*t+i),.34*cos(.33*t))
   }

@@ -1,0 +1,61 @@
+// What she does with the seats and small uses of the planets (seats.js, uses.js), the same ones you have: walk up to it,
+// sit or stand there a while with what one gets there, and tell of it. life.js takes them in; app/home_plan.py says what they are.
+const { get } = require('./page/planet')
+const Walk = require('./page/walk')
+const Wheel = require('./page/wheel')
+const Lookout = require('./page/lookout')
+const Roof = require('./roof')
+const { sleep } = require('./sleep')
+const { SEATS } = require('./seats')
+const { USES } = require('./uses')
+
+const PI = Math.PI; const pick = (list) => list[Math.floor(Math.random() * list.length)]
+const seats = (key, say) => SEATS[key].filter((s) => s.say === say)
+const uses = (key, say) => USES[key].filter((u) => u.say === say)
+
+// sit: on any free one of these seats
+const sit = (key, say, secs, told, pose = '') => [key, async function (turn) {
+  const s = pick(seats(key, say)); await this.walk(turn, { x: s.at[0], z: s.at[2] }); await this.emptyHand()
+  await this.onto(turn, s.at, s.yaw, pose || s.pose, s.item); await this.wait(turn, secs); return told
+}]
+// use: stand before it as you would
+const use = (key, say, secs, told) => [key, async function (turn) {
+  const u = pick(uses(key, say)); const o = get(key); const at = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }
+  await this.walk(turn, at); await this.emptyHand(); this.at.yaw = Walk.toward(o, this.at.pos, at); this.at.pitch = 0; this.pose = u.pose; this.item = u.item || ''; await this.wait(turn, secs)
+  const what = pick(u.told); return /[“”]/.test(what) || !what ? told : `${told}（${what.replace(/。$/, '')}）`
+}]
+
+const TRIPS = {
+  // in your flat in Tokyo
+  visit: sit('tokyo', '坐进暖桌', 40, '去主人在东京的公寓，坐进暖桌剥橘子吃'),
+  games: sit('tokyo', '坐进暖桌打游戏', 40, '在主人公寓的暖桌里打了会儿游戏'),
+  // about Tokyo
+  sushi: sit('tokyo', '坐下吃寿司', 36, '在回转寿司店吃了好几盘'), skewers: sit('tokyo', '坐下吃烤串', 36, '在横丁的小摊上吃了烤鸡肉串'), parfait: sit('tokyo', '坐下吃芭菲', 36, '在原宿的露台吃了一杯草莓芭菲'),
+  fortune: use('tokyo', '抽一支签', 14, '在浅草寺抽了签'), crane: use('tokyo', '抓娃娃', 18, '在秋叶原抓娃娃'), crepe: use('tokyo', '买可丽饼', 20, '在竹下通吃了可丽饼'), zoo: use('tokyo', '和熊猫打招呼', 14, '在上野和熊猫打了招呼'), hachiko: use('tokyo', '摸摸八公', 14, '在涩谷陪八公等了一会儿'),
+  wheel: ['tokyo', async function (turn) {
+    const o = get('tokyo'); const d = Wheel.door(); await this.walk(turn, Walk.open(o, d)); await this.emptyHand(); const k = Wheel.lowest(Date.now()); const at = () => Wheel.seat(Date.now(), 0, k)
+    const s = at(); await this.onto(turn, [s.pos.x, s.pos.y, s.pos.z], s.yaw, `sit+cab0+wheel${k}`); const until = Date.now() + Wheel.ROUND * 1000
+    while (Date.now() < until) { const n = at(); Object.assign(this.at.pos, n.pos); this.at.yaw = n.yaw; this.check(turn); await sleep(100) }
+    await this._rise(turn); return '在台场坐了一圈摩天轮，看到了整个东京'
+  }],
+  sky: ['tokyo', async function (turn) { // up to the roof over Shibuya, about there, and down again
+    const o = get('tokyo'); if (!Roof.aloft(this.at.pos)) await Roof.up(this, turn)
+    for (const [x, z, look, secs] of [[0, 2.6, PI, 14], [-2.7, 2.7, PI * 0.75, 16], [0, 0.4, 0, 5]]) { const p = Walk.on(o, Lookout.PLACE, [x, Lookout.HIGH, z], look); await this.glide(turn, p.x, Lookout.Y, p.z, 1.6); this.at.yaw = p.yaw; if (secs > 9) this.pose = 'peer'; await this.wait(turn, secs); this.pose = '' }
+    await Roof.down(this, turn); return '坐玻璃电梯上了涩谷的 SHIBUYA SKY，在天台上看了整个东京'
+  }],
+  ramen: sit('tokyo', '坐下吃拉面', 36, '在拉面馆的吧台吃了一碗拉面'), cats: sit('tokyo', '坐下陪猫', 40, '在猫咖和五只猫坐了好一会儿'), karaoke: use('tokyo', '唱一首', 40, '在卡拉OK包间唱了好几首歌'), records: sit('tokyo', '坐下试听', 36, '在唱片店的试听角听了一张唱片'),
+  manga: use('tokyo', '翻翻漫画', 34, '在秋叶原的漫画店看了漫画'), vintage: use('tokyo', '试件外套', 20, '在原宿的古着店试了外套'), bakery: use('tokyo', '买个红豆包', 22, '在面包店吃了刚出炉的红豆包'), footbath: sit('tokyo', '泡泡脚', 44, '在足汤泡了脚'),
+  aquarium: sit('tokyo', '坐下看企鹅', 40, '在池袋的水族馆坐着数企鹅'), glowtank: use('tokyo', '数水母', 26, '在池袋的水族馆看了会儿发光的水母'), gallery: sit('tokyo', '坐下赏画', 36, '在六本木的美术馆坐着看画'),
+  weather: use('tokyo', '报天气', 24, '在台场的电视台站到天气图前，假装播了一次天气预报'), photobooth: use('tokyo', '拍大头贴', 18, '在涩谷 104 拍了大头贴'), latte: use('tokyo', '喝拿铁', 26, '在虎之门之丘的咖啡吧喝了拿铁'),
+  bento: use('tokyo', '挑份便当', 20, '在东京站挑了一份便当'), towers: use('tokyo', '投币望远', 22, '在东京塔用望远镜看了东京'), arena: sit('tokyo', '坐下观战', 36, '在两国国技馆看了一场相扑'),
+  // in the valley
+  buns: use('bamboo', '买个包子', 20, '在包子铺吃了热包子'), candy: use('bamboo', '买糖画', 20, '买了一支糖画'), incense: use('bamboo', '上炷香', 14, '在山顶的道观前上了一炷香'), drum: use('bamboo', '敲大鼓', 10, '在武馆敲了大鼓'),
+  kungfu: use('bamboo', '练功', 26, '在武馆的院子里跟着练了一套功夫'),
+  // under the sea
+  icecream: use('sponge', '买冰淇淋', 20, '在比奇堡的沙滩吃了冰淇淋'), sundae: use('sponge', '来一杯圣代', 24, '在比奇堡市的花生派对船吃了一杯大圣代'), movie: use('sponge', '买电影票', 30, '在比奇堡市的影院看了一场《美人鱼战士》'), license: use('sponge', '考驾照', 24, '去比奇堡驾校考了船车驾照'), coin: use('sponge', '往水池里扔硬币', 14, '在市政厅前的海马铜像边许了愿'),
+  rockdoor: use('sponge', '敲敲大石头', 12, '去敲了敲派大星的石头'),
+  // the small planet, the two suns
+  throne: sit('prince', '坐上国王的宝座', 30, '坐到国王的宝座上，假装下了一道命令'), lamp: use('prince', '帮忙点灯', 14, '帮点灯人点了灯'), sheep: use('prince', '往箱子里看', 12, '从洞里看了看箱子里的绵羊'),
+  bluemilk: use('wars', '喝一杯蓝牛奶', 22, '在双日星的小酒馆喝了蓝牛奶'), parts: use('wars', '挑零件', 14, '在双日星的集市上挑了零件')
+}
+module.exports = { DO: Object.fromEntries(Object.entries(TRIPS).map(([k, [, f]]) => [k, f])), WHERE: Object.fromEntries(Object.entries(TRIPS).map(([k, [key]]) => [k, key])) }

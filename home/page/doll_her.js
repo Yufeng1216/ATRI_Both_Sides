@@ -10,7 +10,7 @@ window.DollHer = (() => {
   const skin = 0xfff6e9
   const size = {
     hip: .789, knee: .424, shoulder: 1.174, elbow: .924, hand: .258,
-    neck: 1.300, side: .133, legs: .066, face: [.24, .24, .1365, .1125, .1425, .119]
+    neck: 1.268, side: .133, legs: .066, face: [.24, .24, .1365, .1125, .1425, .119]
   }
   const mix = (a, b, t) => a + (b - a) * t
   const clamp = t => Math.max(0, Math.min(t, 1))
@@ -66,12 +66,12 @@ window.DollHer = (() => {
   const cranium = [
     [285,0,-8,-8,0], [283,22,17,35,0], [274,50,46,63,0],
     [254,80,76,93,.02], [226,100,95,114,.05], [193,110,107,125,.1],
-    [159,110,112,128,.16], [133,106.5,112,126,.2],
-    [112,102,109,122,.2], [94,97.5,108,116,.19],
-    [75,91.5,108.5,105,.17], [60,85.5,109,87,.15],
-    [46,77,107,60,.13], [32,64.5,105,22,.12],
-    [20,49.5,102,-20,.1], [10,33.5,98,-51,.08],
-    [3,18.5,92,-70,.05], [0,0,82,-82,0]
+    [159,110,112,128,.16], [133,106,112,126,.18],
+    [111,101,109,122,.16], [91,99,106,116,.16],
+    [74,98,108,105,.21], [61,93,109,87,.22],
+    [47,81,107,57,.18], [33,64,104,20,.13],
+    [20,45,102,-19,.09], [10,26,100,-49,.06],
+    [3,11,94,-73,.04], [0,0,84,-84,0]
   ]
   function skull () {
     const g = grid(64, 54, true, (u, t) => {
@@ -81,10 +81,10 @@ window.DollHer = (() => {
       let z = back - r * (1 + h)
       if (h > 0 && t > 0 && t < 1) {
         z -= fill * r * h * sin(a) ** 2
-        z += 2.4 * bell((abs(x) - 51) / 27) * bell((y - 98) / 21)
-        z -= 6 * bell((abs(x) - 48) / 22) * bell((y - 56) / 18)
-        z -= (7.6 * bell((y - 59) / 9) + 3 * bell((y - 72) / 21)) * bell(x / 10)
-        z -= 2.1 * bell((y - 34) / 6) * bell(x / 19)
+        z += 2.6 * bell((abs(x) - 54) / 32) * bell((y - 90) / 17)
+        z -= 5.5 * bell((abs(x) - 57) / 28) * bell((y - 64) / 17)
+        z -= (6.5 * bell((y - 56) / 7) + 3.4 * bell((y - 68) / 19)) * bell(x / 10)
+        z -= 1.7 * bell((y - 28) / 6) * bell(x / 19)
       }
       const px = h < 0 ? 120 * Math.sign(x) : x
       return [x, y - 6, z, null, .5 - px / 240, h < -.5 ? 0 : (y + 5) / 240]
@@ -127,19 +127,19 @@ window.DollHer = (() => {
       for (const [p, color] of colors) g.addColorStop(p, color)
       return g
     }
-    const ink = '#4b2932'
+    const ink = '#130910'
     function iris (k) {
       c.save()
       c.translate(-4.5, -4)
-      oval(0, 0, 40, 52, gradient(-50, 54, [[0,'#2f1d32'],[.6,'#642139'],[1,'#bf5863']]))
-      oval(0, 0, 36, 49, gradient(-44, 51, [
-        [0,'#2a1b32'],[.32,'#69324b'],[.56,'#c04364'],[.8,'#f46b7b'],[1,'#ff9186']
+      oval(0, 0, 40, 52, gradient(-50, 54, [[0,'#150e20'],[.6,'#2d0920'],[1,'#5f1028']]))
+      oval(0, 0, 34, 48, gradient(-44, 51, [
+        [0,'#2a1b32'],[.32,'#270b22'],[.56,'#791233'],[.8,'#cb2748'],[1,'#ff9186']
       ]))
       fill('M-32 -5 Q0 2 32 -5 Q24 35 0 40 Q-26 33 -32 -5', '#9b325570')
       stroke('M-27 5 Q-26 22 -16 29 M27 5 Q26 22 16 29', '#762444bb', 2.6)
-      oval(0, 0, 11.8, 18, gradient(-15, 21, [[0,'#2b182c'],[.56,'#54213d'],[1,'#b1465a']]))
-      wash(0, 30, 32, 29, '#ff9f97f5')
-      fill('M-24 32 Q-17 17 -10 22 Q-6 16 0 21 Q8 15 11 22 Q18 18 25 32 Q1 57 -24 32', '#ff8e8ca8')
+      oval(0, 0, 12.5, 19, gradient(-15, 21, [[0,'#190d1a'],[.56,'#360b25'],[1,'#b1465a']]))
+      wash(0, 30, 32, 29, '#ff796fa0')
+      fill('M-24 32 Q-17 17 -10 22 Q-6 16 0 21 Q8 15 11 22 Q18 18 25 32 Q1 57 -24 32', '#ff77758a')
       stroke('M-14 43 Q-3 48 9 45', '#ffd6ac', 2.7)
       c.scale(k, 1) // light falls from the same side on both eyes
       wash(-22, -22, 20, 19, '#fffaffac')
@@ -150,7 +150,7 @@ window.DollHer = (() => {
       c.restore()
     }
     function eye (k) {
-      wash(12, 52, 87, 58, happy ? '#ff9889b5' : '#ff9b8b91')
+      wash(12, 52, 87, 58, happy ? '#ff9889b5' : '#ff8674ae')
       wash(14, 54, 65, 38, '#ffb79d65')
       stroke('M15 51 l-4 8 M26 51 l-4 8', '#ec898181', 2.3)
       wash(4, -43, 74, 25, '#dc7f7560')
@@ -170,7 +170,7 @@ window.DollHer = (() => {
         c.fillRect(-65, -65, 130, 130)
         iris(k)
         c.restore()
-        fill('M-58 -4 C-44 -61 39 -74 57 -6 Q58 4 53 13 C46 -46 -30 -54 -58 -4', ink)
+        fill('M-58 -4 C-44 -66 39 -79 57 -6 Q58 4 53 13 C46 -42 -30 -51 -58 -4', ink)
         fill('M32 -36 Q46 -25 54 -32 Q54 -26 49 -23 Q58 -19 65 -24 Q64 -16 55 -14 Q62 -12 66 -14 Q63 -7 54 -8Z', ink)
         fill('M-42 -29 Q-13 -52 13 -44 Q-14 -47 -42 -29', '#855463')
         fill('M-14 -43 Q-2 -48 12 -44 Q-6 -44 -14 -40', '#427189')
@@ -182,29 +182,29 @@ window.DollHer = (() => {
     const shade = gradient(98, 234, [[0,'#cf857850'],[1,'#ed9b8600']])
     c.fillStyle = shade
     c.fillRect(20, 0, 472, 235)
-    c.translate(256, 311)
+    c.translate(256, 318)
     for (const k of sides) {
       c.save()
       c.scale(k, 1)
-      c.translate(108, 0)
-      c.scale(.99, .97)
+      c.translate(112, 0)
+      c.scale(1.04, 1.02)
       eye(k)
       c.restore()
     }
     wash(0, 70, 12, 9, '#ffb393aa')
     oval(-1, 70, 1.9, 3.4, '#c67c68')
     oval(-3, 64, 3, 2, '#fffefa')
-    c.translate(0, 113)
+    c.translate(0, 126)
     wash(0, 3, 42, 14, '#ffb4a056')
     if (happy || mood === 'talk') {
-      if (!happy) c.scale(.66, .87)
+      c.scale(happy ? .91 : .62, happy ? .9 : .81)
       const mouth = happy ? 'M-31 -11 C-30 -19 30 -19 31 -11 C32 33 -31 33 -31 -11Z'
         : 'M-29 1 C-29 -26 29 -27 29 1 C29 32 -29 32 -29 1Z'
       fill(mouth, gradient(-16, 20, [[0,'#ae4c57'],[.5,'#f7837f'],[1,'#ffb097']]))
       stroke(mouth, '#995457', 2.5)
     } else {
-      stroke('M-28 -3 Q-3 8 28 -5', '#995256', 3.2)
-      stroke('M-30 -4 l3 1 M30 -6 l-3 1', '#c17070', 2)
+      stroke('M-21 -3 Q-3 7 21 -4', '#823a45', 3.8)
+      stroke('M-23 -4 l3 1 M23 -5 l-3 1', '#c17070', 2)
       oval(2, 10, 7, 1.7, '#fffdf2')
     }
     c.restore()
@@ -262,37 +262,37 @@ window.DollHer = (() => {
       })
     }
     lock(f, flax, [[5,299,10,2,0],[7,294,-43,15,.05],[6,267,-92,25,.1],
-      [4,218,-125,26,.06],[-2,164,-129,19,.03],[-11,113,-123,10,0],[-10,85,-120,0,0]])
+      [4,218,-125,26,.06],[-2,164,-121,24,.03],[-11,111,-112,14,0],[-13,74,-110,0,0]])
     lock(f, ash, [[6,301,2,2,0],[20,292,-52,10,.34],[26,250,-102,15,.3],
-      [22,201,-123,14,.22],[13,137,-127,10,.1],[-3,87,-117,0,.04]])
+      [22,201,-123,14,.22],[13,137,-118,14,.1],[-5,77,-111,0,.04]])
     for (const k of sides) {
       const left = k === 1
       lock(f, ash, [[5*k,299,9,3,.1],[37,287,-53,16,.52],[58,245,-94,24,.6],
-        [67,195,-111,21,.52],[68,149,-109,14,.46],[left ? 62 : 74,left ? 112 : 121,-103,0,.44]], k)
+        [65,195,-111,26,.52],[65,149,-112,19,.46],[left ? 60 : 70,left ? 108 : 115,-105,0,.44]], k)
       lock(f, flax, [[6*k,299,12,2,.05],[46,286,-37,12,.64],[83,245,-68,23,.94],
-        [100,182,-82,25,.96],[96,117,-86,18,.75],[80,70,-90,10,.55],[50,47,-99,0,.33]], k)
+        [100,182,-82,25,.96],[99,117,-90,20,.75],[84,70,-97,14,.55],[50,39,-104,0,.33]], k)
       lock(f, ash, [[7*k,300,9,1,.4],[61,282,-15,18,1.08],[102,240,-43,28,1.2],
-        [122,175,-49,29,1.24],[121,106,-45,24,1.2],[103,39,-58,18,.93],[61,2,-72,0,.75]], k)
+        [122,175,-49,29,1.24],[119,106,-55,34,1.12],[103,37,-65,28,.93],[58,0,-66,0,.75]], k)
       lock(f, fawn, [[49,280,9,3,.7],[102,230,-18,23,1.3],[126,173,-13,30,1.53],
-        [127,93,-8,27,1.6],[114,27,-28,13,1.25],[100,0,-41,0,.9]], k)
+        [128,93,-12,32,1.6],[115,30,-32,17,1.25],[92,5,-45,0,.9]], k)
     }
     lock(f, flax, [[3,301,5,2,0],[15,290,-64,11,.32],[31,249,-112,17,.25],
-      [34,186,-122,17,.24],[31,148,-119,10,.12],[32,110,-109,0,0]], -1)
+      [34,186,-122,21,.24],[31,148,-118,14,.12],[32,105,-108,0,0]], -1)
     // Parting, temple wisps, and the two smaller points at the cheeks.
     lock(f, flax, [[-3,297,-24,1,0],[-17,273,-91,7,-.18],[-25,200,-129,7,-.28],
-      [-24,138,-124,5,-.22],[-19,98,-119,0,-.1]])
+      [-24,138,-117,5,-.22],[-19,98,-111,0,-.1]])
     lock(f, ash, [[34,279,-59,3,.35],[46,236,-113,11,.37],[54,190,-123,11,.36],
-      [52,147,-122,6,.35],[47,122,-117,0,.31]])
+      [52,147,-114,6,.35],[47,122,-109,0,.31]])
     for (const k of sides) {
       lock(f, flax, [[34,283,-58,2,.4],[72,244,-95,11,.74],[89,181,-106,10,.8],
-        [91,119,-94,7,.78],[81,82,-89,4,.7],[58,60,-100,0,.51]],k,.35)
+        [91,119,-100,9,.78],[82,82,-98,6,.7],[55,48,-106,0,.51]],k,.35)
       lock(f, ash, [[76,258,-56,3,.74],[110,219,-73,10,1.08],
-        [121,152,-65,10,1.25],[113,87,-61,7,1.25],[94,40,-73,0,.91]],k)
+        [121,152,-65,10,1.25],[114,87,-75,10,1.15],[90,31,-84,0,.91]],k)
     }
     lock(f, flax, [[-2,301,0,.6,0],[-14,293,-64,3,-.08],[-15,257,-114,4,-.2],
-      [-13,208,-138,2.6,-.1],[-6,145,-136,1,-.05],[-6,117,-129,0,0]])
+      [-13,208,-138,2.6,-.1],[-6,145,-125,1,-.05],[-6,117,-117,0,0]])
     lock(f, ash, [[11,301,-8,.4,0],[26,291,-62,4,.3],[44,250,-109,4,.38],
-      [48,195,-129,2,.4],[57,145,-121,2,.4],[57,116,-109,0,.42]],-1)
+      [48,195,-129,2,.4],[57,145,-115,2,.4],[57,116,-106,0,.42]],-1)
     lock(f, flax, [[7,298,-34,1,.1],[43,264,-92,4,.4],[68,215,-115,4,.64],
       [77,149,-104,3,.64],[76,104,-91,0,.6]])
     if (!hat) lock(f, ash, [[7,296,1,3,0],[-12,314,3,3,0],[-12,343,7,3,0],[4,367,6,2,0],[42,385,0,0,0]], 1,.65)
@@ -424,7 +424,8 @@ window.DollHer = (() => {
       const a = u * tau
       const h = r * cos(folds * a + .62 * sin(3 * a) + t)
       return [x + (w + h) * sin(a), y, z - (d + h) * cos(a),
-        r ? tint(col, 0x66678a, .15 * step(.35,-.97,h/r)) : col]
+        r ? tint(col, color === milk ? 0x405c79 : 0x66678a,
+          (color === milk ? .42 : .15) * step(.35,-.97,h/r)) : col]
     })
   }
   function band (f, color, y, length, w, d = w, x = 0, z = 0, slope = 0) {
@@ -435,84 +436,95 @@ window.DollHer = (() => {
     bead(f,[0xb07636,0xffdf82],x,y+1,z-3,r*.85,r*.86,4)
     bead(f,0xfff8c4,x+2,y+r*.41,z-6,r*.3,r*.21,1,0,0,.6,6)
   }
-  function hand (f, k) {
+  // people.js lowers the root by the scaled hip height minus the seat height.
+  const seatHeight = root => root.position.y + size.hip*root.scale.y
+  function hand (f, k, longSleeve) {
     const dx = k * 9
-    loft(f,skin,[[-203,19,21,0,dx],[-217,17,20,0,dx],[-232,17,25,-2,dx],
-      [-251,16,29,-2,dx],[-265,13,27,0,dx],[-275,9,19,0,dx-k*3],[-277,0,0,0,dx-k*3]],14)
+    loft(f,skin,[[longSleeve ? -172 : -202,16,19,0,dx],[-218,15,18,0,dx],[-237,15,25,-2,dx],
+      [-252,12,27,-1,dx],[-262,9,24,0,dx],[-267,0,0,0,dx]],14)
     for (let i = 0; i < 4; i++) {
-      const z = i * 12 - 18, l = [35,39,35,26][i]
-      loft(f,skin,[[-257,11,7,z,dx],[-271,9,7,z,dx-k*2],
-        [-260-l*.75,7,6.5,z,dx-k*6],[-260-l,5,5.4,z-1,dx-k*12],[-263-l,0,0,z-2,dx-k*14]],8)
+      const z = i*12-18, l = [41,46,42,33][i], tip = z*1.63
+      loft(f,skin,[[-252,7,6.7,z,dx],[-265,6.6,6.2,z*1.14,dx],
+        [-254-l*.65,5.7,5.4,z*1.4,dx-k*3],[-253-l,4.7,4.6,tip,dx-k*9],
+        [-257-l,0,0,tip,dx-k*11]],8)
     }
-    loft(f,skin,[[-228,4,5,-16,dx],[-239,11,10,-22,dx-k*5],[-250,10,9,-29,dx-k*12],
-      [-260,7,7,-31,dx-k*18],[-266,0,0,-30,dx-k*20]],10)
+    loft(f,skin,[[-224,4,5,-12,dx],[-236,10,9,-20,dx-k*4],[-249,8,8,-31,dx-k*10],
+      [-261,6,6,-37,dx-k*15],[-265,0,0,-37,dx-k*17]],10)
   }
   function upper (f, k, dress) {
     const color = colors[dress]
     const sleeve = [[39,0,0,0,-k*12],[34,25,26,0,-k*9],[23,39,42,0,-k*5],[5,44,47],[-23,45,48,0,0,2]]
     if (dress === 'sailor') {
-      loft(f,color,sleeve.concat([[-83,45,48,1,k*3,3],[-177,47,50,6,k*8,4],
-        [-235,50,54,2,k*10,3],[-256,49,52,0,k*10,2],[-268,32,36,0,k*10],[-274,0]]),32)
+      loft(f,color,[[41,0,0,0,-k*10],[34,23,28,0,-k*12],[18,36,40,0,-k*13],
+        [-7,41,45,0,-k*13,2],[-48,42,46,0,-k*8,3],[-107,44,48,2,-k*3,4],
+        [-177,48,51,5,k*4,5],[-231,52,55,2,k*9,4],[-253,51,54,0,k*10,2],
+        [-268,39,39,0,k*10],[-282,0,0,0,k*10]],32,4)
     } else {
       otherSleeve(f,k,dress,sleeve)
     }
   }
   function lower (f, k, dress) {
     if (dress === 'sailor') {
-      loft(f,milk,[[24,0],[12,49,51,0,k*10],[-18,51,54,1,k*10,3],[-74,55,57,3,k*10,4],
-        [-146,63,64,0,k*13,4],[-161,64,65,0,k*14,3],[-172,55,56,0,k*15]],32)
-      loft(f,ocean,[[-148,61,63,0,k*13],[-151,68,69,0,k*13],[-209,74,76,0,k*16],
-        [-216,74,76,0,k*16,0,0x1f5a78],[-217,69,71,0,k*16,0,0x194860],
-        [-202,49,51,0,k*14,0,0x194860],[-193,0,0,0,k*14,0,0x194860]],28)
-      band(f,milk,-199,6,74.8,76.7,k*16,0,.7)
+      loft(f,milk,[[32,0,0,0,k*10],[18,44,46,0,k*10],[0,51,54,0,k*10,3],
+        [-44,55,58,3,k*11,5],[-94,62,64,3,k*15,6],[-133,70,70,1,k*21,4],
+        [-162,76,74,0,k*26,2],[-180,68,68,0,k*28]],32,4)
+      // Bias cut, with the pale stripe woven into the turned edge.
+      const cuff = [[-143,65,ocean],[-147,84,ocean],[-166,85,ocean],
+        [-207,91,0x17597a],[-208,91,milk],[-214,92,milk],[-215,92,ocean],
+        [-222,92,0x194860],[-223,86,0x194860],[-204,59,0x194860],[-195,0,0x194860]]
+      fabric(f,28,cuff.length-1,true,(u,t,j) => {
+        const [y,r,col] = cuff[j], x = r*sin(tau*u)
+        return [k*(26+9*t)+x,y+k*x*.19,-r*.95*cos(tau*u),col]
+      })
     } else {
       otherFore(f,k,dress)
     }
     // Leave the seat edge clear when both hands rest beside the lap.
     motion(f, (joint,mesh) => {
       const arm = joint.parent.parent, root = arm.parent.parent
-      const seated = root.position.y < -.44 && root.position.y > -.61
+      const seated = abs(seatHeight(root)-.235) < .02
       const resting = arm.rotation.x < .4 && joint.parent.rotation.x < .44
       const free = !seated && k < 0 ? step(.42,0,abs(arm.rotation.x)) : 0
       mesh.rotation.x = seated && resting ? .29 : .09 * free
       mesh.rotation.z = -.055 * free
     })
-    f.turn(0,-211,0,k > 0 ? .15 : -.04,0,k > 0 ? .16 : .04, () => {
-      f.at(0,211,0, () => hand(f,k))
+    const loose = dress === 'sailor'
+    const wrist = loose ? k*.52 : k*.14
+    f.turn(0,-211,0,k > 0 ? .15 : -.04,k*(loose ? .94 : .56),wrist, () => {
+      f.at(0,211,0, () => hand(f,k,dress === 'sailor' || dress === 'yukata'))
     })
   }
 
-  function thigh (f, k, dress) {
+  function thigh (f, k, dress, color = skin) {
     if (dress === 'pajamas') return trousers(f,k,true)
-    loft(f,skin,[[35,0],[16,51,61],[-8,62,69],[-64,65,72,-4],[-124,63,68,-6,-3*k],
+    loft(f,color,[[35,0],[16,51,61],[-8,62,69],[-64,65,72,-4],[-124,63,68,-6,-3*k],
       [-202,54,59,-7,-5*k],[-286,45,47,-5,-8*k],[-337,39,41,-6,-10*k],
       [-361,38,40,-8,-10*k],[-382,32,33,-7,-10*k],[-398,0,0,-6,-10*k]])
   }
-  function shin (f, k, dress) {
+  function shin (f, k, dress, color = skin, shoe = footwear) {
     if (dress === 'pajamas') {
       trousers(f,k,false)
     } else {
       const delta = k > 0 ? -10 : 13, x = -k*10
-      loft(f,skin,[[32,0,0,0,x],[18,33,35,-3,x],[0,37,39,-7,x],
-        [-22,36,39,-5,x],[-55,36,42,1,x],[-100,42,46,7,x*.8],[-143,44,49,10,x*.6],
-        [-184,41,44,9,x*.45],[-239,33,35,6,x*.3],[-295,25,27,4,delta*.6],
-        [-333,23,25,3,delta],[-357,24,26,1,delta],[-376,25,28,0,delta],[-397,0,0,0,delta]])
+      loft(f,color,[[32,0,0,0,x],[18,32,34,-3,x],[0,36,39,-7,x],
+        [-23,33,36,-4,x],[-55,32,37,2,x],[-99,37,43,9,x*.78],[-139,39,46,13,x*.52],
+        [-177,36,42,12,0],[-229,28,33,8,delta*.28],[-278,21,25,5,delta*.65],
+        [-323,18,22,3,delta],[-352,20,23,1,delta],[-377,23,26,0,delta],[-397,0,0,0,delta]])
       if (dress === 'sailor' || dress === 'sundress') {
-        loft(f, milk, [[-257,30,31,5,delta*.37],[-259,34,36,5,delta*.37],[-270,34,36,5,delta*.4],
-          [-275,31,33,5,delta*.45,0,pearl],[-300,29,31,4,delta*.63],
-          [-317,28,29,4,delta*.82],[-324,31,31,3,delta],[-330,29,29,2,delta],
-          [-350,26,28,1,delta],[-386,28,30,1,delta]])
+        loft(f,milk,[[-257,25,29,6,delta*.5],[-260,27,31,6,delta*.5],
+          [-270,26,30,5,delta*.6,0,pearl],[-295,23,27,4,delta*.8],
+          [-325,21,25,3,delta],[-353,22,26,1,delta],[-386,26,29,1,delta]])
       }
     }
-    f.at(k > 0 ? -10 : 13,-424,0,k > 0 ? .09 : -.26, () => footwear(f, dress))
+    f.at(k > 0 ? -10 : 13,-424,0,k > 0 ? .045 : -.37, () => shoe(f, dress))
     // One foot takes a small step out. The offset fades to zero at the knee,
     // keeping the socks, shoe soles and trouser cuffs aligned through a stride.
-    const offset = k < 0 ? [-.043,.029] : [.005,-.012]
+    const offset = k < 0 ? [-.052,.038] : [.001,-.012]
     motion(f, (joint,mesh) => {
       const leg = joint.parent.parent, root = leg.parent
       // When seated on the ground the feet rest on their heels. Picking
       // something up lowers the hip while the rig keeps the knees straight.
-      mesh.rotation.x = root.position.y < -.61 ? (k < 0 ? .191 : .115) : 0
+      mesh.rotation.x = seatHeight(root) < .16 ? (k < 0 ? .191 : .115) : 0
       const bend = root.rotation.x
       const grounded = bend < 0 && abs(bend+leg.rotation.x) < .001
       mesh.scale.y = grounded ? 1 - size.hip*(1-cos(bend))/size.knee : 1
@@ -520,7 +532,7 @@ window.DollHer = (() => {
     for (const g of f.parts.body) {
       const p = g.attributes.position
       for (let i = 0; i < p.count; i++) {
-        const t = clamp(-p.getY(i)/.35)
+        const t = step(0,.39,-p.getY(i))
         p.setX(i,p.getX(i)+offset[0]*t)
         p.setZ(i,p.getZ(i)+offset[1]*t)
       }
@@ -529,45 +541,48 @@ window.DollHer = (() => {
   function footwear (f, dress) {
     if (dress !== 'sailor' && dress !== 'sundress') return summerFoot(f,dress)
     const hide = dress === 'sailor' ? leather : 0xae6246
-    loft(f,sole,[[22,38,88,-45],[16,39,90,-45],[5,39,89,-45],[2,36,86,-45],[2,0,0,-45]],24)
-    loft(f,hide,[[74,24,29,1],[71,34,38,2],[56,37,55,-11],[47,38,74,-31],
-      [38,39,87,-45],[29,39,89,-46],[19,39,89,-45,0,0,0x482e36]],24)
-    loft(f,hide,[[75,34,37,1],[74,35,39,1],[67,36,41,0],[65,36,42,0,0,0,sole]])
-    bead(f,hide,0,52,-55,35,8,20,-.31)
-    bead(f,0x94655b,0,55,-58,34,5,10,-.31)
-    bead(f,gold,0,60,-60,9,3,5,-.31)
-    bead(f,0xb18175,9,41,-101,12,1.8,6,-.34,.17,-.04)
+    // A single continuous shoe, rounded over the instep and toe.
+    loft(f,hide,[[70,21,25,1],[70,29,33,1],[66,32,36,1],[57,33,43,-5],
+      [48,34,58,-19],[41,35,75,-36],[35,36,83,-43],[27,37,86,-46],
+      [17,37,87,-46,0,0,0x482e36],[15,37,87,-46,0,0,sole],
+      [6,36,85,-46,0,0,sole],[2,32,79,-45,0,0,sole],[2,0,0,-45,0,0,sole]],28)
+    bead(f,gold,0,49,-75,8,3,5,-.37)
   }
 
+  function neck (f,narrow) {
+    // short, a little wider where it runs out into the shoulders
+    loft(f, skin, [[512,31,33,-1],[478,narrow ? 30 : 33,narrow ? 31 : 33,-2,0,0,0xf6cdb9],[462,narrow ? 31 : 36,narrow ? 32 : 36,-3,0,0,0xffe6d6],[449,narrow ? 37 : 46,41,-3],
+      [434,64,49],[416,80,53],[391,87,56],[375,0]],24)
+  }
   function bodice (f,dress) {
-    loft(f, skin, [[542,30,32,-1],[497,34,34,-3,0,0,0xedae98],[458,35,35,-4,0,0,0xffe0cc],[445,41,40,-3],
-      [432,64,48],[416,80,53],[391,87,56],[375,0]],24)
+    neck(f,dress === 'sailor')
     if (dress === 'sailor') {
       // The final row shares its coordinates and fold phase with the skirt.
-      const coat = [[442,42,42,0,0],[433,80,57,0,0],[417,125,69,0,0],[398,141,77,0,0],
-        [358,139,87,-3,2],[308,134,94,-5,3],[255,131,96,-5,4],
-        [207,134,99,-3,4.5],[157,141,106,0,5]]
+      const coat = [[442,42,42,0,0],[433,80,57,0,0],[414,115,69,0,0],[392,128,77,0,0],
+        [358,125,87,-3,3],[308,122,94,-5,5],[255,126,96,-5,6],
+        [207,134,99,-3,7],[157,141,106,0,8]]
       fabric(f,80,12,true,(u,v) => {
         const [y,w,d,z,amp] = spline(coat,v)
-        const a = u*tau, fold = pleat(a,(157-y)/476), r = fold*amp
-        const color = tint(milk,0x7e8eaa,.22*step(.6,-.95,fold)*step(410,273,y))
+        const a = u*tau, fold = coatFold(a,(157-y)/476), r = fold*amp
+        const color = coatShade(milk,fold,(157-y)/476)
         return [(w+r)*sin(a),y,z-(d+r)*cos(a),color]
       })
       collar(f,false)
-      button(f,0,173,-110)
-      fabric(f,1,8,false,(u,t) => [3*(u-.5),mix(291,156,t),-105-5*t,ice])
+      button(f,0,173,-116)
+      fabric(f,1,8,false,(u,t) => [3*(u-.5),mix(291,156,t),-106-10*t,ice])
     } else {
       otherTop(f, dress)
     }
   }
   // A sailor collar is a single strip around the neck. Its inner and outer
   // edges go through the front V, the slope of the shoulder, then the back flap.
-  function collar (f, swim) {
-    const cloth = swim ? milk : ocean, line = swim ? ocean : milk
+  function collar (f, swim, cloth = swim ? milk : ocean) {
+    const line = swim ? ocean : milk
     const outer = [[0,316,-107],[48,333,-98],[96,362,-84],[138,400,-58],
       [155,427,1],[148,400,63],[131,353,79],[115,327,97],[54,326,101],[0,326,103]]
     const inner = [[0,342,-99],[16,368,-93],[30,397,-80],[39,426,-61],
       [41,451,-1],[37,449,24],[32,447,32],[24,447,38],[12,448,42],[0,448,44]]
+    if (!swim) for (const p of outer) { p[0] *= .89; p[1] -= 10 * (p[0]/138)**2 }
     for (const k of sides) {
       function strip (a,b,tone,lift) {
         fabric(f,36,5,false,(u,t) => {
@@ -594,6 +609,16 @@ window.DollHer = (() => {
   }
 
   const pleat = (a,t) => .65*cos(10*a + .6*sin(3*a) + .86*t) + .35*cos(15*a - t)
+  // Long gathers diverge below the collar. Keep the placket on a ridge.
+  function coatFold (a,t) {
+    const b = a + .10*sin(3*a + .5)*t + .05*sin(2*a) + .06*sin(4*a+.8)*sin(4*t)
+    return .72*cos(8*b) + .28*cos(13*b + .6*sin(a))
+  }
+  function coatShade (base,fold,t) {
+    const trough = step(-.18,-.86,fold)
+    return tint(base,0x344e73,step(-.57,-.32,t) *
+      (.39*trough*(1-.58*step(.42,1,t)) + .24*step(.52,1,t) + .1*step(.1,-.35,t)))
+  }
   const seated = [
     // width, front height/depth, back height/depth
     [141,157,-106,157,106],[150,123,-123,83,115],
@@ -609,41 +634,48 @@ window.DollHer = (() => {
     [187,54,-356,-104,-196],[189,44,-401,-104,-296],
     [188,35,-433,-103,-365],[188,27,-461,-103,-426]
   ]
+  // A custom cut supplies dimensions, fold profile and a surface painter.
+  // Keep the seated and standing projections common to all the skirts.
   function drape (f,dress,lap,floor = false) {
-    const color = colors[dress], kimono = dress === 'yukata'
+    const cut = typeof dress === 'object' ? dress : null
+    const color = cut ? cut.color : colors[dress], kimono = dress === 'yukata'
+    const drop = cut ? cut.drop : 0
     const sailor = dress === 'sailor', swim = dress === 'swimsuit', summer = dress === 'sundress'
-    const length = sailor ? 476 : summer ? 520 : swim ? 504 : 670
-    const flare = sailor ? 104 : summer ? 153 : swim ? 136 : 39
+    const length = cut ? cut.length : sailor ? 476 : summer ? 520 : swim ? 504 : 670
+    const flare = cut ? cut.flare : sailor ? 126 : summer ? 153 : swim ? 136 : 39
     function cloth (u,t,out = 0,ink = color) {
       const a = u*tau, c = cos(a), s = sin(a)
-      const fold = pleat(a,t)
-      const amp = (sailor ? 5 : 3) + t * (summer || swim ? 17 : 7)
-      const hue = tint(ink, sailor ? 0x7e8eaa : 0x685584, .22*step(.6,-.95,fold) + .095*step(.76,1,t))
+      const fold = cut ? cut.fold(a,t) : sailor ? coatFold(a,t) : pleat(a,t)
+      const amp = cut ? cut.amp*t : (sailor ? 8 : 3) + t * (summer || swim ? 17 : 7)
+      const hue = sailor ? coatShade(ink,fold,t) : tint(ink,0x685584, .22*step(.6,-.95,fold) + .095*step(.76,1,t))
       if (lap) {
         const [w,fy,fz,by,bz] = spline(floor ? floorSit : seated,t)
         const h = c * (1 + (floor ? .47 : .36)*s*s*step(.08,.5,t))
-        const extra = kimono ? 155*step(.76,1,t) : 0
+        const extra = (kimono ? 155 : drop)*step(.76,1,t)
         const r = fold*amp*(1-.46*t) + out - (kimono ? 12*(1-step(.06,.17,t)) : 0)
         return [(w+r)*s, mix(by,fy,.5+.5*h)+r*c*sin(t*PI) - (floor ? 0 : extra),
           mix(bz,fz,.5+.5*h)-r*c*cos(t*1.43) - (floor ? extra : 0), hue]
       }
-      const r = fold * amp + out - (kimono ? 10*(1-step(.05,.18,t)) : 0)
-      const w = 141 + flare * (.48*t+.52*t*t)
-      const d = 106 + (.72*flare+12)*t
-      return [(w+r)*s+5*t*t, 157-length*t+t*t*(4*sin(5*a)+5*c), -(d+r)*c+6*t, hue]
+      const relief = sailor ? 1 - .68*s*s*step(.58,1,t) : 1
+      const r = fold * amp * relief + out - (kimono ? 10*(1-step(.05,.18,t)) : 0)
+      const w = 141 + flare * (sailor ? .59*t+.41*t*t : .48*t+.52*t*t)
+      const d = 106 + (sailor ? 84 : .72*flare+12)*t
+      const hem = sailor ? 38*s*s + 9*bell(s/.15)*Math.max(0,c) : 0
+      return [(w+r)*s+5*t*t, 157-length*t+t*t*(4*sin(5*a)+5*c+hem), -(d+r)*c+6*t, hue]
     }
-    fabric(f,80,18,true,(u,t) => cloth(u,t))
+    if (cut) cut.surface(f,cloth,lap)
+    else fabric(f,80,18,true,(u,t) => cloth(u,t))
     function border (start,end,depth,ink) {
       fabric(f,80,2,true,(u,t) => cloth(u,mix(start,end,t),depth,ink))
     }
-    border(.983,1,1.8,sailor ? pearl : milk)
+    if (!cut) border(.983,1,1.8,sailor ? pearl : milk)
     // Turn the hem under and close the underside in one continuous panel.
     fabric(f,80,3,true,(u,t) => {
       const [x,y,z] = cloth(u,1)
       const r = [1,.976,.83,0][Math.round(t*3)]
-      const midY = floor ? -43 : lap ? (kimono ? -235 : -81) : 207-length
-      const midZ = floor ? (kimono ? -563 : -406) : lap ? -365 : 0
-      return [r*x, mix(midY,y+8*t,r),mix(midZ,z,r),tint(color,0x594656,.14 + .59*t)]
+      const midY = floor ? -43 : lap ? (kimono ? -235 : -81-drop) : 207-length
+      const midZ = floor ? (kimono ? -563 : -406-drop) : lap ? -365 : 0
+      return [r*x, mix(midY,y+8*t,r),mix(midZ,z,r),tint(color,sailor ? 0x405777 : 0x594656,.14 + .59*t)]
     })
     if (sailor) {
       fabric(f,2,32,false,(u,t) => {
@@ -654,7 +686,7 @@ window.DollHer = (() => {
         const [x,y,z] = cloth(0,t,4)
         button(f,x,y+(lap ? 5 : 0),z)
       }
-    } else {
+    } else if (!cut) {
       accents(f,dress,lap,cloth,border)
     }
     if (!lap) followSkirt(f, length, flare, kimono)
@@ -669,7 +701,7 @@ window.DollHer = (() => {
     drape(f,dress,true)
     let onFloor = false
     motion(f, (joint,mesh) => {
-      const floor = joint.parent.parent.position.y < -.6
+      const floor = seatHeight(joint.parent.parent) < .16
       if (floor === onFloor) return
       onFloor = floor
       for (const key of ['position','normal']) {
@@ -946,20 +978,21 @@ window.DollHer = (() => {
     }
   }
 
+  const local = (draw,name) => (f,k) => f.at(0,0,0,0,.001, () => draw(f,k,name))
+  const head = hat => f => f.at(0,-.006,0,0,.001, () => {
+    f.at(0,0,0,0,[-1,1,1], () => crown(f, !!hat))
+    if (hat) hat(f)
+    for (const k of sides) {
+      ties(f,k)
+      bead(f,skin,107*k,80,-2,12,22,12)
+    }
+  })
   function outfit (name) {
-    const local = draw => (f,k) => f.at(0,0,0,0,.001, () => draw(f,k,name))
     const suit = {
       swing,
-      head: f => f.at(0,-.006,0,0,.001, () => {
-        f.at(0,0,0,0,[-1,1,1], () => crown(f, name === 'sundress'))
-        if (name === 'sundress') strawHat(f)
-        for (const k of sides) {
-          ties(f,k)
-          bead(f,skin,107*k,80,-2,12,22,12)
-        }
-      }),
+      head: head(name === 'sundress' && strawHat),
       body: local(f => bodice(f,name)),
-      arm: local(upper), fore: local(lower), leg: local(thigh), shin: local(shin)
+      arm: local(upper,name), fore: local(lower,name), leg: local(thigh,name), shin: local(shin,name)
     }
     if (name !== 'pajamas') {
       suit.skirt = local(f => drape(f,name,false))
@@ -969,5 +1002,8 @@ window.DollHer = (() => {
   }
   const dresses = {}
   for (const name of ['sailor','sundress','pajamas','swimsuit','yukata']) dresses[name] = outfit(name)
-  return { size, skin, skull, face, dresses, spread: .135 }
+  const kit = { sides, tau, step, tint, mix, fabric, loft, band, bead, bow, daisy, button,
+    neck, collar, thigh, shin, lower, hand, drape, lapPanel, swing, motion, milk, navy, red, gold, sole,
+    head, local }
+  return { size, tall: 1.17, skin, skull, face, dresses, spread: .135, kit }
 })()

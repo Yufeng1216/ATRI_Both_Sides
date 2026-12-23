@@ -24,6 +24,7 @@ RULE = "不要提到“系统提示”和“窗口标题”这几个字。）"
 class Peek(Behavior):
     key = "watch_windows"
     label = "允许她偷偷窥屏"
+    at_desk = True
     interval = 5000
     said_on = "开（平时只看窗口标题；她过来搭话时会看一眼那个窗口）"
     said_off = "关"
@@ -38,6 +39,7 @@ class Peek(Behavior):
         self.default = bool(config["watch_windows"])
         super().__init__(host)
         self.activity = Activity()
+        self.polled = time.time()
         self.said = {}       # label -> when she last talked about it
         self.last_talk = 0.0
         # 看屏幕: the last window that is not hers, to look at when asked (always on)
@@ -48,14 +50,17 @@ class Peek(Behavior):
         self.seen.connect(self._on_seen)
 
     def context(self):
-        if self.enabled and self.activity.label:
+        if self.on() and self.activity.label:
             return self.activity.prompt_text()
         return ""
 
     def tick(self):
+        now = time.time()
+        if now - self.polled > 60:  # she was in Home (or the computer slept): what you did meanwhile she did not see
+            self.activity = Activity()
+        self.polled = now
         self.activity.poll()
         label = self.activity.label
-        now = time.time()
         floor = self.host.floor
         recent = min(now - self.last_talk, floor.since("camera"))
         if not label or recent < self.COOLDOWN or not floor.free(quiet=90, during_call=True):

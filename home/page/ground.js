@@ -72,6 +72,9 @@ vec3 back(vec2 q){ // the open sea bed: sand waves, a violet trench, coral garde
   float reef = blob(q, vec2(10., -9.), 7.5, .7); k = mix(k, mix(c(0xf2a7b4), c(0xffd3bd), fbm(q * .7)), on(reef, .6)); vec2 f = dots(q, .8, .1, .5); k = mix(k, f.y < .5 ? c(0xff8fb0) : c(0x8fe0d6), f.x * on(reef, .3));
   float deep = blob(q, vec2(-9., 13.), 6.5, .7); k = mix(k, mix(c(0x4b4a8c), c(0x7f78bd), fbm(q * .8)), on(deep, .7)); f = dots(q + 3., .9, .06, .5); k = mix(k, c(0x9ff0e6), f.x * on(deep, .3));
   float u = q.x / 23.6; float r = q.y - 1.75 + 1.27 * u - sin(q.x * .4) * 1.5 * max(0., 1. - u * u); float street = abs(r) - 1.45; vec3 tar = mix(c(0x6f7f8c), c(0x83939d), fbm(q * 1.7)) * (.96 + .07 * fine);
+  float town = max(abs(q.x) - 18. - noise(q * .7) * 1.5, abs(q.y - 1.6) - 6.4 - noise(q * .7 + 9.) * 1.5); vec2 slab = q * vec2(1.05, 1.05) + vec2(step(.5, fract(q.y * .525)) * .5, 0.); vec2 e = abs(fract(slab) - .5); // the pavement of Bikini Bottom city
+  vec3 pave = mix(c(0xcfd3c0), c(0xe6e2c8), noise(floor(slab) * 3.7)) * (.95 + .07 * fine); pave = mix(pave, c(0xa9b3a8), smoothstep(.455, .485, max(e.x, e.y))); k = mix(k, pave, on(town, .35));
+  float ring = length(q - vec2(0., 5.)); vec3 tile = mix(c(0x7fc4c4), c(0xf2ead0), step(.5, fract(atan(q.x, q.y - 5.) * 2.546))); tile = mix(tile, c(0xf0a48c), on(abs(ring - 2.55) - .16, .02)); k = mix(k, tile, on(ring - 2.7, .03)); // its square
   k = mix(k, c(0xd8d2b8), on(street - .28, .05)); k = mix(k, tar, on(street, .05)); k = mix(k, c(0xf6e58e), on(abs(r) - .07, .02) * step(.45, fract(q.x * .4)));
   f = dots(q + 9., 1.4, .07, .4); return mix(k, f.y < .5 ? c(0xf59ab0) : c(0xffffff), f.x * on(-street, .1));
 }`,

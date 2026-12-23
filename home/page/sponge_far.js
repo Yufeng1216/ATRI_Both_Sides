@@ -1,7 +1,7 @@
-/* global THREE, Shapes */
+/* global THREE, Shapes, Crafts, BikiniCity */
 'use strict'
 window.SpongeFar = (() => {
-  const { PI, sin, cos } = Math, H = PI / 2, sides = [-1, 1]
+  const { PI, sin, cos } = Math, H = PI / 2, sides = [-1, 1], City = BikiniCity
   const gold = [0xc67834, 0xffe382], cream = [0xe4ae81, 0xfff6da], red = [0xae3656, 0xff8064], rose = [0xc84888, 0xffb7ae]
   const teal = [0x186678, 0x68d8c4], ink = [0x21263f, 0x475375], iron = [0x465477, 0xaacbce], plum = [0x653985, 0xcf9ae9]
   const wood = [0x64384a, 0xb97850], cane = [0xab683f, 0xf0c37b], leaf = [0x146c68, 0x9bd768], light = [0xffab51, 0xfffbd4]
@@ -60,7 +60,7 @@ window.SpongeFar = (() => {
       })
     } },
     // Pilot school and its practice jetty
-    { r: 4, n: 1, solid: 3, draw (f) {
+    { r: 4, n: 0, back: City.back(City.OLD.school), solid: 3, draw (f) {
       f.shade(2.39, 0, -.74); f.shade(1, 0, 2.13, 1.42); f.shade(.48, 1.69, 2.55); f.at(0, 0, -.74, 0, 1, () => {
         f.rod(2, 2.15, 2.76, cream, 0, 1.24, 0); f.rod(2.12, 2.2, .55, teal, 0, .15, 0)
         f.lathe([[2.32, 2.5], [2.35, 2.68], [1.6, 3.04], [0, 3.38]], teal, 0, 0, 0); hoop(f, gold, 2.3, .065, 0, 2.56, 0, true)
@@ -79,7 +79,7 @@ window.SpongeFar = (() => {
       hoop(f, iron, .13, .04, 1.69, .94, 2.55); wire(f, cane, .03, [[.79, .85, 3.4], [1.3, .56, 3], [1.69, .94, 2.55]])
     } },
     // Scallop gondolas swing from pins on the outer rim.
-    { r: 3.6, n: 1, solid: 3, move (g) {
+    { r: 3.6, n: 0, back: City.back(City.OLD.wheel), solid: 3, move (g) {
       piece(g, f => {
         f.shade(2.7, 0, 0, 1.18)
         for (const k of sides) for (const z of [-.56, .23]) {
@@ -111,7 +111,7 @@ window.SpongeFar = (() => {
       }
     } },
     // Conch council chamber with branching coral capitals
-    { r: 3, n: 1, solid: 5, draw (f) { f.shade(2.58); f.rod(2.39, 2.58, .55, cream, 0, .13, 0); f.rod(1.88, 2, 2.5, teal, 0, 1.53, 0); door(f, 0, .4, 2)
+    { r: 3, n: 0, back: City.back(City.OLD.council), solid: 5, draw (f) { f.shade(2.58); f.rod(2.39, 2.58, .55, cream, 0, .13, 0); f.rod(1.88, 2, 2.5, teal, 0, 1.53, 0); door(f, 0, .4, 2)
       seq(8, (_, a) => f.at(2.19 * sin(a + .39), .39, 2.19 * cos(a + .39), a + .39, 1, () => {
         f.rod(.135, .22, 2.24, red, 0, 1.1, 0); f.rod(.26, .31, .2, gold, 0, .1, 0)
         for (const k of sides) wire(f, rose, .1, [[0, 1.37, 0], [k * .31, 1.7, 0], [k * .38, 2.2, 0]])
@@ -148,7 +148,7 @@ window.SpongeFar = (() => {
       })
     } },
     // Candy-striped canopy and curly-tailed mounts
-    { r: 2.8, n: 1, solid: 3, move (g) {
+    { r: 2.8, n: 0, back: City.back(City.OLD.carousel), solid: 3, move (g) {
       piece(g, f => { f.shade(2.48); f.rod(2.46, 2.55, .47, teal, 0, .1, 0); hoop(f, gold, 2.44, .075, 0, .3, 0, true) })
       const ride = piece(g, f => {
         f.rod(.24, .45, 3, red, 0, 1.79, 0); f.star(.42, gold, 0, 4.49, 0)
@@ -268,9 +268,7 @@ window.SpongeFar = (() => {
     // Salvage from the old mooring
     { r: 1, n: 1, draw (f) { f.shade(.85); f.turn(.27, -.13, 0, .13, 0, .54, .94, () => anchor(f, iron)) } },
     // Three salt-glazed pots
-    { r: .94, n: 1, draw (f) { f.shade(.82, 0, 0, .34)
-      seq(3, j => f.lathe([[.16, -.08], [.29, .24], [.18, .4 + j * .08], [.22, .46 + j * .08], [.15, .46 + j * .08], [0, .2]], [wood, red, cane][j], (j - 1) * .57, 0, 0))
-    } },
+    { r: .94, n: 1, draw: (f) => Crafts.jars(f) },
     // Tyre nursery
     { r: .81, n: 1, draw (f) { f.shade(.71); hoop(f, ink, .48, .21, 0, .12, 0, true); hoop(f, iron, .44, .023, 0, .32, 0, true)
       seq(6, j => oval(f, leaf, .06 * j - .15, .31, .09 * cos(j), .064, .49, .04, .52 - j * .22))
@@ -282,7 +280,7 @@ window.SpongeFar = (() => {
     } },
     // Starfish basking on pebbles
     { r: .6, n: 14, draw (f, random, i) { f.shade(.51); f.rock(.42, .28, .37, i % 2 ? iron : cane, 0, 0, 0, { seed: i, fine: 1, rough: .13 })
-      f.star(.24 + .098 * random(), [red, rose, gold][i % 3], 0, .271, .046, -1.37, 0, i)
+      Crafts.starfish(f, .27 + .1 * random(), [red, rose, gold][i % 3], 0, .275, .03, -1.37, 0, i)
       for (const x of [-.32, .32]) oval(f, cream, x, .044, .26, .11, .09)
     } },
     // Angler fish lanterns
@@ -293,13 +291,7 @@ window.SpongeFar = (() => {
       wire(f, iron, .024, [[0, h + .15, 0], [.13, h + .43, 0], [.33, h + .33, 0], [.33, h + .14, 0]]); glow(f, light, .33, h + .05, 0, .124)
     } },
     // Clumps of sea flowers
-    { r: .5, n: 26, draw (f, random, i) { f.shade(.38)
-      seq(3, (j, a) => {
-        const h = .21 + random() * .33, x = .19 * cos(a), z = .19 * sin(a)
-        f.add(new THREE.CylinderGeometry(.021, .033, h + .1, 5, 1, true), leaf, x, h / 2 - .05, z); f.rod(.12, .038, .142, paint[i % 5], x, h, z)
-        oval(f, light, x, h + .074, z, .065)
-      })
-    } },
+    { r: .5, n: 26, draw: (f, random, i) => Crafts.anemones(f, i, paint) },
     // Corked chart bottle
     { r: .48, n: 1, draw (f) {
       f.shade(.38); f.turn(-.11, .15, 0, 0, 0, -1.21, 1, () => {
@@ -308,9 +300,7 @@ window.SpongeFar = (() => {
       })
     } },
     // Abandoned sardine tins
-    { r: .32, n: 4, draw (f, random, i) { f.shade(.23); f.rod(.16, .16, .38, iron, 0, .14, 0); f.rod(.164, .164, .19 + .1 * random(), paint[i], 0, .14, 0)
-      f.rod(.14, .14, .01, ink, 0, .336, 0); f.rod(.145, .145, .018, iron, 0, .44, -.08, -.86)
-    } }
+    { r: .32, n: 4, draw: (f, random, i) => Crafts.tin(f, paint[i]) }
   ]
-  return { THINGS }
+  return { THINGS: City.things().concat(THINGS) }
 })()

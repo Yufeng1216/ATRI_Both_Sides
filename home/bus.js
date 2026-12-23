@@ -8,7 +8,7 @@ class Bus {
   async fly (from, to, { her = false, you = false }, up) {
     if (this.busy) return false
     this.busy = true
-    try { this.view.tell('fly', { from: from.key, to: to.key, her, you }); await sleep(3600); up(); await sleep(14600) } finally { this.busy = false }
+    try { this.view.tell('fly', { from: from.key, to: to.key, her, you }); await sleep(3600); up(); await sleep(24600) } finally { this.busy = false }
     return true
   }
 }

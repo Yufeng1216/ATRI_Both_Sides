@@ -211,6 +211,7 @@ class RunnerWindow(QWidget):
 class RunnerPlay(Behavior):
     key = "play_when_bored"
     label = "无聊时自己玩小游戏"
+    at_desk = True
     interval = 10000
     default = True
     said_on = "开（你很久没理她时，她会在旁边自己玩跑酷）"
@@ -237,6 +238,9 @@ class RunnerPlay(Behavior):
         self.requested = False  # this session was your idea: she keeps playing while she answers
         self.last_session = time.time() - self.SESSION_GAP + 10 * 60  # not right after start-up
         self.last_brag = 0.0
+
+    def playing(self):
+        return self.window.isVisible() and self.window.mode == "her"
 
     # ----- she plays on her own -----
     def tick(self):

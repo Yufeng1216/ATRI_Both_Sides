@@ -1,6 +1,6 @@
-/* global THREE, Shapes */
-// Tokyo: houses and hardware of the old wooden quarters (also for tokyo_far.js), what moves on the near side,
-// and the ground of both sides. The near side's plan is tokyo_plan.js, its sights tokyo_sights.js.
+/* global Ads, Sites, THREE, Shapes, Tabby, TokyoGround */
+// Tokyo: joinery and hardware of its wooden quarters (Shitamachi, for all the tokyo_*.js), a shop, what moves by itself.
+// Where things are: tokyo_map.js, tokyo_sites.js, tokyo_plan.js; what one walks on: tokyo_ground.js.
 'use strict'
 // Timber framing, hardware and planting shared by the two charts.
 const Shitamachi = (() => {
@@ -11,8 +11,8 @@ const Shitamachi = (() => {
   const shadow = (f, w, d = w) => f.at(0, 0, 0, 0, [w, 1, d], () => f.shade(.96))
   const cut = (f, path, d, c, x, y, z, a = 0) => f.plate(path, d, c, x, y, z, 0, a, 0, 0)
   // Low-sided turned parts and drawn cable
-  const pin = (f, r, h, c, x, y, z, a = 0, b = 0, r2 = r) => f.add(new THREE.CylinderGeometry(r, r2, h, 9), c, x, y, z, a, 0, b)
-  const oval = (f, c, x, y, z, w, h = w, d = w, a = 0) => f.add(new THREE.SphereGeometry(1, 8, 5), c, x, y, z, 0, 0, a, { scale: [w, h, d] })
+  const pin = (f, r, h, c, x, y, z, a = 0, b = 0, r2 = r) => f.add(new THREE.CylinderGeometry(r, r2, h, r < .04 ? 5 : r < .1 ? 7 : 9), c, x, y, z, a, 0, b)
+  const oval = (f, c, x, y, z, w, h = w, d = w, a = 0) => f.add(new THREE.SphereGeometry(1, ...(r => r < .05 ? [5, 3] : r < .12 ? [6, 4] : [8, 5])(Math.max(w, h, d))), c, x, y, z, 0, 0, a, { scale: [w, h, d] })
   function wire (f, path, r, c = dark, n = 8) {
     const curve = new THREE.CatmullRomCurve3(path.map(p => new THREE.Vector3(...p)))
     f.add(new THREE.TubeGeometry(curve, n, r, 5), c)
@@ -36,16 +36,7 @@ const Shitamachi = (() => {
     })
   }
   // Flower pots by the threshold
-  function pot (f, x, z, s = 1, c = verm) {
-    f.at(x, 0, z, 0, s, () => {
-      pin(f, .265, .42, oak, 0, .115, 0, 0, 0, .173)
-      pin(f, .29, .086, 0xc37650, 0, .33, 0)
-      row(5, (j, m, a) => {
-        f.rock(.18, .27, .16, leaves, .19 * sin(a), .53 + m * .05, .19 * cos(a), { fine: 0, seed: j })
-        if (j > 1) f.rock(.091, .09, .1, c, .2 * sin(a), .8 + m * .04, .23 * cos(a), { fine: 0 })
-      })
-    })
-  }
+  const pot = (f, x, z, s = 1, c = verm) => Crafts.plant(f, x, z, s * 1.3, c, Math.abs(Math.round(x * 5 + z * 3)))
   // Slatted boxes, painted milk crates and bottles
   function crate (f, x, y, z, milk = false) {
     f.box(.78, .44, .57, milk ? copper : oak, x, y + .19, z)
@@ -58,19 +49,7 @@ const Shitamachi = (() => {
     })
   }
   // Step-through bicycle and front basket
-  function bike (f, x, z, c = copper) {
-    f.at(x, 0, z, .06, () => {
-      for (const k of pm) {
-        f.ring(.317, .04, dark, k * .54, .35, 0)
-        row(4, j => f.box(.014, .61, .019, edge, k * .54, .35, 0, 0, 0, j * PI / 4))
-      }
-      wire(f, [[-.54, .35, 0], [-.2, .69, 0], [0, .34, 0], [.4, .8, 0], [.54, .35, 0]], .036, c)
-      f.box(.58, .044, .048, c, -.26, .33, 0).box(.05, .68, .05, c, -.11, .6, 0, 0, 0, .31)
-      f.box(.29, .09, .2, beam, -.2, .91, 0).box(.05, .76, .05, edge, .42, .73, 0, 0, 0, .29)
-      f.box(.05, .048, .56, dark, .31, 1.09, 0).box(.32, .28, .39, [edge, plaster], .64, .94, 0)
-      f.box(.35, .048, .42, edge, .64, 1.08, 0)
-    })
-  }
+  const bike = (f, x, z, c = [0x1f8f86, 0x5fd0bd]) => f.at(x, 0, z, .06, () => Crafts.bike(f, c, Math.abs(Math.round(x * 3 + z))))
   // Kirizuma roof, ridge running along x
   function roof (f, w, d, y, h = 1, c = tile) {
     const a = Math.atan2(h, d / 2), l = Math.hypot(d / 2, h)
@@ -86,8 +65,10 @@ const Shitamachi = (() => {
   // Sliding sash
   function sash (f, x, y, z, w, h, c = pane) {
     f.box(w + .15, h + .15, .1, beam, x, y, z).box(w, h, .06, c, x, y, z + .06)
-    row(3, (i, a) => f.box(.055, h, .05, beam, x + w * a / 4, y, z + .11))
-    f.box(w, .055, .05, beam, x, y + h * .1, z + .11)
+    row(3, (i, a) => slab(f, i === 1 ? .1 : .055, h, .05, beam, x + w * a / 4, y, z + .11))
+    slab(f, w, .055, .045, beam, x, y + h * .1, z + .108)
+    f.as('small', () => { for (const k of pm) slab(f, w, .022, .025, beam, x, y + h * (.1 + k * .24), z + .1) })
+    slab(f, w + .26, .055, .17, oak, x, y - h / 2 - .09, z + .06); slab(f, w + .26, .055, .15, oak, x, y + h / 2 + .09, z + .05)
   }
   // Common house bay
   function frame (f, w, d, h, c) {
@@ -120,49 +101,63 @@ const Shitamachi = (() => {
     })
     f.rock(1.62, 1.34, 1.5, leaves, 0, h + 1, 0, { fine: 1 })
   }
+  // ----- fittings for the houses of today; the wall they hang on is z = 0 or `z`, looking to +z -----
+  const slab = (f, w, h, d, c, ...at) => { const g = new THREE.BoxGeometry(w, h, d); g.setIndex([...g.index.array].slice(0, 30)); return f.add(g, c, ...at) } // a box against a wall: without the side nobody sees
+  // four bars round an opening w x h, t wide, d deep, in one piece; z: their back
+  function rim (f, x, y, z, w, h, t, d, c) {
+    const p = [], q = (...four) => { for (const i of [0, 1, 2, 0, 2, 3]) p.push(...four[i]) }, at = (r, i, front) => [(i === 1 || i === 2 ? 1 : -1) * (w / 2 + r), (i > 1 ? 1 : -1) * (h / 2 + r), front ? d : 0]
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; q(at(t, i, 1), at(t, j, 1), at(0, j, 1), at(0, i, 1)); q(at(0, i, 1), at(0, j, 1), at(0, j), at(0, i)); q(at(t, i), at(t, j), at(t, j, 1), at(t, i, 1)) }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return f.add(g, c, x, y, z)
+  }
+  const quad = (f, x, y, z, w, h, c) => f.add(new THREE.PlaneGeometry(w, h), c, x, y, z)
+  // the colour of a wall H high that is built of several pieces: tone(c, H)(y, y2) is what a piece from y to y2 needs
+  const tone = (c, H) => { const [a, b] = (Array.isArray(c) ? c : [c, c]).map(k => new THREE.Color(k)); const at = y => a.clone().lerp(b, Math.max(0, Math.min(1, y / H))).getHex(); return (y, y2) => [at(y), at(y2)] }
+  // A window lying `deep` behind the face of the wall, z: its glass. n: panes side by side, cloth: 0 none, 1 curtains, 2 a blind, 3 half a curtain
+  function casement (f, x, y, z, w, h, { n = 2, lit = false, trim = 0xf4f1ea, deep = .14, cloth = 0, bar = 0, sill = true, tint = 0xfff6e4 } = {}) {
+    const glass = () => quad(f, x, y, z + .012, w, h, lit ? bulb : pane)
+    if (lit) f.as('glow', glass); else glass()
+    if (cloth === 1) for (const k of pm) quad(f, x + k * w * .39, y, z + .026, w * .2, h, tint)
+    if (cloth === 2) row(5, j => quad(f, x, y + h / 2 - .06 - j * .085, z + .028, w - .04, .045, tint))
+    if (cloth === 3) quad(f, x, y - h * .27, z + .026, w, h * .44, tint)
+    rim(f, x, y, z + .01, w - .015, h - .015, .06, .08, trim)
+    for (let j = 1; j < n; j++) slab(f, .04, h, .055, trim, x - w / 2 + w * j / n, y, z + .055)
+    if (bar) slab(f, w, .035, .05, trim, x, y - h / 2 + h * bar, z + .054)
+    if (sill) slab(f, w + .2, .055, deep + .1, trim, x, y - h / 2 - .075, z + (deep + .1) / 2)
+  }
+  // Balustrade from x to x2 standing on y: posts, a hand rail, bars between
+  function balustrade (f, x, x2, y, z, h = .62, c = edge, step = .14) {
+    const w = x2 - x, m = (x + x2) / 2, n = Math.max(1, Math.round(w / step) - 1)
+    f.box(w, .05, .075, c, m, y + h, z).box(w, .035, .04, c, m, y + .08, z)
+    for (const q of [x + .025, x2 - .025]) f.box(.05, h, .05, c, q, y + h / 2, z)
+    f.as('small', () => { for (let k = 1; k <= n; k++) quad(f, x + w * k / (n + 1), y + h / 2 + .02, z, .026, h - .12, c) })
+  }
+  // The box of an air conditioner on its two brackets, y: its middle, z: the wall behind it
+  function cooler (f, x, y, z) {
+    f.box(.56, .4, .22, [0xdfe3ea, 0xffffff], x, y, z + .17)
+    f.add(new THREE.CircleGeometry(.15, 11), dark, x + .08, y, z + .293)
+    for (const a of [0, H]) f.add(new THREE.PlaneGeometry(.29, .02), 0xdfe3ea, x + .08, y, z + .306, 0, 0, a + .78)
+    for (const k of pm) f.box(.045, .045, .3, dark, x + k * .19, y - .225, z + .15)
+    f.box(.045, .34, .045, 0xf4f1ea, x - .24, y - .37, z + .03)
+  }
+  // Rain water down the wall, from its hopper at h to the shoe at the foot
+  function downpipe (f, x, h, z, c = edge) {
+    pin(f, .045, h - .35, c, x, h / 2 + .06, z + .07)
+    f.box(.17, .18, .14, c, x, h - .13, z + .075).box(.09, .09, .17, c, x, .2, z + .12)
+    for (let y = 1; y < h - .5; y += 1.55) f.box(.15, .05, .12, dark, x, y, z + .06)
+  }
   return { sin, cos, PI, H, pm, row, oak, beam, dark, tile, edge, plaster, copper, verm, sun, bulb, leaves, pane,
-    shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike }
+    slab, rim, quad, tone, casement, balustrade, cooler, downpipe, shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike }
 })()
 
 window.Tokyo = (() => {
   const { pm, row, oak, beam, dark, tile, edge, plaster, copper, verm, sun, bulb, leaves, pane,
-    shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike } = Shitamachi
+    shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike, slab, rim, quad, cooler, downpipe } = Shitamachi
   const { sin, cos, PI } = Math, H = PI / 2, sides = [-1, 1]
   const milk = [0xd9ae81, 0xfff5d6], red = [0xa93635, 0xff7152], sky = [0x28838e, 0x94e3df], ink = [0x243447, 0x507081]
-  const gold = [0xb76a28, 0xffda67], penny = [0x793e38, 0xe69459], wood = [0x925445, 0xe6ac70], leaf = [0x237568, 0x93ca72], light = [0xffac48, 0xfff7bd]
+  const wood = [0x925445, 0xe6ac70], leaf = [0x237568, 0x93ca72], light = [0xffac48, 0xfff7bd]
   const each = (n, fn) => Array.from({ length: n }, (_, i) => fn(i, i * PI * 2 / n))
-  const bead = (f, c, x, y, z, w, h = w, d = w, a = 0) => f.add(new THREE.SphereGeometry(1, 10, 7), c, x, y, z, 0, 0, a, { scale: [w, h, d] })
-  const disc = (f, c, x, y, z, r, d = .08) => f.rod(r, r, d, c, x, y, z, H)
-  const lamp = (f, x, y, z, r) => f.as('glow', () => bead(f, light, x, y, z, r, r * 1.3, r))
-  const live = (S, x, z, make) => S.mover(g => { g.position.set(x, 0, z); return make(g) })
-  function key (f, x, y, z, s) {
-    f.at(x, y, z, 0, s, () => {
-      disc(f, gold, 0, 0, .21, .066, .46)
-      for (const k of sides) f.ring(.14, .039, gold, k*.14, 0, .42)
-    })
-  }
-  function port (f, x, y, z, r) {
-    disc(f, ink, x, y, z, r); f.ring(r, r*.14, gold, x, y, z+.05); f.as('glass', () => bead(f, sky, x, y, z+.05, r, r, r*.26))
-    bead(f, milk, x-r*.32, y+r*.38, z+.05+r*.24, r*.17, r*.08, .02, .6)
-  }
+  const live = (S, x, z, a, s, make) => S.mover(g => { g.position.set(x, 0, z); return make(g) })
   // Bean's bellows, mismatched optics and furled umbrella.
-  const arm=k=>({x:k*.29,y:.72,z:0,draw:f=>{
-    each(6,i=>f.rod(.093,.066,.061,i%2?penny:ink,k*i*.017,-i*.053,0))
-    bead(f,gold,k*.1,-.35,0,.108)
-  }})
-  const friend=make=>make(1.35,f=>{
-    f.egg(.326,.455,.28,penny,0,.599,0); f.egg(.26,.374,.135,milk,0,.59,-.17)
-    each(3,(i,a)=>f.rod(.115,.115,.1,ink,.18*sin(a),.115,.16*cos(a),0,0,H))
-    disc(f,gold,0,.53,-.31,.076)
-  },{
-    arm1:arm(1),'arm-1':arm(-1),tail:{x:0,y:.67,z:.25,draw:f=>key(f,0,0,0,1.14)},
-    head:{x:0,y:.91,z:0,draw:f=>{
-      f.egg(.316,.22,.259,penny,0,0,0)
-      for(const k of sides) f.at(k*.129,0,-.226,PI,k===1?1:.64,()=>port(f,0,0,0,.137))
-      f.cone(.25,.265,leaf,0,.261,0); each(7,(i,a)=>f.at(0,0,0,a,()=>bead(f,leaf,.112,.231,0,.053,.166,.07,.71))); bead(f,gold,0,.399,0,.041)
-    }}
-  })
-  const road = x => 2.2 + 1.6 * sin(x * .16)
   // Stamped tin automaton. Wind-up bow at one ear, pressed grille, mitten hands.
   function robot (f, x, y, z, s, c, stage = 2) {
     f.at(x, y, z, 0, s, () => {
@@ -189,17 +184,14 @@ window.Tokyo = (() => {
   function goods (f, i) {
     const kind = i % 7, z = 2.13
     if (i === 12) {
-      f.box(3, .88, .72, oak, 0, .4, z)
+      f.box(3, .88, .72, oak, 0, .4, z).box(3.1, .06, .82, beam, 0, .85, z).box(3.04, .1, .76, beam, 0, .05, z); row(12, (j, a) => slab(f, .03, .7, .03, beam, a * .25, .46, z + .37))
       row(3, (j, a) => {
         const x = a * .87
-        f.box(.62, .12, .5, sun, x, .93, z)
+        f.box(.62, .12, .5, sun, x, .94, z)
         row(4, (m, b) => f.box(.026, .02, .48, oak, x + b * .15, 1, z).box(.6, .02, .026, oak, x, 1, z + b * .12))
         pin(f, .107, .21, plaster, x + .22, .96, z + .29)
         pin(f, .084, .013, beam, x + .22, 1.07, z + .29)
       })
-      pin(f, .39, .67, plaster, 0, 3.51, 2)
-      f.ring(.2, .062, plaster, .44, 3.51, 2)
-      pin(f, .345, .025, beam, 0, 3.85, 2)
     } else if (kind === 0) {
       bike(f, -.46, 2.18)
       f.ring(.36, .047, dark, 1.31, 1.34, 1.95)
@@ -244,121 +236,78 @@ window.Tokyo = (() => {
       for (const k of pm) f.box(.11, .85, .6, oak, .59 + k * .69, .38, z)
     }
   }
+  // a flower pot with few corners: there are many
+  const tub = (f, x, y, z, s, c, n) => f.at(x, y, z, n, s, () => {
+    f.rod(.15, .11, .22, c, 0, .12, 0).rod(.17, .17, .05, c, 0, .23, 0); row(4, (j, m, a) => f.rock(.13, .15 + j % 2 * .04, .13, leaves, sin(a) * .09, .36 + j % 2 * .06, cos(a) * .09, { fine: 0, seed: n + j }))
+    row(5, (j, m, a) => { const p = [sin(a) * .13, .46 + j % 3 * .05, cos(a) * .13]; f.rock(.05, .04, .05, [verm, 0xff9ac0, 0xffffff, sun][(n + j) % 4], ...p, { fine: 0, seed: j }) })
+  })
   // Copper-clad kanban fronts alternate with dark timber and projecting eaves.
   function shop (f, i) {
-    const w = 4, h = i === 12 ? 3.04 : 5.32 + (i % 3) * .28, high = [1, 3, 5, 7, 11].includes(i)
+    const w = 4, low = i === 12, h = low ? 3.04 : 5.32 + (i % 3) * .28, high = [1, 3, 5, 7, 11].includes(i)
     const c = [tile, copper, verm, verm, copper, tile, copper][i % 7]
     frame(f, w, 3.2, h, i % 2 ? plaster : oak)
     if (high) {
       const top = h + (i === 3 ? 2.53 : 1.23)
       f.box(w, top, .25, [0x316464, copper], 0, top / 2, 1.65)
-      for (const k of pm) f.box(.17, top, .21, copper, k * 1.86, top / 2, 1.78)
-      row(7, (j, a) => f.box(.037, top - 5.1, .1, 0x44857f, a * .52, (top + 5.1) / 2, 1.75))
+      for (const k of pm) f.box(.17, top, .21, copper, k * 1.86, top / 2, 1.78).box(.27, .14, .3, 0x44857f, k * 1.86, top - .36, 1.8).box(.23, .3, .27, tile, k * 1.86, .17, 1.8)
+      // sheets of copper laid like tortoise shell, a seam to each
+      f.as('small', () => { for (let r = 0; r * .27 < top - 5.35; r++) { const y = 5.2 + r * .27; quad(f, 0, y, 1.79, 3.54, .02, 0x44857f); row(6, (j, a) => quad(f, a * .59 + (r % 2 ? .15 : -.15), y + .135, 1.79, .02, .27, 0x44857f)) } })
       for (const y of [top, top - .29, 5.11, 3.15]) f.box(4.12, .12, .32, y === top ? tile : copper, 0, y, 1.8)
-      f.box(2.64, .32, .28, copper, 0, top + .15, 1.67)
+      row(15, (j, a) => slab(f, .1, .1, .1, copper, a * .26, top - .16, 1.86))
+      f.box(2.64, .32, .28, copper, 0, top + .15, 1.67).box(2.8, .07, .36, tile, 0, top + .34, 1.67)
       if (i === 3) robot(f, 0, 5.29, 2.08, 1.56, verm)
-      else row(3, (j, a) => f.box(.36, .36, .07, plaster, a * .63, top - .88, 1.86, 0, 0, .785))
+      else { const y = top - .84; f.box(1.7, .62, .06, 0x44857f, 0, y, 1.82).box(1.58, .5, .05, plaster, 0, y, 1.845); row(3, (j, a) => { slab(f, .24, .24, .04, copper, a * .48, y, 1.88, 0, 0, .785); slab(f, .1, .1, .03, plaster, a * .48, y, 1.91, 0, 0, .785) }); for (const k of pm) rim(f, k * 1.32, y, 1.79, .42, .42, .05, .06, copper) }
+      for (const k of pm) f.box(.06, 1.15, .06, beam, k * 1.5, h + .6, 1.18, .62) // stays that hold the front up from behind
     }
     roof(f, w + .23, high ? 3.25 : 4.3, h, .93)
-    if (i !== 12) {
+    if (!low) {
       for (const k of pm) f.at(k * 2.03, 0, .65, k * H, () => sash(f, 0, 1.41, 0, 1.31, 1.19, bulb))
       sash(f, 0, 4.1, high ? 1.79 : 1.62, 3.38, 1.48, i % 4 === 2 ? bulb : pane)
-      row(9, (j, a) => f.box(.048, high ? 1.47 : .63, .056, beam, a * .367, high ? 4.1 : 3.52, high ? 1.92 : 2.02))
-      if (!high) for (const y of [3.21, 3.82]) f.box(3.57, .085, .12, beam, 0, y, 2)
+      if (high) { const y = 3.6; f.box(3.5, .07, .1, beam, 0, y + .28, 2.03).box(3.5, .06, .3, beam, 0, y - .26, 1.96); row(11, (j, a) => slab(f, .045, .5, .045, beam, a * .325, y, 2.03)) } // a rail before the windows
+      else {
+        f.box(3.72, .07, .42, beam, 0, 3.17, 1.84); for (const y of [3.42, 3.82]) f.box(3.57, .07, .1, beam, 0, y, 2); row(12, (j, a) => slab(f, .045, .62, .05, beam, a * .3, 3.5, 2)); for (const k of pm) f.box(.1, .78, .1, beam, k * 1.8, 3.55, 2).box(.16, .05, .16, oak, k * 1.8, 3.96, 2)
+        row(9, (j, a) => f.box(.075, .075, .62, oak, a * .48, h - .13, 1.86)) // the ends of the rafters
+        if (i % 2 === 0) { f.box(1.1, .44, .05, [0xe8a0a8, 0xffe2e2], -.95, 3.72, 2.08).box(1.14, .05, .14, [0xe8a0a8, 0xffe2e2], -.95, 3.94, 2.03); tub(f, 1.35, 3.2, 1.86, .62, copper, i) } // bedding out to air
+      }
     }
-    sash(f, 0, 1.16, 1.8, 3.62, 2.1, i % 3 ? bulb : pane)
+    // the shop front: two lattice doors that slide, the shop window beside them, small panes over all
+    const lit = i % 3 ? bulb : pane, s = i % 2 ? -1 : 1, lamp = lit === bulb || low
+    f.box(3.77, 2.3, .1, beam, 0, 1.17, 1.8); const face = () => { quad(f, 0, 2.03, 1.862, 3.6, .38, lamp ? bulb : pane); quad(f, -s * .85, .95, 1.862, 1.9, 1.62, lamp ? bulb : pane) }; if (lamp) f.as('glow', face); else face()
+    slab(f, 3.66, .07, .09, beam, 0, 1.8, 1.89); row(11, (j, a) => slab(f, .035, .38, .04, beam, a * .33, 2.03, 1.88)); rim(f, -s * .85, .97, 1.85, 1.84, 1.54, .05, .08, oak); slab(f, .045, 1.54, .06, beam, -s * .85, .97, 1.89); slab(f, 1.84, .04, .05, beam, -s * .85, 1.3, 1.885); slab(f, 2, .06, .16, oak, -s * .85, .16, 1.92)
+    for (const k of [0, 1]) f.at(s * (.52 + k * .8), 0, 1.86 + k * .04, 0, () => {
+      if (lamp) f.as('glow', () => quad(f, 0, 1.12, .012, .72, 1.26, [0xffdca0, 0xfff8e4])); else quad(f, 0, 1.12, .012, .72, 1.26, pane)
+      rim(f, 0, .94, 0, .68, 1.62, .05, .05, oak); slab(f, .72, .34, .04, oak, 0, .3, .02); slab(f, .72, .05, .05, oak, 0, .5, .025); row(6, (j, a) => slab(f, .022, 1.24, .03, oak, a * .105, 1.12, .025)); slab(f, .05, .22, .03, dark, (k ? -1 : 1) * .29, .98, .05)
+    })
+    f.box(4.06, .1, 1.3, [0x9a9aa0, 0xcfcfd2], 0, .04, 2.05).box(1.7, .1, .42, [0xb8b4ac, 0xdcd8d0], s * .95, .13, 2.14); f.box(1.1, .02, .3, i % 2 ? 0x7a5a3a : 0xa8443a, s * .95, .19, 2.14)
+    f.as('small', () => row(12, (j, a) => f.add(new THREE.PlaneGeometry(.2, .05), dark, a * .33, .096, 2.62, -H))) // the gutter
     row(9, (j, a) => {
       const band = j % 2 && i % 4 !== 1 ? plaster : c
-      f.box(.445, .1, 1.02, band, a * .445, 2.68, 2.2, .34)
-      f.box(.445, .19, .07, band, a * .445, 2.43, 2.66)
+      f.box(.445, .06, 1.02, band, a * .445, 2.68, 2.2, .34)
+      f.box(.445, .17, .05, band, a * .445, 2.42, 2.67)
     })
-    noren(f, -.17, 2.33, 2.01, 2.57, c === verm ? tile : verm)
+    for (const k of pm) { f.box(.04, .04, 1.02, dark, k * 1.94, 2.62, 2.2, .34); f.box(.04, .04, .96, dark, k * 1.94, 2.3, 2.14, -.3) } // arms of the awning
+    noren(f, s * .88, 2.33, 2.01, 1.72, c === verm ? tile : verm)
     for (const k of pm) lantern(f, k * 1.67, 2.08, 2.36, 1.02, k < 0 ? verm : sun)
-    goods(f, i)
-    pot(f, -1.77, 2.29, .8, sun)
+    { const k = low ? .75 : .7; f.at(-s * .86 - (i === 6 ? .41 : 0), .09, 2.2 - 2.13 * k, 0, k, () => goods(f, i)) } // before the window, so that the doors stay free
+    if (low) { f.box(.9, .1, .9, tile, 0, 4.0, 0); pin(f, .39, .67, plaster, 0, 4.38, 0); f.ring(.2, .062, plaster, .44, 4.38, 0); pin(f, .345, .025, beam, 0, 4.715, 0); Ads.old(f, i, { w: 2.9, y: 3.66, z: 1.98, side: 2.03, deep: .65 }); for (const k of pm) f.box(.09, .72, .09, beam, k * 1.2, 3.42, 1.88) } else Ads.old(f, i, { w: 2.9, y: 3.02, z: 2.1, side: 2.03, deep: .65 })
+    tub(f, s * 1.8, .09, 2.36, 1, sun, i); if (i % 2) tub(f, s * 1.84, .09, 1.98, .8, tile, i + 1)
+    // what hangs on the other walls: rain pipes, the meter, a machine for the heat; behind: the kitchen door, crates, a broom
+    for (const k of pm) f.at(k * 2, 0, -.55, k * H, () => { if (!low) downpipe(f, k * .84, h, .01, 0x8a7a6a); f.box(.26, .36, .12, [0xc4c9d0, 0xeceff2], -k * .3, 1.75, .08); f.add(new THREE.CircleGeometry(.08, 9), dark, -k * .3, 1.8, .145); f.box(.025, 1.0, .025, dark, -k * .3, 2.4, .04) })
+    f.at(0, 0, -1.6, PI, () => {
+      f.box(1.0, 2.06, .1, beam, -1.2, 1.08, .02); slab(f, .84, 1.9, .06, oak, -1.2, 1.05, .1); quad(f, -1.2, 1.5, .135, .56, .62, lamp ? bulb : pane); for (const k of pm) slab(f, .03, .62, .03, beam, -1.2 + k * .1, 1.5, .14); slab(f, .05, .18, .05, sun, -.88, 1.02, .15); f.box(1.14, .11, .46, [0x9a9aa0, 0xcfcfd2], -1.2, .08, .25); f.turn(-1.2, 2.26, .24, .3, 0, 0, () => f.box(1.3, .05, .56, tile, 0, 0, 0))
+      crate(f, 1.15, .08, .32); f.box(.5, .56, .34, [0x4a86a0, 0x8cc0d0], 0.45, .36, .26).box(.56, .06, .4, dark, 0.45, .67, .26); f.box(.035, 1.3, .035, oak, -.42, .74, .12, -.08); f.cone(.13, .3, [0xc8a050, 0xeccf88], -.42, .2, .18)
+      if (!low) { cooler(f, -.12, 2.42, .02); f.box(2.9, .05, .08, oak, 0, 3.02, .1) }
+    })
   }
-  // blossoms over the park; everything that stands still is in tokyo_plan.js
+  // what moves by itself: the tabby bus, blossoms over the park. All that stands still is in tokyo_plan.js
   function build (S) {
-    live(S, 14.6, 11.6, g => {
+    Tabby.build(S)
+    live(S, ...Sites.spot('ueno', -3.2, -1), g => {
       const petals = Shapes.form(f => f.as('glass', () => each(60, j => f.box(.09, .012, .06, j % 3 ? 0xffc4d4 : 0xffe9ef, 4.4 * sin(j * 2.4) * ((j * 7 % 13) / 13), (j * 5 % 17) * .24, 4.4 * cos(j * 2.4) * ((j * 7 % 13) / 13), j, j * 2))))
       g.add(petals)
       const second = petals.clone(); second.position.y = 4.08; g.add(second)
       return t => { const y = -(t * .33 % 4.08); petals.position.y = y; second.position.y = y + 4.08; petals.rotation.y = second.rotation.y = sin(t * .3) * .3; petals.visible = second.visible = true }
     })
   }
-  // the near side: the avenue and the smaller streets of the plan, zebra crossings, temple slabs, park and pond
-  const n1 = v => v.toFixed(2)
-  const CITY = () => `
-float avenue(vec2 p){ float d=9.; ${Town.glsl(Tabby.line.filter((_, i) => i % 8 === 0).concat([Tabby.line[0]]))} return d; }
-float lanes(vec2 p){ float d=9.; ${TokyoPlan.STREETS.slice(1, -1).map(([l]) => Town.glsl(l)).join('')} return d; }
-vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xbfb8b2),c(0xe6dfd6),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
-vec3 city(vec2 p, vec3 col){
-  col=slabs(p,1.3)*vec3(.97,.98,1.02); float a=avenue(p), b=lanes(p);
-  float side=min(a-2.55,b-1.2); col=mix(col,slabs(p*1.7,1.5)*vec3(1.,.97,.93),on(side-.35,.05));
-  float yellow=min(abs(a-2.62)-.1,9.); col=mix(col,c(0xf2c53a)*(.85+.15*step(.5,fract((p.x+p.y)*4.))),on(yellow,.02));
-  col=mix(col,mix(c(0x6a6f7e),c(0x7c8191),noise(p*6.)),on(b-1.05,.04));
-  col=mix(col,c(0xd9d6d0),on(abs(a-2.)-.09,.02)); col=mix(col,mix(c(0x565c6d),c(0x666c7e),noise(p*7.)),on(a-1.9,.03));
-  col=mix(col,c(0xf4f1e6),on(abs(a-1.6)-.045,.015)); float dash=step(.45,fract(atan(p.x,p.y)*9.)); col=mix(col,c(0xf4f1e6),on(a-.055,.015)*dash);
-  // the scramble: asphalt, four crossings round it and one through the middle
-  vec2 s=p-vec2(-11.,2.); float r=length(s); col=mix(col,mix(c(0x4f5566),c(0x5f6577),noise(p*7.)),on(r-4.,.05));
-  float bars=9.; for(int i=0;i<4;i++){ float w=float(i)*1.5708+.4; vec2 u=vec2(cos(w)*s.x+sin(w)*s.y,-sin(w)*s.x+cos(w)*s.y); bars=min(bars,max(max(abs(u.y-2.75)-.62,abs(u.x)-2.3),abs(fract(u.x*1.65)-.5)/1.65-.16)); }
-  vec2 m=vec2(.707*(s.x+s.y),.707*(s.y-s.x)); bars=min(bars,max(max(abs(m.y)-.62,abs(m.x)-2.7),abs(fract(m.x*1.65)-.5)/1.65-.16)); col=mix(col,c(0xfaf7ee),on(bars,.02)*step(r,3.95));
-  // zebra crossings over the avenue where people cross it
-  float z=9.; ${[[1.2, 7.6, 1.1], [-19, 0.6, 1.4], [8.4, 2.2, 0.55], [-5.6, 13.1, 1.35], [12.9, -14, -0.8]].map(([x, y, w]) => `{ vec2 e=p-vec2(${n1(x)},${n1(y)}); vec2 u=vec2(${n1(Math.cos(w))}*e.x+${n1(Math.sin(w))}*e.y,${n1(-Math.sin(w))}*e.x+${n1(Math.cos(w))}*e.y); z=min(z,max(length(e)-2.4,max(abs(u.x)-.7,abs(fract(u.y*1.9)-.5)/1.9-.14))); }`).join('')} col=mix(col,c(0xfaf7ee),on(z,.02)*on(a-1.85,.02));
-  // where one arrives, and the long slabs up to the temple
-  float court=length(p-vec2(-1.,10.4)); if(court<4.3){ vec3 k=slabs(p*1.2,1.2)*vec3(1.05,.97,.9); k=mix(k,c(0xc8543c),on(abs(court-3.9)-.09,.02)); k=mix(k,c(0xd9a24a),on(abs(court-3.6)-.03,.01)); col=mix(col,k,on(court-4.2,.05)*(1.-on(a-1.9,.03)*step(1.2,p.x))); }
-  float temple=min(rect(p,vec2(0.,-6.),vec2(1.75,8.4)),rect(p,vec2(0.,-14.6),vec2(5.6,3.6))); col=mix(col,slabs(p,.85)*vec3(1.02,.99,.93),on(temple,.04)); col=mix(col,c(0xb7483a),on(abs(abs(p.x)-1.42)-.05,.015)*step(-12.,p.y)*step(p.y,1.8));
-  // the park: grass strewn with petals, a pond with lotus
-  float park=length(p-vec2(14.6,11.6))-5.5+.5*noise(p*.9); vec3 g=mix(c(0x6ba85a),c(0x9ccb6c),fbm(p*1.2)); vec2 q=dots(p,.34,.05,.7); g=mix(g,mix(c(0xffb7cc),c(0xffeaf0),q.y),q.x); col=mix(col,g,on(park,.06)*(1.-on(a-2.75,.04)));
-  float pond=length((p-vec2(16.3,11.1))*vec2(1.,.8))-1.9+.35*noise(p*1.3); col=mix(col,c(0xb9b2a4),on(pond-.22,.04)*on(park,.1)); if(pond<0.){ col=water(p,pond,c(0x6fc3c0),c(0x2f7f92)); vec2 l=dots(p+3.,.62,.2,.45); col=mix(col,mix(c(0x4f9a56),c(0x9cd06a),l.y),l.x*step(pond,-.25)); }
-  // covers in the asphalt
-  vec2 h=dots(p,5.1,.26,.6); col=mix(col,c(0x3f4454)*(.8+.4*step(.5,fract(length(p)*9.))),h.x*on(a-1.4,.05));
-  return col;
-}
-`
-  const LAND = () => `
-float rect(vec2 p, vec2 centre, vec2 halfSize){
-  vec2 d = abs(p-centre)-halfSize;
-  return max(d.x,d.y);
-}
-vec3 paving(vec2 p){
-  vec2 uv = p*vec2(1.55,2.45);
-  uv.x += mod(floor(uv.y),2.)*.5;
-  vec2 joint = abs(fract(uv)-.5);
-  return mix(c(0xdebc92),c(0xffe3b7),hash(floor(uv))*.66)*(.87+.13*on(max(joint.x,joint.y)-.465,.026));
-}
-${CITY()}
-vec3 town(vec2 p, bool rear){
-  float x=p.x,z=p.y,r=length(p);
-  float lane=abs(r-26.7);
-  vec3 col=mix(c(0xb49e87),c(0xdfc5a5),fbm(.67*p));
-  if(!rear){
-  }else{
-    lane=min(lane,min(abs(x),abs(z)));
-    lane=min(lane,abs(r-19.75));
-    if(x< -3. && r<15.8) col=c(0xe7c186);
-    if(z< -3. && r<15.8) col=mix(c(0x9eae60),c(0x608963),fbm(p));
-    lane=min(lane,min(line(p,vec2(-10.7,-11.),vec2(-11.1,8.)),line(p,vec2(11.8,1.7),vec2(12.,10.))));
-    lane=min(lane,min(abs(r-15.82),line(p,vec2(-9.,8.4),vec2(10.,8.4))));
-    lane=min(lane,min(line(p,vec2(-4.34,-14.2),vec2(-4.58,-7.9)),line(p,vec2(4.5,-14.2),vec2(4.5,-8.))));
-    if(r<4.) col=paving(p);
-  }
-  col=mix(col,c(0x7b7168),on(lane-1.32,.04));
-  col=mix(col,mix(c(0xc5bcb0),c(0xe1cfc0),noise(p*2.)*.5),on(lane-1.21,.04));
-  if(rear && r<3.38) col=mix(paving(p),c(0x926b59),on(abs(r-3.21)-.059,.02));
-  if(!rear) col=city(p,col); else{
-    col=mix(col,c(0x7a716a),on(abs(r-17.6)-1.25,.09));
-    if(abs(r-17.6)<1.2 && abs(z)<1.48 && x>0.) col=c(0xad8662);
-    if(z< -3. && z> -9. && abs(x)<1.15) col=mix(c(0x9d9690),c(0xe1dbcc),on(abs(fract(z*1.3)-.5)-.46,.02));
-  }
-  return col*(.955+.078*noise(p*11.));
-}
-vec3 ground(vec2 p){
-  float r=length(p);
-  if(r>26.7) return town(p*(53.407075-r)/r,true);
-  return town(p,false);
-}
-vec3 back(vec2 q){return town(q,true);}
-`
-  return { build, friend, shop, get LAND () { return LAND() } }
+  return { build, shop, get LAND () { return TokyoGround.LAND } }
 })()

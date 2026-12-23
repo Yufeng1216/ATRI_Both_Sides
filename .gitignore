@@ -48,3 +48,6 @@ models/asr/
 
 # Her Minecraft home: npm packages (home/package.json)
 node_modules/
+
+# Recordings of the real Yamanote line (home/page/voice/CREDITS.md): not ours to publish
+home/page/voice/real/

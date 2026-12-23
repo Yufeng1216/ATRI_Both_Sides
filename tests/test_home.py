@@ -20,11 +20,14 @@ from PyQt5.QtCore import QRect  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 import home_company  # noqa: E402
+import home_eyes  # noqa: E402
 import home_life  # noqa: E402
+import home_pace  # noqa: E402
 import home_plan  # noqa: E402
 import home_world  # noqa: E402
 from brain import tool_allowed  # noqa: E402
 from features import Home  # noqa: E402
+from status import Status  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
 WHERE = {"sea": "home", "sleep": "home", "rose": "prince", "meet_prince": "prince", "burger": "sponge"}
@@ -102,6 +105,24 @@ class LifeTest(unittest.TestCase):
                 self.assertIn("给主人的信", f.read())
 
 
+class PaceTest(unittest.TestCase):
+    def test_she_takes_her_time(self):
+        for _ in range(20):
+            self.assertGreaterEqual(home_pace.rest(True, True, 0), 70)  # longest after a wish of yours
+            self.assertLess(home_pace.rest(False, True, 0), 60)
+        self.assertGreater(home_pace.rest(False, False, 4 * 3600), home_pace.rest(False, False, 60))
+
+    def test_she_does_not_go_to_bed_on_you(self):
+        self.assertTrue(home_pace.awake(True, 60))
+        self.assertFalse(home_pace.awake(True, home_pace.UP + 1))
+        self.assertFalse(home_pace.awake(False, 60))
+
+    def test_what_she_comes_from(self):
+        self.assertEqual(home_pace.before([], True, 1), "")
+        self.assertIn("主人叫你做的", home_pace.before(["浇了花"], True, 2))
+        self.assertNotIn("主人叫你", home_pace.before(["浇了花"], False, 0))
+
+
 class HomeTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
@@ -110,9 +131,10 @@ class HomeTest(unittest.TestCase):
             p = mock.patch.object(home_world, name, value)
             p.start()
             self.addCleanup(p.stop)
-        self.sent, self.tools, self.shown = [], {}, [True]
-        engine = SimpleNamespace(tools=SimpleNamespace(add=lambda s, run: self.tools.update(schema=s, run=run)),
-                                 asks_tools=[], ask=None, persona="P")
+        self.sent, self.tools, self.shown, self.lived = [], {}, [True], []
+        engine = SimpleNamespace(tools=SimpleNamespace(vision=False, add=lambda s, run: self.tools.update(
+            {"look": run} if s["function"]["name"] == home_eyes.TOOL else {"schema": s, "run": run})),
+                                 asks_tools=[], ask=None, persona="P", lived=self.lived.append)
         h = self.host = SimpleNamespace(
             engine=engine, floor=SimpleNamespace(last=0.0), last_activity=time.time(), state={}, gated=False,
             pet=SimpleNamespace(geometry=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
@@ -173,18 +195,42 @@ class HomeTest(unittest.TestCase):
         self.assertTrue(self.home.asks("带我去你的星球看看"))
         self.assertFalse(self.home.asks("今天好累啊"))
 
+    def test_her_own_eyes(self):
+        self.assertIn("不在小星球上", self.tools["look"]({})[0])
+        self.home.at_home = True
+        eyes = self.home.eyes
+        self.world.send = lambda what, id: eyes.heard({"id": id, "picture": "abc", "names": [["雷门", 5]]})
+        for sees in (True, False):  # a model that cannot see gets it in words only
+            eyes.vision = sees
+            text, images = self.tools["look"]({})
+            self.assertIn("雷门（约 5 步）", text)
+            self.assertEqual(images, ["abc"] if sees else [])
+        self.assertEqual(eyes.waiting, {})
+
+    def test_you_pat_and_hug_her(self):
+        self.home.at_home = True
+        for kind in ("pat", "hug"):
+            self.home._on_world({"event": "touch", "kind": kind, "asleep": False})
+        self.assertEqual(len(self.sent), 1)  # she speaks of it once in a while, not every time
+        self.assertIn("摸了摸你的头", self.sent[0][1])
+        self.assertEqual(self.lived, ["主人摸了摸你的头"])
+        self.home.touched_at = 0.0
+        self.home._on_world({"event": "touch", "kind": "pat", "asleep": True})
+        self.assertEqual(len(self.sent), 1)  # she sleeps on
+        self.assertIn("睡着了", self.lived[-1])
+
     def test_asked_to_ride(self):
         self.home.go(visit=True)
         self.world.ready, self.world.url = True, "x"
         with mock.patch.object(self.home, "_think") as think:
             self.assertTrue(self.home.asks("我们一起去小王子那里吧"))
             self.tools["run"]("ride_prince")
-            think.assert_called_with(("ride", "", {"to": "prince", "together": True}))
+            think.assert_called_with(("ride", "", {"to": "prince", "together": True, "asked": True}))
             self.home.asks("你去换睡衣")
             self.tools["run"]("dress_pajamas")
-            think.assert_called_with(("dress", "", {"outfit": "pajamas", "together": False}))
+            think.assert_called_with(("dress", "", {"outfit": "pajamas", "together": False, "asked": True}))
             self.tools["run"]("meet_droid")
-            think.assert_called_with(("meet_droid", "", {"together": False}))
+            think.assert_called_with(("meet_droid", "", {"together": False, "asked": True}))
             think.reset_mock()
             self.assertIn("做不了", self.tools["run"]("fly_moon"))
             think.assert_not_called()
@@ -196,9 +242,58 @@ class HomeTest(unittest.TestCase):
             self.home._on_world({"event": "ride", "to": "tokyo", "along": False})
             think.assert_not_called()  # she goes on with what she does
             self.home._on_world({"event": "you", "planet": "tokyo", "near": False})
-            self.assertIn("另一颗星球：东京", self.home.context())
+            self.assertIn("另一颗星球：东京", dict(self.home.status())["主人"])
             self.home._on_world({"event": "ride", "to": "bamboo", "along": True})
-            think.assert_called_with(("ride", "", {"to": "bamboo", "together": True}))
+            think.assert_called_with(("ride", "", {"to": "bamboo", "together": True, "asked": True}))
+
+    def test_she_knows_where_she_is_now_not_where_she_said_she_was(self):
+        h = self.host
+        h.home, h.away, h.runner = self.home, lambda: self.home.at_home, SimpleNamespace(playing=lambda: False)
+        status = Status(h, os.path.join(self.dir, "status.md"))
+        self.addCleanup(lambda: status.timer.stop())
+        now = lambda: dict(status.lines())  # noqa: E731
+        self.assertIn("桌面", now()["位置"])
+        self.home.go(visit=True)
+        self.world.ready, self.world.url = True, "x"
+        self.home._on_world({"event": "her", "planet": "tokyo", "ride": ""})
+        self.home._on_world({"event": "you", "planet": "tokyo", "near": True})
+        self.assertIn("东京", now()["位置"])
+        self.assertIn("就在你身边", now()["主人"])
+        self.home.step = ("sleep", "好困，回家啦", {})
+        self.home._begin()
+        self.assertIn("正要坐大肥鱼巴士去萝卜星", now()["正在做"])
+        self.home._on_world({"event": "her", "planet": "tokyo", "ride": "home"})
+        self.assertIn("飞往萝卜星", now()["位置"])
+        self.home._on_world({"event": "her", "planet": "home", "ride": ""})  # she sleeps for hours: nothing is "done" yet
+        self.assertIn("萝卜星", now()["位置"])
+        self.assertNotIn("东京", now()["位置"])
+        self.assertIn(home_plan.WHAT["sleep"][0], now()["正在做"])
+        self.assertNotIn("走路", now()["正在做"])
+        self.home._on_world({"event": "her", "planet": "home", "ride": "", "walks": True})
+        self.assertIn("这会儿正在走路", now()["正在做"])
+        self.assertIn("另一颗星球：东京", now()["主人"])
+        words = status.beside("你在哪？")
+        self.assertTrue(words.startswith("你在哪？\n"))
+        self.assertIn("以这里为准", words)
+        status.save()
+        with open(status.path, encoding="utf-8") as f:
+            self.assertIn("萝卜星", f.read())
+        self.assertEqual([x for x in self.lived if "萝卜星" in x], ["坐大肥鱼巴士到了萝卜星"])
+        self.assertIn("说了一句“好困，回家啦”", self.lived)
+        self.home.come_back(tell=False)
+        self.assertIn("已经不在星球上", now()["位置"])
+        self.assertIn("主人的桌面", self.lived[-1])
+
+    def test_she_knows_what_you_are_at(self):
+        self.home.go(visit=True)
+        self.home._on_world({"event": "you", "planet": "home", "near": True, "does": "坐在栈桥尽头看海"})
+        self.assertIn("就在你身边，正坐在栈桥尽头看海", dict(self.home.status())["主人"])
+
+    def test_what_she_did_goes_into_the_chat(self):
+        self.home.go()
+        self.home.doing = ("gacha", time.time(), {})
+        self.home._on_world({"event": "done", "what": "gacha", "ok": True, "planet": "tokyo", "text": "坐大肥鱼巴士去了东京，扭了一个扭蛋"})
+        self.assertEqual(self.lived[-1], "扭了一个扭蛋")
 
     def test_nobody_talks_to_her_there_while_you_only_watch(self):
         self.home.go()
@@ -238,17 +333,67 @@ class WorldTest(unittest.TestCase):
         self.assertEqual(node("require('./check').check().then((w) => console.log(JSON.stringify(w)))"), [])
 
     def test_the_tabby_bus_keeps_to_the_clock(self):  # the page and the world work out alike where it is, and it never jumps
-        way = node("const Tabby = require('./page/tabby'); const at = []; for (let t = 0; t < 600; t += 0.5) { const p = Tabby.at(t * 1000); at.push([p.x, p.z]) } console.log(JSON.stringify(at))")
-        self.assertLess(max(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(way, way[1:])), 3)
+        way = node("const Tabby = require('./page/tabby'); const W = require('./page/walk'); const o = require('./page/planet').get('tokyo'); const at = (t) => { const p = Tabby.at(t * 1000); return { x: o.mid[0] + p.x, z: o.mid[1] + p.z } }; let far = 0; for (let t = 0; t < 600; t += 0.5) far = Math.max(far, W.apart(o, at(t), at(t + 0.5))); console.log(far / (0.5 * require('./page/tokyo_map').cat.LONG / (Tabby.ROUND - Tabby.WAIT)))")
+        self.assertLess(way, 1.3)  # never much faster than it walks
 
     def test_walking_straight_on_leads_round_the_planet(self):  # nothing in the way: back where you began, on the ground, no wall anywhere
         d = node("""const W=require('./page/walk');const P=require('./page/planet');const out=[];
             for(const o of P.LIST){W.data[o.key]=new Uint8Array(W.size(o)).fill(120);const me={x:o.mid[0]+3,y:64,z:o.mid[1],yaw:0.4,fall:0};const at={x:me.x,z:me.z};let far=0;let back=99;
-              for(let i=0;i<4000;i++){W.step(o,me,{forward:true},0.016);const d=W.apart(o,at,me);far=Math.max(far,d);if(far>o.r*2.9)back=Math.min(back,d)}out.push([far/o.r,back])}
+              for(let i=0;i<9000&&back>1;i++){W.step(o,me,{forward:true},0.016);const d=W.apart(o,at,me);far=Math.max(far,d);if(far>o.r*2.9)back=Math.min(back,d)}out.push([far/o.r,back])}
             console.log(JSON.stringify(out))""")
         for far, back in d:
             self.assertGreater(far, 2.9)  # the far side is pi radii away
             self.assertLess(back, 1.5)
+
+    def test_the_sky_keeps_still_while_you_walk_straight_on(self):  # it turns as much on the map as you do, so on the screen not at all
+        off = node("""
+            const W = require('./page/walk'); const P = require('./page/planet'); let off = 0; let most = 0
+            for (const o of P.LIST) for (let i = 0; i < 24; i++) { // nothing in the way
+              W.data[o.key] = new Uint8Array(W.size(o)).fill(W.level(64)); const a = i * 1.9; const r = 2 + i * 2.2
+              const me = { x: o.mid[0] + Math.cos(a) * r, y: 64, z: o.mid[1] + Math.sin(a) * r, yaw: i * 0.7, fall: 0 }; const yaw = me.yaw; let sky = 0; let v = W.way(o, me.x, me.z)
+              for (let n = 0; n < 300; n++) { W.step(o, me, { forward: 1 }, 1 / 30); const w = W.way(o, me.x, me.z); sky += W.veer(v, w); v = w }
+              const d = me.yaw - yaw - sky; off = Math.max(off, Math.abs(Math.atan2(Math.sin(d), Math.cos(d)))); most = Math.max(most, Math.abs(sky))
+            }
+            console.log(JSON.stringify([off, most]))""")
+        self.assertLess(off[0], 0.02)
+        self.assertGreater(off[1], 1)  # and that is a lot, on a little planet
+
+    def test_the_little_globe_has_you_in_the_middle_and_ahead_above(self):
+        off = node("""
+            global.Walk = require('./page/walk'); const G = require('./page/globe'); const P = require('./page/planet'); let mid = 0; let up = 0
+            for (const o of P.LIST) { G.MARKS[o.key].forEach((m) => { if (Math.abs(Math.hypot(...G.spot(o, m)) - 1) > 1e-6) mid = 9 })
+              for (let i = 0; i < 20; i++) { // two steps ahead of you, whichever way you look, lies straight above you on it
+                const x = o.mid[0] + Math.cos(i) * i; const z = o.mid[1] + Math.sin(i) * i; const me = { x, y: 64, z, yaw: i * 0.7, fall: 0 }; const see = G.view(o, x, z, me.yaw)
+                mid = Math.max(mid, Math.hypot(...see(Walk.way(o, x, z)).slice(0, 2))); Walk.data[o.key] = new Uint8Array(Walk.size(o)).fill(Walk.level(64)); for (let n = 0; n < 15; n++) Walk.step(o, me, { forward: 1 }, 1 / 30)
+                const at = see(Walk.way(o, me.x, me.z)); up = Math.max(up, Math.abs(at[0])); if (at[1] < 0.02) up = 9
+              } }
+            console.log(JSON.stringify([mid, up]))""")
+        self.assertLess(off[0], 1e-6)
+        self.assertLess(off[1], 0.01)
+
+    def test_the_globe_is_as_big_as_its_planet(self):
+        wide = node("const G = require('./page/globe'); const o = {}; for (const p of require('./page/planet').LIST) o[p.key] = [p.r, G.wide(p)]; console.log(JSON.stringify(o))")
+        self.assertEqual(wide["prince"][1], 116)
+        by_size = sorted(wide.values())
+        self.assertEqual([w for _, w in by_size], sorted(w for _, w in by_size))
+        self.assertGreater(wide["tokyo"][1], wide["home"][1])
+        self.assertLess(wide["tokyo"][1], 300)
+
+    def test_every_seat_can_be_walked_to_and_left(self):
+        wrong = node("""
+            const { SEATS, near } = require('./seats'); const Lookout = require('./page/lookout'); const { route } = require('./route'); const { load } = require('./bake'); const Walk = require('./page/walk'); const P = require('./page/planet'); load('ground.bin'); const wrong = []
+            for (const o of P.LIST) for (const s of SEATS[o.key]) {
+              if (o.key === 'tokyo' && s.at[1] > Lookout.Y - 1) { const p = { x: s.at[0], y: Lookout.Y, z: s.at[2] }; if (near(o.key, p, null) !== s) wrong.push('roof: ' + s.does); continue } // one is on the roof already (test_home_town.py)
+              if (o.key === 'tokyo' && s.at[1] > 66) continue // up in the hotel (test_home_town.py)
+              const from = Walk.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: s.at[0], z: s.at[2] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
+              const p = { x: end.x, y: Walk.high(Walk.at(o, Walk.way(o, end.x, end.z))), z: end.z }; if (!near(o.key, p, null)) wrong.push(o.key + ' ' + s.does + ' ' + Walk.apart(o, end, goal).toFixed(1))
+              if (near(o.key, { x: goal.x, y: s.at[1], z: goal.z }, goal) === s) wrong.push('hers: ' + s.does) }
+            console.log(JSON.stringify(wrong))""")
+        self.assertEqual(wrong, [])
+
+    def test_she_gets_everywhere_on_foot(self):  # all she can do, once, with a clock of its own
+        r = subprocess.run(["node", "rehearse.js"], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=300)
+        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-1500:])
 
     def test_the_graphics_card_bends_like_the_camera(self):
         d = node("""const P=require('./page/planet');const out=[];

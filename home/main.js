@@ -1,15 +1,18 @@
 // Her home, as one program: the little server, her body, you as a guest, and the window's page.
 // app/features/home.py starts it and talks to it in lines of JSON:
-//   in:  {"cmd":"do","what":"paint","say":"...","then":"...","more":{...}} (she says one, and the other a little later)  {"cmd":"stop"}  {"cmd":"hour","hour":18.5}
+//   in:  {"cmd":"do","what":"paint","say":"...","then":"...","asked":true,"more":{...}} (she says one, and the other a little later)  {"cmd":"stop"}  {"cmd":"hour","hour":18.5}
 //        {"cmd":"have","outfit":"sundress","picture":[12 rows],"letters":["..."]} (what she has from before)
-//        {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you
+//        {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you  {"cmd":"mine","text":"..."} what you said
+//        {"cmd":"look","id":1} (a picture of what she sees; answered by "seen")  {"cmd":"remark","text":"..."} to herself, about that
 //        {"cmd":"talk","mic":true,"call":false}  {"cmd":"listen"}  {"cmd":"enter"}  {"cmd":"leave"}
 //        {"cmd":"quit"} (also when the input closes)
 //   out: {"event":"page","url":"..."} (the window can open)  {"event":"ready","can":[...],"where":{...}}
 //          {"event":"done","what":"fish","ok":true,"text":"..."}
 //        {"event":"chat","text":"..."}  {"event":"voice"}  {"event":"call"} (you, in the window)
 //        {"event":"ride","to":"prince","along":true} (you, at the whale stop; whether she gets on too)
-//        {"event":"you","planet":"tokyo","near":true} (where you are, whether she is close)  {"event":"heard","who":"小王子","text":"..."}
+//        {"event":"you","planet":"tokyo","near":true} (where you are, whether she is close)  {"event":"touch","kind":"pat","asleep":false} (you pat her head or hug her)  {"event":"heard","who":"小王子","text":"..."}
+//        {"event":"her","planet":"tokyo","ride":"home","walks":false,"place":"雷门旁边","who":["铜豆"]} (where she is; ride: in the air, to there)
+//        {"event":"seen","id":1,"picture":"base64 jpeg","names":[["八公",3]]}
 //        {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
 const path = require('path')
 const readline = require('readline')
@@ -23,8 +26,11 @@ const { Body } = require('./body')
 const { ACTIVITIES, WHERE, OUTFITS } = require('./life')
 const { Guest } = require('./guest')
 const { Bus } = require('./bus')
+const { nearby } = require('./nearby')
+const { Touch } = require('./touch')
 const Planet = require('./page/planet')
 require('./bake').load(path.join(__dirname, 'ground.bin'))
+require('./page/doors').set({ hers: false, yours: false })
 
 const WEB = 25580
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '../data/home/server'))
@@ -36,7 +42,9 @@ const bus = body.bus = new Bus(view)
 body.master = () => guest.pos
 guest.her = () => body.place()
 body.onRide = (o) => guest.taken(o)
-const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.z - b.z) } // how far she is from you
+const touch = new Touch(body, guest, view, say)
+guest.close = () => touch.hint(); guest.onTouch = (kind) => touch.start(kind); body.hugs = () => touch.start('hug', true)
+const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
 let waits = null
 guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the whale; when it is out with somebody, it comes as soon as it is free
   if (!guest.pos || guest.planet() !== from) return
@@ -44,10 +52,12 @@ guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the wha
   const along = apart() < 12 && (/follow|greet/.test(body.what) || Math.random() < 0.35) // walking with you she gets on too; else it is as she likes
   say({ event: 'ride', to: o.key, along }); if (!along) bus.fly(from, o, { you: true }, () => guest.taken(o))
 }
-let near = ''
-setInterval(() => { // where you are, whenever that changes
-  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12 }) : ''
+let near = ''; let hers = ''
+setInterval(() => { // where you are and where she is, whenever that changes
+  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
+  const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, ...(body.riding ? {} : nearby(body.place())) }) : ''
+  if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at
 }, 1000).unref()
 guest.onHeard = (who, text) => say({ event: 'heard', who, text })
 let quitting = false
@@ -80,10 +90,12 @@ async function command (c) {
     if (c.then) setTimeout(() => { if (body.turn === turn && body.what) view.tell('say', String(c.then).slice(0, 80)) }, 15000 + Math.random() * 6000)
     have({ picture: more.picture, letters: more.letter && [...guest.letters, more.letter] }, false)
     const r = await body.do(c.what, more)
-    if (!r.stopped) say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r })
+    if (!r.stopped) { say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r }); body.rest(!!c.asked) }
   } else if (c.cmd === 'say') view.tell('say', String(c.text).slice(0, 80))
+  else if (c.cmd === 'mine') view.tell('mine', String(c.text).slice(0, 300))
   else if (c.cmd === 'reply') { body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
   else if (c.cmd === 'have') have(c, true)
+  else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) view.tell('say', String(c.text).slice(0, 80)) }
   else if (c.cmd === 'stop') body.stop()
   else if (c.cmd === 'hour') setHour(c.hour)
   else if (c.cmd === 'enter') { guest.enter(); say({ event: 'entered' }) } else if (c.cmd === 'leave') guest.leave()
@@ -96,7 +108,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)

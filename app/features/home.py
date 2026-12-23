@@ -20,7 +20,9 @@ from PyQt5.QtCore import QTimer, pyqtSignal
 from PyQt5.QtWidgets import QApplication
 
 import home_company
+import home_eyes
 import home_life
+import home_pace
 import home_plan
 import home_world
 from brain import now_text
@@ -33,8 +35,9 @@ KEEP = 180          # s an unused world stays up
 STUCK = 300         # s after which an outing is given up
 SIZE = (960, 660)
 TALKING = 45        # s after your last words during which she starts nothing new by herself
+TOUCH = 40          # s between two answers in words to being patted or hugged
 TOOL = "at_home"
-TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
+TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
 AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
 
 
@@ -66,6 +69,7 @@ class Home(Behavior):
     said_on, said_off = "开（很久没人理她，她就回自己的小星球待着）", "关"
 
     planned = pyqtSignal(int, object)  # which stay, (what, thought, more)
+    went = pyqtSignal(bool)            # True: she left the desktop for Home, False: she is back
     asked = pyqtSignal(str)            # what you asked her to do there (her tool, the whale stop)
 
     def __init__(self, host, config):
@@ -86,6 +90,10 @@ class Home(Behavior):
         self.step = None          # (what, thought, more) to do next
         self.did, self.recent = [], []
         self.planet = "home"      # which planet she is on
+        self.ride = ""            # in the air: the planet she is flying to
+        self.at, self.by = "", []  # the place there she is closest to, who stands about (home/nearby.js)
+        self.walks = False        # on her way on foot to what she is going to do
+        self.there_at = 0.0       # when she got to this planet
         self.heard = []           # what the others said close to her
         self.doing = None         # (what, since, more)
         self.thinking = False     # the model is deciding
@@ -93,9 +101,10 @@ class Home(Behavior):
         self.shown = {}           # what the window's voice buttons show
         self.words, self.words_due = "", False
         self.next_at = 0.0
+        self.done_at, self.asked_at, self.wish = 0.0, 0.0, False  # when the last thing ended; your last wish; whether that was one
         self.back_at, self.told = 0.0, ""
         self.had_page = False
-        self.hour_at = 0.0
+        self.hour_at = self.touched_at = 0.0
         super().__init__(host)
         self.world.event.connect(self._on_world)
         self.planned.connect(self._on_planned)
@@ -104,6 +113,7 @@ class Home(Behavior):
             self.tool = self.schema()
             host.engine.tools.add(self.tool, self.ask)
             host.engine.asks_tools.append(self.asks)
+        self.eyes = home_eyes.Eyes(self, host.engine.tools, bool(host.engine.tools and host.engine.tools.vision))
 
     def available(self):
         return not home_world.missing()
@@ -113,17 +123,33 @@ class Home(Behavior):
 
     def context(self):
         if self.at_home:
-            doing = home_plan.WHAT.get(self.doing[0], ("",))[0] if self.doing else ""
-            return (f"{home_plan.PLACE}\n你现在在{home_plan.PLANETS.get(self.planet, '')}。{self.you.words(self.planet)}"
-                    + (f"你正在：{doing}。" if doing else "") + (f"你刚才：{'；'.join(self.did[-5:])}。" if self.did else "")
+            return (f"{home_plan.PLACE}\n" + (f"你刚才：{'；'.join(self.did[-5:])}。" if self.did else "")
                     + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
-                    + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。")
+                    + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
+                    + f"眼前是什么样你可以自己看：想看、或他问你看到什么时，用工具 {home_eyes.TOOL}。"
+                    + "你不在主人的桌面上：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
         if self.told and time.time() - self.back_at < 1800:
             return f"{home_plan.STORY}。你刚从那里回来，在那里：{self.told}。"
         if self.enabled and not self.missing_now:
             return f"{home_plan.STORY}；" + ("主人很久不理你时你就回去待着。你现在在他桌面上，不在家。" if self.life.seen else "你还没去看过，很期待。")
         return ""
+
+    def status(self):
+        """How it is with her while she is here, for status.py."""
+        what, since, more = self.doing or ("", 0, {})
+        goal = more.get("to") if what == "ride" else self.world.where.get(what, "")
+        place, doing = home_plan.now(self.planet, self.ride, what, goal or "")
+        if not doing:
+            doing = "刚做完一件事，在原地歇一会儿，想想接下来做什么" if self.did else "刚到，四处看看"
+        elif self.walks and not self.ride and what not in home_plan.WITH_YOU:
+            doing += "，这会儿正在走路"
+        if not self.ride:
+            place += (f"，在{self.at}" if self.at else "") + (f"，身边有{'、'.join(self.by)}" if self.by else "")
+        return [("位置", place + (f"，{time.strftime('%H:%M', time.localtime(self.there_at))} 到的" if self.there_at and not self.ride else "")),
+                ("正在做", doing + (f"（{time.strftime('%H:%M', time.localtime(since))} 开始）" if since else "")),
+                ("穿着", home_plan.OUTFITS.get(self.life.outfit, "")), ("主人", self.you.words(self.planet)),
+                ("刚做过", "；".join(self.did[-3:]))]
 
     # ----- when -----
     def quiet(self):
@@ -164,10 +190,14 @@ class Home(Behavior):
             self._open(quietly=not visit)
             return
         self.at_home = True
+        self.went.emit(True)
         self.stay += 1
-        self.left_at = time.time()
+        self.left_at = self.there_at = time.time()
         self.step, self.did, self.doing, self.thinking, self.next_at, self.had_page = None, [], None, False, 0.0, False
         self.talk_at, self.shown, self.heard = 0.0, {}, []
+        self.done_at, self.asked_at, self.wish = 0.0, 0.0, False
+        self.ride = ""
+        self.host.engine.lived("主人和你一起去了你的小星球" if visit else "回自己的小星球待着")
         self._offer()
         pet = self.host.pet.geometry()
         if self.icon is None:
@@ -211,6 +241,7 @@ class Home(Behavior):
         if not self.at_home:
             return
         self.at_home = self.visiting = False
+        self.went.emit(False)
         self.you.leave()
         self.stay += 1
         self._offer()
@@ -227,6 +258,7 @@ class Home(Behavior):
             self.host.place_input()
             self.host.island.show()
         self.back_at, self.told = time.time(), "；".join(self.did[-8:])
+        self.host.engine.lived("从小星球回到了主人的桌面上")
         minutes = int((time.time() - self.left_at) // 60)
         self.host.system_line(f"她从 Home 回来了（待了 {minutes} 分钟）" + (f"：{self.told}" if self.told else ""))
         if tell and self.told and not self.host.busy() and not self.host.on_call() and not self.host.on_phone():
@@ -275,16 +307,21 @@ class Home(Behavior):
         (what, thought, more), self.step = self.step, None
         self.recent = [*self.recent, what][-6:]
         self.doing = (what, time.time(), more)
-        self.world.send("do", what=what, say=thought, then=more.get("then", ""), more={
+        if thought:
+            self.host.engine.lived(f"说了一句“{thought}”")
+        looks = what in home_plan.SIGHTS and self.eyes.vision
+        if looks:
+            mine = self.doing
+            self.eyes.gaze(self.host.engine, lambda: False if not self.at_home or self.doing is not mine else None if self.walks or self.ride else True, more.get("then", ""))
+        self.world.send("do", what=what, say=thought, then="" if looks else more.get("then", ""), asked=bool(more.get("asked")), more={
             "outfit": more.get("outfit"), "title": more.get("title"), "picture": more.get("picture"),
             "to": more.get("to"), "together": more.get("together"), "line": more.get("line"), "reply": more.get("reply"),
             "letter": f"{more['text']}\n\n{time.strftime('%Y-%m-%d %H:%M')}" if what == "letter" and more.get("text") else None})
 
     def _rest(self):
-        """Seconds to the next step: brisk while you may be watching, slower as the hours go by
-        (every step is a question to the model)."""
+        """Seconds to the next step (home_pace.py): longer as the hours go by, every step is a question to the model."""
         alone = time.time() - max(self.left_at, self.talk_at)
-        return 3 if self.visiting or alone < 1800 else 60 if alone < 3 * 3600 else 240
+        return home_pace.rest(self.wish, self.visiting or alone < 1800, alone)
 
     def _think(self, what=None):
         """Let the model decide the next step; with `what` you have, and it only writes or paints."""
@@ -294,7 +331,11 @@ class Home(Behavior):
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
         you = self.you.words(planet)
         where = dict(self.world.where)
-        if what is None and home_plan.night(hour) and recent[-1:] == ["sleep"]:
+        awake = home_pace.awake(self.visiting, time.time() - max(self.talk_at, self.asked_at))
+        if awake:
+            can = [w for w in can if w != "sleep"]
+        comes_from = home_pace.before(did, self.wish, int((time.time() - self.done_at) // 60)) if self.done_at else ""
+        if what is None and not awake and home_plan.night(hour) and recent[-1:] == ["sleep"]:
             self.thinking, self.step = False, ("sleep", "", {})  # she sleeps on till morning
             return
 
@@ -302,7 +343,7 @@ class Home(Behavior):
             step = what
             if step is None:
                 step = home_plan.decide(engine.ask, engine.persona, can, where, now_text(), hour, life.outfit, recent, did,
-                                        you, with_you, planet, first)
+                                        you, with_you, planet, first, comes_from)
             made = home_plan.create(engine.ask, engine.persona, step[0], now_text(), life.outfit, did, you, planet)
             self.planned.emit(stay, (step[0], step[1], {**step[2], **made}))
 
@@ -322,7 +363,7 @@ class Home(Behavior):
         if self.at_home:
             can = {w: about for w, (about, *_) in home_plan.WHAT.items() if w != "dress"}
             can.update({f"dress_{o}": f"换上{name}" for o, name in home_plan.OUTFITS.items()})
-            can.update({f"ride_{k}": f"坐鲸鱼巴士去{name}" for k, name in home_plan.PLANETS.items()})
+            can.update({f"ride_{k}": f"坐大肥鱼巴士去{name}" for k, name in home_plan.PLANETS.items()})
             fn["description"] = "在小星球上真的去做一件事，马上动身。主人叫你做什么、约你一起做什么或去哪颗星球时就用。"
             fn["parameters"]["properties"]["what"] = {"type": "string", "enum": list(can),
                                                       "description": "；".join(f"{w} {about}" for w, about in can.items())}
@@ -356,7 +397,8 @@ class Home(Behavior):
         elif self.at_home and self.world.ready:
             name, _, which = what.partition("_")
             step = (what, "", {}) if what in home_plan.WHAT else (name, "", {"outfit" if name == "dress" else "to": which})
-            step[2]["together"] = self.you.together()
+            step[2]["together"], step[2]["asked"] = self.you.together(), True
+            self.asked_at = time.time()
             self.stay += 1  # whatever the model was deciding no longer counts
             self.doing = self.step = None
             self.world.send("stop")
@@ -369,6 +411,11 @@ class Home(Behavior):
         if not self.words_due:
             self.words_due = True
             QTimer.singleShot(90, self._say_on)
+
+    def heard_you(self, text):
+        """Your own words, as a line in the window, while you are in there."""
+        if self.at_home and self.visiting:
+            self.world.send("mine", text=text)
 
     def _say_on(self):
         self.words_due = False
@@ -403,6 +450,18 @@ class Home(Behavior):
             h.ears.start()
         self._show_talk()
 
+    def _touched(self, kind, asleep):
+        """You patted her head or hugged her (home/touch.js): the world shows it at once, here she knows of it and answers."""
+        h, now = self.host, time.time()
+        did = "抱了抱你" if kind == "hug" else "摸了摸你的头"
+        if now - self.touched_at > 20:
+            h.engine.lived(f"主人{did}" + ("，那时你睡着了" if asleep else ""))
+        speaks = not asleep and now - self.touched_at > TOUCH and not h.busy() and not h.on_call()
+        self.talk_at = now
+        if speaks:
+            self.touched_at = now
+            h.send("", f"（主人走过来，{did}。按你此刻的心情和正在做的事自然地回应，一句话就好，别描述动作。）", record_as=f"（主人{did}）", from_user=False)
+
     def _greet(self):
         """You walk in: she runs to you and says something."""
         self.stay += 1
@@ -419,7 +478,7 @@ class Home(Behavior):
             if self.at_home:
                 self._open(quietly=not self.visiting)
         elif kind == "ready":
-            self.hour_at, self.planet = 0.0, "home"
+            self.hour_at, self.planet, self.ride = 0.0, "home", ""
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
             if self.at_home and self.visiting:
                 self.world.send("enter")
@@ -427,6 +486,7 @@ class Home(Behavior):
             if not self.doing or self.doing[0] != msg.get("what"):
                 return  # the end of something you called her away from
             more, self.doing = self.doing[2], None
+            self.wish, self.done_at = bool(more.get("asked")), time.time()
             self.next_at = time.time() + self._rest()
             self.life.outfit = msg.get("outfit") or self.life.outfit
             self.planet = msg.get("planet") or self.planet
@@ -435,6 +495,9 @@ class Home(Behavior):
                 self.life.made(msg["what"], more)
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
                 self.did.append(msg["text"])
+                self.host.engine.lived(re.sub(r"^坐大肥鱼巴士去了[^，]*，", "", msg["text"]))
+        elif kind == "seen":
+            self.eyes.heard(msg)
         elif kind in ("chat", "voice", "call") and self.visiting:
             self._on_talk(kind, msg.get("text", ""))
         elif kind == "ride" and self.at_home:  # you, at the whale stop
@@ -442,9 +505,21 @@ class Home(Behavior):
                 self.you.asked = "一起"
                 self._on_asked(f"ride_{msg.get('to')}")
             else:
-                self.heard = [*self.heard, f"鲸鱼的叫声，主人自己坐鲸鱼巴士去{home_plan.PLANETS.get(msg.get('to'), '别的星球')}了"][-3:]
+                self.heard = [*self.heard, f"大肥鱼的叫声，主人自己坐大肥鱼巴士去{home_plan.PLANETS.get(msg.get('to'), '别的星球')}了"][-3:]
+        elif kind == "her":
+            if msg["planet"] != self.planet:
+                self.there_at = time.time()
+            moved, self.planet, self.ride = msg["planet"] != self.planet, msg["planet"], msg.get("ride", "")
+            self.walks = bool(msg.get("walks"))
+            self.at, self.by = msg.get("place") or "", msg.get("who") or []
+            if moved and self.at_home:
+                self.host.engine.lived(f"坐大肥鱼巴士到了{home_plan.NAMES.get(self.planet, '')}")
         elif kind == "you" and self.visiting:
-            self.you.moved(msg["planet"], msg["near"])
+            if self.you.planet and msg["planet"] != self.you.planet:
+                self.host.engine.lived(f"主人去了{home_plan.NAMES.get(msg['planet'], '')}")
+            self.you.moved(msg["planet"], msg["near"], msg.get("does", ""))
+        elif kind == "touch" and self.at_home:
+            self._touched(msg["kind"], bool(msg.get("asleep")))
         elif kind == "heard" and self.at_home:
             self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
         elif kind == "entered" and self.at_home:

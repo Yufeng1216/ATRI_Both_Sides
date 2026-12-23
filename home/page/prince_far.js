@@ -1,4 +1,4 @@
-/* global THREE, Shapes */
+/* global THREE, Shapes, Spots */
 'use strict'
 window.PrinceFar = (() => {
   const { sin, cos, PI } = Math, H = PI / 2, sides = [-1, 1]
@@ -139,18 +139,26 @@ window.PrinceFar = (() => {
         each(12,(j,a) => f.rock(.134,.09+j%3*.09,.13,stone,x+w*.83*cos(a),.05,z+w*.83*sin(a),{fine:1,seed:j}))
       }
     } },
-    // Ermine over the two arms of the king's throne.
-    { r: 1.7, n: 1, solid: 2.4, draw (f) { f.shade(1.1); board(f,red,0,.018,.36,1.34,.04,2.06); f.soft(1.41,.26,1,.11,red,0,.65,-.25)
-      f.soft(1.45,1.85,.24,.12,brass,0,1.4,-.72); f.soft(1.28,1.66,.2,.09,red,0,1.4,-.64)
-      star(f,.18,0,2.26,-.49); each(12,j => f.rod(.012,.012,.127,brass,(j-5.5)*.11,.04,1.43,H))
+    // The king's throne on its two round steps, ermine laid over one arm. One can sit on it (seats.js).
+    { r: 1.8, n: 0, solid: 0, front: [Spots.prince.throne], draw (f) { f.shade(1.75)
+      f.lathe([[0,.36],[1.18,.36],[1.24,.32],[1.24,.2],[1.6,.19],[1.66,.15],[1.66,-.2]],stone,0,0,0); f.ring(1.21,.025,brass,0,.345,0,H); f.ring(1.63,.025,brass,0,.175,0,H)
+      f.lathe([[0,.385],[.95,.385],[.97,.36]],red,0,0,0); f.ring(.92,.018,brass,0,.39,0,H)
+      const y = .37
+      for (const s of sides) for (const z of [-.46,.44]) f.lathe([[.05,0],[.085,.05],[.05,.12],[.075,.22],[.09,.34],[.07,.42]],brass,s*.52,y,z)
+      f.soft(1.26,.17,1.1,.05,oak,0,y+.45,0); board(f,brass,0,y+.45,.56,1.1,.05,.03); each(5,j => star(f,.045,(j-2)*.22,y+.45,.585))
+      f.soft(1.02,.2,.94,.09,red,0,y+.6,.04) // its cushion
+      const arch = (w,low,high,top) => [[-w,low],[w,low],[w,high],[w*.86,high+.1],[w*.6,high+.14],[w*.32,top-.04],[0,top],[-w*.32,top-.04],[-w*.6,high+.14],[-w*.86,high+.1],[-w,high]]
+      f.turn(0,0,-.5,-.07,0,0,1,() => {
+        f.plate(arch(.62,y+.4,y+1.72,y+2.12),.14,oak,0,0,0,0,0,0,.03); f.plate(arch(.55,y+.5,y+1.68,y+2.05),.05,brass,0,0,.08,0,0,0,.01); f.plate(arch(.48,y+.6,y+1.62,y+1.95),.09,red,0,0,.1,0,0,0,.03)
+        for (let r = 0; r < 5; r++) for (let k = 0; k < 4 - r%2; k++) oval(f,brass,(k-(3-r%2)/2)*.25,y+.86+r*.2,.158,.026,.026,.016)
+        star(f,.17,0,y+2.26,.02); for (const s of sides) { f.lathe([[.06,0],[.09,.04],[.05,.1],[.1,.2],[.06,.3],[0,.32]],brass,s*.58,y+1.74,0); f.tube([[s*.2,y+2.12,.03],[s*.36,y+2.06,.05],[s*.44,y+1.94,.03],[s*.36,y+1.9,.03]],.028,brass) }
+      })
       for (const s of sides) {
-        board(f,brass,s*.59,.04,.36,.034,.012,2)
-        for (const z of [-.66,.14]) { pin(f,oak,s*.65,.46,z,1.1,.086); oval(f,brass,s*.65,1.06,z,.119) }
-        pin(f,brass,s*.68,1.59,-.68,1.52,.067); oval(f,brass,s*.68,2.39,-.68,.099)
-        f.soft(.29,.2,1,.09,milk,s*.65,1.07,-.24)
-        each(6,j => { oval(f,milk,s*.77,.59,.17-j*.15,.135,.58,.127,.15*s); leaf(f,ink,s*.9,.62+.14*sin(j*4),.17-j*.15,.036,.065,0) })
-        each(6,j => oval(f,brass,s*(.17+j%2*.21),.97+j*.19,-.536,.032))
+        f.lathe([[.06,.5],[.05,.62],[.08,.72],[.05,.84],[.065,.94]],brass,s*.58,y,.42); board(f,red,s*.58,y+.76,-.04,.07,.42,.86)
+        f.tube([[s*.58,y+1.22,-.46],[s*.6,y+1.06,-.2],[s*.6,y+1.0,.12],[s*.6,y+.99,.46]],.07,oak); f.soft(.15,.07,.56,.03,red,s*.6,y+1.07,.06); f.ring(.07,.035,brass,s*.6,y+.97,.5); oval(f,brass,s*.6,y+.97,.5,.05,.05,.07)
       }
+      f.soft(.27,.05,.52,.025,milk,.6,y+1.12,.04); f.soft(.05,.5,.52,.022,milk,.745,y+.89,.04); each(7,j => leaf(f,ink,.775,y+1.05-(j%3)*.15,-.14+Math.floor(j/3)*.16+(j%3===1?.07:0),.012,.045,0)); each(6,j => oval(f,milk,.745,y+.63,-.18+j*.09,.03,.045,.045))
+      f.lathe([[.035,0],[.05,.03],[.022,.06],[.022,.95],[.05,1],[.07,1.06],[0,1.13]],brass,-.86,y,.5); star(f,.09,-.86,y+1.2,.5) // the sceptre stands by
     } },
     // Atlas with gilded page edges and a ribbon bookmark.
     { r: 1.7, n: 1, solid: 1.2, draw (f) { desk(f)

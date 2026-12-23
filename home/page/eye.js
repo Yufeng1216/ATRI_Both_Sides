@@ -1,30 +1,56 @@
 // How far back the camera may stand from who it looks at, before something is in between.
-/* global Planet, Solids, Meadow, Walk */
+// ../sight.bin, made from the very shapes that are drawn (bake.js, `npm run far`), says for every
+// little piece round each ball what is filled there; what is thin (posts, strings) does not count.
 'use strict'
-window.Eye = (() => {
-  const boxes = {}
-  function of (key) { // what is higher than the camera minds: boxes on the map [x0, y0, z0, x1, y1, z1], and posts on the ball [which way, how wide, how high]
-    if (boxes[key]) return boxes[key]
-    const o = Planet.get(key); const [mx, mz] = o.mid; const all = { box: [], post: [] }
-    if (key === 'home') for (const [a, b, c, d, e, f] of Solids.WALLS) all.box.push([a, b, c, d + 1, e + 1, f + 1]); else {
-      for (const [dx, dz, h = 1, wx = 1, wz = 1] of Solids.STORY[key]) if (h > 1) all.box.push([mx + dx, 64, mz + dz, mx + dx + wx, 64 + h, mz + dz + wz])
-      const s = window.Stories.scenes[key]; for (const [dx, dz, r, h] of (s && s.solids) || []) if (h > 1) all.post.push([Walk.way(o, mx + dx, mz + dz), r / (o.r + 1), 64 + h])
-    }
-    return (boxes[key] = all)
+const Eye = (() => {
+  const P = typeof module !== 'undefined' ? require('./planet') : window.Planet
+  const CELL = 0.4; const HIGH = 0.5; const FLOORS = 32; const Q = Math.PI / 4
+  const E = { data: {} }
+  const edge = (o) => Math.ceil((o.r + 1) * Math.PI / 2 / CELL)
+  E.size = (o) => 6 * edge(o) ** 2 * FLOORS / 8
+  const cell = (n, x, y, z) => { // which way → which piece of a cube round the ball
+    const ax = Math.abs(x); const ay = Math.abs(y); const az = Math.abs(z); let f, m, a, b
+    if (ay >= ax && ay >= az) { f = y > 0 ? 0 : 1; m = ay; a = x; b = z } else if (ax >= az) { f = x > 0 ? 2 : 3; m = ax; a = y; b = z } else { f = z > 0 ? 4 : 5; m = az; a = x; b = y }
+    const i = Math.min(n - 1, Math.floor((Math.atan(a / m) / Q + 1) / 2 * n)); const j = Math.min(n - 1, Math.floor((Math.atan(b / m) / Q + 1) / 2 * n)); return (f * n + j) * n + i
   }
-  return {
-    // from `eye` (flat world) along `dir` (as seen by who stands there); not further than `far`
-    clear (key, eye, dir, far) {
-      const o = Planet.get(key); const { box, post } = of(key); const R = o.r + eye.y - 63; const room = 0.3; const v = Walk.way(o, eye.x, eye.z); const d3 = Walk.turned(v, [dir.x, dir.y, dir.z])
-      const inside = (x, y, z, w, more) => box.some((b) => x > b[0] - more && x < b[3] + more && y > b[1] - more && y < b[4] + more && z > b[2] - more && z < b[5] + more) ||
-        post.some(([p, r, h]) => y < h + more && p[0] * w[0] + p[1] * w[1] + p[2] * w[2] > Math.cos(r + more / R))
-      if (inside(eye.x, eye.y, eye.z, v, 0)) return far // (never blind)
-      for (let d = 0.3; d <= far; d += 0.2) {
-        const q = [0, 1, 2].map((i) => v[i] * R + d3[i] * d); const l = Math.hypot(...q); const w = q.map((a) => a / l); const high = l - o.r + 63
-        const [x, z] = Walk.flat(o, w); const ground = key === 'home' ? Math.max(62.87, Meadow.skin(x, z)) : 64
-        if (high < ground + 0.18 || inside(x, high, z, w, d > 0.8 ? room : 0.05)) return Math.max(0.5, d - 0.25)
+  const floor = (o, l) => Math.floor((l - o.r - 1) / HIGH) // l: how far from the ball's middle
+
+  // ----- in node: fill(a, b, c): a triangle, from the ball's middle -----
+  E.field = (o) => {
+    const n = edge(o); const full = new Uint8Array(6 * n * n * FLOORS)
+    const fill = (a, b, c) => {
+      const far = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); const m = Math.max(1, Math.ceil(Math.max(far(a, b), far(b, c), far(a, c)) / 0.2))
+      for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const s = i / m; const t = j / m; const u = 1 - s - t; const x = a.x * u + b.x * s + c.x * t; const y = a.y * u + b.y * s + c.y * t; const z = a.z * u + b.z * s + c.z * t; const h = floor(o, Math.hypot(x, y, z)); if (h >= 0 && h < FLOORS) full[cell(n, x, y, z) * FLOORS + h] = 1 }
+    }
+    const done = () => {
+      const out = new Uint8Array(full.length / 8)
+      for (let f = 0; f < 6; f++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (let h = 0; h < FLOORS; h++) {
+        const k = ((f * n + j) * n + i) * FLOORS + h; if (!full[k]) continue; let many = 0; let room = 0
+        for (let b = Math.max(0, j - 1); b <= Math.min(n - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(n - 1, i + 1); a++) for (let c = Math.max(0, h - 1); c <= Math.min(FLOORS - 1, h + 1); c++) { room++; many += full[((f * n + b) * n + a) * FLOORS + c] }
+        if (many > room * 0.27) out[k >> 3] |= 1 << (k & 7)
       }
-      return 99
+      return out
     }
+    return { fill, done }
   }
+
+  // ----- in the window -----
+  E.load = (bytes) => { let i = 0; for (const o of P.LIST) { E.data[o.key] = bytes.subarray(i, i + E.size(o)); i += E.size(o) } }
+  const NEAR = [[0, 0, 0], [0.22, 0, 0], [-0.22, 0, 0], [0, 0.22, 0], [0, -0.22, 0], [0, 0, 0.22], [0, 0, -0.22]]
+  // from `at` along `dir` (both as things are drawn); not further than `far`. low(way): how high the ground is there
+  E.clear = (key, at, dir, far, low) => {
+    const o = P.get(key); const d = E.data[key]; if (!d) return 99
+    const n = edge(o); const [cx, cy, cz] = o.space; const x = at.x - cx; const y = at.y - cy; const z = at.z - cz
+    const is = (a, b, c) => { const h = floor(o, Math.hypot(a, b, c)); if (h < 0 || h >= FLOORS) return false; const k = cell(n, a, b, c) * FLOORS + h; return !!(d[k >> 3] & (1 << (k & 7))) }
+    let out = false // close to a wall already: that part of it does not count
+    for (let s = 0.1; s <= far; s += 0.15) {
+      const a = x + dir.x * s; const b = y + dir.y * s; const c = z + dir.z * s; const l = Math.hypot(a, b, c)
+      if (l - o.r + 63 < low([a / l, b / l, c / l]) + 0.18) return Math.max(0.5, s - 0.25)
+      const hit = is(a, b, c); if (!out && s < 0.9) { if (!hit) out = true; continue }
+      if (hit || (s > 0.8 && NEAR.some(([p, q, r]) => is(a + p, b + q, c + r)))) return Math.max(0.5, s - 0.25)
+    }
+    return 99
+  }
+  return E
 })()
+if (typeof module !== 'undefined') module.exports = Eye; else window.Eye = Eye

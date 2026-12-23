@@ -55,7 +55,7 @@ function commands () {
   // ----- the sea all round, two deep over an unseen floor and behind an unseen wall, as far as
   // the other side of the ball -----
   const disc = (o, r, y0, y1, b) => { for (let z = -r; z <= r; z++) { const w = Math.floor(Math.sqrt(r * r - z * z)); fill([o.mid[0] - w, y0, o.mid[1] + z], [o.mid[0] + w, y1, o.mid[1] + z], b) } }
-  const sea = (o) => { const far = Math.floor(o.r * 2.25); disc(o, far + 2, SEA - 2, SEA + 3, 'barrier'); disc(o, far, SEA + 1, SEA + 30, 'air'); disc(o, far, SEA - 1, SEA, 'water') }
+  const sea = (o) => { const far = planets.edge(o); disc(o, far + 2, SEA - 2, SEA + 3, 'barrier'); disc(o, far, SEA + 1, SEA + 30, 'air'); disc(o, far, SEA - 1, SEA, 'water') }
   sea(LIST[0])
   // ----- land: grass or sand on top -----
   for (let x = -30; x <= 48; x++) {

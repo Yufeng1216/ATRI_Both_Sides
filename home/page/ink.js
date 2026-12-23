@@ -24,36 +24,37 @@ void main() {`)
     // people (doll.js): light from over the onlooker's left shoulder, whichever way they turn, so that a face is never in the dark, and only a little of the hour's own light; one soft warm shadow
     const soft = THREE.ShaderLib.phong; const end = '#include <aomap_fragment>'
     soft.fragmentShader = soft.fragmentShader.replace(end, `#if defined( DOLL ) && NUM_DIR_LIGHTS > 0
-	float tone = smoothstep(.02, .2, dot(normal, normalize(vec3(-.42, .72, .56)))); vec3 full = pow(clamp(directionalLights[0].color / .51, 0., 1.), vec3(.42));
+	float tone = smoothstep(.02, .2, dot(normal, normalize(vec3(-.42, .72, .56)))); vec3 full = mix(vec3(1.), pow(clamp(directionalLights[0].color / .51, 0., 1.), vec3(.42)), .18) * 1.07; tone = .3 + .7 * tone;
 	#ifdef FACE
 	tone = 1.;
 	#endif
-	reflectedLight.indirectDiffuse = vec3(0.); reflectedLight.directDiffuse = diffuseColor.rgb * full * mix(pow(diffuseColor.rgb, vec3(.35, .75, .6)) * vec3(.92, .86, .92), vec3(1.), tone); reflectedLight.directSpecular = vec3(0.); diffuseColor.a = .92; // .92: a person, to the press
+	reflectedLight.indirectDiffuse = vec3(0.); reflectedLight.directDiffuse = diffuseColor.rgb * full * mix(pow(diffuseColor.rgb, vec3(.35, .75, .6)) * vec3(.97, .92, .96), vec3(1.), tone); reflectedLight.directSpecular = vec3(0.); diffuseColor.a = .92; // .92: a person, to the press
 #endif
 	` + end)
   }
 
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
-varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform vec2 wide; // the planets as the camera sees them, w: how far each is only a shape
+#define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
+varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; // the planets as the camera sees them, w: how far each is only a shape
 float w(vec2 p) { return max(0., 1. / near - texture2D(deep, p).x * (1. / near - 1. / far)); } // 1 / distance: straight along any flat face
 float bend(vec2 d, float w0) { float a = w(at + d), b = w(at - d); return abs(a + b - 2. * w0) / max(w0, max(a, b)); }
 float lum(vec3 k) { return dot(k, vec3(.35, .5, .15)); }
-// Another planet than the one we are on is a plain shape of one colour. rgb, a: how much so.
+// Another planet than the one we are on is a plain disc, deep at the rim and light within. rgb, a: how much so.
 vec4 shape(vec2 at, float z) {
-  vec3 p = vec3((at * 2. - 1.) * wide * z, -z); for (int i = 0; i < 8; i++) if (distance(p, others[i].xyz) < 36.) return vec4(tints[i], others[i].w);
+  vec3 p = vec3((at * 2. - 1.) * wide * z, -z); for (int i = 0; i < 8; i++) if (distance(p, others[i].xyz) < rounds[i] + 18. + z * .004) { float out1 = length(cross(normalize(p), others[i].xyz)) / rounds[i]; return vec4(mix(mix(tints[i], vec3(1.), .24), pow(tints[i], vec3(1.4)) * .97, smoothstep(.735, .75, out1)), others[i].w); }
   return vec4(0.);
 }
 vec3 press(vec2 at) {
-  float w0 = w(at); vec4 mine = texture2D(picture, at); vec3 k = mine.rgb; float sky = step(w0, .0016);
+  float w0 = w(at); vec4 mine = texture2D(picture, at); vec3 k = mine.rgb; float sky = step(w0, SKY);
   // the nearest thing round here decides how thick the line is; its alpha (the material's opacity), how soon it gets one (grass, ground: late)
-  vec2 o = px * 2.; float w1 = w(at + o), w2 = w(at - o), w3 = w(at + vec2(o.x, -o.y)), w4 = w(at + vec2(-o.x, o.y)); float top = max(w0, max(max(w1, w2), max(w3, w4))); float z = 1. / max(top, .0007);
+  vec2 o = px * 2.; float w1 = w(at + o), w2 = w(at - o), w3 = w(at + vec2(o.x, -o.y)), w4 = w(at + vec2(-o.x, o.y)); float top = max(w0, max(max(w1, w2), max(w3, w4))); float z = 1. / max(top, .0004);
   vec4 whose = top == w0 ? mine : texture2D(picture, top == w1 ? at + o : top == w2 ? at - o : top == w3 ? at + vec2(o.x, -o.y) : at + vec2(-o.x, o.y)); float much = whose.a;
   float person = step(.89, much) * step(much, .95), body = step(.89, mine.a) * step(mine.a, .95); // people: finer lines, their colours left as they are
-  float low = min(w0, min(min(w1, w2), min(w3, w4))); float out0 = max(1. - body, smoothstep(.15, .4, 1. / max(low, .0007) - z)); // the outline of a person, not a fold inside it: black
+  float low = min(w0, min(min(w1, w2), min(w3, w4))); float out0 = max(1. - body, smoothstep(.15, .4, 1. / max(low, .0004) - z)); // the outline of a person, not a fold inside it: black
   vec2 d = px * mix(1.55, .7, smoothstep(9., 70., z)) * (1. - .45 * person + .3 * person * out0); float e = max(max(bend(vec2(d.x, 0.), w0), bend(vec2(0., d.y), w0)), max(bend(d * .72, w0), bend(vec2(d.x, -d.y) * .72, w0)));
   float line = smoothstep(.035, .1, e * much) + .75 * (1. - person) * smoothstep(.008, .022, e * much * much) * (1. - smoothstep(12., 34., z));
-  vec4 flat0 = w0 > .0016 ? shape(at, 1. / w0) : vec4(0.); vec4 flat1 = shape(at, z); line *= 1. - flat1.a;
+  vec4 flat0 = w0 > SKY ? shape(at, 1. / w0) : vec4(0.); vec4 flat1 = shape(at, z); line *= 1. - flat1.a;
   // where one colour meets another
   vec2 c = px * .8; vec3 r = texture2D(picture, at + vec2(c.x, 0.)).rgb, l = texture2D(picture, at - vec2(c.x, 0.)).rgb, u = texture2D(picture, at + vec2(0., c.y)).rgb, b = texture2D(picture, at - vec2(0., c.y)).rgb;
   vec3 gx = abs(r - l), gy = abs(u - b); float g = max(max(gx.r, max(gx.g, gx.b)), max(gy.r, max(gy.g, gy.b)));
@@ -65,10 +66,10 @@ vec3 press(vec2 at) {
 void main() { // four looks at every spot, for smooth lines
   vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.);
 }`
-  I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color())
+  I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1)
   let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    U = { picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, wide: { value: new THREE.Vector2() } }
+    U = { picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }
@@ -81,13 +82,14 @@ void main() { // four looks at every spot, for smooth lines
     U.picture.value = target.texture; U.deep.value = target.depthTexture; U.px.value.set(px / size.x, px / size.y); I.dot.value.x = I.dot.value.y = 5 * k * px
   }
   // From now on what `renderer` draws goes through the press first. resize: called before each picture.
-  I.wrap = (renderer, resize) => {
+  // after(draw, what, eye): once the picture is done, with the renderer's own way to draw.
+  I.wrap = (renderer, resize, after = () => {}) => {
     if (renderer.inked) return
     renderer.inked = true; const draw = renderer.render.bind(renderer); make(renderer)
     renderer.render = (what, eye) => {
-      resize(renderer); if (!I.on) return draw(what, eye)
+      resize(renderer); if (!I.on) return draw(what, eye) // (then without the mirror)
       fit(renderer); renderer.setRenderTarget(target); draw(what, eye); U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect
-      renderer.setRenderTarget(null); draw(scene, camera)
+      renderer.setRenderTarget(null); draw(scene, camera); after(draw, what, eye)
     }
   }
   return I

@@ -22,6 +22,7 @@ const HELD = { // what is in the hand: a few plain boxes [w, h, d, x, y, z, colo
   bottle: [[2, 4.5, 2, 0, 0, -3, 0x83c9c3], [1, 1.4, 1, 0, 3, -3, 0xe9d8bd]],
   can: [[4, 4, 3, 0, -2, -4, 0x78bce8], [0.8, 0.8, 5, 0, -0.5, -7.5, 0x78bce8], [2, 2, 0.8, 0, -0.5, -10, 0xfff9ef], [0.8, 3, 3, 0, 1, -3.5, 0xfff9ef]],
   cup: [[2.2, 2, 2.2, 0, -0.5, -2.5, 0xc1e5f5], [2.4, 0.4, 2.4, 0, 0.6, -2.5, 0xfff9ef]],
+  noodles: [[2, 0.6, 2, 0, -1.9, -3, 0xffffff], [3.4, 1.4, 3.4, 0, -1, -3, 0xffffff], [3.5, 0.4, 3.5, 0, -0.3, -3, 0x3f7fae], [3, 0.4, 3, 0, 0, -3, 0xffe9a8], [1, 0.4, 1, 0.7, 0.3, -3.4, 0xf2a23a], [0.25, 0.25, 5, -0.5, 0.4, -3.6, 0x7a2f22]],
   cake: [[2.6, 1.6, 2.6, 0, -0.5, -3, 0xf9d5da], [2.6, 0.5, 2.6, 0, 0.6, -3, 0xffffff], [0.8, 0.8, 0.8, 0, 1.2, -3, 0xe2525f]],
   shell: [[2.4, 1, 2, 0, -0.5, -2.5, 0xf9d5da], [1.2, 1.1, 1, 0, -0.5, -1.4, 0xfff9ef]],
   wand: [[0.5, 6, 0.5, 0, 1, -2, 0xfff9ef], [2.2, 2.2, 0.5, 0, 5, -2, 0x78bce8]],
@@ -32,7 +33,25 @@ const HELD = { // what is in the hand: a few plain boxes [w, h, d, x, y, z, colo
   net: [[0.6, 13, 0.6, 0, 5, -2, 0xc9a27a], [4.6, 0.5, 0.5, 0, 12, -2, 0xfff9ef], [3.6, 4, 0.6, 0, 14, -2, 0xdff3fb]],
   saber: [[0.9, 3.4, 0.9, 0, 0.5, -1.5, 0x9aa0a8], [0.8, 13, 0.8, 0, 8.5, -1.5, 0x7fd8ff]],
   burger: [[3.4, 1.2, 3.4, 0, 0.6, -3, 0xe6a95a], [3.6, 0.5, 3.6, 0, -0.2, -3, 0x7bc06a], [3.3, 0.7, 3.3, 0, -0.8, -3, 0x7a4a2c], [3.4, 0.8, 3.4, 0, -1.5, -3, 0xe6a95a]],
-  cod: [[1, 3, 7, 0, -1, -3, 0x9cc7e0]]
+  cod: [[1, 3, 7, 0, -1, -3, 0x9cc7e0]],
+  taiyaki: [[1.6, 2.6, 4.2, 0, 0, -3.4, 0xd9954a], [1.4, 3.4, 1.4, 0, 0, -5.9, 0xc47c36], [1.7, 1, 1.6, 0, -0.2, -2.6, 0xeab368]],
+  crepe: [[1.6, 2.2, 1.6, 0, -1, -3, 0xe8b070], [2.4, 1.6, 2.4, 0, 0.8, -3, 0xf3cf94], [2.2, 1.2, 2.2, 0, 2, -3, 0xffffff], [0.9, 0.9, 0.9, 0.5, 2.9, -3.2, 0xe2525f]],
+  floss: [[0.4, 5, 0.4, 0, 0, -3, 0xffffff], [4.4, 3, 4.4, 0, 3.4, -3, 0xffb3d4], [3.6, 2.2, 3.6, 0, 5.8, -3, 0xb8dcff], [2, 1.2, 2, 0, 7.3, -3, 0xd9c4ff]],
+  capsule: [[2.6, 1.3, 2.6, 0, -0.4, -3.4, 0xe0508a], [2.4, 1.3, 2.4, 0, 0.9, -3.4, 0xe8fbff]],
+  nuts: [[2.2, 1.8, 2.2, 0, -0.6, -3, 0xf1e2c2], [1.8, 0.7, 1.8, 0, 0.5, -3, 0xa86a34]],
+  yakitori: [[0.3, 7, 0.3, 0, 1, -3, 0xe0c08a], [1.3, 1.2, 1.3, 0, 1.4, -3, 0x9a5226], [1, 0.9, 1, 0, 2.6, -3, 0x8fbf62], [1.3, 1.2, 1.3, 0, 3.7, -3, 0xb36a30]],
+  sushi: [[1.6, 1, 3, 0, -0.4, -3, 0xffffff], [1.8, 0.6, 3.4, 0, 0.4, -3, 0xff8a5a]],
+  parfait: [[1.4, 1, 1.4, 0, -1.6, -3, 0xe4f6fb], [2.2, 2.8, 2.2, 0, 0.2, -3, 0xffc4d2], [2.4, 1, 2.4, 0, 2, -3, 0xffffff], [0.9, 0.9, 0.9, 0, 3, -3, 0xe2525f]],
+  orange: [[2, 1.8, 2, 0, -0.4, -3, 0xf59a2c], [0.6, 0.5, 0.6, 0, 0.7, -3, 0x5f9a4a]],
+  pad: [[1.4, 1, 1.6, -2.2, 0, -3.4, 0x3a8fd0], [4.4, 1, 1.4, -4.6, 0, -3.4, 0x2b2e38], [1.4, 1, 1.6, -7, 0, -3.4, 0xe0503a]],
+  baozi: [[2.8, 1.4, 2.8, 0, -0.6, -3, 0xfff6e6], [2, 0.8, 2, 0, 0.5, -3, 0xfffaf0], [0.7, 0.5, 0.7, 0, 1.1, -3, 0xf0dcc0]],
+  sugar: [[0.35, 6, 0.35, 0, 0, -3, 0xe0c08a], [3.4, 0.7, 0.4, 0, 3, -3, 0xe8a02c], [0.7, 3, 0.4, -1.4, 4.4, -3, 0xf2b84a], [2.4, 0.7, 0.4, 0.4, 5.6, -3, 0xe8a02c], [0.7, 1.6, 0.4, 1.4, 4.4, -3, 0xf2b84a]],
+  // for the things to do in Tokyo's houses (page/tokyo_inside.js)
+  phone: [[2.3,4,.4,0,1,-2,0x263650],[2,3.5,.45,0,1,-2,0x97dcff],[.45,.45,.5,0,2.52,-2,0x263650]],
+  melon: [[3.6,1.6,3.6,0,-.5,-3,0xe59b48],[3.2,.8,3.2,0,.69,-3,0xffdf86],...[-.65,.65].flatMap(x => [[.13,.1,3,x,1.1,-3,0xc78138],[3,.1,.13,0,1.1,x-3,0xc78138]])],
+  bellRing: [[4,.5,1,0,0,-3,0xd54152],[4,.5,1,0,3,-3,0xd54152],...[-1.8,1.8].flatMap(x => [[.5,3,1,x,1.5,-3,0xd54152],[1,.6,1.4,x,1.5,-3,0xffd366]])],
+  teaser: [[.35,9,.35,0,3,-2,0xba854b],[1.1,2,1.1,0,8,-2,0xffb397],[.6,1,.6,0,9.4,-2,0xfff4db]],
+  cone: [[1.4, 2, 1.4, 0, -1, -3, 0xd9a35c], [2, 1, 2, 0, 0.4, -3, 0xe8bd7c], [2.4, 1.6, 2.4, 0, 1.6, -3, 0xbfe8f7], [2, 1.4, 2, 0, 2.9, -3, 0xffd0de], [1.5, 1.2, 1.5, 0, 4, -3, 0xfff4c4]]
 }
 
 // How she holds herself; "sit+write" is both. Arms: x lifts them forward, z out to the side.
@@ -40,6 +59,28 @@ const legs = (h, a) => { h.rleg.rotation.x = h.lleg.rotation.x = a }
 const knees = (h, a) => { h.rknee.rotation.x = h.lknee.rotation.x = a }
 const arms = (h, a) => { h.rarm.rotation.x = h.larm.rotation.x = a }
 const POSES = {
+  selfie (h, t) {
+    h.rarm.rotation.x = 1.92
+    h.larm.rotation.z = -2.5 + .16 * Math.sin(6 * t)
+    h.head.rotation.z = .16
+  },
+  turnAround (h, t) {
+    h.root.rotation.y = Math.PI * t / 3
+    h.head.rotation.x = .26
+    h.lleg.rotation.x = .21 * Math.sin(8 * t)
+    h.rleg.rotation.x = -h.lleg.rotation.x
+  },
+  listenIn (h, t) {
+    h.rarm.rotation.set(.2, 0, 2.75)
+    h.larm.rotation.set(.2, 0, -2.75)
+    h.head.rotation.x = .12 * Math.sin(5 * t)
+    h.root.rotation.z = .05 * Math.cos(2.5 * t)
+  },
+  jingle (h, t) {
+    h.rarm.rotation.x = 1.48 + .24 * Math.sin(12 * t)
+    h.larm.rotation.x = .9 + .45 * Math.sin(6 * t)
+    h.root.rotation.z = .08 * Math.sin(3 * t)
+  },
   sit (h, t) { h.root.position.y = 0.235 - h.hip; legs(h, 1.4); knees(h, -1.3); h.rleg.rotation.x += Math.sin(t * 2) * 0.08; h.lleg.rotation.x -= Math.sin(t * 2) * 0.08; arms(h, 0.5) },
   floor (h) { h.root.position.y = 0.11 - h.hip; legs(h, 1.5); knees(h, -0.12); h.rleg.rotation.z = 0.12; h.lleg.rotation.z = -0.12; arms(h, -0.25) },
   read (h) { arms(h, 1.1); h.head.rotation.x = -0.45 },
@@ -54,8 +95,15 @@ const POSES = {
   dance (h, t) { h.root.rotation.y = t * 2.1; h.root.position.y = Math.abs(Math.sin(t * 4.2)) * 0.13; h.rarm.rotation.set(0.2, 0, 1.5 + Math.sin(t * 2.1) * 0.6); h.larm.rotation.set(0.2, 0, -1.5 + Math.sin(t * 2.1) * 0.6); h.rleg.rotation.x = Math.sin(t * 4.2) * 0.5; h.lleg.rotation.x = -h.rleg.rotation.x },
   wave (h, t) { h.rarm.rotation.set(0, 0, 2.6 + Math.sin(t * 9) * 0.32); h.root.position.y = Math.abs(Math.sin(t * 4.5)) * 0.05 },
   pick (h, t) { h.root.rotation.x = -0.42; h.root.position.set(0, 0, -0.12); legs(h, 0.42); h.rarm.rotation.x = 1 + Math.sin(t * 4) * 0.2; h.head.rotation.x = -0.2 },
+  stretch (h, t) { const k = 1 + Math.sin(t * 2.2) * 0.04; h.rarm.rotation.set(0.1, 0, 2.95 * k); h.larm.rotation.set(0.1, 0, -2.95 * k); h.root.rotation.x = 0.07; h.head.rotation.x = 0.22 },
+  think (h, t) { h.rarm.rotation.set(1.95, 0, -0.42); h.larm.rotation.set(0.95, 0, 0.55); h.head.rotation.set(-0.05, 0, 0.14 + Math.sin(t * 0.9) * 0.05) },
   peer (h) { h.root.rotation.x = -0.12; legs(h, 0.12); arms(h, 1.5); h.head.rotation.x = 0.2 },
   hug (h, t) { arms(h, 1.15); h.rarm.rotation.z = -0.55; h.larm.rotation.z = 0.55; h.root.rotation.z = Math.sin(t * 1.4) * 0.06; h.head.rotation.x = -0.2 },
+  // you and she (touch.js): your hand on her head, how she takes it, and a hug from both sides
+  stroke (h, t) { h.rarm.rotation.set(1.75 + Math.sin(t * 5) * 0.05, 0, -0.1 + Math.sin(t * 5) * 0.14); h.head.rotation.x = -0.12 },
+  patted (h, t) { const s = Math.sin(t * 5); if (!/sit|floor|swing|sleep/.test(h.pose)) h.root.position.y = -0.012 - 0.008 * s; h.head.rotation.set(-0.1, 0, 0.07 * s); if (!/sleep/.test(h.pose)) { h.rarm.rotation.set(1.15, 0, -0.4); h.larm.rotation.set(1.15, 0, 0.4) } },
+  embrace (h, t) { h.rarm.rotation.set(1.3, 0, -0.5); h.larm.rotation.set(1.15, 0, 0.5); h.head.rotation.set(-0.1, 0, 0.18); h.root.rotation.z = Math.sin(t * 1.6) * 0.03 },
+  hugged (h, t) { h.rarm.rotation.set(1.35, 0, -0.42); h.larm.rotation.set(1.2, 0, 0.42); h.head.rotation.set(0.05, 0, -0.2); h.root.rotation.z = Math.sin(t * 1.6) * 0.03 },
   blow (h, t) { h.rarm.rotation.set(2 + Math.sin(t) * 0.08, 0, -0.35); h.head.rotation.x = 0.2 },
   sleep (h, t) { h.root.rotation.x = Math.PI / 2; h.root.position.set(0, 0.2 + Math.sin(t * 1.4) * 0.01, 0); h.head.rotation.x = 0; arms(h, 0) },
   swim (h, t) { h.root.rotation.x = -1.15; h.root.position.y = 5 * PX; h.rarm.rotation.x = 2.6 + Math.sin(t * 4) * 0.5; h.larm.rotation.x = 2.6 - Math.sin(t * 4) * 0.5; h.rleg.rotation.x = Math.sin(t * 8) * 0.35; h.lleg.rotation.x = -h.rleg.rotation.x },
@@ -63,6 +111,12 @@ const POSES = {
   net (h, t) { h.rarm.rotation.x = 1.5 + Math.sin(t * 2.6) * 0.9; h.larm.rotation.x = 0.5; h.head.rotation.x = 0.25 },
   saber (h, t) { h.rarm.rotation.set(1.3 + Math.sin(t * 3.1) * 0.7, 0, Math.sin(t * 2.3) * 0.8); h.larm.rotation.x = 0.6; h.root.rotation.y = Math.sin(t * 1.2) * 0.5; h.rleg.rotation.x = 0.25; h.lleg.rotation.x = -0.25 },
   talk (h, t) { h.rarm.rotation.x = 0.55 + Math.sin(t * 3) * 0.25; h.rarm.rotation.z = 0.2; h.head.rotation.z = Math.sin(t * 1.5) * 0.06 },
+  pray (h, t) { arms(h, 1.35); h.rarm.rotation.z = -0.5; h.larm.rotation.z = 0.5; h.root.rotation.x = -0.12 - Math.max(0, Math.sin(t * 1.3)) * 0.3; h.head.rotation.x = -0.25 },
+  stomp (h, t) { const s = Math.sin(t * 1.6); const up = Math.max(0, Math.abs(s) - 0.35) * 1.6; h.root.position.y = -0.1; h.rleg.rotation.z = 0.45 + (s > 0 ? up : 0); h.lleg.rotation.z = -0.45 - (s < 0 ? up : 0); h.root.rotation.z = (s > 0 ? 1 : -1) * up * -0.22; h.rarm.rotation.set(0.5, 0, 0.45); h.larm.rotation.set(0.5, 0, -0.45) },
+  kungfu (h, t) { // stances one after the other: guard, two punches, the crane, a kick
+    const n = Math.floor(t / 1.1) % 5; const k = Math.min(1, (t / 1.1 % 1) * 5); h.root.position.y = -0.06; h.rleg.rotation.set(0.35, 0, 0.18); h.lleg.rotation.set(-0.4, 0, -0.18); h.rarm.rotation.set(1.1, 0, -0.35); h.larm.rotation.set(1.3, 0, 0.35)
+    if (n === 1) { h.rarm.rotation.set(1.1 + 0.5 * k, 0, 0); h.larm.rotation.x = 0.5; h.root.rotation.y = 0.35 * k } else if (n === 2) { h.larm.rotation.set(1.1 + 0.5 * k, 0, 0); h.rarm.rotation.x = 0.5; h.root.rotation.y = -0.35 * k } else if (n === 3) { h.root.position.y = 0; h.rarm.rotation.set(0.2, 0, 2.1 * k); h.larm.rotation.set(0.2, 0, -2.1 * k); h.lleg.rotation.set(0, 0, 0); h.rleg.rotation.set(1.3 * k, 0, 0); h.rknee.rotation.x = -1.6 * k } else if (n === 4) { h.root.rotation.x = 0.22 * k; h.root.position.y = 0; h.lleg.rotation.set(-0.2 * k, 0, 0); h.rleg.rotation.set(1.55 * k, 0, 0); h.rknee.rotation.x = 0 }
+  },
   fish (h, t) { h.rarm.rotation.x = 1 + Math.sin(t * 1.8) * 0.03 }
 }
 
@@ -84,7 +138,7 @@ class Person {
 
   set (s) { // what the body says about itself
     this.to.set(s.pos.x, s.pos.y, s.pos.z); this.toYaw = s.face === undefined ? s.yaw : s.face; this.pitch = s.pitch
-    if (!this.placed || this.pos.distanceTo(this.to) > 6) { this.pos.copy(this.to); this.yaw = s.yaw; this.placed = true }
+    if (!this.placed || this.pos.distanceTo(this.to) > 6 || Math.abs(this.pos.y - this.to.y) > 2.5) { this.pos.copy(this.to); this.yaw = s.yaw; this.placed = true }
     this.pose = s.pose || ''; this.hold(s.item || ''); if (s.outfit && s.outfit !== this.outfit) this.wear(s.outfit)
   }
 

@@ -1,7 +1,7 @@
 // Fills the rest of each planet, its far side above all: which things (sponge_far.js and the
 // like draw them), and what has to stay open. Where they go is worked out by Scene.scatter
 // (shapes.js), the same every time; ../far.json has where they stop people (npm run far).
-/* global Shapes, Tabby */
+/* global Shapes */
 'use strict'
 window.Far = (() => {
   const near = (x, z, list) => list.some(([a, b, r]) => Math.hypot(x - a, z - b) < r)
@@ -23,11 +23,11 @@ window.Far = (() => {
       if (near(x, z, [[0, 7, 1.8 + r], [-4, 10, 1.4 + r], [-1, 11.5, 3.4 + r], [4, 3, 1.6 + r], [-1, 6, 1.6 + r], [-2, 7, 1.2 + r], [9, 4.5, 4.2 + r], [-1, -1.5, 6 + r]])) return false
       const [a, b] = back(x, z, far, 17); return far < 28 || !near(a, b, [[6, 3, 4.6 + r * 0.6], [-8, -7, 3.2 + r * 0.6]]) // the lava lakes
     },
-    ...Object.fromEntries(['tokyo', 'bamboo'].map((key) => [key, (x, z, far, r) => {
+    ...Object.fromEntries(['bamboo'].map((key) => [key, (x, z, far, r) => {
       if (near(x, z, [[0, 7, 1.8 + r], [-4, 10, 1.4 + r], [-1, 11.5, 3.4 + r], [4, 6, 1.7 + r], [4, 8, 1.3 + r]])) return false
-      if (key === 'tokyo' && near(x, z, Tabby.line.map(([a, b]) => [a, b, 1.7 + r]))) return false // where the tabby bus walks
       return PLACES.every(([a, b]) => line(x, z, [0, 4, a, b]) > 0.8 + r) // the ways to its places
     }])),
+    tokyo: () => true, // all of it is set out by tokyo_plan.js
     home (x, z, far, r) { return far > 33 + r && Math.hypot(x - 36, z - 5) > 11.5 + r && Math.hypot(x - 3, z - 18) > 9 + r }
   }
   const PLACES = [[-9, -5], [9, -4], [1, -11], [8, 6], [-12, 4], [-10, 10], [-15, 0], [16, 0], [6, 13], [-3, 15]]

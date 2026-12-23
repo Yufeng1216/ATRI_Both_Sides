@@ -1,11 +1,12 @@
-"""Home: the small round icon she leaves on the desktop while she is at home. Click it to
-call her back; drag it where you like; right-click for the rest."""
-from PyQt5.QtCore import QPoint, QRectF, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QImage, QPainter, QPainterPath, QPen, QPixmap, QRegion
+"""Home: her small chibi head, left on the desktop while she is at home, with nothing behind it.
+Click it to call her back; drag it where you like; right-click for the rest."""
+import numpy as np
+from PyQt5.QtCore import QPoint, QPointF, Qt, pyqtSignal
+from PyQt5.QtGui import QImage, QPainter, QPixmap, QRegion
 from PyQt5.QtWidgets import QApplication, QMenu, QWidget
 
-SIZE = 76
-FIT = 0.9  # how much of the circle her head takes
+SIZE = 96
+CRISP = 0.35  # how much of the edges lost in making it small is put back
 
 
 def head(path):
@@ -19,6 +20,22 @@ def head(path):
     return QPixmap.fromImage(image.copy(int(box.x() * kx), int(box.y() * ky), int(box.width() * kx), int(box.height() * ky)))
 
 
+def small(picture, size):
+    """The picture as large as it is shown and no larger, its edges drawn sharp again."""
+    image = picture.toImage().scaled(size, size, Qt.KeepAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGBA8888_Premultiplied)
+    w, h, row = image.width(), image.height(), image.bytesPerLine()
+    bits = image.constBits()
+    bits.setsize(row * h)
+    a = np.frombuffer(bits, np.uint8).reshape(h, row)[:, :w * 4].reshape(h, w, 4).astype(np.float32)
+    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    soft = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + 4 * a) / 8
+    out = np.clip(a + (a - soft) * CRISP * 4, 0, 255)
+    out[..., 3] = a[..., 3]
+    out[..., :3] = np.minimum(out[..., :3], out[..., 3:])
+    data = out.astype(np.uint8).tobytes()
+    return QPixmap.fromImage(QImage(data, w, h, w * 4, QImage.Format_RGBA8888_Premultiplied).copy())
+
+
 class HomeIcon(QWidget):
     clicked = pyqtSignal()
 
@@ -30,6 +47,7 @@ class HomeIcon(QWidget):
         self.setFixedSize(SIZE, SIZE)
         self.setCursor(Qt.PointingHandCursor)
         self.picture = head(image)
+        self.shown = None  # (how large, the picture made that small)
         self.actions_ = actions
         self.pressed = None
 
@@ -41,20 +59,16 @@ class HomeIcon(QWidget):
         self.show()
 
     def paintEvent(self, _):
-        p = QPainter(self)
-        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
-        circle = QRectF(3, 3, SIZE - 6, SIZE - 6)
-        path = QPainterPath()
-        path.addEllipse(circle)
-        p.setClipPath(path)
-        p.fillPath(path, QColor("#eef3f8"))
-        if not self.picture.isNull():
-            w, h = self.picture.width(), self.picture.height()
-            k = circle.width() * FIT / max(w, h)
-            p.drawPixmap(QRectF(circle.center().x() - w * k / 2, circle.center().y() - h * k / 2, w * k, h * k), self.picture, QRectF(0, 0, w, h))
-        p.setClipping(False)
-        p.setPen(QPen(QColor(255, 255, 255, 230), 2.5))
-        p.drawEllipse(circle)
+        if self.picture.isNull():
+            return
+        r = self.devicePixelRatioF()
+        side = round(SIZE * r)
+        if self.shown is None or self.shown[0] != side:
+            self.shown = side, small(self.picture, side)
+        image = self.shown[1]
+        image.setDevicePixelRatio(r)
+        # on whole pixels, or all of it is blurred once more
+        QPainter(self).drawPixmap(QPointF((side - image.width()) // 2 / r, (side - image.height()) // 2 / r), image)
 
     def mousePressEvent(self, e):
         if e.button() == Qt.LeftButton:

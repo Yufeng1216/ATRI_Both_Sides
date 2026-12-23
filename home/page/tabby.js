@@ -1,28 +1,21 @@
 // The tabby bus of Tokyo: a fat ginger cat that walks round its planet with a small
 // parlour in its belly, waits a little at its stop and goes on. Where it is depends on the time only, so the world
 // (node) and the window work it out alike and nobody has to tell the other.
-/* global THREE, Shapes */
+/* global THREE, Lookout, Shapes, Train, Wheel */
 'use strict'
 const Tabby = (() => {
-  // the way round, from the planet's middle; clear of everything that stands there (far.js keeps it so)
-  const WAY = [[0, 10], [2.1, 5.6], [3.5, 4.2], [6.1, 3.5], [9.4, 1.6], [14.3, -2.5], [16, -9.3], [12.2, -14.6], [7.2, -19.7], [0, -23], [-6.3, -17.4], [-11.6, -13.8], [-16.9, -9.7], [-22.2, -3.9], [-23.6, 4.2], [-19.1, 11], [-12.9, 15.3], [-4.8, 13.2]]
-  const WAIT = 14; const PACE = 2.3; const HIGH = 1.33 // seconds at the stop, blocks a second, where one sits
+  const WAIT = 14; const PACE = 2.6; const HIGH = 1.33 // seconds at the stop, blocks a second, where one sits
   const bob = (p) => p.waits ? 0 : Math.abs(Math.sin(p.s * 1.7)) * 0.06
-  const line = [] // [x, z, how far along]
-  for (let i = 0; i < WAY.length; i++) {
-    const [a, b, c, d] = [-1, 0, 1, 2].map((k) => WAY[(i + k + WAY.length) % WAY.length])
-    for (let k = 0; k < 12; k++) { const t = k / 12; line.push([0, 1].map((n) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t))) }
-  }
-  let long = 0; line.forEach((p, i) => { p[2] = long; const q = line[(i + 1) % line.length]; long += Math.hypot(q[0] - p[0], q[1] - p[1]) })
-  const spot = (s) => { s = (s + long) % long; let i = line.length - 1; while (line[i][2] > s) i--; const p = line[i]; const q = line[(i + 1) % line.length]; const k = (s - p[2]) / ((i + 1 < line.length ? q[2] : long) - p[2]); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k] }
-  const R = { WAY, line, MID: [1024, 0], ROUND: long / PACE + WAIT, WAIT }
+  const Map = typeof module !== 'undefined' ? require('./tokyo_map') : window.TokyoMap; const W = typeof module !== 'undefined' ? require('./walk') : window.Walk; const o = (typeof module !== 'undefined' ? require('./planet') : window.Planet).get('tokyo')
+  if (typeof module !== 'undefined') require('./tokyo_sites'); const Line = Map.cat; const from = Line.near(Map.way(Map.no.asakusa, ...Map.CAT))[0] // its stop: before the gate of thunder
+  const SIGN = Map.put(Map.no.asakusa, Map.SIGN); const R = { SIGN, MID: o.mid, ROUND: Line.LONG / PACE + WAIT, WAIT }
   // now: milliseconds. → x, z from the middle, yaw, how far it has walked, and how long it still waits
   R.at = (now) => {
-    const t = now / 1000 % R.ROUND; const going = Math.max(0, t - WAIT); const s = going * PACE; const [x, z] = spot(s); const a = spot(s - 0.7); const b = spot(s + 0.7)
-    return { x, z, yaw: Math.atan2(a[0] - b[0], a[1] - b[1]), s, waits: Math.max(0, WAIT - t), left: R.ROUND - t }
+    const t = now / 1000 % R.ROUND; const going = Math.max(0, t - WAIT); const s = going * PACE; const { x, z, yaw } = Line.at(from + s)
+    return { x, z, yaw: yaw - Math.PI / 2, s, waits: Math.max(0, WAIT - t), left: R.ROUND - t }
   }
   // where one sits in there, face to face; 0: in front, looking back; 1: behind, looking ahead
-  R.seat = (now, n) => { const p = R.at(now); const back = n ? 0.92 : -0.92; return { pos: { x: R.MID[0] + p.x + Math.sin(p.yaw) * back, y: 64 + HIGH + bob(p), z: R.MID[1] + p.z + Math.cos(p.yaw) * back }, yaw: p.yaw + (n ? 0 : Math.PI) } }
+  R.seat = (now, n) => { const p = R.at(now); const back = n ? 0.92 : -0.92; const q = W.on(o, [p.x, p.z, p.yaw], [0, HIGH + bob(p), back], n ? 0 : Math.PI); return { pos: { x: q.x, y: q.y, z: q.z }, yaw: q.yaw } }
 
   // ----- in the window -----
   const fur = [0xe67a26, 0xffb257]; const dark = [0x33262b, 0x4d3734]; const cream = [0xf3dcb8, 0xfff8e6]
@@ -302,8 +295,8 @@ const Tabby = (() => {
     f.ball(0.043, gold, 0, 0.99, 0.12)
   }
   R.build = (S) => {
-    S.put(2.3, 11.8, 0, (f) => { // its stop
-      f.shade(0.35); f.rod(0.05, 0.07, 2, wood, 0, 1, 0); f.soft(0.8, 0.56, 0.07, 0.03, cream, 0, 1.75, 0.06); f.egg(0.2, 0.16, 0.03, fur, 0, 1.73, 0.11)
+    S.put(...SIGN.slice(0, 3), (f) => { // its stop
+      f.shade(0.35); f.rod(0.05, 0.07, 2, wood, 0, 1, 0); f.soft(0.8, 0.56, 0.07, 0.03, cream, 0, 1.75, 0.06); f.soft(0.8, 0.24, 0.06, 0.02, fur, 0, 1.32, 0.06).sign({ t: '橘猫バス', at: [0, 1.32, 0.0925], w: 0.72, h: 0.2, bg: '#fff3dc', fg: '#b5501c', dim: true, dots: 220 }); f.egg(0.2, 0.16, 0.03, fur, 0, 1.73, 0.11)
       for (const k of [-1, 1]) {
         f.plate([[-0.07, 0], [0.07, 0], [0, 0.13]], 0.03, fur, k * 0.12, 1.83, 0.11, 0, 0, -k * 0.3, 0.008)
         f.tube([[k * 0.04, 1.75, 0.145], [k * 0.075, 1.725, 0.145], [k * 0.11, 1.75, 0.145]], 0.009, 0x33262b)
@@ -311,6 +304,7 @@ const Tabby = (() => {
       f.tube([[0, 2, 0], [0.2, 2.2, 0], [0.42, 2.1, 0]], 0.025, wood); bell(f, 0.42, 2.1, 0, 0.9)
     })
     S.mover((g) => {
+      g.userData.walks = true // by the clock: nothing of it is part of the ground (bake.js)
       const all = new THREE.Group(); const add = (draw, x, y, z) => { const m = Shapes.form(draw); m.position.set(x, y, z); all.add(m); return m }
       add(body, 0, 0, 0)
       const h = add(head, 0, 2.62, -2.18); const back = add(tail, 0, 2.3, 1.9)
@@ -325,12 +319,12 @@ const Tabby = (() => {
       }
     })
   }
-  // Whoever rides (pose cab0, cab1) sits exactly where the seat is in this picture. look: which way
+  // Whoever rides (pose cab0, cab1; with rail1: in that train, train.js; with wheel7: in cabin 7 of the big wheel, wheel.js; with lift: lookout.js) sits exactly where the seat is in this picture. look: which way
   // you look; it turns with the cat, and at first is straight ahead.
   let was = null
   R.hold = (who, look) => {
     const m = who.pose.match(/cab(\d)/); if (!m) { if (look !== undefined) was = null; return look }
-    const s = R.seat(Date.now(), +m[1]); who.pos.set(s.pos.x, s.pos.y, s.pos.z); who.to.copy(who.pos); who.group.position.copy(who.pos)
+    const up = who.pose.match(/wheel(\d+)/); const rail = who.pose.match(/rail(\d)/); const s = /lift/.test(who.pose) ? Lookout.seat(Date.now(), +m[1]) : up ? Wheel.seat(Date.now(), +m[1], +up[1]) : rail ? Train.seat(Date.now(), +m[1], +rail[1]) : R.seat(Date.now(), +m[1]); who.pos.set(s.pos.x, s.pos.y, s.pos.z); who.to.copy(who.pos); who.group.position.copy(who.pos)
     if (look !== undefined) { look = was === null ? s.yaw : look + Math.atan2(Math.sin(s.yaw - was), Math.cos(s.yaw - was)); was = s.yaw }
     who.yaw = who.toYaw = look === undefined ? s.yaw : look; who.group.rotation.y = s.yaw; who.group.updateMatrixWorld(true); return look
   }

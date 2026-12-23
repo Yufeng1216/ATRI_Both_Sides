@@ -1,17 +1,26 @@
 // You, on the island: a visitor, moved over the ball by the keys in the window (page/steer.js,
-// page/walk.js). You can walk, talk, ride and read her letters; there is nothing you could break.
+// page/walk.js). You can walk, sit down (seats.js), talk, ride and read her letters; there is
+// nothing you could break. What E would do where you are is told all the while you are there.
 const { Vec3 } = require('vec3')
 const { PLACES } = require('./island')
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const Tabby = require('./page/tabby')
+const Train = require('./page/train')
 const NPCS = require('./npcs.json')
+const { near } = require('./seats')
+const Uses = require('./uses')
+const Folk = require('./folk')
+const Wheel = require('./page/wheel')
+const Lookout = require('./page/lookout')
+const Doors = require('./page/doors')
+const Storeys = require('./page/storeys')
 
 class Guest {
-  constructor (view) { this.view = view; this.pos = null; this.yaw = this.face = 0; this.pitch = 0; this.wet = false; this.puts = 0; this.by = ''; this.letters = []; this.her = () => null; this.onRide = () => {}; this.onHeard = () => {}; this.lines = {}; this.goal = 0 }
+  constructor (view) { this.view = view; this.pos = null; this.yaw = this.face = 0; this.pitch = 0; this.wet = false; this.puts = 0; this.by = ''; this.letters = []; this.her = () => null; this.onRide = () => {}; this.onHeard = () => {}; this.close = () => ''; this.onTouch = () => {}; this.lines = {}; this.goal = 0; this.sat = null; this.hint = '' }
 
   planet () { return Planet.of(this.pos ? this.pos.x : 0) }
-  taken (o) { this.inCab = false; this.put(o, o.stop[0] + 1.5, o.stop[2] + 0.5) } // along on the whale
+  taken (o) { this.inCab = false; this.sat = null; this.put(o, o.stop[0] + 1.5, o.stop[2] + 0.5) } // along on the whale
   put (o, x, z, yaw = this.yaw) { const p = Walk.open(o, { x, z }); this.pos = new Vec3(p.x, 64, p.z); this.yaw = this.face = yaw; this.puts++; this.by = '' } // the window does as it is told here
 
   enter () {
@@ -22,52 +31,105 @@ class Guest {
   }
 
   leave () {
-    this.inCab = false; this.pos = null
+    this.inCab = false; this.pos = this.sat = null; this._hint('')
     clearInterval(this.timer)
     this.view.play(false); this.view.tell('you', null)
   }
 
   _tell () {
     if (!this.pos) return
-    const at = this.inCab ? Tabby.seat(Date.now(), 1).pos : this.pos
-    this.view.tell('you', { pos: at, yaw: this.yaw, face: this.face, pitch: this.pitch, pose: this.inCab ? 'sit+cab1' : this.wet ? 'swim' : '', item: '', put: this.puts, by: this.by })
-    this._greet(at)
+    if (this.sat && this.sat.turn && this.sat.turn.when < Date.now()) { this.pos = this.sat.turn.at; this.sat.turn = null } // half way: the cabin is the same on every storey
+    if (this.sat && this.sat.until < Date.now()) this.up()
+    const at = this.inCab ? this.inCab.seat(Date.now(), 1, this.cabin).pos : this.pos
+    const s = this.sat
+    this.view.tell('you', { pos: at, yaw: this.yaw, face: s ? s.yaw : this.face, pitch: this.pitch, pose: this.inCab === Lookout ? 'cab1+lift' : this.inCab ? 'sit+cab1' + (this.inCab === Train ? `+rail${this.cabin}` : this.inCab === Wheel ? `+wheel${this.cabin}` : '') : s ? s.pose : this.wet ? 'swim' : '', item: s && s.item ? s.item : '', sat: !!s, tilt: s ? s.tilt : undefined, put: this.puts, by: this.by })
+    this._greet(at); this._hint([this.offer()[0], this.close()].filter(Boolean).join('   '))
   }
 
-  // ----- the tabby bus (page/tabby.js): on and off wherever it walks -----
-  _cat (p) { const r = Tabby.at(Date.now()); return Math.hypot(Tabby.MID[0] + r.x - p.x, Tabby.MID[1] + r.z - p.z) < 3.8 }
-  _board () { this.inCab = !this.inCab; if (this.inCab) { this.view.tell('held', 'E  下车'); return } const { x, z, yaw } = Tabby.at(Date.now()); this.put(Planet.get('tokyo'), Tabby.MID[0] + x - Math.cos(yaw) * 2.3, Tabby.MID[1] + z + Math.sin(yaw) * 2.3) }
+  // ----- sitting down (seats.js) and getting up again, where you came from -----
+  sit (s) { this.from = this.pos; this.sat = s; this.pos = new Vec3(...s.at); this.wet = false; if (!s.until) { this.yaw = s.look === undefined ? s.yaw : s.look; this.puts++; this.by = '' } }
+  up () { if (!this.sat) return; const { until } = this.sat; this.sat = null; if (until) { this.pos = this.from; this.puts++; this.by = '' } else if (Walk.roof(this.planet(), this.from)) { this.pos = this.from; this.puts++; this.by = '' } else this.put(this.planet(), this.from.x, this.from.z) }
+  // ----- something small (uses.js): you stand there with it for a few seconds; what came of it is told -----
+  use (u) {
+    const p = this.pos; const o = this.planet(); const told = u.told.filter((t) => t !== this.last); this.last = told[Math.floor(Math.random() * told.length)]
+    this.yaw = this.face = Walk.toward(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); this.sit({ at: [p.x, p.y, p.z], yaw: this.yaw, pose: u.pose, item: u.item, does: u.does, until: Date.now() + u.secs * 1000 }); this.view.tell('held', this.last)
+  }
+
+  // ----- the tabby bus (page/tabby.js) and the train (page/train.js): on and off wherever they are; inCab: which of them; the big wheel (page/wheel.js) too -----
+  _train (p) { const o = this.planet(); if (o.key !== 'tokyo') return null; const c = Train.near(Date.now(), p.x - Train.MID[0], p.z - Train.MID[1]); return c.waits && Walk.apart(o, p, { x: Train.MID[0] + c.x, z: Train.MID[1] + c.z }) < 3.2 ? c : null } // the one that stands here
+  _cat (p) { const r = Tabby.at(Date.now()); return Walk.apart(Planet.get('tokyo'), p, { x: Tabby.MID[0] + r.x, z: Tabby.MID[1] + r.z }) < 3.8 }
+  riding () { return this.inCab === Lookout ? `坐在涩谷 SHIBUYA SKY 的观光电梯里${Lookout.at(Date.now()).top ? '往上升' : '往下降'}` : this.inCab === Wheel ? '坐在台场的摩天轮上看东京' : this.inCab === Train ? ((c) => c.waits ? `坐在东京的电车上，停在${Train.STOPS[c.stop].name}站` : `坐在东京的电车上，下一站${Train.STOPS[c.stop].name}`)(Train.at(Date.now(), this.cabin)) : '坐在橘猫巴士的肚子里' }
+  _board (into, cabin = 0) {
+    const was = this.inCab; if (into) this.cabin = into === Wheel ? Wheel.lowest(Date.now()) : cabin; this.inCab = was ? false : into; if (!was) return; if (was === Lookout) { const up = Lookout.at(Date.now()).h > 9; const p = Lookout.door(up); if (up) { this.pos = new Vec3(p.x, Lookout.Y, p.z); this.yaw = this.face = p.yaw; this.puts++; this.by = '' } else this.put(Planet.get('tokyo'), p.x, p.z, p.yaw); return } if (was === Wheel) { const p = Wheel.door(); this.put(Planet.get('tokyo'), p.x, p.z, p.yaw); return } if (was === Train) { const o = Planet.get('tokyo'); const p = Train.door(Date.now(), this.cabin); const k = Math.hypot(p.x - o.mid[0], p.z - o.mid[1]); const by = (Train.STOPS[Train.at(Date.now(), this.cabin).stop].side < 0 ? 30.5 : 38.6) / k; this.put(o, p.x, p.z, Walk.toward(o, p, { x: o.mid[0] + (p.x - o.mid[0]) * by, z: o.mid[1] + (p.z - o.mid[1]) * by })); return } // the face to the station
+    const { x, z, yaw } = Tabby.at(Date.now()); const o = Planet.get('tokyo'); const q = Walk.on(o, [x, z, yaw], [-2.3, 0, 0]); this.put(o, q.x, q.z)
+  }
 
   // ----- who lives on the planets: they only have their lines, and only for ears close by -----
-  _near (p, far) { return Object.entries(NPCS).find(([, n]) => Math.hypot(n.at[0] + 0.5 - p.x, n.at[2] + 0.5 - p.z) < far) }
+  _near (p, far) { // the nearest of them
+    const o = Planet.of(p.x); const away = ([, n]) => Walk.apart(o, p, { x: n.at[0] + 0.5, z: n.at[2] + 0.5 }); return Object.entries(NPCS).filter((e) => e[1].planet === o.key && away(e) < far).sort((a, b) => away(a) - away(b))[0]
+  }
   _say (who) {
     const n = NPCS[who]; if (!(this.lines[who] || []).length) this.lines[who] = n.lines.map((l) => [Math.random(), l]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
     const text = this.lines[who].pop(); this.view.tell('npc', { who, text })
-    const her = this.her(); if (her && Math.hypot(n.at[0] - her.x, n.at[2] - her.z) < 10) this.onHeard(n.name, text)
+    const her = this.her(); if (her && Planet.of(her.x).key === n.planet && Walk.apart(Planet.of(her.x), her, { x: n.at[0], z: n.at[2] }) < 10) this.onHeard(n.name, text)
+  }
+
+  chat (who, at) { // somebody drawn (folk.js): their word is told, and she hears it when she is by
+    const { name, text } = Folk.talk(who); if (at) this.yaw = this.face = Walk.toward(this.planet(), this.pos, at); this.view.tell('held', `${name}：“${text}”`)
+    const her = this.her(); if (her && at && Planet.of(her.x).key === 'tokyo' && Walk.apart(Planet.of(her.x), her, at) < 10) this.onHeard(name, text)
   }
 
   _greet (p) { // the first time you come near, they speak by themselves
+    if (Walk.roof(Planet.of(p.x), p)) return
     const found = this._near(p, 4); const who = found ? found[0] : ''
-    if (who && who !== this.met) { this._say(who); this.view.tell('held', `E  和${found[1].name}说话`) }
+    if (who && who !== this.met) { this._say(who) }
     if (who || !this._near(p, 8)) this.met = who
     const o = this.planet(); const stop = Math.hypot(p.x - o.stop[0], p.z - o.stop[2]) < 2.6
     if (stop && !this.atStop) { this.goal = Planet.LIST.indexOf(o); this._next() }
     this.atStop = stop && !this.inCab
-    const cat = !this.inCab && !who && !stop && this._cat(p); if (cat && !this.byCat) this.view.tell('held', 'E  坐上橘猫巴士'); this.byCat = cat
   }
 
-  _next () { const o = this.planet(); do this.goal = (this.goal + 1) % Planet.LIST.length; while (Planet.LIST[this.goal] === o); this.view.tell('held', `鲸鱼巴士 → ${Planet.LIST[this.goal].name}   E 出发 · 右键换一颗`) }
+  _next () { const o = this.planet(); do this.goal = (this.goal + 1) % Planet.LIST.length; while (Planet.LIST[this.goal] === o) }
 
-  act () {
-    const p = this.pos; if (!p) return
-    if (this.inCab) { this._board(); return }
-    const found = this._near(p, 4.5)
-    if (found) this._say(found[0]); else if (this.atStop) this._call(); else if (this._cat(p)) this._board(); else if (Math.hypot(p.x - PLACES.mailbox[0] - 0.5, p.z - PLACES.mailbox[2] - 0.5) < 3) this.letter()
+  aloft () { return !!this.pos && !this.inCab && Lookout.up(this.pos) } // on the roof over Shibuya (page/lookout.js)
+  // ----- the lift of the hotel (page/storeys.js): you stand in it, shut in, till it opens at the storey you chose; the right button chooses another -----
+  _storey (p) { const n = Storeys.of(p); if (n < 0 || Walk.apart(this.planet(), p, Storeys.door(n)) > 0.95) return this.floor = null; if (!this.floor || this.floor.from !== n) this.floor = { from: n, to: (n + 1) % 3 }; const { to } = this.floor; return [0.25, `电梯 → ${Storeys.NAMES[to]}   E ${to > n ? '上去' : '下去'} · 右键换一层`, () => this._lifted(n, to)] }
+  _lifted (n, to) { const a = Storeys.cabin(n); const b = Storeys.cabin(to); const d = Storeys.door(to); const now = Date.now(); this.sit({ at: [a.x, a.y, a.z], yaw: a.yaw, pose: '', does: '在涩谷城堡酒店坐电梯', until: now + Storeys.SECS * 1000 }); this.yaw = this.face = a.yaw; this.sat.turn = { when: now + Storeys.SECS * 500, at: new Vec3(b.x, b.y, b.z) }; this.from = new Vec3(d.x, d.y, d.z); this.floor = null }
+  _lift (p, top) { const d = Lookout.door(top); if (Walk.apart(this.planet(), p, d) > (top ? 1.1 : 1.3)) return null; const left = Math.ceil(Lookout.until(Date.now(), top)); return left ? [0.3, `SHIBUYA SKY 电梯   还有 ${left} 秒`] : [0.3, `E  坐电梯${top ? '下去' : '上 SHIBUYA SKY'}`, () => this._board(Lookout)] }
+
+  // What E does where you are: [how it is told, doing it].
+  offer () {
+    const p = this.pos; if (!p) return ['']
+    if (this.inCab === Train) { const c = Train.at(Date.now(), this.cabin); return [c.waits ? `${Train.STOPS[c.stop].name}到了   E  下车` : `下一站 ${Train.STOPS[c.stop].name}   E  和旁边的人搭话`, c.waits ? () => this._board() : () => this.chat(Folk.aboard())] }
+    if (this.inCab === Lookout) { const c = Lookout.at(Date.now()); return c.waits ? ['E  出电梯', () => this._board()] : [''] }
+    if (this.inCab) return [this.inCab === Wheel ? 'E  下来' : 'E  下车', () => this._board()]
+    if (this.sat) return this.sat.until ? [''] : ['E  起来', () => this.up()]
+    const all = []; const far = (x, z) => Walk.apart(this.planet(), p, { x, z }) // of several things in reach, the nearest
+    const seat = near(this.planet().key, p, this.her()); if (seat) all.push([far(seat.at[0], seat.at[2]), `E  ${seat.say}`, () => this.sit(seat)])
+    if (this.planet().key === 'tokyo') { const lift = this._lift(p, this.aloft()); if (lift) all.push(lift) }
+    const use = Uses.near(this.planet(), p); if (use) all.push([use[0], `E  ${use[1].say}`, () => this.use(use[1])]); if (this.planet().key === 'tokyo') { const lift = this._storey(p); if (lift) all.push(lift) } if (Walk.roof(this.planet(), p)) return all.length ? all.sort((a, b) => a[0] - b[0])[0].slice(1) : ['']
+    if (this._cat(p)) all.push([0, 'E  坐上橘猫巴士', () => this._board(Tabby)])
+    const door = Doors.near(this.planet(), p, 1.25); if (door) { const open = Doors.open[door[1]]; const mid = Doors.middle(door[1]); const her = this.her(); if (!open || (door[0] > 0.55 && !(her && this.planet() === Planet.of(her.x) && Walk.apart(this.planet(), her, mid) < 0.55))) all.push([door[0], open ? 'E  关门' : 'E  开门', () => this.door(door[1], !open)]) }
+    if (this.planet().key === 'tokyo') { const one = Folk.near(p); if (one) all.push([one[0], `E  和${one[2]}搭话`, () => this.chat(one[1], one[3])]) }
+    if (this.planet().key === 'tokyo' && far(Wheel.door().x, Wheel.door().z) < 2) all.push([0.4, 'E  坐摩天轮', () => this._board(Wheel)])
+    const train = this._train(p); if (train) all.push([0.5, `E  坐上电车   下一站 ${Train.STOPS[(train.stop + 1) % Train.STOPS.length].name}`, () => this._board(Train, train.train)])
+    const found = this._near(p, 4.5); if (found) { const [who, n] = found; all.push([far(n.at[0] + 0.5, n.at[2] + 0.5), `E  和${n.name}说话`, () => this._say(who)]) }
+    if (this.atStop) { const { stop } = this.planet(); all.push([far(stop[0], stop[2]), Date.now() < (this.called || 0) ? '' : `大肥鱼巴士 → ${Planet.LIST[this.goal].name}   E 出发 · 右键换一颗`, () => this._call()]) }
+    if (all.length) return all.sort((a, b) => a[0] - b[0])[0].slice(1)
+    if (this.planet().key === 'tokyo' && Walk.apart(this.planet(), p, { x: Tabby.MID[0] + Tabby.SIGN[0], z: Tabby.MID[1] + Tabby.SIGN[1] }) < 3) return [`橘猫巴士 还有 ${Math.ceil(Tabby.at(Date.now()).left)} 秒到站`]
+    if (this.planet().key === 'tokyo') { const i = Train.STOPS.findIndex((_, k) => [-2.6, 2.6].some((a) => Walk.apart(this.planet(), p, Train.platform(k, a)) < 3)); if (i >= 0) { const left = Math.ceil(Train.left(Date.now(), i)); return [left ? `${Train.STOPS[i].name}站   电车还有 ${left} 秒进站` : `${Train.STOPS[i].name}站`] } }
+    if (this.planet().key === 'home' && Math.hypot(p.x - PLACES.mailbox[0] - 0.5, p.z - PLACES.mailbox[2] - 0.5) < 3) return ['E  看她写的信', () => this.letter()]
+    return ['']
   }
+
+  _hint (text) { if (text !== this.hint) this.view.tell('hint', this.hint = text) }
+  act () { const [, run] = this.offer(); if (run) run() }
+
+  door (name, open) { Doors.set({ [name]: open }); this.view.tell('doors', Doors.open) }
 
   _call () { // the whale is on its way: pressing again changes nothing
     if (Date.now() < (this.called || 0)) return
-    this.called = Date.now() + 12000; this.view.tell('held', `鲸鱼巴士马上就来，去${Planet.LIST[this.goal].name}`); this.onRide(Planet.LIST[this.goal])
+    this.called = Date.now() + 27500; this.view.tell('held', `大肥鱼巴士马上就来，去${Planet.LIST[this.goal].name}`); this.onRide(Planet.LIST[this.goal])
   }
 
   letter () { this.view.tell('letter', this.letters.length ? this.letters[this.letters.length - 1] : '（信箱是空的，她还没写过信）') }
@@ -76,12 +138,14 @@ class Guest {
     if (!this.pos) return
     if (kind === 'me') {
       if (!d || !Number.isFinite(d.yaw) || !Number.isFinite(d.pitch)) return
-      this.yaw = d.yaw; this.pitch = d.pitch; this.face = Number.isFinite(d.face) ? d.face : d.yaw; if (this.inCab) return
-      if (d.put !== this.puts || ![d.x, d.y, d.z].every(Number.isFinite) || d.y < 55 || d.y > 90) return // from before the world put you elsewhere
+      this.yaw = d.yaw; this.pitch = d.pitch; this.face = Number.isFinite(d.face) ? d.face : d.yaw; if (this.inCab || this.sat) return
+      if (d.put !== this.puts || ![d.x, d.y, d.z].every(Number.isFinite) || d.y < 55 || d.y > 96) return // from before the world put you elsewhere
       const o = this.planet(); if (Planet.of(d.x) !== o || Math.hypot(d.x - o.mid[0], d.z - o.mid[1]) > Math.PI * o.r + 1) return
       this.pos = new Vec3(d.x, d.y, d.z); this.wet = !!d.wet; this.by = page
     } else if (kind === 'act') this.act()
-    else if (kind === 'use' && this.atStop) this._next()
+    else if (kind === 'up') this.up()
+    else if (kind === 'pat' || kind === 'hug') this.onTouch(kind)
+    else if (kind === 'use' && this.floor) { const f = this.floor; do f.to = (f.to + 1) % 3; while (f.to === f.from) } else if (kind === 'use' && this.atStop) this._next()
     else if (kind === 'use' || kind === 'hit') this.view.tell('swing', 'you') // a wave of the hand, nothing more
   }
 }

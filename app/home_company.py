@@ -17,10 +17,11 @@ class Company:
 
     def leave(self):
         self.here = self.near = False
-        self.planet, self.asked = "", ""
+        self.planet, self.asked, self.does = "", "", ""
 
-    def moved(self, planet, near):
-        self.planet, self.near = planet, bool(near)
+    def moved(self, planet, near, does=""):
+        """does: what you are at, if anything: "坐在栈桥尽头看海" (home/seats.js)."""
+        self.planet, self.near, self.does = planet, bool(near), does
 
     def together(self):
         """Your last words asked her to go with you, not only to go."""
@@ -30,6 +31,7 @@ class Company:
         """Where you are, as it is told to her; hers: the planet she is on."""
         if not self.here:
             return "主人没有来，你一个人在这里，他也没在跟你说话。"
+        does = f"，正{self.does}" if self.does else ""
         if self.planet and self.planet != hers:
-            return f"主人也来玩了，不过他在另一颗星球：{home_plan.PLANETS.get(self.planet, '')}。"
-        return "主人也来玩了，就在你身边。" if self.near else "主人也来玩了，和你在同一颗星球上，离你有一段路。"
+            return f"主人也来玩了，不过他在另一颗星球：{home_plan.PLANETS.get(self.planet, '')}{does}。"
+        return f"主人也来玩了，就在你身边{does}。" if self.near else f"主人也来玩了，和你在同一颗星球上，离你有一段路{does}。"

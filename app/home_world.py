@@ -124,7 +124,7 @@ class Window:
         self.proc = subprocess.Popen(
             [edge, f"--app={url}", f"--user-data-dir={os.path.join(DATA, 'window')}", f"--window-size={width},{height}",
              f"--window-position={x},{y}", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-             "--disable-sync", "--hide-crash-restore-bubble", "--disable-background-mode",
+             "--disable-sync", "--hide-crash-restore-bubble", "--disable-background-mode", "--autoplay-policy=no-user-gesture-required",
              "--disable-features=msEdgeSidebarV2,Translate,msImplicitSignin"], startupinfo=info)
 
     def close(self):

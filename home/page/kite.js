@@ -4,6 +4,7 @@
 window.Kite = (() => {
   let kite; let string; const N = 14; const at = new THREE.Vector3(); const from = new THREE.Vector3(); const p = new THREE.Vector3()
   return {
+    up: () => !!kite && !!kite.parent && !!kite.parent.parent,
     build (group) {
       kite = Shapes.form((f) => {
         const half = (k, c, d) => { f.plate([[0, 0.95], [k * 0.66, 0.22], [0, 0.22]], 0.02, c, 0, 0, 0, 0, 0, 0, 0.006); f.plate([[0, 0.2], [k * 0.66, 0.2], [0, -0.95]], 0.02, d, 0, 0, 0, 0, 0, 0, 0.006) }

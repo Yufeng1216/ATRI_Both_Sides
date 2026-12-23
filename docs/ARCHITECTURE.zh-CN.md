@@ -35,6 +35,8 @@ flowchart TD
     VI -- "图片，只随这一次请求" --> B
     B -- "use_computer<br/>（只在你要求时）" --> HA["hands.py<br/>看一眼、做一步、再看；<br/>危险的步骤先问你"]
     HA --> DT["desktop.py<br/>程序、标编号的截图、<br/>鼠标键盘"]
+    ST["status.py<br/>她现在的状态：在哪、在干什么、穿什么；<br/>程序记，不用模型写"] -- "跟在你的话后面" --> B
+    AD["at_desk.py<br/>窥屏、摄像头、玩游戏这些只在桌面上有，<br/>回了 Home 就没有"] --- B
     B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
     B -- "退出时先清空，再写日记、记忆；<br/>没写完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
@@ -65,45 +67,112 @@ flowchart TD
     SV --- IS["island.js、planets.js<br/>地形，和看不见的障碍"]
     H -- "下一步做什么？<br/>写信、画画、回答邻居" --> PL["home_plan.py<br/>设定、选项、习惯"]
     PL <-- "选中的模型" --> B["brain.py"]
+    H --- PA["home_pace.py<br/>做完一件事歇多久再做下一件"]
     H --- LF["home_life.py<br/>衣服、画、信、小本子"]
     VW -- "你打的字、麦克风" --> H
     H -- "和桌面上同一个对话" --> G["gui.py"]
-    GU -- "走近才会开口，只有固定台词" --> NP["npcs.json<br/>五位邻居"]
-    GU -- "站牌" --> BU["bus.js<br/>鲸鱼巴士只有一辆：她坐、你坐、一起坐"]
+    GU -- "走近才会开口，只有固定台词" --> NP["npcs.json<br/>各星球的邻居"]
+    GU -- "候车亭" --> BU["bus.js<br/>大肥鱼巴士只有一辆：她坐、你坐、一起坐"]
     BD --> BU
     H --- CO["home_company.py<br/>你在哪颗星球，她在不在你旁边"]
     CO --> PL
+    VW -- "她想看看眼前有什么" --> EY["home_eyes.py、her_eyes.js<br/>从她站的地方画一张图给模型看，不保存"]
+    EY --> B
+    H --> SA["status.py<br/>她现在的状态"]
 ```
 
-你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。你进去以后才有输入框，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。
+你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。
 
-六颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
+六颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京（你的公寓在这里）、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
 
-窗口里看到的东西都是 `home/page/` 画的，世界里只有地面和看不见的障碍：
+### 她和你能做什么
 
 ```mermaid
 flowchart LR
-    SH["shapes.js<br/>造型工具，把东西贴着球面放好"] --> HM["props.js<br/>家：home_house、garden、shore、meadow、kite"]
-    SH --> ST["stories.js<br/>另外五颗：每颗一个正面文件、一个 _far 背面文件"]
-    TW["town.js<br/>沿街一栋挨一栋排房子"] --> TP["tokyo_plan、tokyo_sights、bamboo_town<br/>东京和和平谷的街道、名胜、道观"] --> ST
-    FR["far.js<br/>把背面和空处铺匀"] --> ST
-    FR --> HM
-    GR["ground.js<br/>地面"] --> ST
-    SK["sky.js、heavens.js<br/>每颗星球自己的天空，按电脑时间过清晨、白天、黄昏、夜晚"] --> HJ["home.js<br/>镜头、输入"]
-    DL["doll.js、doll_her.js<br/>她：3D 人偶"] --> PE["people.js<br/>站、走、坐、拿东西"] --> HJ
-    BL["blocky.js<br/>你：方块人和皮肤"] --> PE
-    WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
-    HM --> HJ
-    ST --> HJ
-    TB["tabby.js<br/>橘猫巴士，位置只由时间决定"] --> ST
-    HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；别的星球只剩一个颜色的剪影"]
-    WH["whale.js<br/>鲸鱼巴士，绕开中间的星球"] --> HJ
-    SO["solids.js、far.json<br/>哪里走不过去"] --> EY["eye.js<br/>镜头不穿墙"] --> HJ
-    SO --> PLN["island.js、planets.js"]
-    BK["bake.js、ground.bin<br/>每颗球上每一小块有多高、能不能走"] --> WK
-    BK --> EY
+    BD["body.js<br/>她的身体：只能一步一步走"] --> RT["route.js<br/>绕开东西找路"]
+    BD --> LI["life.js、outings.js<br/>模型选的每一件事怎么做"]
+    BD --> ID["idle.js<br/>两件事之间：待一会、四处看看"]
+    GU["guest.js<br/>你：走、跑、坐、用、坐车"]
+    SE["seats.js<br/>哪里能坐能躺"] --> LI
+    US["uses.js<br/>几秒钟的小互动：买吃的、扭蛋、抓娃娃……"] --> LI
+    SE --> GU
+    US --> GU
+    GU --> TO["touch.js<br/>摸头（Q）、拥抱（F），她也会主动来抱"]
+    BD --> TO
+    GU --> DO["page/doors.js<br/>两个家的门，关着就真的挡路"]
+    BD --> DO
+    GU --> LO["page/lookout.js<br/>SHIBUYA SKY 的玻璃电梯和天台"]
+    BD --> RO["roof.js<br/>她怎么上去、怎么下来"] --> LO
+    BD --> PR["private.js<br/>主题酒店只有你能进，她在门口等"]
+    BD --> LF["page/storeys.js<br/>酒店的电梯和楼上两层"]
+    BD --> NE["nearby.js<br/>她在哪、旁边有谁，用地名说"]
+    SP["page/spots.js、tokyo_sites.js<br/>东西摆在哪"] --> SE
+    SP --> US
 ```
 
-改了星球上的摆设以后：`cd home`，`npm run far`（重算障碍和地面，每颗星球一个线程，约一分半钟），`npm run check`（检查每颗星球都能走遍），再把 `server.js` 里的 `ISLAND` 加 1。
+按钟点走的东西（橘猫巴士 `tabby.js`、东京的火车 `train.js`、台场摩天轮 `wheel.js`、天台的电梯 `lookout.js`）位置只由时间决定，世界和窗口各算各的，结果一样，所以不用互相通知。
+
+### 窗口
+
+窗口里看到的东西都是 `home/page/` 画的，世界里只有地面和看不见的障碍。星球是按需要搭的（`worlds.js`）：只有她、你或大肥鱼巴士在的那几颗真的在，人走了几秒后就拆掉，别的只是一个外深内浅的圆，所以星球再多也不多占内存。
+
+```mermaid
+flowchart LR
+    SH["shapes.js<br/>造型工具，把东西贴着球面放好"] --> CR["crafts、sculpt、signs、shelters<br/>单车和雕像、人物造型、招牌、候车亭"]
+    CR --> HM["props.js<br/>家：home_house、garden、shore、meadow、kite、mirror"]
+    CR --> ST["stories.js<br/>另外五颗星球"]
+    TW["town.js<br/>沿街一栋挨一栋排房子"] --> TK["东京（见下）"] --> ST
+    TW --> BA["和平谷<br/>bamboo_town、noodles（鹅面馆）、<br/>bamboo_shops（武馆等）、bamboo_yard"] --> ST
+    SG["比奇堡<br/>sponge、bikini_city（市区）、boatcar"] --> ST
+    FB["friends、neighbours、mascots、kungfu、<br/>seafolk、fishfolk<br/>立体的邻居"] --> ST
+    FR["far.js、各个 _far.js<br/>把背面和空处铺匀"] --> ST
+    FR --> HM
+    GR["ground.js<br/>地面"] --> ST
+    HM --> WO["worlds.js<br/>哪颗星球现在真的在"]
+    ST --> WO
+    WO --> HJ["home.js<br/>镜头、输入"]
+    SK["sky.js、heavens.js<br/>天空和云，按电脑时间过清晨、白天、黄昏、夜晚"] --> HJ
+    DL["doll.js、doll_her.js、doll_seasons.js<br/>她：3D 人偶和四季衣服"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
+    BL["blocky.js<br/>你：方块人和皮肤"] --> PE
+    WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
+    WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
+    GL["globe.js<br/>左上角的小地图（M 收起）"] --> HJ
+    TA["talk.js<br/>输入框、字幕"] --> HJ
+    HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]
+    BK["bake.js<br/>按画出来的形状算出：<br/>ground.bin 哪里能走、多高<br/>sight.bin 镜头看不穿哪里"] --> WK
+    BK --> EY["eye.js<br/>镜头不穿墙"] --> HJ
+    SO["solids.js、far.json<br/>哪里走不过去"] --> PLN["island.js、planets.js"]
+```
+
+东京是最大的一颗，分成十二个区，每个区在自己的一张平面图上设计：
+
+```mermaid
+flowchart LR
+    MP["tokyo_map.js<br/>十二个区在球上的位置，和绕全球一圈的铁路"] --> SI["tokyo_sites.js<br/>每个区的街道、广场、名胜、店铺、人站在哪"]
+    SI --> PN["tokyo_plan.js<br/>沿街排满房子（相邻不重样），再放路灯、树、<br/>街边小物、车站、行人"]
+    SI --> TG["tokyo_ground.js<br/>路面"]
+    DR["画法：tokyo（木作）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
+    BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> PN
+    SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_rooms（十种店铺）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
+    PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
+    MP --> TR
+    TR --> STN["station.js<br/>报站是 ATRI 的声音，在车站附近才听得见"]
+```
+
+铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
+
+### 声音
+
+`sound.js` 是总开关和音量（N 静音，− / = 或角落的滑条调音量），她说话、你按着麦克风时自动变轻。`songs.js` 是曲谱：每颗星球早、中、晚各一首（B-612 只有一首）；每颗星球有自己的乐器、音阶和节奏，乐器在 `instruments.js`，全部用波形合成，不用下载；`music.js` 负责演奏。火车报站的语音在 `voice/`，来源写在 `voice/CREDITS.md`。
+
+### 改了星球以后
+
+1. `cd home`，`npm run far`：重算障碍、地面和视线，约一分半钟；只改了一颗可以 `node far.js tokyo`。
+2. `npm run check`：检查每颗星球都能走遍、每个地方都到得了。
+3. `node overlap.js tokyo`：找出互相插在一起的东西。
+4. `node rehearse.js`：让她把会做的事都走一遍，看有没有哪里不是走过去的。
+5. `far.json` 变了，就把 `server.js` 里的 `ISLAND` 加 1。
 
 你和她说话不分远近，邻居听不见。邻居说的话走近才听得见；她也在旁边时，会记住听到的内容。

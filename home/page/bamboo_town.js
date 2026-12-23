@@ -1,19 +1,23 @@
 // The valley's near side: a street of timber houses climbs from the square to the mountain gate, stone steps lead on to
 // a Taoist temple on the summit (as on Qingcheng and Wudang), lanes and a brook run round it, bamboo stands all about.
 // x, z from the middle, north = -z. Joinery comes from bamboo.js, the far side is bamboo_far.js.
-/* global THREE, Shapes, TimberKit, Bamboo, Town, Planet */
+/* global Spots, BambooShops, Crafts, Yard, Noodles, THREE, Shapes, TimberKit, Bamboo, Town, Planet */
 'use strict'
 const BambooTown = (() => {
   const { sin, cos, PI } = Math; const H = PI / 2; const both = [-1, 1]
-  const { dou, tile, beam, lacquer, lime, brass, stone, leaf, pine, red, each, shade, pole, bulb, sheet, roof, lantern, lattice, door } = TimberKit
+  const { dou, tile, beam, lacquer, lime, brass, stone, leaf, pine, red, each, shade, pole, bulb, sheet, roof, lantern, lattice, door, cloud } = TimberKit
   const TOP = 6.4; const PEAK = -19; const FOOT = -6.4; const HEAD = -15.4 // the summit's height and middle; where the steps begin and end
   const belt = Town.circle(26.7)
   const square = Town.circle(3.9, 28).map(([x, z]) => [x - 0.8, z + 9.2])
   const STREETS = [[[[0, 4.4], [0, FOOT]], 1.3, 2.2], [square, 1.2, 2.2], [[[0, 4.4], [-5, 3.7], [-10.4, 2.4], [-14.6, 7.4], [-13.4, 13.6], [-6.8, 17.2], [-1.4, 17.6], [6.4, 16.2], [11, 11.4], [9.6, 5], [5, 3.9], [0, 4.4]], 1.15, 2.2],
     [[[-10.4, 2.4], [-14.4, -3.6], [-15.4, -11], [-13.6, -18]], 1.15, 2.2], [[[9.6, 5], [10.4, -1.4], [9.4, -7.6], [13, -14], [13.4, -21]], 1.15, 2.2], [[[-1, 13], [-1.4, 17.6], [0, 22], [0, 26.7]], 1.15, 2.2], [[[11, 11.4], [17, 14], [20.5, 17.2]], 1.15, 2.2], [[[-14.6, 7.4], [-21, 8.6], [-25.2, 9]], 1.15, 2.2], [belt, 1.3, 2.3]]
-  const DEN = [-9.1, -6.4]
-  const FREE = [[-0.8, 9.2, 3.7], [4, 6, 1], [0, -6.4, 1.2], [0, -9.4, 2.4], [0, -13, 3.4], [0, PEAK, 6.4], [-4.4, -10, 1.6], [4.6, -10.6, 1.6], [...DEN, 2.7], [4.1, -4.3, 1.9], [-8.6, 8.2, 1], [14.8, 1.6, 1.4]]
-  const { rows, yards, open } = Town.plan({ streets: STREETS, free: FREE, half: 1.75, gap: 3.66, walk: 0.4, reach: 24.4 })
+  const DEN = [-9.1, -6.4]; const { HALL, BOX: SCHOOL, BOARDS } = BambooShops // the kung fu hall and its yard
+  const SHOPS = { bao: [...Spots.bamboo.bao, 1.95, 1.6, 2.05], sugar: [...Spots.bamboo.sugar, 1.3, 0.85, 1.35] } // drawn in bamboo_shops.js
+  const SHELTER = [-6.9, 10, H, 1.45, 0.8, 0.95] // where one waits for the whale bus (shelters.js)
+  const FREE = [[-0.8, 9.2, 3.7], [4, 6, 1], [0, -6.4, 1.2], [0, -9.4, 2.4], [0, -13, 3.4], [0, PEAK, 6.4], [-4.4, -10, 1.6], [4.6, -10.6, 1.6], [...DEN, 2.7], [4.1, -4.3, 1.9], [Noodles.AT[0], Noodles.AT[1], 1.9], [-8.6, 8.2, 1], [14.8, 1.6, 1.4], [4.05, 0.05, 1.4], [-3.35, 0.2, 0.5], [-6.9, 10, 1], [HALL[0], HALL[1], 3.2]]
+  // what stands here, as [x, z, turned, half its width, how far back, how far to the front]
+  const HOUSE = [1.93, 1.7, 2.3]
+  const { rows, yards, open } = Town.plan({ streets: STREETS, free: FREE, half: 1.75, gap: 3.4, walk: 0.4, reach: 24.4, size: HOUSE, boxes: [[-4.4, -10, 0.35, 2.4, 2.4, 2.4], [4.6, -10.6, -0.35, 2.4, 2.4, 2.4], [0, PEAK, 0.4, 6.7, 6.7, 6.7], ...Object.values(SHOPS), SHELTER, SCHOOL] })
   const two = rows.map(open)
 
   // ----- the houses: a timber frame filled with white, a gallery thrown out over the street, grey tiles -----
@@ -45,11 +49,13 @@ const BambooTown = (() => {
       }
       // eaves on brackets, a sign, the cloth that says what is sold
       for (const s of both) dou(f, s * (w / 2 - 0.15), h - base + 0.02, z + 0.1, 0.62); roof(f, h - base, w / 2 + 0.55, z + 0.95, 1.15 + 0.12 * (i % 3), tile, 0.78)
-      f.box(1.5, 0.42, 0.09, i % 2 ? pine : beam, 0, 2.02, z + 0.12); each(3, (j) => { const x = (j - 1) * 0.42; const c = 0xe9c98a; if ((i + j) % 3 === 0) f.ring(0.12, 0.03, c, x, 2.02, z + 0.18); else if ((i + j) % 3 === 1) { for (const y of [-0.09, 0, 0.09]) f.box(0.24, 0.035, 0.03, c, x, 2.02 + y, z + 0.18); f.box(0.035, 0.26, 0.03, c, x, 2.02, z + 0.18) } else f.egg(0.08, 0.12, 0.02, c, x, 2.02, z + 0.18) })
-      if (i % 2) { const s = i % 4 === 1 ? 1 : -1; f.box(0.05, 0.05, 0.8, beam, s * (w / 2 + 0.1), 2.2, z + 0.7); f.plate([[-0.24, 0], [0.24, 0], [0.24, -0.95], [0, -0.78], [-0.24, -0.95]], 0.02, [[0x2f5f58, 0x6fa68c], [0x9a6a35, 0xe3bb7c], [0x3f5f7a, 0x7fa0b8]][i % 3], s * (w / 2 + 0.1), 2.16, z + 0.82, 0, H); f.ring(0.12, 0.03, 0xf8f0dd, s * (w / 2 + 0.125), 1.8, z + 0.82, 0, H) }
+      f.box(1.5, 0.42, 0.09, i % 2 ? pine : beam, 0, 2.02, z + 0.12); f.sign({ t: NAMES[i % NAMES.length][0], at: [0, 2.02, z + 0.168], w: 1.4, h: 0.36, bg: i % 2 ? '#2c5146' : '#5a3426', fg: '#ffe0a0', dim: true, dots: 120 })
+      if (i % 2) { const s = i % 4 === 1 ? 1 : -1; f.box(0.05, 0.05, 0.8, beam, s * (w / 2 + 0.1), 2.2, z + 0.7); f.plate([[-0.24, 0], [0.24, 0], [0.24, -0.95], [0, -0.78], [-0.24, -0.95]], 0.02, [[0x2f5f58, 0x6fa68c], [0x9a6a35, 0xe3bb7c], [0x3f5f7a, 0x7fa0b8]][i % 3], s * (w / 2 + 0.1), 2.16, z + 0.82, 0, H); for (const q of both) f.sign({ t: NAMES[i % NAMES.length][1], at: [s * (w / 2 + 0.1) + q * 0.035, 1.8, z + 0.82], w: 0.42, h: 0.42, ry: q * H, bg: null, fg: '#fff6de', dim: true, dots: 120 }) }
       if (both2) f.at(0, 0, 0, PI, () => { f.box(w, 0.12, 0.5, tile, 0, 2.5, z + 0.05, 0.24); door(f, 0.8, 0, z - 0.58); for (let k = 0; k < tall - 1; k++) for (const s of both) lattice(f, s * 0.85, 2.62 + k * F + 1, z + 0.02, 1, 1.1); each(9, (j) => f.box(0.07, h - base, 0.05, wood, (j - 4) * w / 8.2, (h - base) / 2, j > 1 && j < 7 ? z - 0.02 : z + 0.02)); each(5, (j) => f.box(0.34, 0.1, 0.1, [0xb98a4a, 0xe0c08a], -1.1 + (j % 2) * 0.1, 0.1 + j * 0.1, z - 0.4)) })
     })
   }
+  // the names over the doors, and the one letter on the flag
+  const NAMES = [['松竹茶庄', '茶'], ['平安客栈', '宿'], ['百草药铺', '药'], ['绸缎庄', '布'], ['杏花酒家', '酒'], ['福来米行', '米'], ['墨香书斋', '书'], ['油纸伞铺', '伞'], ['豆腐坊', '豆'], ['陶器铺', '陶'], ['点心铺', '饼'], ['铁匠铺', '铁'], ['灯笼铺', '灯'], ['竹器铺', '竹'], ['剪刀铺', '剪'], ['香烛铺', '香'], ['酱园', '酱'], ['木作坊', '木'], ['鱼灯铺', '鱼']]
   // a tea house without walls: bamboo chairs, lidded cups, the long-spouted pot, a stove that steams
   function teahouse (f) {
     shade(f, 2.4, 2.1); f.box(4.6, 0.36, 3.9, stone, 0, 0.1, 0); for (const x of [-2, -0.68, 0.68, 2]) for (const s of both) pole(f, x, s * 1.6, 3.3, 0.1); f.box(4.4, 2.7, 0.12, lime, 0, 1.6, -1.6); each(4, (j) => lattice(f, (j - 1.5) * 1.02, 1.75, -1.5, 0.74, 1.4)); f.box(4.5, 0.24, 0.16, beam, 0, 3.1, 1.6); each(14, (j) => f.box(0.05, 0.4, 0.05, lacquer, (j - 6.5) * 0.32, 2.84, 1.6)); roof(f, 3.3, 2.9, 2.55, 1.6, tile, 0.6)
@@ -110,35 +116,41 @@ const BambooTown = (() => {
   function den (f) { // peeled stems, a tub of water, a low fence of canes
     f.lathe([[0.42, 0], [0.52, 0.42], [0.48, 0.44]], lacquer, 1.7, 0, 0.9); f.ring(0.52, 0.03, brass, 1.7, 0.32, 0.9, H); f.rod(0.46, 0.46, 0.03, [0x4a9aa8, 0x9fe0dc], 1.7, 0.38, 0.9); each(9, (j) => f.rod(0.04, 0.045, 0.9 + 0.3 * sin(j), [0x7fae4a, 0xd6e69a], -1.7 + 0.5 * sin(j * 2.1), 0.07 + (j % 3) * 0.05, 0.6 + 0.4 * cos(j * 1.7), H, 0, j)); each(26, (j, a) => { const b = -2.3 + j * 0.18; if (Math.abs(b - 0.75) < 0.75) return; f.rod(0.04, 0.045, 0.82, [0x7fae4a, 0xc7dc84], 2.45 * sin(b + PI), 0.36, 2.45 * cos(b + PI)) }); each(4, (j) => f.rock(0.3, 0.2, 0.26, stone, 2.1 * sin(j * 1.9), 0.06, -1.9 + 0.2 * j, { fine: 1, seed: j }))
   }
-  // small life of the lanes
-  function props (f, i) {
-    shade(f, 0.8, 0.55); const k = i % 6
-    if (k === 0) { f.lathe([[0.62, 0], [0.6, 0.62], [0.7, 0.68], [0.7, 0.8], [0.5, 0.8], [0.5, 0.4]], stone, 0, 0, 0); for (const s of both) pole(f, s * 0.6, 0, 1.9, 0.06); f.box(1.5, 0.1, 0.12, beam, 0, 1.86, 0); f.rod(0.1, 0.1, 0.9, lacquer, 0, 1.6, 0, 0, 0, H); f.rod(0.16, 0.13, 0.24, lacquer, 0.12, 1.02, 0); f.rod(0.012, 0.012, 0.5, brass, 0.12, 1.36, 0) } // a well
-    if (k === 1) each(3, (j) => { f.rod(0.6, 0.6, 0.05, [0xb98a4a, 0xecca86], (j - 1) * 0.72, 0.62 + 0.12 * j, 0.1 * (j % 2), 0.28); each(16, (n) => f.egg(0.06, 0.035, 0.05, [[0xc8281c, 0xf2553a], [0xe0972a, 0xffd96a], [0xf0e2b0, 0xfffbe6]][j], (j - 1) * 0.72 + 0.4 * sin(n * 2.4) * ((n % 5 + 1) / 5), 0.67 + 0.12 * j - 0.4 * cos(n * 2.4) * ((n % 5 + 1) / 5) * 0.28, 0.1 * (j % 2) + 0.4 * cos(n * 2.4) * ((n % 5 + 1) / 5), 0.28)); for (const s of both) pole(f, (j - 1) * 0.72 + s * 0.3, 0, 0.62 + 0.12 * j, 0.03) }) // harvest drying on trays
-    if (k === 2) f.at(0, 0, 0, 0, 0.72, () => { f.rock(0.5, 0.5, 0.42, stone, 0, 0.2, 0, { fine: 2, seed: 2 }); f.egg(0.3, 0.38, 0.3, stone, 0, 0.8, 0); f.egg(0.27, 0.26, 0.26, stone, 0, 1.3, 0.12); each(9, (j, a) => f.ball(0.09, [0x7a8088, 0xe0ded0], 0.24 * sin(a), 1.32 + 0.24 * cos(a), -0.02)); for (const s of both) { f.ball(0.035, 0x30343c, s * 0.1, 1.36, 0.36); f.egg(0.1, 0.24, 0.12, stone, s * 0.16, 0.62, 0.24) } f.egg(0.12, 0.08, 0.08, stone, 0, 1.22, 0.36) }) // a stone lion
-    if (k === 3) { each(3, (j) => { const x = (j - 1) * 0.5; f.egg(0.17, 0.15, 0.22, [[0xb5562e, 0xf0a060], [0xe6e0d0, 0xffffff], [0x4a3a34, 0x8a6a55]][j], x, 0.26, 0.1 * j); f.ball(0.09, [0xb5562e, 0xf0a060], x, 0.44, 0.1 * j + 0.17); f.cone(0.03, 0.07, 0xf2b03a, x, 0.43, 0.1 * j + 0.29, H); f.egg(0.02, 0.05, 0.06, 0xd8281c, x, 0.54, 0.1 * j + 0.16); for (const s of both) f.rod(0.012, 0.012, 0.16, 0xe0a040, x + s * 0.05, 0.08, 0.1 * j) }); each(5, (j) => f.ball(0.06, [0xf2c84a, 0xfff0a0], -0.4 + j * 0.2, 0.1, -0.4 + 0.1 * (j % 2))) } // hens and chicks
-    if (k === 4) { f.box(1.5, 0.1, 0.36, stone, 0, 0.42, 0); for (const s of both) f.box(0.2, 0.42, 0.32, stone, s * 0.5, 0.2, 0); f.lathe([[0.12, 0], [0.2, 0.22]], [0x7a3b2a, 0xb9674a], 0.9, 0, 0.1); f.rock(0.26, 0.3, 0.26, leaf, 0.9, 0.42, 0.1, { fine: 1, seed: i }); f.cone(0.34, 0.2, [0xb98a4a, 0xecca86], -0.4, 0.56, 0) } // a bench, somebody's hat
-    if (k === 5) { for (const s of both) { f.ring(0.36, 0.05, beam, s * 0.42, 0.36, -0.2, 0, H); f.as('small', () => each(6, (j, a) => f.box(0.03, 0.34, 0.03, lacquer, s * 0.42, 0.36 + 0.17 * cos(a), -0.2 + 0.17 * sin(a), a))) ; f.box(0.07, 0.07, 1.9, lacquer, s * 0.34, 0.5, 0.2, 0.1) } f.box(0.8, 0.08, 1.1, lacquer, 0, 0.52, 0); each(5, (j) => f.rock(0.22, 0.18, 0.22, j % 2 ? [0x5a8a3a, 0xb8dc7a] : [0xe0972a, 0xffd96a], (j % 3 - 1) * 0.24, 0.7, -0.3 + Math.floor(j / 2) * 0.3, { fine: 1, seed: j })) } // a barrow of greens and squashes
-  }
   const mill = (g) => { // the brook turns it
     g.rotation.y = 0.12; g.add(Shapes.form((f) => { shade(f, 1.4); for (const s of both) { f.box(0.24, 2.1, 0.3, beam, s * 0.72, 0.9, 0.5, 0.36).box(0.24, 2.1, 0.3, beam, s * 0.72, 0.9, -0.5, -0.36) } f.rod(0.1, 0.1, 1.9, beam, 0, 1.75, 0, 0, 0, H) }))
     const wheel = Shapes.form((f) => { for (const s of both) { f.ring(1.55, 0.07, lacquer, s * 0.42, 0, 0, 0, H); f.ring(1.0, 0.045, beam, s * 0.42, 0, 0, 0, H) } each(14, (j, a) => { f.at(0, 1.55 * cos(a), 1.55 * sin(a), 0, () => f.box(0.92, 0.07, 0.42, brass, 0, 0, 0, a)); for (const s of both) f.box(0.06, 1.5, 0.07, lacquer, s * 0.42, 0.75 * cos(a), 0.75 * sin(a), a) }) }); wheel.position.y = 1.75; g.add(wheel); return (t) => { wheel.rotation.x = -t * 0.5 }
   }
-  const mist = (g, random, i) => { const bank = Shapes.form((f) => f.as('glass', () => each(7, (j) => bulb(f, 0xf4fbf4, (j - 3) * 0.7, 0.18 * sin(i + j * 2), 0.3 * cos(j), 0.95, 0.26 + 0.1 * cos(j * 4), 0.6)))); g.add(bank); return (t) => bank.position.set(0.9 * sin(0.3 * t + i), 2.2 + (i % 3) * 1.3 + 0.2 * cos(0.4 * t + i), 0.3 * cos(0.25 * t)) }
+  // clouds round the summit, as in old paintings: heaped above, flat below
+  const mist = (g, random, i) => { const bank = Shapes.form((f) => cloud(f, i)); g.add(bank); return (t) => bank.position.set(0.9 * sin(0.3 * t + i), 2.2 + (i % 3) * 1.3 + 0.2 * cos(0.4 * t + i), 0.3 * cos(0.25 * t)) }
 
   // ----- where it all stands -----
-  const near = (x, z, r) => STREETS.every(([l, w]) => Town.away(x, z, l)[0] > w + r - 0.2) && FREE.every(([a, b, c]) => Math.hypot(x - a, z - b) > Math.min(c, 6.6) + r * 0.4) && rows.concat(yards).every(([a, b]) => Math.hypot(x - a, z - b) > 1.95 + r)
-  const groves = []; for (let i = -25; i <= 25; i += 0.45) for (let k = -25; k <= 25; k += 0.45) { const x = i + 0.5 * sin(k * 9 + i * 3); const z = k + 0.5 * cos(i * 7 + k); if (Math.hypot(x, z) < 25.2 && near(x, z, 0.62) && groves.every(([a, b]) => Math.hypot(a - x, b - z) > (Math.hypot(x, z) > 15 || Math.hypot(x - DEN[0], z - DEN[1]) < 5.6 ? 2.35 : 5.4))) groves.push([x, z, i * 5 + k]) }
-  const nooks = []; for (const [line, w] of STREETS.slice(0, -1)) for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i]; const [c, d] = line[i + 1]; const l = Math.hypot(c - a, d - b); for (let k = 0.5; k < l; k += 0.4) for (const s of both) { const x = a + (c - a) * k / l + (d - b) / l * s * (w + 0.62); const z = b + (d - b) * k / l - (c - a) / l * s * (w + 0.62); if (rows.every(([p, q]) => Math.hypot(x - p, z - q) > 2.35) && FREE.every(([p, q, r]) => Math.hypot(x - p, z - q) > Math.min(r, 6) + 0.3) && STREETS.every(([l2, w2]) => Town.away(x, z, l2)[0] > w2 + 0.45) && nooks.every(([p, q]) => Math.hypot(x - p, z - q) > 2.1)) nooks.push([x, z, Math.atan2(-(d - b) * s, (c - a) * s)]) } }
+  const steep = each(PIECES, (i) => [0, FOOT - (i + 0.5) * RUN, 0, 2.95, 0.8, 0.85])
+  const BOXES = [...rows.concat(yards).map((h) => [...h, 1.93, 1.72, 2.52]), ...Object.values(SHOPS), SHELTER, SCHOOL, [4.1, -4.3, -H, 2.35, 2, 2], [...Noodles.AT, 2.4, 2, 2.3], [...DEN, -0.15, 2.75, 2.5, 1.75], ...steep, [-4.4, -10, 0.35, 2.6, 2.6, 2.6], [4.6, -10.6, -0.35, 2.6, 2.6, 2.6], [-3.6, 11.6, 0, 1.5, 1.5, 1.5], [13.9, 1.6, 0.12, 1.5, 1.75, 1.75], [0, -5.5, 0, 3, 0.6, 0.6]]
+  const around = FREE.map(([x, z, r]) => [x, z, z === PEAK ? 7.1 : r]).filter(([x, z]) => !BOXES.some((b) => Math.hypot(b[0] - x, b[1] - z) < 0.01)).concat([[2.5, 5.5, 0.9], [9.5, 4.5, 0.9], [-9.1, -3.6, 1]])
+  const YARD = Yard.plan({ streets: STREETS.slice(0, -1), free: around, boxes: BOXES })
+  // bamboo, and between it plum, pine, banana and rocks, wherever nothing else is
+  const groves = []; const greens = []
+  { const kerb = STREETS.map(([l, w]) => [l, w]); const full = BOXES.concat(YARD.taken)
+    for (let i = -25; i <= 25; i += 0.45) for (let k = -25; k <= 25; k += 0.45) {
+      const x = i + 0.5 * sin(k * 9 + i * 3); const z = k + 0.5 * cos(i * 7 + k); if (Math.hypot(x, z) > 25) continue
+      const wide = Math.hypot(x, z) > 15 || Math.hypot(x - DEN[0], z - DEN[1]) < 5.6 ? 2.35 : 3.6; if (!groves.concat(greens).every(([a, b]) => Math.hypot(a - x, b - z) > wide)) continue
+      const other = (groves.length + greens.length) % 3 === 2; const half = other ? 0.8 : 0.62
+      if (!kerb.every(([l, w]) => Town.away(x, z, l)[0] > w + half) || !around.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + half) || full.some((t) => Town.touch([x, z, 0, half, half, half], t, 0.05))) continue
+      if (other) greens.push([x, z, i * 3 + k, 0.92 + 0.1 * sin(i)]); else groves.push([x, z, i * 5 + k])
+    } }
   const THINGS = []; const put = (r, solid, draw, front, y) => THINGS.push({ r, solid, y, draw: (f, random, i) => draw(f, i), front, n: 0 })
   put(6.4, 9, mountain, [[0, PEAK]]); put(4.6, 9, temple, [[0, PEAK]]); put(1.5, 3, steps, each(PIECES, (i) => [0, FOOT - (i + 0.5) * RUN]))
   put(1.1, 2, (f) => f.at(0, TOP, 0, 0, 0.7, () => Bamboo.draw.censer(f)), [[0, PEAK + 3.1]]); put(2.4, 7, ledge, [[-4.4, -10, 0.35], [4.6, -10.6, -0.35]])
-  put(3.2, 0, (f) => f.at(0, 0, 0, 0, 0.86, () => Bamboo.draw.gate(f)), [[0, -5.5]]); put(2.6, 6, (f, i) => house(f, i, two[i]), rows); put(2.4, 5, (f, i) => house(f, i * 3 + 2, true), yards)
-  put(2.5, 4, teahouse, [[4.1, -4.3, -H]]); put(1.8, 2, den, [[...DEN, 0.85]]); put(2.6, 5, Bamboo.draw.ginkgo, [[-3.6, 11.6, 0, 0.62]]); put(1, 1, props, nooks); put(1.2, 0, (f, i) => BambooFar.bamboo(f, i), groves)
+  put(3.2, 0, (f) => f.at(0, 0, 0, 0, 0.74, () => Bamboo.draw.gate(f)), [[0, -5.5]]); put(2.6, 6, (f, i) => i % 6 === 4 && !two[i] ? Yard.courtyard(f, i) : house(f, i, two[i]), rows); put(2.4, 5, (f, i) => i % 3 === 1 ? Yard.courtyard(f, i) : house(f, i * 3 + 2, true), yards)
+  put(2.5, 4, teahouse, [Spots.bamboo.tea]); put(2.5, 4, Noodles.draw, [Noodles.AT]); put(1.8, 2, den, [[...DEN, -0.15]]); put(2.6, 5, Bamboo.draw.ginkgo, [[-3.6, 11.6, 0, 0.62]]); put(1.2, 0, (f, i) => BambooFar.bamboo(f, i), groves)
+  const hung = (name) => (f, i) => { BambooShops.draw[name](f, i); for (const b of BOARDS[name]) f.sign({ dots: 140, ...b }) }
+  put(2, 3, hung('bao'), [SHOPS.bao.slice(0, 3)]); put(1.2, 2, hung('sugar'), [SHOPS.sugar.slice(0, 3)]); put(4.2, 0, hung('hall'), [HALL]); put(0.5, 2, BambooShops.draw.lion, [-1.95, 1.95].map((x) => [...BambooShops.at(x, 4.15), HALL[2]]))
+  for (const [name, spots] of Object.entries(YARD.at)) { const [, dims, draw] = Yard.KINDS[name]; if (spots.length) put(Math.max(...dims) + 0.1, name === 'patch' || name === 'hens' ? 0 : 1, draw, spots) }
+  put(0.9, 0, (f, i) => Object.values(Yard.GREEN)[i % 4](f, i), greens)
   put(3, 0, Bamboo.draw.silk, [[0, 2.6, 0, 0.62], [0, -0.6, 0, 0.62], [0, -3.4, 0, 0.62]])
   function build (S) {
     const live = (x, z, make, i = 0) => S.mover((g) => { g.position.set(x, 0, z); return make(g, null, i) })
-    live(...DEN, (g) => { g.rotation.y = 0.85; return panda(g) }); live(13.9, 1.6, mill)
+    live(...DEN, (g) => { g.rotation.y = -0.15; return panda(g) }); live(13.9, 1.6, mill); S.mover(Noodles.steam); live(SHOPS.bao[0], SHOPS.bao[1], (g) => { g.rotation.y = SHOPS.bao[2]; return BambooShops.steam(BambooShops.STEAM)(g) })
     for (const [i, a] of [0.6, 1.5, 2.4, 3.6, 4.5, 5.5].entries()) live(7 * sin(a), PEAK + 7 * cos(a), mist, i)
   }
   // The mountain's own ground (see ../bake.js): v, a way out from the ball's middle → how high one stands above the ball.
@@ -150,6 +162,6 @@ const BambooTown = (() => {
     const y = v[1] * mid.up[1] + v[2] * mid.up[2]; if (y < 0.8) return 0
     const z = v[1] * mid.north[1] + v[2] * mid.north[2]; const t = (18 + TOP + 0.07) / y; return Math.hypot(v[0] * t, z * t) < 5.4 ? t - 18 : 0
   }
-  return { STREETS, FREE, THINGS, build, rise, rows, yards, groves, house }
+  return { SHOPS, SHELTER, STREETS, FREE, THINGS, build, rise, rows, yards, groves, house }
 })()
 window.BambooTown = BambooTown

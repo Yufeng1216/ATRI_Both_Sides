@@ -1,0 +1,94 @@
+// What Tokyo is paved with, for the graphics card (ground.js): whose ward a spot belongs to, where that is on the ward's own
+// sheet (tokyo_map.js), and then the ward's streets, squares and rails as tokyo_sites.js has them.
+/* global Planet, Sites, TokyoMap, Town */
+'use strict'
+const TokyoGround = (() => {
+  const KIND = { street: 0, avenue: 1, paved: 2, temple: 3, gravel: 4, pink: 5, rail: 6 }
+  const AREA = { slabs: 0, temple: 1, grass: 2, water: 3, gravel: 4, boards: 5, pad: 6, scramble: 7 }
+  // the pavement of each: how it is tinted, how fine
+  const TONE = { asakusa: [1.02, 0.97, 0.9, 1.4], ueno: [1.0, 1.0, 0.94, 1.2], akihabara: [0.92, 0.96, 1.05, 1.5], ikebukuro: [1.04, 0.94, 0.86, 1.7], shinjuku: [0.93, 0.96, 1.04, 1.5], harajuku: [1.06, 0.96, 1.0, 1.6], shibuya: [0.97, 0.98, 1.03, 1.3], odaiba: [0.92, 1.01, 1.06, 1.1], roppongi: [1.05, 1.02, 0.97, 0.9], ginza: [1.07, 1.01, 0.88, 0.9], beika: [1.03, 0.98, 0.93, 1.6], ryogoku: [0.98, 1.0, 0.95, 1.3] }
+  const n = (v) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); const vec = (...v) => `vec${v.length}(${v.map(n).join(',')})`
+  const list = (type, name, all) => `const ${type} ${name}[${all.length}]=${type}[${all.length}](${all.join(',')});`
+  // where people cross: over every street a little after it leaves another one
+  function zebras (t) {
+    const lines = [...t.streets.filter((s) => s[2] === 'street'), ...(t.avenue ? [[t.avenue, Sites.AVENUE, 'avenue']] : [])]; const all = []
+    for (const [l, wide] of lines) {
+      const long = l.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - l[i][0], p[1] - l[i][1]), 0); let last = -99
+      for (let s = 1.2; s < long - 1.2; s += 0.3) { const [x, z] = Sites.beside(l, s, 0); const near = Math.min(...lines.filter((q) => q[0] !== l).map(([m, w]) => Town.away(x, z, m)[0] - w)); if (near > 0.9 && near < 1.4 && s - last > 5) { const [u, v] = Sites.beside(l, s + 0.2, 0); const d = Math.hypot(u - x, v - z) || 1; all.push([x, z, (u - x) / d, (v - z) / d, wide]); last = s } }
+    }
+    return all
+  }
+  function land () {
+    const o = Planet.get('tokyo'); const seg = []; const how = []; const area = []; const what = []; const zeb = []; const wide = []; const at = [0]; const from = [0]; const over = [0]
+    for (const w of TokyoMap.WARDS) {
+      const t = Sites.WARDS[w.key]; const add = (l, half, kind, s = 0) => { for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]]; seg.push(vec(...a, ...b)); how.push(vec(half, KIND[kind], s)); s += Math.hypot(b[0] - a[0], b[1] - a[1]) } }
+      for (const [l, half, kind] of t.streets) add(l, half, kind); if (t.avenue) add(t.avenue, Sites.AVENUE, 'avenue'); for (const c of t.rings) add([c, [c[0] + 0.01, c[1]]], 4.3, 'avenue')
+      for (const l of t.rails) add(l, 1.45, 'rail'); at.push(seg.length)
+      for (const [k, x, z, a, b] of t.squares) { area.push(vec(x, z, a, b)); what.push(`${AREA[k]}`) } from.push(area.length)
+      for (const [x, z, u, v, half] of zebras(t)) { zeb.push(vec(x, z, u, v)); wide.push(n(half)) } over.push(zeb.length)
+    }
+    const W = TokyoMap.WARDS
+    return `
+${list('vec3', 'WX', W.map((w) => vec(...w.x)))}
+${list('vec3', 'WY', W.map((w) => vec(...w.y)))}
+${list('vec3', 'WZ', W.map((w) => vec(...w.z)))}
+${list('vec4', 'TONE', W.map((w) => vec(...TONE[w.key])))}
+${list('vec4', 'SEG', seg)}
+${list('vec3', 'HOW', how)}
+${list('vec4', 'AREA', area)}
+${list('int', 'WHAT', what)}
+${list('vec4', 'ZEB', zeb)}
+${list('float', 'WIDE', wide)}
+${list('int', 'AT', at)}
+${list('int', 'FROM', from)}
+${list('int', 'OVER', over)}
+vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xbfb8b2),c(0xe6dfd6),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
+float bars(float u){ return abs(fract(u*1.65)-.5)/1.65-.16; }
+vec3 ground(vec2 p){
+  float r=max(length(p),1e-4), a=r/${o.r.toFixed(1)}; vec3 v=vec3(p.x/r*sin(a),cos(a),p.y/r*sin(a));
+  int w=0; float most=-2.; for(int i=0;i<12;i++){ float d=dot(v,WY[i]); if(d>most){ most=d; w=i; } }
+  vec2 q=vec2(dot(v,WX[w]),dot(v,WZ[w])); q=q/max(length(q),1e-5)*acos(clamp(most,-1.,1.))*${o.r.toFixed(1)};
+  vec3 col=slabs(q,TONE[w].w)*TONE[w].xyz; float fine=noise(q*7.);
+  float road=9.,avenue=9.,paved=9.,temple=9.,gravel=9.,pink=9.,rail=9.,way=0.,mid=9.,line1=0.;
+  for(int i=AT[w];i<AT[w+1];i++){
+    vec4 s=SEG[i]; vec3 h=HOW[i]; vec2 d=s.zw-s.xy; float k=clamp(dot(q-s.xy,d)/dot(d,d),0.,1.); float off=length(q-s.xy-d*k); float e=off-h.x;
+    if(h.y<.5){ if(e<road){ road=e; mid=off; line1=h.z+k*length(d); } } else if(h.y<1.5) avenue=min(avenue,e); else if(h.y<2.5) paved=min(paved,e); else if(h.y<3.5) temple=min(temple,e); else if(h.y<4.5) gravel=min(gravel,e); else if(h.y<5.5) pink=min(pink,e); else if(e<rail){ rail=e; way=h.z+k*length(d); }
+  }
+  // squares, parks and ponds
+  float cross1=9.; vec2 mark=vec2(0.);
+  for(int i=FROM[w];i<FROM[w+1];i++){
+    vec4 s=AREA[i]; vec2 u=(q-s.xy)/s.zw; float d=(length(u)-1.)*min(s.z,s.w); int k=WHAT[i];
+    if(k==0) col=mix(col,slabs(q*1.2,1.1)*vec3(1.05,.99,.92),on(d,.04));
+    else if(k==1) temple=min(temple,d);
+    else if(k==2){ d+=.6*(noise(q*.9)-.5); vec3 g=mix(c(0x6ba85a),c(0x9ccb6c),fbm(q*1.2)); vec2 f=dots(q,.4,.05,.6); g=mix(g,mix(c(0xffb7cc),c(0xffeaf0),f.y),f.x); col=mix(col,c(0xb9b2a4),on(d-.2,.04)); col=mix(col,g,on(d,.06)); }
+    else if(k==3){ float e=d+(w==7?0.:.35*(noise(q*1.3)-.5)); col=mix(col,c(0xb9b2a4),on(e-.24,.04)); if(e<0.) col=water(q,e,c(0x6fc3c0),c(0x2f7f92)); }
+    else if(k==4) gravel=min(gravel,d);
+    else if(k==5){ vec2 b=q*vec2(.55,3.2); b.x+=mod(floor(b.y),2.)*.5; vec2 j=abs(fract(b)-.5); col=mix(col,mix(c(0xb98a5c),c(0xe0b684),hash(floor(b)))*(.8+.2*on(max(j.x,j.y)-.45,.03)),on(d,.04)); }
+    else if(k==6){ vec3 g=mix(c(0x5d8fb8),c(0x76a8cc),noise(q*3.)); g=mix(g,c(0xffffff),on(abs(d+.4)-.1,.02)); g=mix(g,c(0xf4f1e6),on(abs(d+2.)-.06,.02)*step(.35,fract(atan(u.x,u.y)*2.546))); col=mix(col,g,on(d,.03)); }
+    else { cross1=d; mark=q-s.xy; }
+  }
+  col=mix(col,slabs(q,.85)*vec3(1.04,1.,.92),on(temple,.03)); col=mix(col,c(0xb7483a),on(abs(temple+.22)-.06,.015));
+  col=mix(col,mix(c(0xd3c7ab),c(0xf0e6cc),noise(q*13.)),on(gravel,.05));
+  col=mix(col,slabs(q*1.7,1.5)*vec3(1.,.96,.92),on(paved,.04)); col=mix(col,c(0x9a938c),on(abs(paved+.12)-.05,.015));
+  { vec2 b=floor(q*1.1); col=mix(col,mod(b.x+b.y,2.)<.5?c(0xffc9dc):c(0xd8eefc),on(pink,.03)); }
+  // asphalt, its kerbs and lines
+  float tar=min(min(road,avenue),cross1);
+  col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,mix(c(0x565c6d),c(0x666c7e),fine),on(tar,.03));
+  col=mix(col,c(0xf4f1e6),on(abs(avenue+.3)-.045,.015)*on(-road,.05)*step(0.,road)); col=mix(col,c(0xf4f1e6),on(abs(avenue+${n(Sites.AVENUE)})-.05,.015)*step(.45,fract((q.x+q.y)*.4))*step(road,20.)*step(0.,road));
+  col=mix(col,c(0xf4f1e6),on(mid-.045,.015)*step(.45,fract(line1*.42))*step(.1,avenue)*step(.1,cross1));
+  float z=9.; for(int i=OVER[w];i<OVER[w+1];i++){ vec4 s=ZEB[i]; vec2 e=q-s.xy; float u=dot(e,s.zw), k=dot(e,vec2(-s.w,s.z)); z=min(z,max(max(abs(u)-.62,abs(k)-WIDE[i]+.2),bars(k))); } col=mix(col,c(0xfaf7ee),on(z,.02));
+  // the scramble: a crossing over every one of its five streets, and two slantwise through the middle
+  if(cross1<0.){ float b=9.; ${[0, 67, -67, 148, -148].map((g) => { const x = g * Math.PI / 180; return `{ vec2 d=${vec(Math.sin(x), Math.cos(x))}; float u=dot(mark,d),k=dot(mark,vec2(d.y,-d.x)); b=min(b,max(max(abs(u-9.5)-1.05,abs(k)-3.5),bars(k))); }` }).join('')} ${[33, -33].map((g) => { const x = g * Math.PI / 180; return `{ vec2 d=${vec(Math.sin(x), Math.cos(x))}; float u=dot(mark,d),k=dot(mark,vec2(d.y,-d.x)); b=min(b,max(max(abs(k)-1.35,abs(u)-7.7),bars(u))); }` }).join('')} col=mix(mix(c(0x4f5566),c(0x5f6577),fine),c(0xfaf7ee),on(b,.02)); }
+  // the railway: ballast and sleepers, planks where a street goes over, the yellow line along the platform
+  float bed=rail; float street=min(tar,min(paved,pink)); vec3 stones=mix(c(0x8b8078),c(0xb5a99c),hash(floor(q*9.)))*(.9+.2*fine); stones=mix(stones,mix(c(0x6b4b3c),c(0x8a6450),noise(vec2(way*3.,rail*4.))),on(abs(fract(way*1.55)-.5)/1.55-.13,.02)*on(rail+.38,.02));
+  col=mix(col,c(0xd3cdc4),on(bed-.1,.03)); col=mix(col,stones,on(bed,.03)); if(street<.1) col=mix(col,mix(c(0x6d7280),c(0x8d8f98),step(.12,fract(way*1.3))),on(bed,.02)*on(street,.03));
+  float edge1=max(abs(abs(q.y-${n(TokyoMap.EDGE)})-1.72)-.1,abs(q.x)-4.2); col=mix(col,c(0xf2c53a)*(.85+.15*step(.5,fract(q.x*4.))),on(edge1,.02)*step(q.y,${n(TokyoMap.EDGE)}));
+  vec2 o=dots(q,5.1,.2,.5); col=mix(col,c(0x3f4454)*(.8+.4*step(.5,fract(length(q)*9.))),o.x*on(tar+.3,.05)*step(0.,cross1));
+  return col*(.955+.078*noise(q*11.));
+}
+vec3 back(vec2 q){ float r=max(length(q),1e-4); return ground(q*(${(Math.PI * o.r).toFixed(5)}-r)/r); }
+`
+  }
+  return { zebras, get LAND () { return land() } }
+})()
+window.TokyoGround = TokyoGround

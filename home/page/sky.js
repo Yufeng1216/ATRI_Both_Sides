@@ -1,7 +1,7 @@
 // What is round the little planets: the pink sky and its hours, clouds that drift about each,
 // and the seas that wrap them. A planet nobody has been to yet has no blocks in the window: its
 // sea then paints the land too, so that it can be seen in the sky from the others.
-/* global THREE, Planet */
+/* global THREE, Planet, Walk */
 'use strict'
 const Sky = (() => {
   // hour: overhead, middle, low, underneath, how light it is
@@ -49,9 +49,9 @@ const Sky = (() => {
 
     window.Heavens.build(scene)
 
-    const white = straight(new THREE.MeshLambertMaterial({ color: 0xfff0f5, emissive: 0xffc9dc, emissiveIntensity: 0.12 })); S.white = white
+    const white = straight(new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })); S.white = white; const heaps = HEAPS.map(heap)
     const deep = straight(new THREE.MeshBasicMaterial({ color: 0x4a9bd6 })); S.deep = deep
-    S.seas = Planet.LIST.map((o, i) => planet(scene, o, i, white, deep))
+    S.seas = Planet.LIST.map((o, i) => planet(scene, o, i, white, deep, heaps))
     LAND.forEach((rows, i) => {
       const n = rows.length; const data = new Uint8Array(n * n * 4)
       rows.forEach((row, z) => { for (let x = 0; x < n; x++) data[(z * n + x) * 4] = Math.round(Number(row[x]) / 9 * 255) })
@@ -59,20 +59,36 @@ const Sky = (() => {
     })
   }
 
+  // a cloud as in a picture book: high in the middle, low at both ends, flat underneath; [x, y, z, how big] of its heads
+  const HEAPS = [
+    [[0, 1.15, 0, 1.75], [-1.75, 0.65, 0.15, 1.2], [1.7, 0.75, -0.1, 1.3], [-3.0, 0.25, 0, 0.75], [3.05, 0.3, 0.1, 0.8], [0.6, 0.45, 1.05, 1.05], [-0.7, 0.4, -1.05, 1.0]],
+    [[-0.7, 0.95, 0, 1.45], [0.95, 1.3, -0.1, 1.65], [2.5, 0.55, 0.1, 1.05], [-2.3, 0.45, 0.1, 0.95], [3.6, 0.15, 0, 0.6], [0.2, 0.35, 1.0, 0.95], [1.3, 0.35, -1.1, 0.9]],
+    [[0, 0.8, 0, 1.3], [-1.35, 0.4, 0.1, 0.9], [1.4, 0.45, -0.1, 0.95], [-2.25, 0.12, 0, 0.5], [2.35, 0.15, 0, 0.55], [0.2, 0.3, 0.75, 0.8]]
+  ]
+  function heap (heads) {
+    const at = []; const tint = []; const index = []; const low = c(0xe6dcf8); const high = c(0xffffff); const k = new THREE.Color()
+    for (const [x, y, z, r] of heads) {
+      const ball = new THREE.SphereGeometry(r, 26, 18); const p = ball.attributes.position; const from = at.length / 3
+      for (let i = 0; i < p.count; i++) { let v = p.getY(i) + y; if (v < 0) v *= 0.12; at.push(p.getX(i) + x, v, p.getZ(i) + z); k.copy(low).lerp(high, Math.min(1, Math.max(0, (v + 0.1) / 0.75))); tint.push(k.r, k.g, k.b) }
+      for (const i of ball.index.array) index.push(from + i)
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setIndex(index); g.computeVertexNormals(); return g
+  }
+
   const time = { value: 0 }; const light = { value: 1 }; const v3 = (a) => `vec3(${a.map((x) => x.toFixed(3)).join(',')})`
-  function planet (scene, o, index, white, deepMaterial) {
-    const mid = new THREE.Vector3(...o.space); const R = o.r
-    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; window.Ground.build(scene, o, U); return U }
-    // puffs of cloud going round the planet
-    const puffs = new THREE.Group(); puffs.position.copy(mid)
-    const count = 26
+  // fair-weather clouds going round a planet: how many, how far above the ground, how big
+  function puffy (scene, o, white, heaps, count, high, big, from = 0) {
+    const puffs = new THREE.Group(); puffs.position.set(...o.space); puffs.userData.key = o.key
     for (let i = 0; i < count; i++) {
-      const p = new THREE.Group(); const y = 0.75 - 1.7 * (i + 0.5) / count; const a = i * 2.4; const r = Math.sqrt(1 - y * y); const h = R + 13 + (i * 5 % 9)
-      p.position.set(Math.cos(a) * r * h, y * h, Math.sin(a) * r * h); p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.position.clone().normalize())
-      for (let k = 0; k < 4 + i % 3; k++) { const s = 0.8 + ((i * 7 + k * 5) % 9) / 9; const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 2), white); m.position.set((k - 2) * 1.25, s * 0.35, ((k * 3 + i) % 3 - 1) * 0.6); m.scale.y = 0.75; p.add(m) }
-      puffs.add(p)
+      const y = 0.78 - 1.7 * (i + 0.5) / count; const a = i * 2.4 + from; const r = Math.sqrt(1 - y * y); const h = o.r + high + (i * 5 % 9); const p = new THREE.Mesh(heaps[i % heaps.length], white)
+      p.position.set(Math.cos(a) * r * h, y * h, Math.sin(a) * r * h); p.scale.setScalar(big + (i * 7 % 5) * 0.14 * big / 0.8); puffs.add(p)
     }
     scene.add(puffs); clouds.push(puffs)
+  }
+  function planet (scene, o, index, white, deepMaterial, heaps) {
+    const mid = new THREE.Vector3(...o.space); const R = o.r
+    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; window.Ground.build(scene, o, U); if (o.key === 'tokyo') { puffy(scene, o, white, heaps, 44, 39, 2.1); puffy(scene, o, white, heaps, 38, 52, 1.5, 1.1) }; return U }
+    puffy(scene, o, white, heaps, 17, 14, 0.8)
 
     // the sea: a dark ball, and over it a clear one with waves that knows where the land is
     const deep = new THREE.Mesh(new THREE.SphereGeometry(R - 3.5, 48, 32), deepMaterial); deep.position.copy(mid); scene.add(deep)
@@ -103,23 +119,48 @@ const Sky = (() => {
     return U
   }
 
-  // up: the turn of the ground under whoever is watched; here: on which planet; eye: the camera, so
+  // The sky goes along with whoever is watched, as over flat land: walking straight on it holds
+  // still, and it turns only when one turns to look. ground: the turn of the ground under them;
+  // flying: with the whale, where it comes back to how it was painted. Returns how far that place
+  // turned on the map, for a camera that nobody steers.
+  let last = null; let round = 0; const sky = new THREE.Quaternion(); const spin = new THREE.Quaternion(); const high = new THREE.Vector3(); const Y = new THREE.Vector3(0, 1, 0)
+  S.follow = (ground, dt, flying) => {
+    const now = high.copy(Y).applyQuaternion(ground).toArray(); let by = 0
+    if (!last || now[0] * last[0] + now[1] * last[1] + now[2] * last[2] < 0.94) round = 0; else round += by = Walk.veer(last, now)
+    if (flying) round = Math.atan2(Math.sin(round), Math.cos(round)) * Math.exp(-dt * 0.4)
+    last = now; sky.copy(ground).multiply(spin.setFromAxisAngle(Y, round)); return by
+  }
+
+  // the clouds stand level for whoever looks, broad side on, wherever on the ball they are
+  const Z = new THREE.Vector3(); const X = new THREE.Vector3(); const up = new THREE.Vector3(); const face = new THREE.Matrix4(); const undo = new THREE.Quaternion()
+  function upright (puffs, eye) {
+    up.copy(Y).applyQuaternion(sky); puffs.updateMatrixWorld(); undo.copy(puffs.quaternion).invert()
+    for (const p of puffs.children) { Z.copy(eye).sub(p.getWorldPosition(X)); X.crossVectors(up, Z); if (X.lengthSq() < 1) continue; X.normalize(); Z.crossVectors(X, up); p.quaternion.setFromRotationMatrix(face.makeBasis(X, up, Z)).premultiply(undo) }
+  }
+
+  // here: on which planet; eye: the camera, so
   // that the sky is the same distance away on every side
   let first = true; const mix = {}; const much = {}
-  S.tick = (t, dt, hour, up, here, eye) => {
-    const k = first ? 1 : 1 - Math.exp(-dt * 0.55); first = false
+  let then = null
+  S.tick = (t, dt, hour, here, eye, now = false) => {
+    then = [t, hour, here, eye]; const k = first || now ? 1 : 1 - Math.exp(-dt * 0.55); first = false
     for (const key in SKIES) mix[key] = (mix[key] || 0) + ((key === here ? 1 : 0) - (mix[key] || 0)) * k
-    const [a, b, d, e, l] = at(hour); const sky = [a, b, d, e]; let out = 0; const [from, to, far] = part(hour)
+    const [a, b, d, e, l] = at(hour); const tints = [a, b, d, e]; let out = 0; const [from, to, far] = part(hour)
     S.glow = (from === 'dawn' || from === 'dusk' ? 1 - far : 0) + (to === 'dawn' || to === 'dusk' ? far : 0)
     const dim = (0.32 + 0.68 * Math.min(1, Math.max(0, (l - 0.36) / 0.5))) * (1 - 0.25 * S.glow)
-    for (const key in SKIES) { const q = SKIES[key]; if (mix[key] < 0.003) continue; out += mix[key] * (q.stars || 0); sky.forEach((col, i) => col.lerp(c((q[from] || q.day)[i]).lerp(c((q[to] || q.day)[i]), far), mix[key])) }
-    const u = S.dome.material.uniforms; u.a.value = sky[0]; u.b.value = sky[1]; u.d.value = sky[2]; u.e.value = sky[3]
-    S.air = S.air || new THREE.Color(); S.air.copy(sky[2]).lerp(sky[1], 0.5)
+    for (const key in SKIES) { const q = SKIES[key]; if (mix[key] < 0.003) continue; out += mix[key] * (q.stars || 0); tints.forEach((col, i) => col.lerp(c((q[from] || q.day)[i]).lerp(c((q[to] || q.day)[i]), far), mix[key])) }
+    const u = S.dome.material.uniforms; u.a.value = tints[0]; u.b.value = tints[1]; u.d.value = tints[2]; u.e.value = tints[3]
+    S.air = S.air || new THREE.Color(); S.air.copy(tints[2]).lerp(tints[1], 0.5)
     S.light = l; S.night = Math.max(0, Math.min(1, (0.85 - l) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)
-    S.white.color.copy(c(0xfff6f8)).lerp(sky[1], 0.12 + S.night * 0.6)
+    S.white.color.copy(c(0xffffff)).lerp(tints[1], S.night * 0.6)
     const starry = Math.max(S.night, out); stars.material.opacity = starry; stars.visible = starry > 0.02
-    for (const key in SKIES) much[key] = mix[key]; window.Heavens.tick(t, much, up, eye, dim, sky[1])
-    time.value = window.Ground.home.t.value = t % 1000; S.dome.quaternion.copy(up); S.dome.position.copy(eye); stars.position.copy(eye); for (const p of clouds) p.rotation.y += dt * 0.012
+    for (const key in SKIES) much[key] = mix[key]; window.Heavens.tick(t, much, sky, eye, dim, tints[1])
+    time.value = window.Ground.home.t.value = t % 1000; S.dome.quaternion.copy(sky); S.dome.position.copy(eye); stars.quaternion.copy(sky); stars.position.copy(eye); for (const p of clouds) { p.visible = here === p.userData.key; if (p.visible) p.rotation.y += dt * 0.012; upright(p, eye) }
+  }
+  // For one picture from somewhere else (her_eyes.js): the sky over planet `key` (none: as it is), the ground lying like `ground`.
+  S.from = (key, ground, eye, fn) => {
+    const [t, hour, here, mine] = then; const was = sky.clone(); sky.copy(ground); S.tick(t, 0, hour, key || here, eye, true)
+    try { fn() } finally { sky.copy(was); S.tick(t, 0, hour, here, mine, true) }
   }
   return S
 })()

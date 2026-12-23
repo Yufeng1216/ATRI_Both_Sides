@@ -1,0 +1,194 @@
+"""Home's clockwork and places (home/*.js, home/page/*.js), without a world or a window: trains, lift, wheel and buses go by
+the clock, doors shut, everything with a name stands where one can get to it, and the songs can be played."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "app"))
+
+import home_plan  # noqa: E402
+
+START = """
+const W = require('./page/walk'); const P = require('./page/planet'); const Sites = require('./page/tokyo_sites'); const T = P.get('tokyo'); const wrong = []
+const say = (x) => { process.stdout.write(JSON.stringify(x), () => process.exit(0)) }; const flat = () => { for (const o of P.LIST) W.data[o.key] = new Uint8Array(W.size(o)).fill(W.level(64)) }
+const apart = (v, w) => Math.acos(Math.max(-1, Math.min(1, v[0] * w[0] + v[1] * w[1] + v[2] * w[2]))) * (T.r + 1)
+"""
+
+
+def node(code):
+    out = subprocess.run(["node", "-e", START + code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+    if out.returncode:
+        raise AssertionError(out.stderr[-1500:])
+    return json.loads(out.stdout)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class ClockTest(unittest.TestCase):
+    def test_the_trains_stop_everywhere_and_never_jump(self):
+        d = node("""
+            const R = require('./page/train'); const stops = new Set(); let jump = 0; let close = 99; let off = 0
+            for (let t = 0; t < R.ROUND * 1.01; t += 0.25) {
+              const a = R.at(t * 1000); const b = R.at(t * 1000 + 250); jump = Math.max(jump, apart(a.v, b.v)); if (a.waits) { stops.add(a.stop); off = Math.max(off, R.left(t * 1000, a.stop)) }
+              for (let k = 1; k < R.TRAINS; k++) close = Math.min(close, apart(a.v, R.at(t * 1000, k).v)) }
+            const pace = Math.max(...R.STOPS.map((s) => s.way / s.run)); say([stops.size, R.STOPS.length, jump / 0.25 / pace, close / R.STEP, off])""")
+        self.assertEqual(d[0], d[1])
+        self.assertLess(d[2], 1.6)  # softly off and in, so a little faster in between
+        self.assertGreater(d[3], 2)  # cars; one train is two long
+        self.assertEqual(d[4], 0)  # it stands there: nothing to wait for
+
+    def test_the_trains_never_meet_the_cat_or_the_whale(self):
+        cat, whale = node("""
+            const M = require('./page/tokyo_map'); const rail = []; for (let s = 0; s < M.rail.LONG; s += 0.5) rail.push(M.rail.at(s).v); let cat = 99; let whale = 99
+            for (let s = 0; s < M.cat.LONG; s += 0.5) { const v = M.cat.at(s).v; for (const r of rail) cat = Math.min(cat, apart(v, r)) }
+            const stop = W.way(T, T.stop[0], T.stop[2]); for (const r of rail) whale = Math.min(whale, apart(stop, r)); say([cat, whale])""")
+        self.assertGreater(cat, 4)
+        self.assertGreater(whale, 4)
+
+    def test_the_lift_goes_up_and_down(self):
+        d = node("""
+            const L = require('./page/lookout'); let jump = 0; let low = 99; let top = 0; for (let t = 0; t < L.ROUND * 1.1; t += 0.1) { const h = L.at(t * 1000).h; jump = Math.max(jump, Math.abs(h - L.at(t * 1000 + 100).h)); low = Math.min(low, h); top = Math.max(top, h) }
+            const open = [true, false].map((up) => { const now = 5000; const w = L.until(now, up); const a = L.at(now + w * 1000 + 50); return a.waits > 0 && a.top === up }); say([low, top, L.HIGH, jump / (0.1 * L.HIGH / L.RIDE), open])""")
+        self.assertEqual(d[0], 0)
+        self.assertAlmostEqual(d[1], d[2], delta=0.2)
+        self.assertLess(d[3], 1.7)
+        self.assertEqual(d[4], [True, True])
+
+    def test_one_cannot_fall_off_the_roof(self):
+        self.assertEqual(node("""
+            const L = require('./page/lookout'); flat(); const from = [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1], [1, 1]].find(([x, z]) => { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); return !L.shut(W.way(T, p.x, p.z)) }); for (let i = 0; i < 16; i++) { const p = W.on(T, L.PLACE, [from[0], L.HIGH, from[1]], i * 0.4); const me = { x: p.x, y: L.Y, z: p.z, yaw: p.yaw, fall: 0 }
+              for (let n = 0; n < 400; n++) W.step(T, me, { forward: 1, sprint: 1, jump: n % 90 === 0 }, 1 / 60); const [x, z] = L.spot(W.way(T, me.x, me.z)); if (me.y < L.Y - 0.01 || Math.abs(x) > L.HALF || Math.abs(z) > L.HALF) wrong.push([i, me.y, x, z]) }
+            say(wrong)"""), [])
+
+    def test_the_wheel(self):
+        d = node("""
+            const R = require('./page/wheel'); let low = 99; let jump = 0; for (let t = 0; t < R.ROUND; t += 0.5) { const k = R.lowest(t * 1000); low = Math.min(low, R.cabin(t * 1000, k)[1] - R.HIGH); const [a, b] = [R.seat(t * 1000, 0, 3).pos, R.seat(t * 1000 + 500, 0, 3).pos]; jump = Math.max(jump, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)) }
+            say([low, jump])""")
+        self.assertGreater(d[0], 0)  # not into the ground
+        self.assertLess(d[1], 0.5)
+
+    def test_one_whale(self):  # who comes second waits; she is let go when it has landed
+        d = node("""
+            const real = setTimeout; const waits = []; global.setTimeout = (f, ms) => { waits.push(ms); return real(f, 1) }; const { Bus } = require('./bus'); const bus = new Bus({ tell () {} }); let up = 0
+            const [a, b] = [P.get('home'), T]; Promise.all([bus.fly(a, b, { her: true }, () => up++), bus.fly(b, a, { you: true }, () => up++)]).then((r) => say([r, up, waits.reduce((x, y) => x + y, 0), bus.busy]))""")
+        self.assertEqual(d[:2] + d[3:], [[True, False], 1, False])
+        self.assertGreater(d[2], 20000)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class PlaceTest(unittest.TestCase):
+    def test_a_shut_door_is_in_the_way(self):
+        d = node("""
+            flat(); const D = require('./page/doors'); const out = []; D.set({ hers: true, yours: true })
+            for (const [name, a] of Object.entries(D.ALL)) {
+              const o = P.get(a.key); const before = Buffer.from(W.data[a.key]).toString('hex'); const m = D.middle(name); const free = () => W.free(o, m.x, m.z)
+              const all = [free()]; D.set({ [name]: false }); all.push(free(), D.through(free), free(), D.near(o, m, 1)[1] === name); D.set({ [name]: true }); out.push([...all, before === Buffer.from(W.data[a.key]).toString('hex')]) }
+            say(out)""")
+        self.assertEqual(d, [[True, False, True, False, True, True]] * 2)
+
+    def test_pat_and_hug(self):
+        d = node("""
+            flat(); const { Touch } = require('./touch'); const told = []; const o = P.get('home'); const [x, z] = o.mid
+            const make = (far, pose = '', more = {}) => { const body = { at: { pos: { x, y: 64, z }, yaw: 0, pitch: 0 }, pose, seated: !!pose, ...more }; const guest = { pos: { x: x + far, y: 64, z }, planet: () => o, sit (s) { this.sat = s } }; return new Touch(body, guest, { tell () {} }, (e) => told.push(e)) }
+            const near = make(1); const could = [near.can(), make(3).can(), make(1, 'sleep').can(), make(1, '', { riding: true }).can(), make(1, 'sleep').start('hug')]
+            const did = near.start('hug'); say([could, did, near.guest.sat.pose, near.can(), told, make(1).start('pat', true), told.length])""")
+        self.assertEqual(d[0], ["yes", "", "asleep", "", False])
+        self.assertEqual(d[1:4], [True, "embrace", ""])
+        self.assertEqual(d[4], [{"event": "touch", "kind": "hug", "asleep": False}])
+        self.assertEqual(d[6], 1)  # what she does herself is no news to her
+
+    def test_where_only_you_go(self):  # she waits before the door
+        d = node("""
+            const V = require('./private'); const at = Sites.at('hotel'); const s = require('./seats').SEATS.tokyo.find((q) => q.does.includes('酒店')); const bed = { x: s.at[0], y: s.at[1], z: s.at[2] }; const deep = Sites.SIZE.hotel[2]; const out = { ...W.on(T, at, [0, 0, deep + 3]), y: 64 }; const by = V.beside(bed)
+            say([V.inside(bed), V.inside(out), V.inside(by), V.beside(out) === out, W.apart(T, by, { x: T.mid[0] + at[0], z: T.mid[1] + at[1] }) - Math.hypot(...Sites.SIZE.hotel.slice(0, 3))])""")
+        self.assertEqual(d[:4], [True, False, False, True])
+        self.assertLess(d[4], 2)
+
+    def test_everything_stands_in_its_ward_and_off_the_rails(self):
+        self.assertEqual(node("""
+            const M = require('./page/tokyo_map'); for (const key in Sites.WARDS) for (const { name, i, p } of Sites.each(key)) {
+              const size = Sites.SIZE[name]; if (!size) { wrong.push(name + ' has no size'); continue } const q = Sites.at(name, i, key); const v = W.way(T, T.mid[0] + q[0], T.mid[1] + q[1]); const [x, z] = Sites.local(M.no[key], v)
+              if (Math.hypot(x - p[0], z - p[1]) > 0.1) wrong.push(name + ' is elsewhere'); if (Math.abs(M.rail.near(v)[1]) < 1.3 + Math.min(...size.slice(0, 3))) wrong.push(name + ' on the rails of ' + key) }
+            say(wrong)"""), [])
+
+    def test_every_use_can_be_walked_to(self):
+        self.assertEqual(node("""
+            const { USES, near } = require('./uses'); const { route } = require('./route'); require('./bake').load('ground.bin')
+            for (const o of P.LIST) for (const u of (USES[o.key] || []).filter((u) => !u.roof && !u.y)) { const from = W.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
+              if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) })) wrong.push('near: ' + u.does) }
+            const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
+            say(wrong)"""), [])
+
+    def test_the_storeys_of_the_hotel(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
+        d = node("""
+            const S = require('./page/storeys'); const { USES } = require('./uses'); const { SEATS } = require('./seats'); const out = []
+            for (const n of [1, 2]) {
+              const d = S.door(n); const been = new Map([['', { ...d, yaw: 0, fall: 0 }]]); const todo = ['']
+              while (todo.length) { const a = been.get(todo.shift()); for (const yaw of [0, 1, 2, 3].map((k) => k * Math.PI / 2)) { const m = { ...a, yaw }; for (let t = 0; t < 2; t++) W.step(T, m, { forward: true, free: true }, 0.034)
+                const key = Math.round(m.x / 0.12) + ',' + Math.round(m.z / 0.12); if (Math.hypot(m.x - a.x, m.z - a.z) > 0.08 && !been.has(key)) { been.set(key, m); todo.push(key) } } }
+              const all = [...been.values()]; const near = (x, z) => Math.min(...all.map((m) => W.apart(T, m, { x, z }))); let k = 0
+              for (const s of SEATS.tokyo) if (s.at[1] > 65.5 && s.at[1] < 78 && Math.abs(s.at[1] - d.y) < 1.5) { k++; if (near(s.at[0], s.at[2]) > 1.8) wrong.push(s.does) }
+              for (const u of USES.tokyo) if (u.y && Math.abs(u.y - d.y) < 0.5) { k++; if (near(T.mid[0] + u.at[0], T.mid[1] + u.at[1]) >= u.from) wrong.push(u.does) }
+              out.push([k, all.length < 9000, Math.max(...all.map((m) => Math.abs(m.y - d.y)))]) }
+            say([wrong, out])""")
+        self.assertEqual(d[0], [])
+        self.assertEqual(sum(q[0] for q in d[1]), 23)
+        for _, inside, off in d[1]:
+            self.assertTrue(inside)
+            self.assertLess(off, 0.4)
+
+    def test_no_board_too_often(self):  # what is dealt to the houses of Tokyo is on three boards at most, then there is none
+        self.assertEqual(node("""
+            global.window = global; require('./page/tokyo_ads'); const seen = {}; const KINDS = ['tenant', 'shop', 'family', 'estate', 'maison', 'picture']; if (Ads.reset) Ads.reset()
+            for (const kind of KINDS) for (let k = 0; k < 9000; k++) { const q = Ads[kind](k); if (!q || (typeof q !== 'string' && !q.t)) continue; const t = typeof q === 'string' ? q : JSON.stringify([q.t, q.sub, q.img, q.rows]); seen[t] = (seen[t] || 0) + 1 }
+            say([Object.keys(seen).length > 1000, Object.keys(seen).filter((t) => seen[t] > 3)])"""), [True, []])
+
+    def test_she_knows_places_by_name(self):
+        d = node("""
+            const { nearby } = require('./nearby'); const G = require('./page/globe'); const L = require('./page/lookout'); for (const o of P.LIST) for (const m of G.MARKS[o.key]) { const [x, z] = W.flat(o, G.spot(o, m)); if (!nearby({ x, y: 64, z }).place.endsWith('旁边')) wrong.push(o.key + ' ' + m[0]) }
+            const up = W.on(T, L.PLACE, [0, L.HIGH, 0]); say([wrong, nearby({ x: up.x, y: L.Y, z: up.z }).place])""")
+        self.assertEqual(d[0], [])
+        self.assertIn("SHIBUYA SKY", d[1])
+
+    def test_her_outings_have_a_name(self):
+        d = node("const O = require('./outings'); say([Object.keys(O.DO), O.WHERE])")
+        self.assertLessEqual(set(d[0]), set(home_plan.WHAT))
+        self.assertEqual(set(d[0]), set(d[1]))
+
+    maxDiff = None
+
+    def test_the_people_of_tokyo(self):  # each is drawn, and is there once
+        d = node("""
+            const fs = require('fs'); global.window = {}; global.THREE = { Vector3: class {}, Matrix4: class {} }; require('./page/tokyo_people'); const WHO = window.Folk.WHO
+            const placed = Object.values(Sites.WARDS).flatMap((w) => (w.people || []).flatMap(([who]) => who)); const at = (file, from, to) => { const s = fs.readFileSync('page/' + file, 'utf8'); const i = s.indexOf(from); return s.slice(i, s.indexOf(to, i)) }
+            const more = [at('train.js', 'const RIDERS', ']]]'), ].flatMap((s) => [...s.matchAll(/'(\\w+)'/g)].map((m) => m[1])).concat(Sites.PICNIC.flat().map((q) => q[0]), Object.values(Sites.STAFF).map((q) => q[0])); const all = [...placed, ...more]
+            say({ unknown: all.filter((k) => !WHO[k]), twice: all.filter((k, i) => all.indexOf(k) !== i), nowhere: Object.keys(WHO).filter((k) => !all.includes(k)), undrawn: Object.keys(WHO).filter((k) => !fs.existsSync(`page/folk/${k}.webp`)) })""")
+        self.assertEqual(d, {"unknown": [], "twice": [], "nowhere": [], "undrawn": []})
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class SongTest(unittest.TestCase):
+    def test_every_song_is_whole(self):
+        d = node("""
+            const S = require('./page/songs'); const I = require('./page/instruments'); const leads = {}
+            for (const [key, s] of Object.entries(S.all)) { const long = s.chords.length * s.beats; s.tune.forEach((v, i) => { if (Math.abs(v.long - long) > 1e-6) wrong.push(`${key}: verse ${i} is ${v.long} beats, not ${long}`) })
+              for (const who of [s.lead[0], s.lead[2] || s.lead[0], ...s.back.map((b) => b[0])]) if (!I[who]) wrong.push(`${key}: no ${who}`); (leads[key.split('.')[0]] ||= []).push(s.lead[0]) }
+            for (const o of P.LIST) for (let h = 0; h < 24; h++) if (!S.at(o.key, h)) wrong.push(o.key + ' is silent at ' + h); say([wrong, leads])""")
+        self.assertEqual(d[0], [])
+        who = [set(v) for v in d[1].values()]
+        self.assertEqual(sum(map(len, who)), len(set().union(*who)))  # no two planets sing with the same voice
+
+    def test_every_song_can_be_played(self):  # into a context that only checks what it is told
+        self.assertEqual(node("""
+            global.window = global; global.Songs = require('./page/songs'); global.Instruments = require('./page/instruments'); const Music = require('./page/music'); let key = ''; const bad = new Set(); const good = (n) => typeof n === 'number' && isFinite(n) && n >= 0
+            const param = () => ({ set value (v) { if (!isFinite(v)) bad.add(key + ' value') }, setValueAtTime (v, t) { if (!isFinite(v) || !good(t)) bad.add(key + ' set') }, linearRampToValueAtTime (v, t) { if (!isFinite(v) || !good(t)) bad.add(key + ' line') }, exponentialRampToValueAtTime (v, t) { if (!(v > 0) || !good(t)) bad.add(key + ' curve') } })
+            const thing = () => ({ frequency: param(), gain: param(), Q: param(), detune: param(), playbackRate: param(), connect () {}, disconnect () {}, start (t) { if (!good(t)) bad.add(key + ' start') }, stop (t) { if (!good(t)) bad.add(key + ' stop') } })
+            const ctx = { sampleRate: 800, currentTime: 0, createOscillator: thing, createGain: thing, createBiquadFilter: thing, createBufferSource: thing, createBuffer: (c, n) => ({ getChannelData: () => new Float32Array(n) }) }
+            for (key in Songs.all) for (let round = 0; round < 6; round++) Music.draft({ ctx, out: {}, hall: {} }, key, 1e4, round); say([...bad])"""), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

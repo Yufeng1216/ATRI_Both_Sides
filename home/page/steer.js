@@ -1,20 +1,20 @@
 // You, moved by the keys: every frame a step over the ball (walk.js), told to ../guest.js, which
 // tells the others. Only when the world puts you somewhere (a planet, the cat bus) or another
 // window moves you does this one follow.
-/* global Planet, Walk */
+/* global Doors, Planet, Train, Walk */
 'use strict'
 const Steer = (() => {
-  const S = { put: -1 }; const at = { x: 2.5, y: 64, z: 6.5, yaw: 0, fall: 0 }; const told = {}; let state = null; let sent = 0; let mine = -9e9; let face = 0
+  const S = { put: -1 }; const at = { x: 2.5, y: 64, z: 6.5, yaw: 0, fall: 0 }; const told = {}; let state = null; let sent = 0; let mine = -9e9; let rose = 0; let face = 0
   S.heard = (s, me, id) => {
     state = s; if (!s) return
     const set = s.put !== S.put; if (!set && (!s.by || s.by === id || performance.now() - mine < 400)) return
-    S.put = s.put; at.x = s.pos.x; at.y = s.pos.y; at.z = s.pos.z; at.fall = 0; me.yaw = s.yaw; face = s.face === undefined ? s.yaw : s.face; Object.assign(told, { x: at.x, y: at.y, z: at.z, yaw: s.yaw, face, pitch: me.pitch })
+    S.put = s.put; at.x = s.pos.x; at.y = s.pos.y; at.z = s.pos.z; at.fall = 0; me.yaw = s.yaw; if (s.tilt !== undefined) me.pitch = s.tilt; face = s.face === undefined ? s.yaw : s.face; Object.assign(told, { x: at.x, y: at.y, z: at.z, yaw: s.yaw, face, pitch: me.pitch })
   }
   // first: through your own eyes. Otherwise you turn to where you go: back is towards the camera.
   S.tick = (dt, me, keys, you, away, first, emit) => {
     if (!me.on || !state || !Walk.data.home || !Planet.LIST[0]) return
-    if (away || /cab/.test(state.pose)) { you.set(state); if (!away && Math.abs(told.look - me.yaw) > 0.02) emit('me', { yaw: told.look = me.yaw, pitch: me.pitch }); told.look = told.look === undefined ? me.yaw : told.look; return } // carried
-    at.yaw = me.yaw; keys.free = !first; let pace = 0; for (let left = dt; left > 0; left -= 0.034) pace = Walk.step(Planet.of(at.x), at, keys, Math.min(left, 0.034)); const turned = at.yaw - me.yaw; me.yaw = at.yaw
+    if (away || state.sat || /cab/.test(state.pose)) { you.set(state); if (state.sat && (keys.forward || keys.back || keys.left || keys.right || keys.jump) && performance.now() - rose > 500) { rose = performance.now(); emit('up') } if (!away && Math.abs(told.look - me.yaw) > 0.02) emit('me', { yaw: told.look = me.yaw, pitch: me.pitch }); told.look = told.look === undefined ? me.yaw : told.look; return } // carried
+    at.yaw = me.yaw; keys.free = !first; let pace = 0; for (let left = dt; left > 0; left -= 0.034) pace = Walk.step(Planet.of(at.x), at, keys, Math.min(left, 0.034)); if (at.y < 70 && Planet.of(at.x).key === 'tokyo') Train.aside(Date.now(), at); const turned = at.yaw - me.yaw; me.yaw = at.yaw
     const f = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0); const s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
     if (first) face = me.yaw; else { face += turned; if (f || s) { const to = me.yaw + Math.atan2(-s, f) - face; face += Math.atan2(Math.sin(to), Math.cos(to)) * (1 - Math.exp(-dt * 12)) } }
     you.lead(at, face, pace, first ? me.pitch : 0, at.wet ? 'swim' : '')
@@ -22,7 +22,7 @@ const Steer = (() => {
     const moved = Math.hypot(at.x - told.x, at.y - told.y, at.z - told.z) > 0.004 || Math.abs(at.yaw - told.yaw) > 0.004 || Math.abs(face - told.face) > 0.01 || Math.abs(me.pitch - told.pitch) > 0.01
     if (moved) { sent = mine = now; Object.assign(told, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, face, pitch: me.pitch }); emit('me', { ...told, wet: !!at.wet, put: S.put }) }
   }
-  fetch('ground').then((r) => r.arrayBuffer()).then((b) => Walk.load(new Uint8Array(b)))
+  fetch('ground').then((r) => r.arrayBuffer()).then((b) => { Walk.load(new Uint8Array(b)); Doors.fresh() }); fetch('sight').then((r) => r.arrayBuffer()).then((b) => Eye.load(new Uint8Array(b)))
   return S
 })()
 window.Steer = Steer

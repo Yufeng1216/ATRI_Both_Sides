@@ -248,6 +248,7 @@ def when_text(t):
     return f"{day} {_period(d.hour)} {d.hour:02d}:{d.minute:02d}"
 
 
+LIVED = 8  # things she did by herself that one history entry holds
 TIME_GAP = 20 * 60  # a pause longer than this is marked in the history she sees
 
 TIME_RULES = ("注意时间：问候和话题要符合现在的时间段（早上、深夜……）；隔了很久主人才来说话，要有反应"
@@ -538,6 +539,7 @@ class ChatEngine:
         self.first_min = MIN_SENTENCE  # set lower on a call so she starts talking sooner
         self.history_path = config["history_file"]
         self.lock = threading.Lock()
+        self.saving = threading.Lock()  # one writer of the history file at a time
         self.history = self._load_history()
         self.last_talk = self._load_last_talk()
         # Whatever is still here was not closed with 退出: a new start is a new conversation.
@@ -669,12 +671,13 @@ class ChatEngine:
 
     def save_history(self):
         os.makedirs(os.path.dirname(self.history_path) or ".", exist_ok=True)
-        with self.lock:
-            data = self.history[-200:]
-        tmp = self.history_path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, self.history_path)
+        with self.saving:
+            with self.lock:
+                data = [dict(m) for m in self.history[-200:]]
+            tmp = self.history_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            os.replace(tmp, self.history_path)
 
     def _put_away(self):
         """End this conversation: over to last_session, and an empty chat."""
@@ -683,6 +686,20 @@ class ChatEngine:
         if session:
             self.last_session.add(session)
             self.save_history()
+
+    def lived(self, what):
+        """Something she did or somewhere she went by herself (Home): it goes between your words
+        in the history, so that what she said before it ("我在东京呢") is seen to be over.
+        What follows on each other is one entry, only the last few things of it."""
+        now = time.time()
+        with self.lock:
+            entry = self.history[-1] if self.history and self.history[-1].get("lived") else None
+            if entry is None:
+                entry = {"role": "user", "lived": []}
+                self.history.append(entry)
+            entry["lived"] = [*entry["lived"], f"{time.strftime('%H:%M', time.localtime(now))} {what}"][-LIVED:]
+            entry["content"], entry["t"] = f"（你自己的经历，不是主人说的话：{'；'.join(entry['lived'])}。）", now
+        self.save_history()
 
     def clear_history(self):
         """Forget the conversation only; long-term memory is kept as it is."""

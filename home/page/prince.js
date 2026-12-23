@@ -4,7 +4,7 @@
 /* global THREE, Shapes */
 'use strict'
 window.Prince = (() => {
-  const BARK = [0x5a4038, 0x9a7a5e]; const GOLD = 0xf2c75c; const random = Shapes.random(612)
+  const BARK = [0x5a4038, 0x9a7a5e]; const GOLD = 0xf2c75c; let random = null
   const near = (a, b) => a + (b - a) * random()
 
   function volcano (S, dx, dz, size, awake) {
@@ -108,5 +108,5 @@ window.Prince = (() => {
       return (t) => { for (const p of m) { p.position.set(Math.cos(p.k * 2.4 + t * 0.1) * (1 + p.k * 0.32), 1 + Math.sin(t * 0.6 + p.k * 1.7) * 0.5, Math.sin(p.k * 2.4 + t * 0.13) * (1 + p.k * 0.32)); p.scale.setScalar(0.5 + 0.5 * Math.sin(t * 2 + p.k * 2)) } }
     })
   }
-  return { build (S) { volcano(S, -5, -4.5, 1.15, true); volcano(S, -8.2, -5.8, 1.3, true); volcano(S, -6.6, -8.6, 1, false); rose(S); meadow(S); things(S); alive(S) } }
+  return { build (S) { random = Shapes.random(612); volcano(S, -5, -4.5, 1.15, true); volcano(S, -8.2, -5.8, 1.3, true); volcano(S, -6.6, -8.6, 1, false); rose(S); meadow(S); things(S); alive(S) } }
 })()

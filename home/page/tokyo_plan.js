@@ -1,48 +1,130 @@
-// The plan of Tokyo's near side: streets first, then the places one comes for, then houses wall to wall along every
-// street. x, z from the middle, +z south. Far side: tokyo_far.js; drawings: tokyo_sights.js.
-//   ring   the avenue of the tabby bus (tabby.js)        gate (0,-2.6), lane of stalls to the temple hall (0,-16.4), pagoda east of it
-//   west   the scramble (-11,2)                          tower (-7.7,-8.6)       east: electric town round (8,-4)
-//   south  the park with its cherry trees (14.5,12)      outmost: the belt road r 26.7, shared with the far side
-/* global Sights, Shitamachi, Tabby, Town, Tokyo */
+// Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
+// ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
+// somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
+/* global Ads, Akihabara, Crafts, Extras, Folk, Homes, Hotel, Icons, Inside, Lookout, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
-  const { sin, cos, PI, pm, row, tile, sun, shadow, pin, oval, bulb, wire, edge } = Shitamachi
-  const ring = Tabby.line.filter((_, i) => i % 4 === 0).map(([x, z]) => [x, z]); ring.push(ring[0])
-  const belt = Town.circle(26.7)
-  // [points, half its width, how far behind its edge the houses' middles stand]
-  const STREETS = [[ring, 1.95, 2.85], [[[-0.6, 3], [-7.4, 2.5]], 1.3, 2.5], [[[1.2, 0.4], [4.6, -1.2], [8, -3.2]], 1.2, 2.5], [[[-4.8, 13.2], [-5.6, 20], [-6, 26.7]], 1.2, 2.5],
-    [[[16, -9.3], [23, -13.4]], 1.2, 2.5], [[[-11.6, -13.8], [-18, -20]], 1.2, 2.5], [[[7.2, -19.7], [9.2, -25]], 1.2, 2.5], [belt, 1.3, 2.4]]
-  // [x, z, how far no house may come near]: squares, places, and where people arrive and act
-  const FREE = [[0, 7, 2], [-4, 10, 1.8], [-1, 11.5, 3.6], [4, 6, 2], [-2, 11, 1.4], [0, -2.6, 3.1], [0, -7, 3.6], [0, -10.6, 3.6], [0, -16.4, 4.7], [5.9, -14.2, 2.4], [-7.7, -8.6, 3.5], [-11, 2, 4.1], [8, -4, 1.9], [8, -6.7, 1.9], [14.5, 11.5, 5.6], [0, 1.4, 2.2], [-4.6, 0.2, 1.9], [-4.4, 5.2, 1.6], [5.2, -1.6, 1.4]]
-  // round the scramble first: tall houses with screens, shoulder to shoulder
-  const corner = row(7, (j) => 2.15 + j * 0.62).map((a) => [-11 + 6.05 * sin(a), 2 + 6.05 * cos(a), a + PI]).filter(([x, z]) => STREETS.every(([l, w]) => Town.away(x, z, l)[0] > w + 1.7))
-  const { houses, rows: fronts, yards, open } = Town.plan({ streets: STREETS, free: FREE, first: corner })
-  const two = fronts.map(open)
+  const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
+  const M = TokyoMap; const { WARDS, SIZE, AVENUE } = Sites; const BIG = 1.4; const HOUSE = [1.79, 1.75, 2.32].map((v) => v * BIG); const WIDE = 1.2 // how large the houses of a street are, and the things before them
+  // What the houses of a ward are: its own designs (tokyo_blocks_*.js) and some of the common ones: today's (sights.js), shops with
+  // a tiled roof, old wooden ones, the electric town's towers, modern glass ones.
+  const COMMON = { asakusa: ['old', 'shop'], ueno: ['today', 'shop'], akihabara: ['house', 'today'], ikebukuro: ['today', 'modern'], shinjuku: ['today', 'modern'], harajuku: ['today'], shibuya: ['modern', 'today'], odaiba: ['modern'], roppongi: ['modern'], ginza: [], beika: ['old', 'shop'], ryogoku: ['old', 'shop'] }
+  const own = (key) => (window.Blocks[key] || []).map((_, n) => `${key}.${n}`)
+  // Each house of a ward gets the design whose nearest twin is farthest away, so that none stands beside its like.
+  const choose = (pool, spots, may) => { const had = []; return spots.map(([x, z], k) => { let best = null; pool.forEach((kind, n) => { if (!may(kind, k)) return; const same = had.filter((h) => h[0] === kind); const v = Math.min(60, ...same.map((h) => hypot(h[1] - x, h[2] - z))) - same.length * 1.5 - (n * 5 + k * 3) % 7 * 0.2; if (!best || v > best[0]) best = [v, kind] }); had.push([best[1], x, z]); return best[1] }) }
+  const POLES = { asakusa: [3], beika: [0, 3], ryogoku: [2, 3] } // the streets with poles and cables: which of tokyo_sites.js
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  let made = null
+  function plan () {
+    const all = []; const things = {}; const lines = []; const edge = []; const add = (kind, i, p) => { (things[kind] = things[kind] || []).push([M.put(i, p), i, p]) }
+    M.WARDS.forEach((w, i) => {
+      const t = WARDS[w.key]; const streets = t.streets.map(([l, wide, what]) => [l, wide, what === 'gravel' || what === 'temple' ? 0 : HOUSE[2] + 0.62]); if (t.avenue) streets.push([t.avenue, AVENUE, HOUSE[2] + 0.62])
+      const boxes = Sites.each(w.key).map(({ name, p }) => { const s = p[3] || 1; const [a, b, c] = SIZE[name]; return [p[0], p[1], p[2] || 0, a * s, b * s, c * s + (c > 1.2 ? 0.5 : 0.1)] }); boxes.push([0, M.EDGE - 4.06, 0, 4.1, 1.6, 2.7])
+      if (t.shelter) boxes.push([...t.shelter, 2, 1, 1.4], [t.stop[0], t.stop[1], 0, 0.6, 0.6, 0.6]); for (const [n, z, x] of t.woods ? t.woods.map((q) => [0, q[1], q[0]]) : []) boxes.push([x, z, n, 0.8, 0.8, 0.8])
+      const free = t.squares.map(([what, x, z, a, b]) => [what, x, z, a, b]).filter((q) => q[0] !== 'slabs' || w.key !== 'none'); for (const [x, z] of t.rings) free.push(['ring', x, z, 4.3, 4.3])
+      const others = w.sides.map((s) => { const n = M.WARDS[s.to].y; const l = hypot(...w.y.map((q, k) => q - n[k])); return w.y.map((q, k) => (q - n[k]) / l) })
+      const seat = (x, z) => { const v = M.way(i, x, z); return others.every((n) => Math.asin(dot(v, n)) * (M.R + 1) > 0.12) && Math.abs(M.rail.near(v)[1]) > 1.85 } // on its own ground, clear of the rails
+      const open = (x, z, more) => free.every(([, a, b, u, v]) => hypot((x - a) / (u + more), (z - b) / (v + more)) > 1)
+      const inside = (x, z, a) => { if (a === undefined) return hypot(x, z) < M.EDGE + 3; const c = Town.corners([x, z, a, ...HOUSE], 0).map(([p, , q]) => [x + p, z + q]); return c.concat([[(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], [(c[2][0] + c[3][0]) / 2, (c[2][1] + c[3][1]) / 2]]).every(([p, q]) => seat(p, q) && open(p, q, 0.1) && t.streets.every(([l, wide]) => Town.away(p, q, l)[0] > wide + 0.25)) }
+      // round the scramble first: tall ones, shoulder to shoulder
+      const first = []; if (t.round) { const [x, z, r] = t.round; for (let k = 0; k < 720; k++) { const a = PI + (k % 2 ? 1 : -1) * k * PI / 720; const own = [x + (r + HOUSE[2] + 0.5) * sin(a), z + (r + HOUSE[2] + 0.5) * cos(a), a + PI]; if (inside(...own) && !boxes.some((b) => Town.touch([...own, ...HOUSE], b, 0.05, M.R)) && first.every((h) => !Town.touch([...own, ...HOUSE], [...h, ...HOUSE], 0.04, M.R))) first.push(own) } }
+      const { rows, yards } = Town.plan({ streets: streets.filter((q) => q[2]), free: [], first, size: HOUSE, boxes, ball: M.R, inside, reach: M.EDGE + 3, wide: Math.ceil(M.EDGE + 1), gap: 3.58 * BIG, half: 1.62 * BIG }); const houses = [...first, ...rows, ...yards]
+      const stand = boxes.concat(houses.map((h) => [...h, ...HOUSE])); all.push({ w, t, houses, streets, boxes })
+      for (const { name, p } of Sites.each(w.key)) add(name, i, p)
+      const behind = ([x, z, a]) => { const [u, v] = [x - 3.1 * BIG * sin(a), z - 3.1 * BIG * cos(a)]; return houses.every(([p, q]) => hypot(p - u, q - v) > 2.7 * BIG) && streets.some(([l, wide]) => Town.away(u, v, l)[0] < wide + 2.4 * BIG) } // a street runs behind it: a front there as well
+      const pool = [...own(w.key), ...COMMON[w.key]]; const looks = choose(pool, houses, (kind, k) => k >= first.length || !/^(today|shop|old)$/.test(kind))
+      houses.forEach((h, k) => add(looks[k] === 'today' && behind(h) ? 'both' : looks[k], i, [...h, k < houses.length - yards.length ? BIG : BIG * 0.96]))
+      for (const [x, z, a] of houses) stand.push([x + 3.65 * sin(a), z + 3.65 * cos(a), a, 1.5, 0.35, 1, 'd']) // nothing stands before a door
+      // along the kerbs
+      const mix = Street.WARDS[w.key]; let n = 0; let m = i; const kerbs = [...t.streets, ...(t.avenue ? [[t.avenue, AVENUE, 'avenue']] : [])]
+      const far = (l) => l.slice(1).reduce((s, p, k) => s + hypot(p[0] - l[k][0], p[1] - l[k][1]), 0); const crowd = [...(t.people || []).map(([, x, z]) => [x, z]), ...(t.keep || [])]
+      const over = (x, z, r) => { const v = M.way(i, x, z); return edge.some(([n, w, q]) => n !== i && Math.acos(Math.min(1, dot(v, w))) * (M.R + 1) < q + r) } // what the ward next to it has there
+      const near = (x, z, r) => edge.push([i, M.way(i, x, z), r]); for (const [x, z] of houses) near(x, z, 1.7)
+      const fits = (x, z, turn, [a, b], gap) => !over(x, z, Math.max(a, b)) && seat(x, z) && Math.abs(M.rail.near(M.way(i, x, z))[1]) > 2.9 && open(x, z, 0.2) && streets.every(([q, u]) => Town.away(x, z, q)[0] > u + 0.2) && crowd.every(([u, v]) => hypot(u - x, v - z) > 1.4) && !stand.some((q) => Town.touch([x, z, turn, a, b, b], q, gap, M.R))
+      for (const [l, wide, what] of kerbs) {
+        if (what === 'temple') continue
+        for (let s = 0.9; s < far(l) - 0.6; s += 0.45) { // lamps and green, and every other time what the ward has on its pavements (tokyo_street.js)
+          const p = Sites.beside(l, s, (n % 2 ? 1 : -1) * (wide + 0.32)); if (!fits(...p, [0.34, 0.4], 0.02)) continue
+          const kinds = ['lamp', '', 'bush', '', w.key === 'harajuku' || w.key === 'ginza' ? 'ginkgo' : 'lamp', '', n % 16 > 7 ? 'cycle' : 'chain', '']; const kind = what === 'gravel' ? 'tree' : kinds[(n + (n >> 3)) % 8]; n++ // (>> 3: so that both sides get some of each)
+          const free = (key) => { const [u, v] = Street.THINGS[key].size.map((q) => q * WIDE); const q = Sites.beside(l, s, (n % 2 ? -1 : 1) * (wide + 0.24 + v)); return seat(q[0], q[1]) && !over(q[0], q[1], u) && crowd.every(([x, z]) => hypot(x - q[0], z - q[1]) > 1.1 + u / 2) && !stand.some((o) => Town.touch([...q, u, v, v], [o[0], o[1], o[2], o[6] === 'k' ? o[7] || 0.75 : o[3], o[8] || o[4], o[8] || o[5]], 0.06, M.R)) && [q, u, v] }
+          if (kind === 'cycle' || kind === 'chain') { if (!fits(...p, [0.8, 0.4], 0.02)) { stand.push([...p, 1.5, 0.5, 1.2, 'k', 0.4]); near(p[0], p[1], 0.4); add('bush', i, p); continue } }
+          let is = null; for (let k = 0; !kind && mix && k < 6 && !is; k++) { const key = mix.things[m++ % mix.things.length]; const got = free(key); if (got) is = [key, ...got] } // the next that has room here
+          if (!is) { stand.push([...p, 1.5, 0.5, 1.2, 'k']); near(p[0], p[1], 0.6); add(kind || 'bush', i, p); continue }
+          const [key, q, u, v] = is; stand.push([...q, Math.max(1.3, u + 0.4), v, 1.2, 'k', u, v]); near(q[0], q[1], u); add('street.' + key, i, [...q, WIDE])
+        }
+      }
+      for (const q of stand) if (q[6] === 'd') q[3] = 0.9; else if (q[6]) { q[3] = q[7] || 0.8; q[4] = q[8] || 0.45; q[5] = q[8] || 0.5 } // and more of that where there is room left
+      for (const [l, wide, what] of kerbs) for (const side of what === 'temple' || !mix ? [] : pm) for (let s = 0.7; s < far(l) - 0.5; s += 0.4) {
+        const key = mix.things[m % mix.things.length]; const [a, b] = Street.THINGS[key].size.map((q) => q * WIDE); const p = Sites.beside(l, s, side * (wide + 0.24 + b)); if (!fits(...p, [a, b], 0.1)) continue
+        stand.push([...p, a, b, b]); near(p[0], p[1], a); add('street.' + key, i, [...p, WIDE]); m += 1 + (m % 5 === 4 ? 1 : 0)
+      }
+      // and what lies on the ground: lids, puddles and signs on the street, clear of the crossings; the rest on the pavement; a grate round each tree
+      const zebras = window.TokyoGround.zebras(t); const down = (key, [x, z, turn], size, half) => { if (seat(x, z) && Math.abs(M.rail.near(M.way(i, x, z))[1]) > 2.6 && open(x, z, 0.3) && !boxes.some((q) => Town.touch([x, z, turn, half, half, half], q, 0.1, M.R))) add('flat.' + key, i, [x, z, turn, size]) }
+      const ROAD = ['manhole', 'puddle', 'arrow', 'drain']; const road = mix ? mix.flat.filter((key) => ROAD.includes(key)) : []; const path = mix ? mix.flat.filter((key) => !ROAD.includes(key) && !/^(grate|mat)$/.test(key)) : []; let k = i
+      for (const [l, wide, what] of kerbs) if (what !== 'temple' && what !== 'gravel') {
+        for (let s = 2.2; road.length && s < far(l) - 1; s += 4.6 + k % 3) { const key = road[k % road.length]; const p = Sites.beside(l, s, key === 'drain' ? (k % 2 ? 1 : -1) * (wide - 0.3) : [0.45, -0.5, 0.3, -0.38][k % 4] * wide); k++; if (zebras.every(([x, z]) => hypot(x - p[0], z - p[1]) > 2.4)) down(key, p, key === 'manhole' ? 0.78 : 0.9, 0.4) }
+        for (const side of pm) for (let s = 1.4; path.length && s < far(l) - 1; s += 3.1 + k % 2) { const p = Sites.beside(l, s, side * (wide + 0.85)); const key = path[k % path.length]; k++; if (!stand.some((q) => q[4] < 1 && Town.touch([...p, 0.3, 0.3, 0.3], q, 0.05, M.R)) && streets.every(([q, u]) => Town.away(p[0], p[1], q)[0] > u + 0.5)) down(key, p, 0.9, 0.35) }
+      }
+      for (const [, j, p] of things.ginkgo || []) if (j === i) add('flat.grate', i, [p[0], p[1], p[2], 1])
+      if (POLES[w.key]) for (const k of POLES[w.key]) { const [l, wide] = t.streets[k]; let run = []; const end = () => { if (run.length > 1) lines.push(run); run = [] }; for (const q of [1, -1]) { for (let s = 1.6; s < 40; s += 5.1) { const p = Sites.beside(l, s, q * (wide + 0.16)); if (run.length && hypot(p[0] - run.last[0], p[1] - run.last[1]) < 3) break; const ok = seat(p[0], p[1]) && Math.abs(M.rail.near(M.way(i, p[0], p[1]))[1]) > 2.3 && !stand.some((b) => Town.touch([...p, 0.18, 0.18, 0.18], b, 0, M.R)) && streets.every(([m, u]) => Town.away(p[0], p[1], m)[0] > u + 0.05); if (ok) { run.push(M.put(i, p)); run.last = p } else end() } end() } }
+      for (const [x, z] of t.woods || []) add('tree', i, [x, z, x * 7 + z, 0.62])
+      for (const [who, x, z] of t.people || []) add('folk', i, [x, z]) && who
+    })
+    return { all, things, lines }
+  }
+  const P = { get plan () { return made || (made = plan()) }, HOUSE, close () { made = null } }
 
-  const THINGS = []; const put = (r, solid, draw, front) => THINGS.push({ r, solid, draw: (f, random, i) => draw(f, i), front, n: 0 })
-  put(3, 9, (f, i) => Sights.block(f, i * 3 + 1), corner) // i * 3 + 1: those with a screen on the roof
-  put(2.4, 8, (f, i) => i % 6 === 4 && !two[i] ? Tokyo.shop(f, [2, 4, 5, 0][(i / 6 | 0) % 4]) : Sights.block(f, i, two[i]), fronts)
-  put(2.2, 6, (f, i) => Tokyo.shop(f, i * 2 + 5), yards)
-  put(3.2, 0, Sights.gate, [[0, -2.6]])
-  put(1.2, 4, Sights.stall, row(4, (j) => [-2.75, -5.9 - j * 2.06, PI / 2]).concat([[2.75, -9.0, -PI / 2], [2.75, -11.06, -PI / 2], [2.75, -13.1, -PI / 2]]))
-  put(1.2, 3, Sights.taiyaki, [[2.55, -6.6, -PI / 2]])
-  put(4.4, 8, Sights.hall, [[0, -16.6]]); put(2.1, 9, Sights.pagoda, [[5.9, -14.2]]); put(1.1, 2, Sights.censer, [[0, -12.1, 0, 0.72]])
-  put(3.6, 12, Sights.tower, [[-7.7, -8.6]]); put(1.9, 3, Sights.capsules, [[8, -6.7]])
-  put(0.6, 2, Sights.dog, [[-7.9, 4.4, -2.2]]); put(1.6, 5, Sights.light, [[-8.3, -0.6, -2.3], [-13.6, -0.7, 2.4], [-13.8, 4.6, 0.8]])
-  put(1, 0, Sights.crowd, [[-7.6, 0.6, -1.4], [-9.6, -1.7, -0.4], [-12.6, -1.6, 0.4], [-14.7, 1.2, 1.5], [-14.4, 3.4, 1.9], [-9.4, 5.6, 3.4]])
-  put(0.5, 0, (f, i) => { shadow(f, 0.4); Sights.person(f, i * 5 + 2) }, [[-10.4, 1.2, 0.8], [-11.8, 2.8, -2.2], [-11.4, 0.4, 2.9], [-9.7, 2.9, -1.2], [1.0, -9.6, 0.2], [-1.0, -10.6, 3], [0.9, -4.7, 3.3], [-1.6, -13.2, 2.8], [1.7, -13.3, 3.4], [-4.6, -11.2, 0.8], [6.6, -3.4, 2], [9.7, -4.6, -0.7], [-6.5, 12.4, 1]])
-  put(2, 3, Sights.cherry, [[11.3, 8.8], [15.2, 7.7], [18.6, 10.4], [18.4, 14.6], [14.6, 16.2], [10.9, 14.5], [-3.7, -13.9, 0, 0.7], [3.6, -19.2, 0, 0.7]])
-  put(1.2, 0, Sights.picnic, [[13.4, 11.2, 0.4], [15.9, 13.7, 2.2], [12.7, 13.4, -0.8]])
-  // the lotus pond's swans, to be paddled
-  put(1, 1, (f, i) => { f.egg(0.62, 0.34, 0.9, [0xe8edf4, 0xffffff], 0, 0.22, 0); f.tube([[0, 0.3, 0.7], [0, 0.85, 1.02], [0, 1.35, 0.86], [0, 1.5, 1.04]], 0.13, 0xffffff, 0.12); f.egg(0.15, 0.14, 0.19, 0xffffff, 0, 1.52, 1.08); f.cone(0.06, 0.2, 0xff8a3a, 0, 1.49, 1.32, PI / 2); for (const s of pm) { oval(f, 0x2a2a34, s * 0.12, 1.57, 1.16, 0.025); f.egg(0.13, 0.34, 0.56, 0xffffff, s * 0.58, 0.5, -0.1) } f.box(0.7, 0.1, 0.5, [0xe88aa6, 0x7cc4e8, 0xffd45a][i % 3], 0, 0.52, -0.1).box(0.7, 0.4, 0.08, [0xe88aa6, 0x7cc4e8, 0xffd45a][i % 3], 0, 0.72, -0.36) }, [[16.6, 10.5, 0.7], [15.9, 11.7, 2.6]])
-  put(0.9, 1, Sights.rickshaw, [[-3.4, 0.5, 0.5], [-4.8, -0.2, 0.7], [3.7, 0.4, -0.5]]); put(1, 2, Sights.board, [[-3.9, 5.1, 1.1]]); put(1, 0, Sights.crowd, [[3.1, -5.0, 0.4], [-2.6, 2.3, 2.4], [5.3, -2.2, -0.9]])
-  put(1.5, 1, Sights.taxi, [[-4.4, -8.6, PI / 2], [-4.4, -5.6, PI / 2]])
-  // along the kerbs: lamps, bollards with a chain, letterboxes, clipped bushes
-  const kerbs = []; for (let i = 0, last = -9; i < Tabby.line.length; i++) { const p = Tabby.line[i]; const q = Tabby.line[(i + 1) % Tabby.line.length]; if (p[2] - last < 2.9) continue; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); const s = kerbs.length % 2 ? 1 : -1; const x = p[0] + (q[1] - p[1]) / l * s * 2.25; const z = p[1] - (q[0] - p[0]) / l * s * 2.25; if (FREE.slice(0, 5).every(([a, b, r]) => Math.hypot(x - a, z - b) > r + 0.3)) kerbs.push([x, z, Math.atan2(p[0] - x, p[1] - z)]); last = p[2] }
-  put(0.5, 0, (f, i) => {
-    shadow(f, 0.35)
-    if (i % 3 === 0) { pin(f, 0.06, 3.9, tile, 0, 1.9, 0); pin(f, 0.12, 0.5, tile, 0, 0.2, 0); wire(f, [[0, 3.8, 0], [0, 4.15, -0.2], [0, 4.1, -0.55]], 0.045, tile, 5); f.as('glow', () => oval(f, bulb, 0, 3.98, -0.55, 0.2, 0.13, 0.26)); f.box(0.04, 0.9, 0.42, i % 2 ? 0xe88aa6 : 0x3fa06a, 0, 2.9, -0.28).rock(0.2, 0.16, 0.2, [0xf49ab2, 0xffe0ea], 0, 2.2, 0, { fine: 1, seed: i }) } else if (i % 3 === 1) { f.box(0.5, 0.3, 1.1, [0x8c8f98, 0xc6c7ca], 0, 0.1, 0); f.at(0, 0, 0, 0, () => row(4, (j, a) => f.rock(0.27, 0.26, 0.22, [0x2f7d4f, 0x9cc76a], 0, 0.42, a * 0.27, { fine: 1, seed: i + j }))); row(5, (j, a) => oval(f, [0xffd34a, 0xf49ab2][i % 2], 0.14, 0.62, a * 0.2, 0.05)) } else { for (const s of pm) { pin(f, 0.055, 0.75, edge, 0, 0.35, s * 0.42); oval(f, sun, 0, 0.74, s * 0.42, 0.07) } wire(f, [[0, 0.62, -0.42], [0, 0.42, 0], [0, 0.62, 0.42]], 0.022, edge, 5) }
-  }, kerbs)
-  return { THINGS, STREETS, FREE, houses, ring }
+  // ----- what they look like -----
+  const swan = (f, i) => { const c = [0xe88aa6, 0x7cc4e8, 0xffd45a][i % 3]; f.egg(0.62, 0.34, 0.9, [0xe8edf4, 0xffffff], 0, 0.22, 0); f.tube([[0, 0.3, 0.7], [0, 0.85, 1.02], [0, 1.35, 0.86], [0, 1.5, 1.04]], 0.13, 0xffffff, 0.12); f.egg(0.15, 0.14, 0.19, 0xffffff, 0, 1.52, 1.08); f.cone(0.06, 0.2, 0xff8a3a, 0, 1.49, 1.32, H); for (const s of pm) { oval(f, 0x2a2a34, s * 0.12, 1.57, 1.16, 0.025); f.egg(0.13, 0.34, 0.56, 0xffffff, s * 0.58, 0.5, -0.1) } f.box(0.7, 0.1, 0.5, c, 0, 0.52, -0.1).box(0.7, 0.4, 0.08, c, 0, 0.72, -0.36) }
+  const bush = (f, i) => { shadow(f, 0.35); f.box(1.1, 0.3, 0.5, [0x8c8f98, 0xc6c7ca], 0, 0.1, 0); row(4, (j, a) => f.rock(0.27, 0.26, 0.22, [0x2f7d4f, 0x9cc76a], a * 0.27, 0.42, 0, { fine: 1, seed: i + j })); row(5, (j, a) => oval(f, [0xffd34a, 0xf49ab2][i % 2], a * 0.2, 0.62, 0.14, 0.05)) }
+  const chain = (f) => { shadow(f, 0.35); for (const s of pm) { pin(f, 0.055, 0.75, edge, s * 0.42, 0.35, 0); oval(f, sun, s * 0.42, 0.74, 0, 0.07) } wire(f, [[-0.42, 0.62, 0], [0, 0.42, 0], [0.42, 0.62, 0]], 0.022, edge, 5) }
+  const DRAW = {
+    ...Object.fromEntries(['gate', 'hall', 'pagoda', 'censer', 'stall', 'taiyaki', 'rickshaw', 'board', 'cherry', 'picnic', 'neon', 'dog', 'taxi', 'skytree', 'capsules'].map((k) => [k, (f, i) => Sights[k](f, i)])),
+    ...Object.fromEntries(['zoo', 'market', 'owl', 'screens', 'alley', 'shrine', 'lane', 'hills', 'spider', 'clock', 'brand', 'parasol', 'nobori'].map((k) => [k, (f, i) => Icons[k](f, i)])),
+    lady: (f) => Extras.lady(f), light: (f, i) => Sights.light(f, i), swan, cafe: (f) => Akihabara.cafe(f), terrace: (f) => Akihabara.terrace(f), screens2: (f) => Sights.block(f, 10, false, 44),
+    flat: (f) => Homes.flat(f), office: (f) => Homes.office(f), inari: (f) => Old.shrine(f), torii: (f, i) => Old.gate(f, i + 1), fox: (f, i) => Crafts.fox(f, i), ticket: (f) => Old.ticket(f),
+    sushi: (f) => Akihabara.small(f, 'sushi'), radio: (f) => Akihabara.small(f, 'radio'), robot: (f) => Akihabara.small(f, 'robot'), sign: (f) => Akihabara.small(f, 'sign'),
+    modern: (f, i) => Modern.tower(f, i), hotel: (f) => Hotel.build(f), hotelway: (f) => Hotel.way(f), ...Object.fromEntries(Object.keys(Inside).map((k) => [k, (f) => Piece[k](f)])),
+    today: (f, i) => Sights.block(f, i, false, i), both: (f, i) => Sights.block(f, i, true, 72 + i), shop: (f, i) => Tokyo.shop(f, [2, 5, 12, 6, 1][i % 5]), old: (f, i) => Old.home(f, i), house: (f, i) => Akihabara.tower(f, [0, 3, 1][i % 3]), games: (f) => Akihabara.tower(f, 2),
+    bush, chain, cycle: (f, i) => { shadow(f, 0.6, 0.3); Shitamachi.bike(f, 0, 0, [0x3a8fd0, 0xe5533d, 0x4aa66a][i % 3]) }, ginkgo: (f, i) => Icons.ginkgo(f, i), tree: (f, i) => Shitamachi.tree(f, i)
+  }
+  const HIGH = { modern: 9, today: 8, both: 8, shop: 6, old: 6, house: 9, ginkgo: 0, tree: 3, bush: 0, chain: 0, cycle: 0, lamp: 0 }
+  // the hall of the city stands in Shinjuku, the temple in Asakusa: both are called hall
+  const drawn = (kind) => { const [a, b] = kind.split('.'); return !b ? DRAW[kind] : a === 'street' ? Street.THINGS[b].draw : a === 'flat' ? Street.FLAT[b].draw : window.Blocks[a][b] }
+  P.things = () => {
+    Ads.reset()
+    const { things } = P.plan; const list = []; const put = (r, solid, draw, front) => list.push({ r, solid, draw: (f, random, i) => draw(f, i), front, n: 0 }); const live = (r, move, front) => list.push({ r, n: 0, move, front })
+    for (const kind in things) {
+      const mine = things[kind]; if (kind === 'folk' || kind === 'wheel') continue
+      const size = SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
+      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind)
+      put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, draw, mine.map(([p]) => p))
+    }
+    for (const run of P.plan.lines) list.push(Old.poles(run))
+    // the railway: its bed and wire, its posts, stations and level crossings (train.js, tokyo_rail.js)
+    const L = M.rail.LONG; const n = Math.round(L / 2.4); const on = (s, off = 0, a = 0) => { const p = M.rail.at(s, off); return [p.x, p.z, p.yaw + a] }
+    const cross = crossings(); const apart = (a, b) => { const d = Math.abs(a - b) % L; return Math.min(d, L - d) }
+    put(1.4, 0, (f, i) => Rail.track(f, i, (i + 0.5) * L / n, L / n), row(n, (i) => on((i + 0.5) * L / n)))
+    const posts = row(Math.round(L / 6.7), (i) => (i + 0.5) * L / Math.round(L / 6.7)).map((s) => { const near = M.WARDS.find((w) => apart(w.s, s) < 5.2); return cross.some((c) => apart(c, s) < 2.2) ? null : [s, near ? -near.side : 1] }).filter(Boolean)
+    put(0.5, 0, Rail.pole, posts.map(([s, k]) => on(s, k * 1.86, k > 0 ? PI : 0)))
+    put(3.4, 0, (f, i) => Rail.station(f, Train.STOPS[i], i), M.WARDS.map((_, i) => Sites.station(i)))
+    const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
+    live(0.4, (g, random, i) => { const arm = Shapes.form((f) => Extras.arm(f)); arm.position.set(...Extras.HINGE); g.add(arm); let down = 0; return (t, dt) => { const now = Date.now(); const { v } = M.rail.at(gates[i].s); const near = Train.soon(now, v); down += Math.sign((near ? 1 : 0) - down) * Math.min(Math.abs((near ? 1 : 0) - down), dt / 1.6); arm.rotation.z = (1 - down) * 1.36 } }, gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
+    live(1.2, (g) => { const car = Shapes.form((f) => Piece.cabin(f)); g.add(car); g.userData.passes = true; return () => car.position.set(Lookout.LIFT[0], Lookout.at(Date.now()).h, Lookout.LIFT[1]) }, [Lookout.PLACE])
+    live(1, window.Doors.leaf('yours', Homes.leaf), [Sites.at('flat')])
+    live(2.89, Train.move, row(Train.TRAINS * 2, (i) => on(i * L / (Train.TRAINS * 2))))
+    // the quay of the bay
+    const bay = WARDS.odaiba.squares.find((q) => q[0] === 'water'); const [, bx, bz, ba, bb] = bay; const rim = []; for (let k = 0; k < 400; k++) { const a = k * PI / 200; rim.push([bx + (ba + 0.25) * sin(a), bz + (bb + 0.25) * cos(a)]) } let far = 0; const steps = rim.map((p, k) => { const q = rim[(k + 1) % 400]; far += hypot(q[0] - p[0], q[1] - p[1]); return far }); const pieces = Math.round(far / 1.98)
+    put(1, 0, (f) => Extras.railing(f), row(pieces, (k) => { const j = steps.findIndex((s) => s >= (k + 0.5) * far / pieces); const p = rim[j]; const q = rim[(j + 1) % 400]; return M.put(M.no.odaiba, [p[0], p[1], Math.atan2(q[0] - p[0], q[1] - p[1]) - H]) }))
+    // who is about, each in the ward that suits them (tokyo_people.js)
+    const about = M.WARDS.flatMap((w) => (WARDS[w.key].people || []).map(([who, x, z]) => [who, M.put(M.no[w.key], [x, z])])).filter(([who]) => who.every((k) => Folk.WHO[k])); live(0.6, Folk.group(about.map((q) => q[0])), about.map((q) => q[1]))
+    live(0.6, Folk.seated(), things.picnic.map(([p]) => p)); live(0.6, Folk.alone(Object.values(Sites.STAFF).map((q) => q[0])), Object.entries(Sites.STAFF).map(([name, [, x, z]]) => there(name, x, z)))
+    put(3.3, 9, Icons.stand, [Sites.at('wheel')]); live(1, (g) => Icons.wheel(g), [Sites.at('wheel')])
+    return list
+  }
+  const there = (name, x, z) => { const at = Sites.at(name); const o = Planet.get('tokyo'); const p = window.Walk.on(o, at, [x, 0, z]); return [p.x - o.mid[0], p.z - o.mid[1], at[2]] }
+  const crossings = () => { const list = []; M.WARDS.forEach((w, i) => w.sides.forEach((s) => { if (!s.rail || s.deg === 0 || s.to < i) return; if (M.WARDS[s.to].sides.find((q) => q.to === i).deg === 0) return; const a = s.deg * PI / 180; list.push(M.rail.near(M.way(i, M.EDGE * sin(a), M.EDGE * cos(a)))[0]) })); return list } // where a street goes over the rails
+  P.crossings = crossings
+  return P
 })()
 window.TokyoPlan = TokyoPlan

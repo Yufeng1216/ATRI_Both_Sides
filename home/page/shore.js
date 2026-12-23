@@ -37,8 +37,8 @@ window.Shore = (() => {
     })
   }
   function crossings (S) {
-    // Birch pier and the bridge with a curved apron
-    for (const bridge of [false, true]) each(bridge?9:10, i => S.put(bridge?20.5+i:2.5, bridge?5:11.5+i, bridge?H:0, f => {
+    // Birch pier, reaching over the sand to the grass so that one can walk onto it, and the bridge with a curved apron
+    for (const bridge of [false, true]) each(bridge?9:12, n => { const i = bridge?n:n-2; S.put(bridge?20.5+i:2.5, bridge?5:11.5+i, bridge?H:0, f => {
       const w = bridge?1:1.5, rise = t => bridge ? .37*sin(P*(i+t)/9):0
       each(4, j => {
         const z = j*.25-.375
@@ -52,7 +52,7 @@ window.Shore = (() => {
           board(f, W, k*1.23, -.16, 0, .65, .14, .21)
           board(f, W, x, -.83+rise(.5)*1.6, 0, .19, .32, 1.04, -1.6*(rise(1)-rise(0)))
           for (const y of [.32, .76]) pin(f, W, x, y+rise(.5), 0, .053, 1.04, H-rise(1)+rise(0))
-        } else if (i%2 && i!==9) continue
+        } else if (i<0) { if (i===-1) f.rod(.08, .1, 1.5, D, k*1.3, -.85, 0); continue } else if (i%2 && i!==9) continue
         const base = bridge?-1:-3; f.rod(.08, .115, h-base, bridge?W:D, x, (h+base)/2, 0); bead(f, bridge?W:B, x, h+.045, 0, .105)
         f.rod(.1, .1, .062, G, x, h-.06, 0)
         if (!bridge && i<9) {
@@ -60,7 +60,7 @@ window.Shore = (() => {
           f.tube([[x, .68, 0], [x, .44, d/2], [x, .68, d]], .032, D)
         }
       }
-    }))
+    }, i<0?{y:.001}:{}) })
     for (const x of [.5, 4.5, 23.5, 27.5]) for (const z of x<5?[13.5, 20.5]:[3.5, 6.5]) S.put(x, z, 0, f => {
       f.rod(.062, .11, 4.14, N, 0, -.93, 0); lamp(f, 0, 1.22, 0, .74); f.rod(.13, .13, .11, G, 0, .12, 0); pin(f, G, 0, 1.53, 0, .012, .16)
     })
@@ -148,7 +148,7 @@ window.Shore = (() => {
     // Tide line
     each(24, i => {
       const a = (i+.25+rnd()*.5)/24*(P-.36)+(i>=12?.36:0), x = 3+15.6*cos(a), z = 18-8.4*sin(a)
-      S.put(x, z, rnd()*6, f => {
+      if (Math.hypot(x+8.6, z-12.6) > 1.5) S.put(x, z, rnd()*6, f => { // (not under the sling chair)
         f.shade(.23)
         if (i%4===0) f.turn(0, .05, 0, H, 0, 0, .47, shell)
         if (i%4===1) { f.star(.18, R, 0, .045, 0, H); each(5, (_, b) => bead(f, D, .09*sin(b), .09, .09*cos(b), .022)) }
@@ -261,7 +261,7 @@ window.Shore = (() => {
     for (const [x, z] of [[31, 8.4], [33.2, 10.2], [41.4, 8], [40, 1.4], [35, .4], [31.6, 1.8]]) S.put(x, z, x, f => {
       f.shade(.73); f.rock(.78, .57, .64, L, 0, .09, 0, {edged:false}); each(7, (i, a) => f.at(.52*sin(a), .48+.1*sin(i*4), .46*cos(a), a, 1, () => rose(f, 0, 0, 0, i)))
     })
-    S.put(34.2, 8.6, .27, f => {
+    S.put(32.95, 8.55, .12, f => {
       f.shade(.97, 0, 0, .24)
       for (const x of [-.59, .59]) { f.ring(.326, .038, N, x, .36, 0); each(8, (_, a) => pin(f, W, x, .36, 0, .007, .64, 0, a/2)); bead(f, G, x, .36, 0, .057) }
       f.tube([[-.59, .36, 0], [0, .32, 0], [.43, .81, 0], [.59, .36, 0]], .033, B); f.tube([[-.59, .36, 0], [-.15, .76, 0], [0, .32, 0]], .034, B)

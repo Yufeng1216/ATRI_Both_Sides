@@ -2,10 +2,11 @@
 // stars and a crescent over B-612, two suns and a grey station over the desert, a white mountain behind
 // Tokyo's roofs, hills in the mist. sky.js shows
 // them as much as one is there, and turns them with the ground.
-/* global THREE, Shapes */
+/* global THREE, Planet, Shapes */
 'use strict'
 window.Heavens = (() => {
-  const FAR = 520; const FRONT = new THREE.Vector3(0, 0, 1)
+  // On so small a ball the ground ends far below the level of one's eyes: what stands on the horizon has its foot down there.
+  const LOW = -0.28; const FAR = 520; const FRONT = new THREE.Vector3(0, 0, 1)
   const VERTEX = 'attribute vec3 tint; attribute float beat; attribute vec3 brush; varying vec3 vC; varying float vB; varying vec3 vS; void main(){ vC = tint; vB = beat; vS = brush; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }'
   // Flat drawings on the sky. draw(line, fill): points are [x, y] round the drawing's own middle.
   class Sheet {
@@ -80,7 +81,11 @@ window.Heavens = (() => {
       const N = 40; const outer = (k) => { const a = 0.95 + k / N * (Math.PI * 2 - 1.9); return [Math.cos(a), Math.sin(a)] }; const inner = (k) => { const [ox, oy] = outer(k); const e = outer(0); const u = Math.sin(k / N * Math.PI); return [e[0] + (ox - e[0]) * (1 - 0.42 * Math.pow(u, 0.6)), oy * (1 - 0.1 * u)] }
       for (let k = 0; k < N; k++) for (const q of [outer(k), inner(k), outer(k + 1), outer(k + 1), inner(k), inner(k + 1)]) put(...q, 0xffe28a)
     })
-    s.at(0.42, 0.3, 26, 0.4, 0xf3b56a, 0, (line, fill) => { const circle = (r, q = 1) => Array.from({ length: 44 }, (_, k) => [Math.cos(k / 44 * Math.PI * 2) * r, Math.sin(k / 44 * Math.PI * 2) * r * q]); fill(circle(1), 0xe59a5c); fill(circle(0.8), 0xf3b56a); line(circle(1.75, 0.35), 0.16, 0xffe6a8) }) // a neighbour with a ring
+    s.at(0.42, 0.3, 26, 0.4, 0xf3b56a, 0, (line, fill, put) => { const circle = (r, q = 1) => Array.from({ length: 44 }, (_, k) => [Math.cos(k / 44 * Math.PI * 2) * r, Math.sin(k / 44 * Math.PI * 2) * r * q]); const ring = (a, b, tint, front) => { const N = 40; const p = (k, r) => { const w = (front ? Math.PI : 0) + k / N * Math.PI; return [Math.cos(w) * r, Math.sin(w) * r * 0.27] }; for (let k = 0; k < N; k++) for (const q of [p(k, a), p(k, b), p(k + 1, a), p(k + 1, a), p(k, b), p(k + 1, b)]) put(...q, tint) }
+      const rings = (front) => { ring(1.3, 1.5, 0xd9a86a, front); ring(1.54, 1.92, 0xffe6a8, front); ring(1.98, 2.1, 0xf2c680, front) }
+      rings(false); fill(circle(1), 0xe59a5c); fill(circle(0.93), 0xf3b56a)
+      for (const [y, h, tint] of [[0.56, 0.1, 0xffcf8a], [0.2, 0.14, 0xe8a05e], [-0.42, 0.12, 0xffcf8a], [-0.72, 0.08, 0xe8a05e]]) for (let k = 0; k < 24; k++) { const x = (j) => (j / 12 - 1) * 0.93 * Math.sqrt(1 - y * y / 0.87); const at = (j, e) => [x(j), y + e * h * Math.sqrt(Math.max(0, 1 - (j / 12 - 1) ** 2)) - 0.05 * (1 - (j / 12 - 1) ** 2)]; for (const q of [at(k, 1), at(k, -1), at(k + 1, 1), at(k + 1, 1), at(k, -1), at(k + 1, -1)]) put(...q, tint) } // its bands
+      ring(1.0, 1.24, 0xc98248, true); rings(true) }) // a neighbour with a ring: half of it behind
     s.at(0.62, 1.9, 15, 0, 0x8fb4e8, 0, (line, fill) => { const circle = (r) => Array.from({ length: 36 }, (_, k) => [Math.cos(k / 36 * Math.PI * 2) * r, Math.sin(k / 36 * Math.PI * 2) * r]); fill(circle(1), 0x6f97d6); fill(circle(0.72), 0x8fb4e8) })
     return s.mesh()
   }
@@ -94,37 +99,45 @@ window.Heavens = (() => {
     return s.mesh()
   }
   const circle = (r, q = 1, x = 0, y = 0) => Array.from({ length: 36 }, (_, k) => [x + Math.cos(k / 36 * Math.PI * 2) * r, y + Math.sin(k / 36 * Math.PI * 2) * r * q])
-  // a heap of cloud: round heads, the shaded ones behind and lower
-  function heap (put, random, wide, tall, tints) {
-    const disc = (x, y, r, tint) => { const o = circle(r, 1, x, y); for (let i = 0; i < o.length; i++) { put(x, y, tint); put(...o[i], tint); put(...o[(i + 1) % o.length], tint) } }
-    tints.forEach((tint, n) => { for (let i = 0; i < 15; i++) { const u = (i + 0.5) / 15 * 2 - 1; const h = tall * Math.pow(1 - u * u, 0.8); for (let y = 0; y <= h; y += 0.24) disc(u * wide + n * 0.05, y * (1 - n * 0.02) + n * 0.09, (0.17 + random() * 0.11) * (1 - n * 0.13), tint) } })
+  // Mount Fuji as on a keyring: one light blue, a white cap with a wavy hem, a few strokes of white, a thin blue line round it.
+  function fuji (put) {
+    const LINE = 0x5b7fae; const TOP = 0.56; const WIDE = 1.32
+    const wave = (pts, x) => { let i = 0; while (i < pts.length - 2 && x > pts[i + 1][0]) i++; const at = (k) => pts[Math.max(0, Math.min(pts.length - 1, k))][1]; const u = Math.max(0, Math.min(1, (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0]))); const [p, q, r, s] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; return 0.5 * (2 * q + (r - p) * u + (2 * p - 5 * q + 4 * r - s) * u * u + (3 * q - p - 3 * r + s) * u * u * u) } // a soft line through pts
+    const side = (x) => { const d = Math.max(0, Math.abs(x) - 0.13); const slope = TOP - 0.8 * d + 0.2 * d * d; const top = TOP + 0.012 * Math.sin(x * 34 + 0.7); const k = Math.max(0, Math.min(1, (Math.abs(x) - 0.09) / 0.08)); return top * (1 - k * k * (3 - 2 * k)) + slope * k * k * (3 - 2 * k) }
+    const HEM = [[-0.52, 0.26], [-0.43, 0.215], [-0.345, 0.2], [-0.285, 0.275], [-0.2, 0.225], [-0.115, 0.205], [-0.05, 0.3], [0.03, 0.225], [0.115, 0.19], [0.185, 0.285], [0.26, 0.225], [0.34, 0.185], [0.43, 0.21], [0.52, 0.26]]
+    const hem = (x) => Math.abs(x) > 0.52 ? 9 : wave(HEM, x)
+    const N = 240; const at = (i) => (i / N * 2 - 1) * WIDE; const quad = (a, b, c, d, tint) => { for (const q of [a, b, c, a, c, d]) put(...q, tint) }
+    for (let i = 0; i < N; i++) { const x = at(i); const y = at(i + 1); const lo = Math.min(hem(x), side(x)); const hi = Math.min(hem(y), side(y)); quad([x, -0.6], [y, -0.6], [y, hi], [x, lo], 0x86a6c8); if (lo < side(x) || hi < side(y)) quad([x, lo], [y, hi], [y, side(y)], [x, side(x)], 0xffffff) }
+    const strip = (pts, thick, tint, round) => { const n = pts.length; const e = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)]; const b = pts[Math.min(n - 1, i + 1)]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const w = thick / 2 * (round ? Math.pow(Math.sin((i + 0.35) / (n - 0.3) * Math.PI), 0.4) : 1); return [[p[0] - (b[1] - a[1]) / l * w, p[1] + (b[0] - a[0]) / l * w], [p[0] + (b[1] - a[1]) / l * w, p[1] - (b[0] - a[0]) / l * w]] }); for (let i = 0; i < n - 1; i++) quad(e[i][0], e[i][1], e[i + 1][1], e[i + 1][0], tint) }
+    const row = (from, to, n, f) => Array.from({ length: n + 1 }, (_, i) => { const x = from + (to - from) * i / n; return [x, f(x)] })
+    let edge = -0.52; while (hem(edge) > side(edge)) edge += 0.002; let end = 0.52; while (hem(end) > side(end)) end -= 0.002
+    strip(row(edge, end, 130, hem), 0.0085, LINE); strip(row(-WIDE, WIDE, 260, side), 0.013, LINE)
+    for (const [x, y, u, v, bend] of [[-0.6, 0.085, -0.38, 0.16, 0.014], [-0.5, 0.045, -0.37, 0.09, 0.008], [-0.83, -0.03, -0.66, 0.035, 0.01], [0.36, 0.125, 0.56, 0.035, -0.012], [0.5, 0.13, 0.63, 0.07, -0.007], [0.72, 0.005, 0.88, -0.05, -0.008]]) strip(Array.from({ length: 19 }, (_, i) => { const t = i / 18; return [x + (u - x) * t, y + (v - y) * t - Math.sin(t * Math.PI) * Math.abs(bend)] }), 0.015, 0xf4fbff, true)
   }
-  function tokyo () { // a snow-capped mountain far off, the roofs of a city in the haze, clouds, swallows
+  function tokyo () { // a snow-capped mountain far off, the roofs of a city in the haze, swallows (its clouds are real ones: sky.js)
     const s = new Sheet(); const random = Shapes.random(63)
-    for (const [n, tint] of [0xb9cbd6, 0x9db3c4].entries()) for (let i = 0; i < 26; i++) s.at(-0.02 - n * 0.02, i * 0.2417 + n * 0.12, 62, 0, tint, 0, (line, fill, put) => {
+    s.at(LOW + 0.08, -1.35, 230, 0, 0x86a6c8, 0, (line, fill, put) => fuji((x, y, tint) => put(x, y > -0.5 ? y + 0.25 : -1, tint))) // high enough for its blue to show over the roofs
+    for (const [n, tint] of [0xb9cbd6, 0x9db3c4].entries()) for (let i = 0; i < 26; i++) s.at(LOW + 0.13 - n * 0.05, i * 0.2417 + n * 0.12, 72, 0, tint, 0, (line, fill, put) => {
+      for (const q of [[-1.3, -7], [1.3, -7], [1.3, 0.04], [-1.3, -7], [1.3, 0.04], [-1.3, 0.04]]) put(...q, tint)
       for (let k = 0; k < 7; k++) { const x = -1.1 + k * 0.32; const w = 0.12 + random() * 0.06; const h = 0.25 + random() * (k % 3 ? 0.35 : 0.75); const box = (a, b, c, d) => { for (const q of [[a, b], [c, b], [c, d], [a, b], [c, d], [a, d]]) put(...q, tint) }; box(x - w, -0.5, x + w, h); if (random() > 0.6) box(x - 0.012, h, x + 0.012, h + 0.22) }
     })
-    s.at(0.085, -1.35, 150, 0, 0x7f9fc4, 0, (line, fill, put) => {
-      const side = (u) => 0.08 + 0.5 * Math.pow(Math.max(0, 1 - Math.abs(u)), 1.75) - 0.12 * Math.max(0, 0.13 - Math.abs(u)) * 3; const N = 46
-      for (let i = 0; i < N; i++) { const [a, b] = [i, i + 1].map((k) => k / N * 2 - 1); const snow = (u) => Math.min(side(u), 0.4 + 0.045 * Math.sin(u * 47) + 0.03 * Math.sin(u * 83)); for (const [low, high, tint] of [[() => -0.35, snow, 0x86a6c8], [snow, side, 0xffffff]]) for (const q of [[a, low(a)], [b, low(b)], [b, high(b)], [a, low(a)], [b, high(b)], [a, high(a)]]) put(q[0] * 1.15, q[1], tint) }
-    })
-    for (let i = 0; i < 7; i++) s.at(0.1 + (i % 3) * 0.06, 0.1 + i * 0.62 + random() * 0.3, 50 + (i * 7 % 4) * 18, 0, 0xffffff, 0, (line, fill, put) => heap(put, random, 1.2 + random() * 0.5, 0.4 + random() * 0.6, [0xd3e0ea, 0xeef5f9, 0xffffff]))
-    for (let i = 0; i < 12; i++) s.at(0.45 + random() * 0.45, random() * 6.28, 20 + random() * 26, 0, 0xffffff, 0, (line, fill, put) => heap(put, random, 1.5, 0.22, [0xe3f1f9, 0xffffff]))
     for (let i = 0; i < 16; i++) s.at(0.28 + random() * 0.3, 0.5 + random() * 1.4, 5 + random() * 4, random() - 0.5, 0x35536e, 0, (line, fill) => { fill([[1, 0.45], [0.35, 0.2], [0, -0.08], [-0.35, 0.2], [-1, 0.45], [-0.3, 0.02], [-0.18, -0.5], [0, -0.22], [0.18, -0.5], [0.3, 0.02]]) })
     return s.mesh()
   }
   function bamboo () { // ranges of hills in the mist, a large moon, cranes
     const s = new Sheet(); const random = Shapes.random(64)
     s.at(0.42, -1.9, 52, 0, 0xfdf6dc, 0, (line, fill) => { fill(circle(1.16), 0xc4d0c8); fill(circle(1), 0xfdf6dc); fill(circle(0.2, 0.7, 0.3, 0.2), 0xf0e6c8); fill(circle(0.13, 0.7, -0.35, -0.3), 0xf0e6c8) })
-    for (const [n, tint] of [0xb9ccc8, 0x9ab6b4, 0x7c9f9f].entries()) for (let i = 0; i < 14; i++) s.at(0.02 - n * 0.035, i * 0.449 + n * 0.2, 125, 0, tint, 0, (line, fill, put) => { const N = 26; const h = Array.from({ length: N + 1 }, (_, k) => (0.32 + 0.3 * Math.sin(k * 0.5 + i * 2.1 + n) * Math.sin(k * 0.23 + i) + random() * 0.03 - n * 0.07) * Math.pow(Math.sin(Math.min(1, Math.max(0, k / N)) * Math.PI), 0.35)); for (let k = 0; k < N; k++) { const x = (q) => (q / N * 2 - 1) * 1.05; for (const p of [[x(k), -0.5], [x(k + 1), -0.5], [x(k), h[k]], [x(k), h[k]], [x(k + 1), -0.5], [x(k + 1), h[k + 1]]]) put(...p, tint) } })
+    for (const [n, tint] of [0xb9ccc8, 0x9ab6b4, 0x7c9f9f].entries()) for (let i = 0; i < 14; i++) s.at(LOW + 0.16 - n * 0.045, i * 0.449 + n * 0.2, 125, 0, tint, 0, (line, fill, put) => { const N = 26; const h = Array.from({ length: N + 1 }, (_, k) => (0.32 + 0.3 * Math.sin(k * 0.5 + i * 2.1 + n) * Math.sin(k * 0.23 + i) + random() * 0.03 - n * 0.07) * Math.pow(Math.sin(Math.min(1, Math.max(0, k / N)) * Math.PI), 0.35)); for (let k = 0; k < N; k++) { const x = (q) => (q / N * 2 - 1) * 1.05; for (const p of [[x(k), -4], [x(k + 1), -4], [x(k), h[k]], [x(k), h[k]], [x(k + 1), -4], [x(k + 1), h[k + 1]]]) put(...p, tint) } })
     for (let i = 0; i < 16; i++) s.at(0.03 + random() * 0.4, random() * 6.28, 60 + random() * 60, 0, 0xf4f4ea, 0, (line, fill) => { fill(circle(1, 0.05), 0xe6ece4); fill(circle(0.6, 0.045, 0.2, 0.03), 0xf6f6ee) })
     for (let i = 0; i < 9; i++) s.at(0.34 + random() * 0.18, -1.3 + random() * 0.9, 7 + random() * 3, random() * 0.4, 0xffffff, 0, (line, fill) => { fill([[1.1, 0.5], [0.3, 0.12], [0.1, -0.15], [-0.3, 0.12], [-1.1, 0.42], [-0.25, 0.3], [0, 0.12], [0.35, 0.34]], 0xffffff); fill([[0.1, -0.1], [0.04, -0.7], [-0.04, -0.1]], 0x4a5a5a) })
     return s.mesh()
   }
   const sheets = {}
+  // What stands on the horizon goes when one rises far above the ground (on the whale), higher than any roof.
+  const low = (key, eye) => { const o = Planet.get(key); const up = Math.hypot(eye.x - o.space[0], eye.y - o.space[1], eye.z - o.space[2]) - o.r; return Math.max(0, Math.min(1, (70 - up) / 30)) }
   return {
     build (scene) { Object.assign(sheets, { sponge: sponge(), prince: prince(), wars: wars(), tokyo: tokyo(), bamboo: bamboo() }); for (const k in sheets) scene.add(sheets[k]) },
     // much: how much of each is seen, 0..1; dim, air: at night what is filled in fades into the sky's own colour (not see-through: one would see how it is laid); up: the turn of the ground; eye: where one looks from
-    tick (t, much, up, eye, dim, air) { for (const k in sheets) { const m = sheets[k]; const v = much[k] || 0; m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
+    tick (t, much, up, eye, dim, air) { for (const k in sheets) { const m = sheets[k]; const v = (much[k] || 0) * (k === 'tokyo' || k === 'bamboo' ? low(k, eye) : 1); m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
   }
 })()

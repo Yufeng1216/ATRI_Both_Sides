@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Home</title>
-<link rel="icon" href="face.png">
+<link rel="icon" type="image/png" sizes="256x256" href="icon.png">
 <style>
   @font-face { font-family: "Hand"; src: url(font/hand.woff2) format("woff2"); font-display: swap; } /* Xiaolai, github.com/lxgw/kose-font, SIL OFL: the common characters of it */
   html, body { height: 100%; margin: 0; overflow: hidden; background: #fff; font-family: Hand, "Microsoft YaHei UI", sans-serif; }
@@ -14,6 +14,8 @@
   #bubble.thought { background: rgba(255,255,255,.74); }
   #held { position: fixed; left: 50%; bottom: 66px; transform: translateX(-50%); color: #fff; font-size: 17px;
     text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #mine { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); text-align: center; color: #fff; font-size: 21px; line-height: 1.4;
+    text-shadow: 0 0 3px #17132a, 0 0 3px #17132a, 0 1px 4px #17132a; opacity: 0; transition: opacity .4s; pointer-events: none; }
   #talk { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; align-items: center; gap: 2px;
     border-radius: 22px; padding: 3px 7px; opacity: .55; transition: opacity .25s; }
   body.you #talk { display: flex; }
@@ -24,6 +26,20 @@
   #talk button.on { color: #fff; background: #f08fa0; animation: beat 1.4s infinite; }
   @keyframes beat { 50% { background: #f7b6c0 } }
   #talk svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  #sound { position: fixed; right: 16px; top: 16px; display: flex; align-items: center; gap: 6px; opacity: .35; transition: opacity .3s; color: #17132a; filter: drop-shadow(0 0 1.5px #fff); }
+  #sound:hover, #sound.hot { opacity: 1; } #sound svg { width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
+  #sound input { width: 0; opacity: 0; margin: 0; height: 3px; appearance: none; border-radius: 2px; background: #17132a55; transition: width .3s, opacity .3s; cursor: pointer; } #sound:hover input, #sound.hot input { width: 96px; opacity: 1; }
+  #sound input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid #17132a; } #sound .off { display: none; } #sound.quiet .off { display: block; }
+  #globe { position: fixed; left: 30px; top: 24px; width: 116px; height: 116px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none; background: radial-gradient(circle at 34% 28%, #ffffffd0 0 5%, #c4ebffa8 18%, #7dcdfca0 55%, #45aef0b8 100%); box-shadow: 0 0 0 1.5px #17132a; }
+  #globe > div { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  #globe svg, #globe img, #globe i { position: absolute; transform: translate(-50%, -50%); }
+  #globe .you { z-index: 2; } #globe .you svg { width: 19px; }
+  #globe .her { z-index: 1; } #globe img { width: 25px; }
+  #globe .whale svg { width: 21px; } #globe .cat svg { width: 16px; }
+  #globe i { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.3px #17132a; }
+  #globe span { position: absolute; transform: translate(-50%, 5px); font-size: 12px; line-height: 1; white-space: nowrap; color: #17132a; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+  #globe .high span { transform: translate(-50%, -17px); } /* away from the pin */
+  #globe .whale span { transform: translate(-50%, 8px); } #globe .whale.high span { transform: translate(-50%, -20px); } #globe .bare span { display: none; }
   #letter { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 300px; max-height: 60vh; overflow: auto; padding: 22px 24px;
     border-radius: 6px; font: 18px/1.8 Hand, "Microsoft YaHei UI", serif; white-space: pre-wrap; display: none; background: #fffaf1; }
   #cover { position: fixed; inset: 0; background: #fff; transition: opacity .9s; pointer-events: none; }
@@ -38,12 +54,13 @@
 </script>
 </head>
 <body>
-<div id="bubble" class="soft"></div><div id="held"></div><div id="letter" class="soft"></div>
+<div id="bubble" class="soft"></div><div id="mine"></div><div id="held"></div><div id="letter" class="soft"></div>
 <form id="talk" class="soft" autocomplete="off">
   <input id="words" maxlength="500">
   <button type="button" id="mic" title="说一句（V）"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
   <button type="button" id="call" title="语音聊天（C）"><svg viewBox="0 0 24 24"><path d="M6 3.5h3l1.6 4.2-2 1.6a12 12 0 0 0 6 6l1.6-2 4.3 1.6v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 5.700a2 2 0 0 1 2-2.200z"/></svg></button>
 </form>
+<label id="sound" title="背景声（- 小一点，= 大一点，N 静音）"><input type="range" min="0" max="100" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/><path class="off" d="M3 3l18 18"/></svg></label>
 <div id="cover"></div>
 <script src="planet.js"></script>
 <script src="solids.js"></script>
@@ -52,12 +69,13 @@
 <script>Planet.install(THREE); Ink.install()</script>
 <script src="/socket.io/socket.io.min.js"></script>
 <script src="shapes.js"></script>
+<script src="signs.js"></script><script src="crafts.js"></script>
 <script src="people.js"></script>
 <script src="doll.js"></script>
-<script src="doll_her.js"></script>
+<script src="doll_her.js"></script><script src="doll_seasons.js"></script>
 <script src="blocky.js"></script>
 <script src="land.js"></script>
-<script src="walk.js"></script>
+<script src="walk.js"></script><script src="tokyo_map.js"></script><script src="town.js"></script><script src="tokyo_inside.js"></script><script src="tokyo_sites.js"></script><script src="doors.js"></script>
 <script src="ground.js"></script>
 <script src="home_house.js"></script>
 <script src="garden.js"></script>
@@ -65,33 +83,33 @@
 <script src="meadow.js"></script>
 <script src="kite.js"></script>
 <script src="prince.js"></script>
-<script src="sponge.js"></script>
+<script src="spots.js"></script><script src="boatcar.js"></script><script src="bikini_city.js"></script><script src="sponge.js"></script>
 <script src="wars.js"></script>
-<script src="tabby.js"></script>
-<script src="town.js"></script>
+<script src="tabby.js"></script><script src="train.js"></script><script src="wheel.js"></script><script src="lookout.js"></script><script src="tokyo_hotel_up.js"></script><script src="storeys.js"></script>
 <script src="tokyo.js"></script>
-<script src="tokyo_sights.js"></script>
-<script src="tokyo_plan.js"></script>
+<script src="tokyo_people.js"></script>
+<script src="tokyo_ads.js"></script><script src="tokyo_street.js"></script><script src="tokyo_blocks_fine.js"></script><script src="tokyo_blocks_busy.js"></script><script src="tokyo_blocks_calm.js"></script><script src="tokyo_sights.js"></script>
+<script src="tokyo_icons.js"></script><script src="tokyo_homes.js"></script><script src="tokyo_extra.js"></script><script src="tokyo_old.js"></script><script src="tokyo_rail.js"></script><script src="akihabara.js"></script><script src="tokyo_ground.js"></script><script src="tokyo_modern.js"></script><script src="tokyo_hotel.js"></script><script src="tokyo_sky.js"></script><script src="tokyo_halls.js"></script><script src="tokyo_bigrooms.js"></script><script src="tokyo_palaces.js"></script><script src="tokyo_plan.js"></script>
 <script src="bamboo.js"></script>
-<script src="bamboo_town.js"></script>
+<script src="noodles.js"></script><script src="bamboo_shops.js"></script><script src="bamboo_yard.js"></script><script src="bamboo_town.js"></script>
 <script src="prince_far.js"></script>
 <script src="sponge_far.js"></script>
 <script src="wars_far.js"></script>
-<script src="tokyo_far.js"></script>
 <script src="bamboo_far.js"></script>
 <script src="home_far.js"></script>
 <script src="npcs.js"></script>
 <script src="far.js"></script>
-<script src="friends.js"></script>
-<script src="stories.js"></script>
-<script src="props.js"></script>
+<script src="sculpt.js"></script><script src="friends.js"></script><script src="neighbours.js"></script><script src="mascots.js"></script><script src="kungfu.js"></script><script src="seafolk.js"></script><script src="fishfolk.js"></script>
+<script src="shelters.js"></script><script src="stories.js"></script>
+<script src="props.js"></script><script src="worlds.js"></script><script src="mirror.js"></script>
 <script src="eye.js"></script>
 <script src="whale.js"></script>
 <script src="heavens.js"></script>
 <script src="sky.js"></script>
 <script src="fx.js"></script>
-<script src="talk.js"></script>
+<script src="talk.js"></script><script src="sound.js"></script><script src="instruments.js"></script><script src="songs.js"></script><script src="music.js"></script><script src="station.js"></script><script src="her_eyes.js"></script>
 <script src="steer.js"></script>
+<script src="globe.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

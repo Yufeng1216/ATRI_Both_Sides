@@ -1,7 +1,7 @@
 // Her cottage by the sea: white walls, a roof of blue scales, flowers at every window; inside a
 // girl's room: shell bed, desk, vanity, piano. Numbers are the world's own (x 4..13, z -9..-2 is
 // the house, the room x 5..12, z -8..-3); she sits, sleeps and plays at these spots (../life.js).
-/* global THREE, Shapes */
+/* global Doors, THREE, Shapes */
 'use strict'
 window.House = (() => {
   const WHITE = [0xe9edf4, 0xfffcf6]; const SKY = [0x5aa3d8, 0x9fd4f4]; const BLUE = [0x3f78bd, 0x78a9e0]; const DEEP = [0x24466b, 0x3f6a98]; const ICE = [0xa9d6ec, 0xdff3fb]; const GOLD = [0xd3a552, 0xf6dc98]; const WOOD = [0xc9a57c, 0xefdcbc]; const PINK = [0xef9fb2, 0xfbd0d8]; const LEAF = [0x4f9a78, 0xa9dca0]
@@ -43,15 +43,25 @@ window.House = (() => {
       f.soft(1.42, 0.3, 0.36, 0.08, [0xd9e6f2, 0xffffff], x, 0.86, -1.98); for (let i = 0; i < 7; i++) f.ball(0.075, SKY, x - 0.6 + i * 0.2, 0.75, -1.8); for (const k of [-0.45, 0.45]) f.tube([[x + k, 0.72, -2.05], [x + k, 0.55, -2.15], [x + k, 0.5, -2.22]], 0.03, GOLD); for (const k of [-0.42, 0, 0.42]) bunch(f, x + k, 1.03, -1.97, 0.24, 9, random, 1.05)
       for (let i = 0; i < 5; i++) f.tube([[x - 0.55 + i * 0.27, 1, -1.82], [x - 0.58 + i * 0.27, 0.8, -1.74], [x - 0.55 + i * 0.27 + 0.05, 0.55 - i % 2 * 0.14, -1.76]], 0.016, LEAF, 0.006)
     }
-    // the door, standing open, under a shell; steps, a lamp, a wreath
-    frame(f, 8.5, 0, -2.2, 1.1, 2.36); f.at(9.04, 0, -2.2, -1.15, 1, () => { f.at(0.5, 0, 0, 0, 1, () => { f.plate(arch(0, 0.05, 0.96, 2.2), 0.07, BLUE, 0, 0, 0, 0, 0, 0, 0.015); for (const k of [-0.24, 0, 0.24]) f.soft(0.2, 1.45, 0.09, 0.03, SKY, k, 0.92, 0.012); f.ring(0.17, 0.05, LEAF, 0, 1.72, 0.08); for (let i = 0; i < 9; i++) f.ball(0.036, PETALS[i % 5], Math.cos(i * 0.7) * 0.17, 1.72 + Math.sin(i * 0.7) * 0.17, 0.125); f.ball(0.045, GOLD, 0.38, 1.05, 0.08) }) })
+    // the doorway under a shell; steps, a lamp (its door: leaf, doors.js)
+    frame(f, 8.5, 0, -2.2, 1.1, 2.36);
     for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.36; f.turn(8.5, 2.42, -2.05, 0.35, 0, -a, 1, () => f.egg(0.15, 0.44, 0.075, i % 2 ? [0x8fcdf0, 0xfffaf2] : [0xf3b6c4, 0xfffaf2], 0, 0.42, 0.03)) } f.ball(0.13, GOLD, 8.5, 2.5, -1.92); f.ring(0.62, 0.05, GOLD, 8.5, 2.42, -2.1, 0, 0, 0, Math.PI)
     for (const [w, y, z] of [[2, -0.02, -0.95], [1.6, 0.06, -1.42]]) f.soft(w, 0.16, 0.66, 0.06, [0xb9c9dc, 0xeef3f8], 8.5, y, z); f.soft(0.94, 0.03, 0.5, 0.012, BLUE, 8.5, 0.15, -1.42); for (let i = 0; i < 5; i++) f.box(0.8, 0.008, 0.03, 0xfffaf2, 8.5, 0.168, -1.6 + i * 0.09)
     for (const k of [1, -1]) { f.lathe([[0, 0], [0.24, 0], [0.3, 0.36], [0.33, 0.4], [0.27, 0.42], [0, 0.38]], BLUE, 8.5 + k * 1.05, 0.04, -1.5); f.ring(0.29, 0.02, 0xfffaf2, 8.5 + k * 1.05, 0.34, -1.5, Math.PI / 2); bunch(f, 8.5 + k * 1.05, 0.44, -1.5, 0.3, 15, random, 1.15); f.tube([[8.5 + k * 0.78, 2.1, -2.2], [8.5 + k * 0.8, 2.22, -1.95], [8.5 + k * 0.8, 2.12, -1.84]], 0.022, GOLD); f.as('glow', () => f.ball(0.085, 0xfff0c4, 8.5 + k * 0.8, 1.96, -1.84)); f.cone(0.12, 0.1, GOLD, 8.5 + k * 0.8, 2.07, -1.84) }
-    // a rose climbing up the corner
-    for (const [a, b, c] of [[4.3, 0.5, 1.4], [4.6, -0.3, 1.1], [5.0, 0.4, 0.8]]) f.tube([[a, 0, -1.95], [a + b * 0.2, c, -2.1], [a - b * 0.25, c * 2, -2.12], [a + b * 0.5, c * 2.9, -2.1]], 0.035, [0x6f8f5e, 0x8fb884], 0.012)
-    for (let i = 0; i < 34; i++) { const y = 0.3 + (i / 34) * 3.5; const x = 4.35 + Math.sin(i * 2.1) * 0.36 + (i % 3) * 0.12; if (i % 3 === 0) { const c = i % 2 ? PINK : [0xf4f6ff, 0xffffff]; f.ball(0.1, c, x, y, -2.02); for (let k = 0; k < 5; k++) f.egg(0.06, 0.05, 0.03, c, x + Math.cos(k * 1.257) * 0.08, y + Math.sin(k * 1.257) * 0.08, -2.02) } else f.egg(0.1, 0.055, 0.02, LEAF, x, y, -2.07, 0, 0, i) }
+    // a rose climbing up the corner: three stems winding round each other, and every leaf and flower grows on one of them
+    for (const [turn, high, c] of [[0, 3.7, [0x6f8f5e, 0x8fb884]], [2.1, 3.3, [0x668a58, 0x86b07c]], [4.2, 2.75, [0x789a64, 0x9ac28a]]]) {
+      const at = (u) => [4.42 + Math.sin(turn + u * 5.2) * (0.15 + 0.17 * Math.sin(u * Math.PI)), u * high, -2.05 + Math.cos(turn + u * 5.2) * 0.045]
+      f.tube(Array.from({ length: 14 }, (_, i) => at(i / 13)), 0.034, c, 0.012)
+      for (let i = 0; i < 15; i++) { const [x, y, z] = at((i + 1.4) / 16.4); const k = i % 2 ? 1 : -1; f.egg(0.088, 0.046, 0.018, LEAF, x + k * 0.085, y + 0.03, z + 0.035, 0, 0, k * 0.55) }
+      for (let i = 0; i < 6; i++) { const [x, y, z] = at((i + 0.95 + turn * 0.12) / 6.45); const r = 0.75 + (i * 7 + turn * 10) % 4 * 0.12; const c = (i + Math.round(turn)) % 3 ? PINK : [0xf4f6ff, 0xffffff]
+        f.turn(x, y, z + 0.075, 0, 0, i, r, () => { for (let k = 0; k < 5; k++) f.egg(0.062, 0.05, 0.03, c, Math.cos(k * 1.257) * 0.08, Math.sin(k * 1.257) * 0.08, 0, 0, 0, k * 1.257); f.ball(0.062, c, 0, 0, 0.03) }) }
+    }
   }
+
+  const leaf = (f) => f.at(-0.48, 0, 0, 0, 1, () => { // the front door: panels, a wreath outside, a knob on both sides
+    f.plate(arch(0, 0.05, 0.94, 2.2), 0.07, BLUE, 0, 0, 0, 0, 0, 0, 0.015); for (const k of [-0.24, 0, 0.24]) for (const s of [1, -1]) f.soft(0.2, 1.45, 0.09, 0.03, SKY, k, 0.92, s * 0.012)
+    f.ring(0.17, 0.05, LEAF, 0, 1.72, 0.08); for (let i = 0; i < 9; i++) f.ball(0.036, PETALS[i % 5], Math.cos(i * 0.7) * 0.17, 1.72 + Math.sin(i * 0.7) * 0.17, 0.125); for (const s of [1, -1]) f.ball(0.045, GOLD, -0.38, 1.05, s * 0.08)
+  })
 
   function roof (f, random) {
     const TILES = [[0x3d6fb0, 0x6fa2dc], [0x4780c0, 0x7fb4e8], [0x5a93cf, 0x93c4f0], [0x3a68a6, 0x6497d2]]; const slope = Math.atan2(4.5, 4.62); const long = Math.hypot(4.5, 4.62)
@@ -91,8 +101,8 @@ window.House = (() => {
       f.as('glass', () => f.lathe([[1.42, 0], [1.1, 0.16], [0.5, 0.34], [0, 0.4]], 0xcfeaf8, 0, 2.48, 0, 0, Math.PI / 4, 0, { scale: [0.72, 1, 1.03] })); f.star(0.15, 0xf6dc98, 0, 2.32, 0, 0.2)
       f.soft(0.8, 0.42, 0.42, 0.07, WOOD, 1.0, 0.2, 1.9, 0, 0.1) // a chest at the foot
     })
-    // the plush whale on the bed
-    f.at(6.75, 0.68, -5.3, 0.6, 1, () => { f.egg(0.3, 0.2, 0.22, [0x4a93cc, 0x7fc0ea], 0, 0.15, 0); f.egg(0.27, 0.13, 0.2, 0xfffaf2, 0.02, 0.09, 0); for (const k of [1, -1]) { f.ball(0.02, 0x2b3550, 0.2, 0.17, k * 0.15); f.egg(0.03, 0.015, 0.02, PINK, 0.23, 0.11, k * 0.13); f.egg(0.1, 0.02, 0.06, 0x4a93cc, 0.02, 0.08, k * 0.22, k * 0.4); f.egg(0.09, 0.025, 0.05, 0x4a93cc, -0.36, 0.28, k * 0.07, 0, k * 0.7, -0.4) } })
+    // the plush whale, on the chest at the foot of the bed
+    f.at(7.12, 0.42, -4.5, -0.5, 1, () => { f.egg(0.3, 0.2, 0.22, [0x4a93cc, 0x7fc0ea], 0, 0.15, 0); f.egg(0.27, 0.13, 0.2, 0xfffaf2, 0.02, 0.09, 0); for (const k of [1, -1]) { f.ball(0.02, 0x2b3550, 0.2, 0.17, k * 0.15); f.egg(0.03, 0.015, 0.02, PINK, 0.23, 0.11, k * 0.13); f.egg(0.1, 0.02, 0.06, 0x4a93cc, 0.02, 0.08, k * 0.22, k * 0.4); f.egg(0.09, 0.025, 0.05, 0x4a93cc, -0.36, 0.28, k * 0.07, 0, k * 0.7, -0.4) } })
     // ----- desk: diary, books, lamp, a jar of stars -----
     f.at(8.35, 0, -7.55, 0, 1, () => {
       f.soft(1.36, 0.08, 0.78, 0.03, WHITE, 0, 0.8, 0); f.soft(1.3, 0.04, 0.72, 0.015, WOOD, 0, 0.745, 0); for (const x of [-0.6, 0.6]) for (const z of [-0.31, 0.31]) f.lathe([[0.02, 0], [0.045, 0.04], [0.03, 0.3], [0.045, 0.6], [0.05, 0.74], [0, 0.74]], WHITE, x, 0, z)
@@ -106,7 +116,7 @@ window.House = (() => {
     // ----- vanity -----
     f.at(10.5, 0, -7.55, 0, 1, () => {
       f.soft(1.5, 0.09, 0.76, 0.035, WHITE, 0, 0.78, 0); for (const x of [-0.5, 0.5]) { f.soft(0.46, 0.68, 0.66, 0.05, SKY, x, 0.41, 0); for (const y of [0.25, 0.56]) { f.soft(0.38, 0.25, 0.03, 0.012, ICE, x, y, 0.335); f.ball(0.032, GOLD, x, y, 0.365); f.ring(0.1, 0.008, 0xfffaf2, x, y, 0.352) } for (const k of [-0.17, 0.17]) f.ball(0.05, GOLD, x + k, 0.04, 0.26) }
-      f.lathe([[0.47, -0.03], [0.55, -0.03], [0.58, 0.01], [0.53, 0.05], [0.47, 0.04]], GOLD, 0, 1.46, -0.28, Math.PI / 2); f.rod(0.48, 0.48, 0.03, [0xbfe0f2, 0xf2fbff], 0, 1.46, -0.27, Math.PI / 2); f.turn(-0.12, 1.55, -0.245, 0, 0, 0.7, 1, () => { f.soft(0.05, 0.5, 0.006, 0.003, 0xffffff, 0, 0, 0); f.soft(0.02, 0.36, 0.006, 0.003, 0xffffff, 0.07, 0, 0) }); for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; f.turn(Math.cos(a) * 0.6, 1.46 + Math.sin(a) * 0.6, -0.27, 0, 0, a - Math.PI / 2, 1, () => f.egg(0.075, 0.1, 0.04, i % 2 ? PINK : [0xe6f6fd, 0xffffff], 0, 0.02, 0)) } f.ball(0.06, [0xf1e6dc, 0xffffff], 0, 2.12, -0.24)
+      f.lathe([[0.47, -0.03], [0.55, -0.03], [0.58, 0.01], [0.53, 0.05], [0.47, 0.04]], GOLD, 0, 1.46, -0.28, Math.PI / 2); f.rod(0.48, 0.48, 0.03, [0xbfe0f2, 0xf2fbff], 0, 1.46, -0.27, Math.PI / 2); for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; f.turn(Math.cos(a) * 0.6, 1.46 + Math.sin(a) * 0.6, -0.27, 0, 0, a - Math.PI / 2, 1, () => f.egg(0.075, 0.1, 0.04, i % 2 ? PINK : [0xe6f6fd, 0xffffff], 0, 0.02, 0)) } f.ball(0.06, [0xf1e6dc, 0xffffff], 0, 2.12, -0.24)
       f.as('glass', () => f.lathe([[0, 0], [0.06, 0], [0.07, 0.08], [0.02, 0.13], [0.02, 0.16]], 0xf09db3, -0.52, 0.83, 0.02)); f.ball(0.035, GOLD, -0.52, 1.02, 0.02); f.lathe([[0, 0], [0.05, 0], [0.05, 0.12], [0, 0.13]], [0x5fb0a8, 0x9fdcd2], -0.34, 0.83, 0.14); f.lathe([[0, 0], [0.1, 0], [0.11, 0.05], [0.09, 0.08], [0, 0.09]], PINK, -0.1, 0.83, 0.18); f.ball(0.03, 0xfffaf2, -0.1, 0.93, 0.18); f.turn(0.4, 0.85, 0.14, 0, 0.4, 0, 1, () => { f.egg(0.11, 0.02, 0.055, BLUE, 0, 0, 0); f.rod(0.013, 0.018, 0.16, GOLD, 0.17, 0, 0, 0, 0, Math.PI / 2) }); for (let i = 0; i < 9; i++) f.ball(0.018, 0xfffaf2, 0.52 + Math.cos(i * 0.7) * 0.075, 0.84, -0.1 + Math.sin(i * 0.7) * 0.05)
     }); stool(f, 10.5, -6.6)
     // ----- piano -----
@@ -128,6 +138,7 @@ window.House = (() => {
   return {
     build (S) {
       const random = Shapes.random(23)
+      Doors.hang(S, 'hers', leaf)
       S.put(8.5, -5.5, 0, (f) => f.at(-8.5, 0, 5.5, 0, 1, () => { f.shade(6.3, 8.5, -5.5, 5.2); shell(f, random); roof(f, random); room(f, random) }))
       // the wind chime under the eaves
       S.mover((g) => {
@@ -138,7 +149,7 @@ window.House = (() => {
       // smoke from the chimney
       S.mover((g) => { const puffs = [0, 1, 2, 3].map(() => { const p = Shapes.form((f) => { f.ball(0.2, [0xeadfef, 0xffffff], 0, 0, 0); f.ball(0.15, [0xeadfef, 0xffffff], 0.16, 0.04, 0.05) }); g.add(p); return p }); g.position.set(11.6, 8.6, -7); return (t) => { puffs.forEach((p, i) => { const k = (t * 0.16 + i / 4) % 1; p.position.set(Math.sin(t * 0.7 + i) * 0.15 + k * 0.7, k * 2.4, k * 0.3); p.scale.setScalar((0.4 + k * 1.3) * Math.min(1, (1 - k) * 4)) }) } })
     },
-    // what lies over her when she sleeps
-    quilt () { return Shapes.form((f) => { f.soft(1.6, 0.26, 1.85, 0.12, SKY, 0, 0, 0); f.soft(1.62, 0.27, 0.26, 0.12, [0xe9f1f8, 0xffffff], 0, 0.005, -0.82); for (let i = 0; i < 9; i++) f.star(0.08, i % 2 ? 0xfffaf2 : 0xf6dc98, -0.5 + (i % 3) * 0.5, 0.125, -0.35 + Math.floor(i / 3) * 0.48, -Math.PI / 2) }) }
+    // what lies over one who sleeps: each has a half of the bed
+    quilt () { return Shapes.form((f) => { f.soft(0.92, 0.4, 1.85, 0.14, SKY, 0, -0.07, 0); f.soft(0.94, 0.41, 0.26, 0.14, [0xe9f1f8, 0xffffff], 0, -0.065, -0.82); for (let i = 0; i < 6; i++) f.star(0.08, i % 2 ? 0xfffaf2 : 0xf6dc98, -0.2 + (i % 2) * 0.4, 0.125, -0.35 + Math.floor(i / 2) * 0.48, -Math.PI / 2) }) }
   }
 })()

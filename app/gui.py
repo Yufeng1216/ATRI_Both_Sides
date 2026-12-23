@@ -84,6 +84,7 @@ from PyQt5.QtWidgets import (
 )
 
 import modes
+from at_desk import AtDesk
 from brain import DIARY_DIR, ChatEngine, strip_tags
 import selfcheck
 from call import Call
@@ -100,6 +101,7 @@ from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
 import reactions
 from smoke import SmokeCloud
+from status import Status
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -519,6 +521,8 @@ class AtriPet(QObject):
         self.browse = Browse(self, config)
         self.home = Home(self, config)  # 她的家: a Minecraft island she goes to when left alone
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner, self.home]
+        self.status = Status(self)  # 她现在的状态, with every turn (status.py)
+        self.desk = AtDesk(self)  # what rests while she is in Home (at_desk.py)
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
@@ -561,7 +565,7 @@ class AtriPet(QObject):
             handler = (self.toggle_voice if name == "voice" else self.peek.look_now if name == "看屏幕"
                        else (lambda n=name: self.clipboard_task(n)))
             if name != "voice":
-                handler = (lambda h=handler: self._remind_gate() if self.gated else h())
+                handler = (lambda h=handler, c=combo: self._remind_gate() if self.gated else self.desk.key(c, h))
             # Out on the phone: keys pressed at the computer do nothing (one could hang up the call).
             handler = (lambda h=handler, c=combo: self.system_line(f"手机通话中，快捷键 {c} 没有执行")
                        if self.on_phone() else h())
@@ -860,6 +864,7 @@ class AtriPet(QObject):
             # "（摸了摸你的头）", "（翻译剪贴板：…）": things the pet writes itself, not words.
             if display and not display.startswith("（"):
                 self._danmaku(display)
+                self.home.heard_you(display)
                 self._mood_changed(self.mood.on_user_text(display))
         self.last_activity = time.time()
         self._show_bubble("…")
@@ -871,7 +876,7 @@ class AtriPet(QObject):
             self.bridge.llm_event.emit(gen, kind, args)
 
         threading.Thread(target=self.engine.chat,
-                         args=(prompt, record_as or display, is_current, on_event),
+                         args=(self.status.beside(prompt), record_as or display, is_current, on_event),
                          kwargs={"images": images}, daemon=True).start()
 
     def interrupt(self):
@@ -987,6 +992,12 @@ class AtriPet(QObject):
 
     def on_phone(self):
         return self.phone.active
+
+    def with_you(self):
+        return self.visible() or self.home.visiting
+
+    def away(self):
+        return self.home.at_home
 
     def animate(self, expression, actions):
         self._animate(expression, actions)

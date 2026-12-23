@@ -16,6 +16,7 @@ import requests
 USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/130.0 Safari/537.36")
 MAX_PAGE_BYTES = 3 * 1024 * 1024
+NOT_HERE = "你现在在 Home，不在主人的桌面上，这件事做不了。照实告诉主人，等你回到桌面再帮他。"
 PAGE_CHARS = 2000      # text handed to the model; the context window is only 8k tokens
 SNIPPET_CHARS = 160
 
@@ -155,6 +156,7 @@ STATUS = {
     "get_weather": "正在查{city}的天气…",
     "look_at_screen": "正在看主人的屏幕…",
     "at_home": "正在准备动身…",
+    "look_around": "正在看看四周…",
     "open_app": "正在打开{name}…",
     "look_through_camera": "正在用摄像头看主人…",
     "play_game": "正在打开小游戏…",
@@ -184,18 +186,26 @@ class Tools:
             camera_schema["function"]["description"] = (
                 "用电脑的摄像头看主人一眼，你会看到这一眼的画面（不保存）。"
                 "主人说“看看我”“你看得见我吗”“用摄像头看看”“看看我穿的/手里拿的”时使用。")
-        self.schemas = SCHEMAS + [open_app_schema(self.apps), SCREEN_SCHEMA, camera_schema, GAME_SCHEMA]
+        self.off = lambda: ()  # names of the tools she cannot use just now (at_desk.py)
+        self.every = SCHEMAS + [open_app_schema(self.apps), SCREEN_SCHEMA, camera_schema, GAME_SCHEMA]
         self.more = {}  # tools that live in their own module, see add()
         self.hands = None  # 操作电脑 (hands.Hands), set by brain when computer_control is on
         if config.get("computer_control", False):
             from hands import SCHEMA as COMPUTER_SCHEMA  # 操作电脑 lives in hands.py
-            self.schemas.append(COMPUTER_SCHEMA)
+            self.every.append(COMPUTER_SCHEMA)
         self.not_places = {n.strip().lower() for n in (config.get("user_name"), "主人", "我", "这里", "本地", "当地")
                            if n and str(n).strip()}
 
+    @property
+    def schemas(self):
+        """What the model is offered now."""
+        off = self.off()
+        return [s for s in self.every if s["function"]["name"] not in off]
+
     def add(self, schema, run):
-        """A tool from another module: run(argument) -> text for the model (its only argument)."""
-        self.schemas = self.schemas + [schema]
+        """A tool from another module: run(argument) -> text for the model (its only argument),
+        or (text, pictures for her to see)."""
+        self.every = self.every + [schema]
         self.more[schema["function"]["name"]] = run
 
     # ---------- dispatch ----------
@@ -214,6 +224,8 @@ class Tools:
         """Run a tool by name: (text for the model, sources, pictures for her to see).
         stop(): True once this turn is replaced (you said something new).
         Never raises: errors come back as text for the model."""
+        if name in self.off():
+            return NOT_HERE, [], []
         if name == "use_computer":
             return self.use_computer(str((args or {}).get("task", "")), stop), [], []
         result = self._run(name, args or {})
@@ -252,7 +264,8 @@ class Tools:
                 address = screen.web_address(url) if not screen.find_app(self.apps, name_)[0] else ""
                 return result, ([(name_ or address, address)] if address and "已经" in result else [])
             if name in self.more:
-                return self.more[name](str(next(iter(args.values()), ""))), []
+                got = self.more[name](str(next(iter(args.values()), "")))
+                return (got[0], [], got[1]) if isinstance(got, tuple) else (got, [])
             return f"没有叫 {name} 的工具。", []
         except Exception as e:  # noqa: BLE001 - report any failure back to the model
             return f"{name} 出错了：{type(e).__name__}: {e}", []

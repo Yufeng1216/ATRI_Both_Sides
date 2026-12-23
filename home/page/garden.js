@@ -25,7 +25,7 @@ window.Garden = (() => {
     // The postman's whale, with a curled vine and a fountain of brass
     S.put(11.6, 0.9, 0.35, f => {
       f.shade(0.35); f.lathe([[0.17, 0], [0.16, 0.08], [0.09, 0.15], [0.06, 0.8], [0.11, 0.88], [0.08, 0.96], [0.2, 1.05]], W)
-      f.tube(seq(15, i => [0.1 * sin(i), i * 0.064, 0.1 * cos(i)]), 0.012, L); seq(8, i => f.at(0, i * 0.115 + 0.05, i * 1.8 + 0.8, 1, () => {
+      f.tube(seq(15, i => [0.1 * sin(i), i * 0.064, 0.1 * cos(i)]), 0.012, L); seq(8, i => f.at(0, i * 0.115 + 0.05, 0, i * 1.8 + 0.8, 1, () => {
         oval(f, L, -0.05, 0, 0.1, 0.07, 0.03, 0.02, -0.6); flower(f, i % 2 ? P : B, 0, 0, 0.13, 0.055)
       }))
       oval(f, B, 0, 1.25, 0.065, 0.29, 0.245, 0.36, 0, 20); oval(f, W, 0, 1.14, 0.13, 0.25, 0.14, 0.29, 0, 16)
@@ -107,7 +107,7 @@ window.Garden = (() => {
       })); return t => { g.rotation.x = 0.12 + sin(t * 1.8 + x) * 0.14 + sin(t * 3 + i) * 0.035 }
     })
     // Flower seller's cart
-    S.put(15.4, -0.6, -0.3, f => {
+    S.put(18.3, -0.5, -0.3, f => { // clear of the house: near it the ground is bent straight, and pulls things out of shape
       f.shade(1, 0, 0, 0.56); f.soft(1.9, 0.32, 0.95, 0.055, B, 0, 0.65, 0); f.soft(1.94, 0.06, 0.99, 0.025, W, 0, 0.81, 0); for (const k of sides) {
         f.rod(0.032, 0.045, 1.53, A, k * 0.86, 1.48, 0); f.rod(0.036, 0.038, 0.55, A, 0.76, 0.27, k * 0.33); f.at(-0.48, 0.39, k * 0.52, 0, 1, () => {
           hoop(f, 0.35, 0.043, D, 0, 0, 0, 0); oval(f, G, 0, 0, 0, 0.085); seq(6, j => f.rod(0.017, 0.017, 0.68, W, 0, 0, 0, 0, 0, j * PI / 6))
@@ -243,7 +243,8 @@ window.Garden = (() => {
     })
     // Serrated leaves and three domes of four-petalled florets
     const beds = [[3.4,-1.4],[4.6,-1.2],[12.6,-1.2],[13.8,-1.6],[14.4,-4],[14.4,-6.4],[2.4,-3.6],[2.4,-8.6],[-1.5,3.2],[1,4.4],[4.2,4.6],[-16.5,6],[-14,8],[-8,1.2],
-      [-11.5,2.4],[10.2,6],[12.4,7],[16.6,6.6],[18.6,2],[19,-2.6],[15,-9.6],[9,-11.6],[5,-13],[-1,-13.4],[-7,-14],[-18,-3.6],[-6,-9.6]]
+      [-11.5,2.4],[10.2,6],[12.4,7],[16.6,6.6],[18.6,2],[19,-2.6],[14.2,-9.2],[9,-11.6],[5,-13],[-1,-13.4],[-7,-14],[-18.2,-2.6],[-5.5,-10.2]]
+    // (none at the edge of a step: its foot would be drawn down over it)
     const leaf = seq(16, (i, a) => [0.15 * sin(a) * (i % 2 ? 1 : 0.75), 0.28 * cos(a)])
     const floret = seq(12, (i, a) => { const r = i % 3 ? 0.084 : 0.032; return [r * sin(a), r * cos(a)] })
     for (const [i, [x, z]] of beds.entries()) S.put(x, z, rand() * 6, f => {

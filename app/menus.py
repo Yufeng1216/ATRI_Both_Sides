@@ -8,10 +8,10 @@ Three sets, and which one shows depends on where things stand:
 When that changes, a menu still open from before is closed (sync()).
 
 The host (the AtriPet controller) is used through: gated, on_phone(), call, ears, pet,
-phone, home, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
+phone, home, desk, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
 toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), open_memory(), open_diary(), clear_memory(),
-show_preview(), quit(); and thoughts (心事)."""
+show_preview(), quit(), status (status.py); and thoughts (心事)."""
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QAction, QApplication, QMenu, QSystemTrayIcon
 
@@ -94,6 +94,7 @@ class Menus:
                 company.addAction(item)
 
         clip = menu.addMenu("剪贴板助手")
+        h.desk.only(clip)
         for kind in self.clip_tasks:
             label = f"{kind}（{keys[kind]}）" if kind in keys else kind
             clip.addAction(label, lambda k=kind: h.clipboard_task(k))
@@ -102,6 +103,7 @@ class Menus:
         memory.addAction("对话历史", h.show_history)
         memory.addAction("查看长期记忆", h.open_memory)
         memory.addAction("她的日记", h.open_diary)
+        memory.addAction("她现在的状态", h.status.show)
         memory.addAction("她的心事", self._show_thoughts)
         memory.addSeparator()
         memory.addAction("清空聊天记录", h.clear_memory)

@@ -21,7 +21,7 @@ from phone_call import HINT as PHONE_HINT
 DESK_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
              "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
-HOME_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你们在你家的小星球上，他看得见你。"
+HOME_HINT = ("（主人正在开着麦克风和你语音聊天，你在你的小星球上。"
              "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
 
@@ -71,7 +71,7 @@ class VoiceChat:
             h.island.show()
             h.island.raise_()
         h.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
-        h.send("", f"（主人打开了语音聊天，想和你直接说话。你就在{'你家的小星球上' if h.home.at_home else '他桌面上'}，他看得见你；"
+        h.send("", f"（主人打开了语音聊天，想和你直接说话。{'' if h.home.at_home else '你就在他桌面上，他看得见你；'}"
                "自然地打个招呼，一句话就好。）",
                record_as="（主人开始和你语音聊天）", from_user=False)
 

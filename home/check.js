@@ -3,7 +3,7 @@
 // way round each. node home/check.js
 const fs = require('fs')
 const path = require('path')
-const { LIST, of } = require('./page/planet')
+const { LIST, get, of } = require('./page/planet')
 const { commands } = require('./island')
 const { DO, WHERE } = require('./life')
 const NPCS = require('./npcs.json')
@@ -27,7 +27,7 @@ async function places () { // where each outing sends her, without walking there
   for (const what of Object.keys(DO)) {
     if (WHERE[what] === 'home' || !WHERE[what]) continue
     const note = (turn, p) => { all.push([what, Array.isArray(p) ? p : [p.x, p.y, p.z]]) }; const nothing = async () => {}; const enough = {}; let waits = 0; const wait = async () => { if (++waits > 200) throw enough } // it stands waiting for a bus: that is where it goes
-    const her = new Proxy({ wait, check () { throw enough }, go: note, settle: note, stand: note, seat: note, name: 'ATRI', item: '', pose: '', bot: { lookAt: nothing }, server: { run () {} }, view: { tell () {} }, master: () => null }, { get: (o, k) => (k in o ? o[k] : nothing) })
+    const her = new Proxy({ wait, check () { throw enough }, onto () { throw enough }, planet: () => get(WHERE[what]), walk: (turn, p) => { all.push([what, [p.x - 0.5, 64, p.z - 0.5], 1.7]) }, go: note, settle: note, stand: note, seat: note, name: 'ATRI', item: '', pose: '', at: { pos: {}, yaw: 0 }, bot: { lookAt: nothing }, server: { run () {} }, view: { tell () {} }, master: () => null }, { get: (o, k) => (k in o ? o[k] : nothing) })
     try { await DO[what].call(her, 0, {}) } catch (e) { if (e !== enough) throw e }
   }
   return all
@@ -43,32 +43,28 @@ function round (o) {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const q = Walk.cell(o, [0, 1, 2].map((j) => v[j] + e * (p[j] * Math.cos(a) + w[j] * Math.sin(a)))); if (!seen[q] && ok[q] && Walk.high(d[q]) <= Walk.high(d[k]) + (d[k] ? 1.1 : 3.1)) { seen[q] = 1; n++; todo.push(q) } }
   } return n }
   been = all = flood(at(o.spawn)); const stop = !!seen[at(o.stop)]
-  for (let k = 0; k < size; k++) if (ok[k] && !seen[k]) { const n = flood(k); if (n > 300) all += n } // the hollow of a house (up to 12 m²) is nothing one misses
-  return { share: been / all, stop }
+  for (let k = 0; k < size; k++) if (ok[k] && !seen[k]) { const n = flood(k); if (n > 1100) all += n } // the hollow of a house (up to 44 m²) is nothing one misses
+  return { share: been / all, stop, seen }
 }
 
 async function check () {
   const wrong = []; const full = world(); const free = ([x, y, z]) => !full.has(`${x} ${y} ${z}`) && !full.has(`${x} ${y + 1} ${z}`)
-  const reach = {} // everywhere one can walk to from where one arrives
-  for (const o of LIST) {
-    const seen = reach[o.key] = new Set([o.spawn.join(' ')]); const todo = [o.spawn]
-    while (todo.length) { const [x, y, z] = todo.pop(); for (const [i, k] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = [x + i, y, z + k]; const id = q.join(' '); if (seen.has(id) || Math.hypot(q[0] - o.mid[0], q[2] - o.mid[1]) > o.r * 2.2 || !free(q) || !full.has(`${q[0]} 63 ${q[2]}`)) continue; seen.add(id); todo.push(q) } }
-  }
-  const beside = ([x, y, z], key) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, k]) => reach[key].has(`${x + i} ${y} ${z + k}`))
   for (const o of LIST) {
     if (!free(o.spawn)) wrong.push(`${o.key}: one arrives inside something`)
-    if (!beside(o.stop, o.key)) wrong.push(`${o.key}: no way to the whale stop`)
-    if (o.key !== 'home') for (const f of [`${o.key}.js`, `${o.key}_far.js`]) if (!fs.existsSync(path.join(__dirname, 'page', f))) wrong.push(`${o.key}: no page/${f}`)
+    if (o.key !== 'home') for (const f of [`${o.key}.js`, o.key === 'tokyo' ? 'tokyo_plan.js' : `${o.key}_far.js`]) if (!fs.existsSync(path.join(__dirname, 'page', f))) wrong.push(`${o.key}: no page/${f}`)
     if (o.key !== 'home' && !Object.values(NPCS).some((n) => n.planet === o.key)) wrong.push(`${o.key}: nobody lives there`)
     if (!Object.values(WHERE).includes(o.key)) wrong.push(`${o.key}: nothing to do there`)
   }
   if (require('./far.json').made !== require('./far').made()) wrong.push('the scenery has changed: npm run far')
   require('./bake').load(path.join(__dirname, 'ground.bin'))
+  const reach = {} // what one can walk to from where one arrives
   for (const o of LIST) {
     if (Math.abs(o.mid[0] - BORDER.x) + Math.PI * o.r > BORDER.wide / 2) wrong.push(`${o.key}: outside the world's border`)
-    const { share, stop } = round(o); if (share < 0.95) wrong.push(`${o.key}: you can only walk to ${Math.round(share * 100)} % of it`); if (!stop) wrong.push(`${o.key}: you cannot walk to the whale stop`)
+    const { share, stop, seen } = round(o); reach[o.key] = seen; if (share < 0.95) wrong.push(`${o.key}: you can only walk to ${Math.round(share * 100)} % of it`); if (!stop) wrong.push(`${o.key}: you cannot walk to the whale stop`)
   }
-  for (const [what, p] of await places()) { const o = of(p[0]); if (o.key !== WHERE[what]) wrong.push(`${what}: not on ${WHERE[what]}`); if (!reach[o.key].has(p.join(' '))) wrong.push(`${what}: ${p} cannot be reached`) }
+  const near = (o, [x, , z]) => [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]].some(([a, b]) => reach[o.key][Walk.cell(o, Walk.way(o, x + 0.5 + a, z + 0.5 + b))])
+  const by = (o, [x, , z], far) => { const v = Walk.way(o, x + 0.5, z + 0.5); for (let r = 0; r < far; r += 0.15) for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; if (reach[o.key][Walk.cell(o, Walk.along(v, Walk.turned(v, [Math.sin(a), 0, Math.cos(a)]), r / (o.r + 1))[0])]) return true } return false } // a seat or the like: as far as she steps over to it
+  for (const [what, p, far] of await places()) { const o = of(p[0]); if (o.key !== WHERE[what]) wrong.push(`${what}: not on ${WHERE[what]}`); if (!(far ? by(o, p, far) : near(o, p))) wrong.push(`${what}: ${p} cannot be reached`) }
   return wrong
 }
 

@@ -1,6 +1,6 @@
 // The little planets. The Minecraft world itself stays flat; everything the window draws is
 // wrapped round balls: each planet has its own piece of the flat world (round `mid`, 256 blocks
-// apart), and how far a spot is from there becomes how far round the ball it lies. `space` is
+// apart, the big ones reaching further: edges), and how far a spot is from there becomes how far round the ball it lies. `space` is
 // where the ball's centre is in the sky. Buildings stand straight instead of being bent
 // (upright). `tint` is the one colour it has seen from the others. Bending corner by corner squeezes a thing the further it is from `mid`, so people
 // and scenery are laid on the ball whole: scenery by its `anchor` (the spot it stands on, given
@@ -16,14 +16,15 @@ const Planet = (() => {
   const LIST = [
     { key: 'home', tint: 0x8fc7ea, name: '萝卜星', mid: [2, 3], r: 20, space: [2, 43, 3], spawn: [2, 64, 6], stop: [36, 64, 7], berth: [36, 65.3, 5, 0], upright: [[3, -10, 14, -1], [-15, -12, -10, -7]] },
     // the others stand round her home, as far from one another as can be; no sea on them (dry)
-    { key: 'prince', tint: 0x7f8fd0, name: 'B-612', mid: [256, 0], r: 10, space: [-4, 63, -133], spawn: [256, 64, 5], stop: [252, 64, 8], berth: [254.5, 65.3, 10, 0], upright: [], dry: true },
-    { key: 'sponge', tint: 0xf0c77e, name: '比奇堡', mid: [512, 0], r: 17, space: [10, 179, 23], spawn: [512, 64, 7], stop: [508, 64, 10], berth: [511, 65.3, 11.5, 0], upright: [], dry: true },
-    { key: 'wars', tint: 0xe0986a, name: '双日星', mid: [768, 0], r: 17, space: [117, -31, -13], spawn: [768, 64, 7], stop: [764, 64, 10], berth: [767, 65.3, 11.5, 0], upright: [], dry: true },
-    { key: 'tokyo', tint: 0xd98f86, name: '东京', mid: [1024, 0], r: 17, space: [-121, -19, -1], spawn: [1024, 64, 7], stop: [1020, 64, 10], berth: [1023, 65.3, 11.5, 0], upright: [], dry: true },
-    { key: 'bamboo', tint: 0x9ccbab, name: '和平谷', mid: [1280, 0], r: 17, space: [8, 23, 139], spawn: [1280, 64, 7], stop: [1276, 64, 10], berth: [1279, 65.3, 11.5, 0], upright: [], dry: true }
+    { key: 'prince', tint: 0x7f8fd0, name: 'B-612', mid: [256, 0], r: 10, space: [-16, 103, -405], spawn: [256, 64, 5], stop: [252, 64, 8], berth: [254.5, 65.3, 10, 0], upright: [], dry: true },
+    { key: 'sponge', tint: 0xf0c77e, name: '比奇堡', mid: [512, 0], r: 17, space: [26, 451, 63], spawn: [512, 64, 7], stop: [508, 64, 10], berth: [511, 65.3, 11.5, 0], upright: [], dry: true },
+    { key: 'wars', tint: 0xe0986a, name: '双日星', mid: [768, 0], r: 17, space: [347, -179, -45], spawn: [768, 64, 7], stop: [764, 64, 10], berth: [767, 65.3, 11.5, 0], upright: [], dry: true },
+    { key: 'tokyo', tint: 0xd98f86, name: '东京', mid: [1024, 0], r: 51, space: [-1702, -816, -53], spawn: [1018, 64, -96], stop: [1006, 64, -108], berth: [1013.875, 65.3, -104.31, -0.49], upright: [], dry: true },
+    { key: 'bamboo', tint: 0x9ccbab, name: '和平谷', mid: [1280, 0], r: 17, space: [20, -17, 411], spawn: [1280, 64, 7], stop: [1276, 64, 10], berth: [1279, 65.3, 11.5, 0], upright: [], dry: true }
   ]
   const n = (v) => Number(v).toFixed(4)
-  const of = (x) => LIST[Math.max(0, Math.min(LIST.length - 1, Math.round(x / 256)))]
+  const edges = LIST.slice(1).map((o, i) => (LIST[i].mid[0] + Math.PI * LIST[i].r + o.mid[0] - Math.PI * o.r) / 2) // where one's piece ends and the next one's begins
+  const of = (x) => { const i = edges.findIndex((e) => x < e); return LIST[i < 0 ? LIST.length - 1 : i] }
 
   // where p goes when the ground is laid flat against the ball at (ax, az)
   function lay (o, p, ax, az) {
@@ -63,13 +64,13 @@ vec3 planetUp(vec3 q, vec3 p, vec4 box, vec2 mid, float r, vec3 space) {
 vec3 planetBend(vec3 p) {
   if (p.x > ${n(SKY / 2)}) return p - vec3(${n(SKY)}, 0., 0.);
   vec3 q;
-  ${LIST.map((o, i) => `${i < LIST.length - 1 ? `if (p.x < ${n(i * 256 + 128)}) ` : ''}{ q = planetLay(p, p.xz, ${v2(o.mid)}, ${n(o.r)}, ${v3(o.space)});
+  ${LIST.map((o, i) => `${i < LIST.length - 1 ? `if (p.x < ${n(edges[i])}) ` : ''}{ q = planetLay(p, p.xz, ${v2(o.mid)}, ${n(o.r)}, ${v3(o.space)});
 ${o.upright.map((b) => `    q = planetUp(q, p, vec4(${b.map(n).join(', ')}), ${v2(o.mid)}, ${n(o.r)}, ${v3(o.space)});`).join('\n')} }`).join(' else ')}
   return q;
 }
 vec3 planetPlace(vec3 p, vec3 anchor) { // anchor.z = 1: all of the thing as at that spot
   if (anchor.z < .5) return planetBend(p);
-  ${LIST.map((o, i) => `${i < LIST.length - 1 ? `if (anchor.x < ${n(i * 256 + 128)}) ` : ''}return planetLay(p, anchor.xy, ${v2(o.mid)}, ${n(o.r)}, ${v3(o.space)});`).join(' else ')}
+  ${LIST.map((o, i) => `${i < LIST.length - 1 ? `if (anchor.x < ${n(edges[i])}) ` : ''}return planetLay(p, anchor.xy, ${v2(o.mid)}, ${n(o.r)}, ${v3(o.space)});`).join(' else ')}
 }
 #if defined( CARRIED )
 uniform mat4 carry;

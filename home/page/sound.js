@@ -1,0 +1,38 @@
+// Everything that sounds in the window goes through here: quieter while she talks, and while the microphone is open
+// (it learns the hum of the room, see app/ears.py). The note in the corner: a click or N puts it away, its slider or - and = make it softer and louder.
+// music.js plays on it, station.js calls out the train.
+/* global Talk, AudioContext */
+'use strict'
+const Sound = (() => {
+  const S = { ctx: null, out: null, hall: null }
+  const box = document.getElementById('sound'); const [slider, note] = [box.querySelector('input'), box.querySelector('svg')]
+  let off = false; let loud = 60; let level = 0; let hot = 0; try { off = localStorage.getItem('quiet') === '1'; loud = Number(localStorage.getItem('loud') || 60) } catch {}
+  const show = () => { slider.value = loud; box.classList.toggle('quiet', off || !loud); try { localStorage.setItem('quiet', off ? '1' : ''); localStorage.setItem('loud', loud) } catch {} }
+  const flash = () => { box.classList.add('hot'); clearTimeout(hot); hot = setTimeout(() => box.classList.remove('hot'), 1600) }
+  S.set = (n) => { loud = Math.max(0, Math.min(100, Math.round(n))); off = false; show() }
+  show(); slider.addEventListener('input', () => S.set(Number(slider.value))); slider.addEventListener('change', () => slider.blur()); note.addEventListener('click', (e) => { e.preventDefault(); off = !off; show() })
+  // A hall made of noise that dies away; the same for a real context and one that is only reckoned out (tests).
+  S.wire = (ctx) => {
+    const out = ctx.createGain(); const squeeze = ctx.createDynamicsCompressor(); squeeze.threshold.value = -14; squeeze.ratio.value = 5; out.connect(squeeze); squeeze.connect(ctx.destination)
+    const hall = ctx.createConvolver(); const n = Math.floor(ctx.sampleRate * 2.4); const b = ctx.createBuffer(2, n, ctx.sampleRate); let seed = 7
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { seed = (seed * 16807 + 11) % 2147483647; low += (seed / 1073741823 - 1 - low) * 0.35; d[i] = low * Math.pow(1 - i / n, 3.2) } }
+    hall.buffer = b; const wet = ctx.createGain(); wet.gain.value = 0.55; hall.connect(wet); wet.connect(out); return { ctx, out, hall }
+  }
+  S.start = () => {
+    if (S.ctx || typeof AudioContext === 'undefined') return
+    Object.assign(S, S.wire(new AudioContext())); S.out.gain.value = 0
+  }
+  S.key = (code) => { // whether it was one of its keys
+    if (code === 'KeyN') { off = !off; show() } else if (code === 'Minus' || code === 'NumpadSubtract') S.set(loud - 10); else if (code === 'Equal' || code === 'NumpadAdd') S.set(loud + 10); else return false
+    flash(); return true
+  }
+  S.tick = (dt) => {
+    if (!S.ctx) { if (document.body.classList.contains('ready')) S.start(); return false }
+    if (S.ctx.state === 'suspended' && !document.hidden) S.ctx.resume().catch(() => {}) // till the first click, where the browser wants one
+    const want = off || document.hidden ? 0 : Talk.speaking() || Talk.listening ? 0.35 : 1
+    level += (want - level) * (1 - Math.exp(-dt * (want < level ? 7 : 1.2))); S.out.gain.value = level * (loud / 60) ** 1.6; return level > 0.01
+  }
+  window.addEventListener('pointerdown', () => { if (S.ctx) S.ctx.resume().catch(() => {}) })
+  return S
+})()
+window.Sound = Sound

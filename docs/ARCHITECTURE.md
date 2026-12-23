@@ -35,6 +35,8 @@ flowchart TD
     VI -- "pictures, this request only" --> B
     B -- "use_computer<br/>(only when you ask)" --> HA["hands.py<br/>look, act, look again;<br/>risky steps ask you"]
     HA --> DT["desktop.py<br/>programs, numbered screenshot,<br/>mouse and keys"]
+    ST["status.py<br/>how it is with her now: where, doing what, wearing what;<br/>kept by the program, not by the model"] -- "goes right after your words" --> B
+    AD["at_desk.py<br/>peeking, camera, games: only on the desktop,<br/>not while she is in Home"] --- B
     B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
     B -- "cleared on quit, then diary and memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
@@ -65,45 +67,112 @@ flowchart TD
     SV --- IS["island.js, planets.js<br/>the ground, and unseen barriers"]
     H -- "what next? letters, pictures,<br/>answers to neighbours" --> PL["home_plan.py<br/>the story, the choices, habits"]
     PL <-- "the chosen model" --> B["brain.py"]
+    H --- PA["home_pace.py<br/>how long she rests between two things"]
     H --- LF["home_life.py<br/>dress, picture, letters, notebook"]
     VW -- "your typing, the microphone" --> H
     H -- "the same conversation as on the desktop" --> G["gui.py"]
-    GU -- "they speak when you come close, fixed lines only" --> NP["npcs.json<br/>five neighbours"]
-    GU -- "whale stop" --> BU["bus.js<br/>the one whale bus: she rides, you ride, or both"]
+    GU -- "they speak when you come close, fixed lines only" --> NP["npcs.json<br/>the neighbours of every planet"]
+    GU -- "bus shelter" --> BU["bus.js<br/>the one whale bus: she rides, you ride, or both"]
     BD --> BU
     H --- CO["home_company.py<br/>which planet you are on, whether she is beside you"]
     CO --> PL
+    VW -- "she wants to see what is before her" --> EY["home_eyes.py, her_eyes.js<br/>one picture from where she stands, for the model; not kept"]
+    EY --> B
+    H --> SA["status.py<br/>how it is with her now"]
 ```
 
-While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. Once you are in, the bar is there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop.
+While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop.
 
-The six planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
+The six planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat) and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
 
-All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers:
+### What she and you can do
 
 ```mermaid
 flowchart LR
-    SH["shapes.js<br/>the drawing kit, lays things on the ball"] --> HM["props.js<br/>home: home_house, garden, shore, meadow, kite"]
-    SH --> ST["stories.js<br/>the other five: a front file and a _far file each"]
-    TW["town.js<br/>lines the streets with houses, wall to wall"] --> TP["tokyo_plan, tokyo_sights, bamboo_town<br/>streets, sights and the temple of 东京 and 和平谷"] --> ST
-    FR["far.js<br/>spreads things evenly over the rest"] --> ST
-    FR --> HM
-    GR["ground.js<br/>the ground"] --> ST
-    SK["sky.js, heavens.js<br/>each planet's own sky: dawn, day, dusk and night by the computer's clock"] --> HJ["home.js<br/>camera, input"]
-    DL["doll.js, doll_her.js<br/>her: a 3D doll"] --> PE["people.js<br/>stand, walk, sit, hold things"] --> HJ
-    BL["blocky.js<br/>you: a block figure and its skin"] --> PE
-    WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
-    HM --> HJ
-    ST --> HJ
-    TB["tabby.js<br/>the tabby bus, a bus whose place depends on the time only"] --> ST
-    HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; other planets only as shapes of one colour"]
-    WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
-    SO["solids.js, far.json<br/>where one cannot walk"] --> EY["eye.js<br/>keeps the camera out of walls"] --> HJ
-    SO --> PLN["island.js, planets.js"]
-    BK["bake.js, ground.bin<br/>how high each bit of a ball is, and whether one can stand there"] --> WK
-    BK --> EY
+    BD["body.js<br/>her body: she gets about on foot only"] --> RT["route.js<br/>finds the way round things"]
+    BD --> LI["life.js, outings.js<br/>how each thing the model chose is done"]
+    BD --> ID["idle.js<br/>between two things: stays, looks round"]
+    GU["guest.js<br/>you: walk, run, sit, use, ride"]
+    SE["seats.js<br/>where one can sit or lie"] --> LI
+    US["uses.js<br/>small things of a few seconds: snacks, capsules, claw machine..."] --> LI
+    SE --> GU
+    US --> GU
+    GU --> TO["touch.js<br/>pat her head (Q), hug her (F); she comes for a hug too"]
+    BD --> TO
+    GU --> DO["page/doors.js<br/>the doors of both homes; a shut one is really in the way"]
+    BD --> DO
+    GU --> LO["page/lookout.js<br/>glass lift and roof of SHIBUYA SKY"]
+    BD --> RO["roof.js<br/>how she gets up there and down"] --> LO
+    BD --> PR["private.js<br/>the theme hotel is for you only, she waits at its door"]
+    BD --> LF["page/storeys.js<br/>the hotel's lift and its upper storeys"]
+    BD --> NE["nearby.js<br/>where she is and who is about, in names"]
+    SP["page/spots.js, tokyo_sites.js<br/>where things stand"] --> SE
+    SP --> US
 ```
 
-After changing what stands on a planet: `cd home`, `npm run far` (works out the barriers and the ground, one thread per planet, about a minute and a half), `npm run check` (every planet can be walked all round), and raise `ISLAND` in `server.js`.
+What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the big wheel `wheel.js`, the lift `lookout.js`) has a place that depends on the time only. The world and the window work it out alike, so nobody has to tell the other.
+
+### The window
+
+All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left. The others are a round disc, deep at the rim and light within, so more planets take no more memory.
+
+```mermaid
+flowchart LR
+    SH["shapes.js<br/>the drawing kit, lays things on the ball"] --> CR["crafts, sculpt, signs, shelters<br/>bicycles and statues, figures, boards, bus shelters"]
+    CR --> HM["props.js<br/>home: home_house, garden, shore, meadow, kite, mirror"]
+    CR --> ST["stories.js<br/>the other five planets"]
+    TW["town.js<br/>lines the streets with houses, wall to wall"] --> TK["东京 (see below)"] --> ST
+    TW --> BA["和平谷<br/>bamboo_town, noodles (the goose's noodle house),<br/>bamboo_shops (kung fu hall and more), bamboo_yard"] --> ST
+    SG["比奇堡<br/>sponge, bikini_city (downtown), boatcar"] --> ST
+    FB["friends, neighbours, mascots, kungfu,<br/>seafolk, fishfolk<br/>the neighbours in 3D"] --> ST
+    FR["far.js and the _far.js files<br/>spread things evenly over the rest"] --> ST
+    FR --> HM
+    GR["ground.js<br/>the ground"] --> ST
+    HM --> WO["worlds.js<br/>which planets are really there"]
+    ST --> WO
+    WO --> HJ["home.js<br/>camera, input"]
+    SK["sky.js, heavens.js<br/>sky and clouds: dawn, day, dusk and night by the computer's clock"] --> HJ
+    DL["doll.js, doll_her.js, doll_seasons.js<br/>her: a 3D doll and clothes for four seasons"] --> PE["people.js<br/>stand, walk, sit, hold things, hug"] --> HJ
+    BL["blocky.js<br/>you: a block figure and its skin"] --> PE
+    WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
+    WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
+    GL["globe.js<br/>the little map in the corner (M puts it away)"] --> HJ
+    TA["talk.js<br/>input bar, subtitles"] --> HJ
+    HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
+    BK["bake.js<br/>worked out from the shapes drawn:<br/>ground.bin where one can stand, how high<br/>sight.bin what the camera cannot see through"] --> WK
+    BK --> EY["eye.js<br/>keeps the camera out of walls"] --> HJ
+    SO["solids.js, far.json<br/>where one cannot walk"] --> PLN["island.js, planets.js"]
+```
+
+东京 is the largest planet. It has twelve wards, each planned on a flat sheet of its own:
+
+```mermaid
+flowchart LR
+    MP["tokyo_map.js<br/>where the twelve wards lie on the ball, and the railway all the way round"] --> SI["tokyo_sites.js<br/>each ward's streets, squares, sights, shops and people"]
+    SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations, passers-by"]
+    SI --> TG["tokyo_ground.js<br/>the paving"]
+    DR["drawings: tokyo (joinery), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
+    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> PN
+    SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
+    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_rooms (ten kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
+    PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
+    PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
+    MP --> TR
+    TR --> STN["station.js<br/>calls in ATRI's voice, heard only near a station"]
+```
+
+The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
+
+### Sound
+
+`sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
+
+### After changing a planet
+
+1. `cd home`, `npm run far`: works out barriers, ground and sight again, about a minute and a half; `node far.js tokyo` does a single planet.
+2. `npm run check`: every planet can be walked all round and every place reached.
+3. `node overlap.js tokyo`: finds things that stand inside one another.
+4. `node rehearse.js`: she does everything she can do once; tells where she got anywhere otherwise than on foot.
+5. If `far.json` has changed, raise `ISLAND` in `server.js`.
 
 You and she hear each other at any distance; the neighbours never hear you. What they say is heard only close by, and she remembers it when she stands there too.

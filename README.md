@@ -36,7 +36,7 @@ Put the voice model in `onnx_model/` and the reference clip in `ref/`, then poin
 - **Tools**: web search, weather, looks at your screen (`Ctrl+Alt+S`) or through the camera, opens sites and the programs under `apps`, plays a pixel runner with you.
 - **Companion**: talks first, remembers things to bring up later, browses on her own, peeks at your windows, plays when bored (right-click → 陪伴).
 - **Memory**: long-term memory, a diary when you quit, a mood and an affection level.
-- **Home**: left alone for long, she turns into a small icon and lives on her own little planets in a real, offline Minecraft world: plays the piano, writes you letters, rides the whale bus to her neighbours. Walk in and talk with her there, together or each on your own planet (right-click → 进入 Home). Run `setup_home.bat` once (Node.js 18+, Java 17+).
+- **Home**: left alone for long, she turns into a small icon and lives on her own little planets in a real, offline Minecraft world: plays the piano, writes you letters, rides the whale bus to her neighbours. Walk in and talk with her there, together or each on your own planet (right-click → 进入 Home). Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` map, `N` mute, `-` `=` volume. Run `setup_home.bat` once (Node.js 18+, Java 17+).
 - **Outfits**: four outfits, changed in a puff of smoke.
 
 Pictures she sees go only with that one request and are never saved; set `vision: false` to send text only. Password and payment windows are skipped. The menus are in Chinese.

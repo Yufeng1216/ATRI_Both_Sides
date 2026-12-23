@@ -9,6 +9,8 @@ the host (the AtriPet controller), using this small interface:
     host.floor                          the Floor below: whether she may speak up now
     host.visible(), host.busy()         she is on screen / talking or thinking
     host.on_call(), host.typing()       a voice chat at the desk is on / you are typing to her
+    host.away()                         she is in Home, not on the desktop
+    host.with_you()                     on screen, or you are in Home too
     host.on_phone()                     a phone call is on (you are out; behaviours carry on)
     host.last_activity                  when you last did something with her
     host.send(display, prompt, ...)     have her say something (through the chat model)
@@ -44,7 +46,8 @@ class Floor:
         self.in_a_row = 0
 
     def free(self, quiet=90.0, gap=0.0, during_call=False):
-        """True if she may speak up now: proactive talk is on, she is on screen and idle,
+        """True if she may speak up now: proactive talk is on, she is with you (on screen, or
+        you are in Home with her) and idle,
         you are not typing, you have been quiet for `quiet` seconds and no proactive remark
         was made in the last `gap` seconds. During a voice chat only if `during_call`."""
         h = self.host
@@ -52,7 +55,7 @@ class Floor:
             return False  # the start-up question is not answered yet
         if self.master is not None and not self.master():
             return False
-        if not h.visible() or h.busy() or h.typing():
+        if not getattr(h, "with_you", h.visible)() or h.busy() or h.typing():
             return False
         if h.on_call() and not during_call:
             return False
@@ -95,6 +98,7 @@ class Behavior(QObject):
     name = ""           # how the history window names it (default: label)
     interval = 5000     # ms between ticks while enabled
     default = False
+    at_desk = False     # only while she is on the desktop, not while she is in Home (at_desk.py)
     said_on = said_off = ""      # history window line when switched
     bubble_on = bubble_off = ""  # what she says when switched
 
@@ -160,8 +164,13 @@ class Behavior(QObject):
 
     @guarded
     def _tick(self):
-        if self.enabled and not getattr(self.host, "gated", False):
+        if self.on() and not getattr(self.host, "gated", False):
             self.tick()
+
+    def on(self):
+        """Whether it applies now: one bound to the desktop rests while she is in Home."""
+        away = getattr(self.host, "away", None)
+        return self.enabled and not (self.at_desk and away is not None and away())
 
     def stop(self):
         self.timer.stop()

@@ -3,6 +3,7 @@
 // says what she looks like. A doll looks towards −z; +x is its right-hand side.
 //
 // A doll file: { size, dresses: { name: parts }, face(ctx, mood) }
+//   tall: the whole doll this many times bigger (1)
 //   size: heights and widths of the joints in blocks: hip, knee, shoulder, elbow, neck, side (shoulders apart, half), legs (hips apart, half)
 //   parts: drawings (f, k) round their own joint; k = 1 right, −1 left:
 //     body (joint: middle, hip height)   skirt (same joint; standing)   lap (same joint; instead of skirt when sitting)
@@ -55,7 +56,7 @@ const Doll = (() => {
   const D = { MOODS }
   D.wear = (who, look) => {
     const s = look.size; const joint = (on, x, y, z = 0) => { const j = new THREE.Group(); j.position.set(x, y, z); on.add(j); return j }
-    who.root.clear(); who.hip = s.hip
+    const tall = look.tall || 1; who.root.clear(); who.root.scale.setScalar(tall); who.tall = tall; who.hip = s.hip * tall
     who.body = joint(who.root, 0, s.hip); who.head = joint(who.body, 0, s.neck - s.hip)
     for (const [n, k] of [['r', 1], ['l', -1]]) {
       who[n + 'arm'] = joint(who.body, k * s.side, s.shoulder - s.hip); who[n + 'elbow'] = joint(who[n + 'arm'], 0, s.elbow - s.shoulder)
@@ -75,7 +76,7 @@ const Doll = (() => {
     // after people.js has set the pose: what only a doll has
     who.finish = (t) => {
       const pose = who.pose; const sits = /sit|floor|swing/.test(pose); const lies = /sleep/.test(pose); if (on.skirt) on.skirt.visible = !sits || !on.lap; if (on.lap) on.lap.visible = sits
-      const shut = /sleep|hug/.test(pose) || t % 4.3 < 0.13; const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0; const mood = shut ? 'shut' : talks ? 'talk' : /dance|wave|tea/.test(pose) ? 'happy' : 'open'
+      const glad = /patted|hugged/.test(pose); const shut = !glad && (/sleep|hug/.test(pose) || t % 4.3 < 0.13); const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0; const mood = shut ? 'shut' : talks ? 'talk' : glad || /dance|wave|tea/.test(pose) ? 'happy' : 'open'
       face.show(mood)
       const wide = look.spread || 0; if (!/dance|wave|swing|sleep/.test(pose)) { const down = Math.max(0, 1 - Math.abs(who.rarm.rotation.x)); who.rarm.rotation.z += wide * down; who.larm.rotation.z -= wide * Math.max(0, 1 - Math.abs(who.larm.rotation.x)) } // sleeves clear of the skirt
       const step = who.speed; const air = Math.sin(t * 1.6)

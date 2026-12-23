@@ -58,6 +58,17 @@ class LastSessionTest(unittest.TestCase):
         folder = self.path("diary")
         return os.listdir(folder) if os.path.isdir(folder) else []
 
+    def test_what_she_did_by_herself_is_in_the_history(self):
+        engine = self.engine()
+        engine.history = [{"role": "user", "content": "你在哪", "t": 1}, {"role": "assistant", "content": "在东京呢", "t": 2}]
+        for i in range(brain.LIVED + 3):
+            engine.lived(f"第{i}件事")
+        self.assertEqual(len(engine.history), 3)  # what follows on each other is one entry, the last few things of it
+        last = self.saved_history()[-1]["content"]
+        self.assertIn("不是主人说的话", last)
+        self.assertNotIn("第2件事", last)
+        self.assertIn(f"第{brain.LIVED + 2}件事", last)
+
     def test_left_by_a_shutdown(self):
         t = self.talk(3 * 86400)
         engine = self.engine()

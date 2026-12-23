@@ -2,7 +2,7 @@
 // and a colour that runs from low to high; at the end they become a few merged meshes. Everything
 // in one Form stands straight and undistorted on the ball, at the spot it was made for
 // (planet.js frame); what moves about is carried whole instead (`Shapes.mover`).
-/* global THREE, Planet */
+/* global THREE, Planet, Signs */
 'use strict'
 const Shapes = (() => {
   const S = {}
@@ -14,11 +14,12 @@ const Shapes = (() => {
     glass: new THREE.MeshLambertMaterial({ ...white, transparent: true, opacity: 0.3, depthWrite: false }),
     shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   }
+  const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
   const col = new THREE.Color(); const col2 = new THREE.Color()
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
 
   class Form {
-    constructor () { this.parts = { body: [], small: [], glow: [], glass: [], shade: [] }; this.m = new THREE.Matrix4(); this.kind = 'body' }
+    constructor () { this.parts = { body: [], small: [], glow: [], glass: [], shade: [] }; this.signs = []; this.m = new THREE.Matrix4(); this.kind = 'body' }
 
     // Everything fn adds is moved there first.
     at (x, y, z, ry = 0, s = 1, fn) { if (typeof ry === 'function') { fn = ry; ry = 0 } else if (typeof s === 'function') { fn = s; s = 1 } return this.turn(x, y, z, 0, ry, 0, s, fn) }
@@ -30,6 +31,8 @@ const Shapes = (() => {
     }
 
     as (kind, fn) { const k = this.kind; this.kind = kind; fn(this); this.kind = k; return this } // 'glow' | 'glass' | 'shade' | 'small': hardly any ink, for nets of thin bars
+
+    sign (board) { if (!board.at) throw new Error('a sign without a place: ' + board.t); this.signs.push([board, this.m]); return this } // something written (signs.js)
 
     // color: one, or [low, high]. edged: flat faces with sharp corners.
     add (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, { edged = false, scale = null } = {}) {
@@ -50,8 +53,8 @@ const Shapes = (() => {
     // ----- shapes: size, colour, x, y, z of the middle, turns, {edged, scale} -----
     box (w, h, d, c, ...at) { return this.add(new THREE.BoxGeometry(w, h, d), c, ...at) }
     soft (w, h, d, r, c, ...at) { return this.add(rounded(w, h, d, Math.min(r, w / 2, h / 2, d / 2)), c, ...at) } // a box with round corners
-rod (top, bottom, h, c, ...at) {
-      const wide = Math.max(top, bottom); if (wide <= 1) return this.add(new THREE.CylinderGeometry(top, bottom, h, wide > 0.5 ? 28 : wide > 0.12 ? 16 : 8), c, ...at)
+    rod (top, bottom, h, c, ...at) {
+      const wide = Math.max(top, bottom); if (wide <= 1) return this.add(new THREE.CylinderGeometry(top, bottom, h, wide > 0.5 ? 28 : wide > 0.12 ? 16 : wide > 0.02 ? 8 : 5), c, ...at)
       const cap = (r, y, up) => { const all = []; for (let i = 0; i <= 5; i++) all.push(new THREE.Vector2(r * i / 5, y)); return up ? all.reverse() : all } // its flat ends in rings, to follow the ground
       return this.add(new THREE.LatheGeometry([...cap(bottom, -h / 2), new THREE.Vector2(bottom, -h / 2), new THREE.Vector2(top, h / 2), ...cap(top, h / 2, true)], 36), c, ...at)
     }
@@ -63,8 +66,8 @@ rod (top, bottom, h, c, ...at) {
     lathe (points, c, x, y, z, rx, ry, rz, more) { return this.add(new THREE.LatheGeometry(points.map(([r, h]) => new THREE.Vector2(r, h)), ((r) => r > 0.6 ? 32 : r > 0.2 ? 18 : 10)(Math.max(...points.map(([r]) => r)))), c, x, y, z, rx, ry, rz, more) } // [[radius, height], ...] turned round y
     // a pipe along [[x, y, z], ...], from thick to thin
     tube (points, thick, c, thin = thick) {
-      const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))); const long = points.length * 5; const g = new THREE.TubeGeometry(curve, long, 1, thick > 0.12 ? 10 : 6)
-      const p = g.attributes.position; const round = (thick > 0.12 ? 10 : 6) + 1; const mid = new THREE.Vector3(); const v = new THREE.Vector3()
+      const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))); const many = thick > 0.12 ? 10 : thick > 0.03 ? 6 : thick > 0.015 ? 5 : 4; const long = points.length === 2 ? 2 : points.length * (thick > 0.03 ? 5 : thick > 0.015 ? 3 : 2); const g = new THREE.TubeGeometry(curve, long, 1, many) // the thinner, the fewer corners
+      const p = g.attributes.position; const round = many + 1; const mid = new THREE.Vector3(); const v = new THREE.Vector3()
       for (let i = 0; i <= long; i++) { curve.getPointAt(i / long, mid); const r = thick + (thin - thick) * i / long; for (let k = 0; k < round; k++) { v.fromBufferAttribute(p, i * round + k).sub(mid).multiplyScalar(r).add(mid); p.setXYZ(i * round + k, v.x, v.y, v.z) } }
       return this.add(g, c)
     }
@@ -95,15 +98,15 @@ rod (top, bottom, h, c, ...at) {
       return all
     }
 
-    group () { const g = new THREE.Group(); g.add(...this.meshes()); return g }
+    group () { const g = new THREE.Group(); g.add(...this.meshes()); if (this.signs.length && LIVE) g.add(...Signs.sheet(this.signs.map(([b, m]) => [b, Signs.quad(b, m)]))); return g }
   }
 
   const made = new Map() // the same box is asked for again and again
   function rounded (w, h, d, r) {
     const big = Math.max(w, h, d); if (big < 0.1) return new THREE.BoxGeometry(w, h, d)
     const key = [w, h, d, r].map((x) => x.toFixed(3)).join(); if (made.has(key)) return made.get(key).clone()
-    const n1 = big < 0.7 ? 3 : 6; const g = new THREE.BoxGeometry(w, h, d, n1, n1, n1); const p = g.attributes.position; const n = g.attributes.normal; const v = new THREE.Vector3(); const i = new THREE.Vector3()
-    const squeeze = (x, half) => { const t = Math.max(-1, Math.min(1, x / half)); const k = half - r; const a = Math.abs(t); return Math.sign(t) * (a > 2 / 3 ? k + r * Math.min(1, (a - 2 / 3) * 3) : k * a * 1.5) }
+    const n1 = big < 0.7 || r < 0.07 ? 3 : 6; const g = new THREE.BoxGeometry(w, h, d, n1, n1, n1); const p = g.attributes.position; const n = g.attributes.normal; const v = new THREE.Vector3(); const i = new THREE.Vector3()
+    const squeeze = (x, half) => { const t = Math.max(-1, Math.min(1, x / half)); const k = half - r; const a = Math.abs(t); if (n1 === 3) return Math.sign(t) * (a > 0.9 ? half : k); return Math.sign(t) * (a > 2 / 3 ? k + r * Math.min(1, (a - 2 / 3) * 3) : k * a * 1.5) }
     for (let k = 0; k < p.count; k++) {
       v.set(squeeze(p.getX(k), w / 2), squeeze(p.getY(k), h / 2), squeeze(p.getZ(k), d / 2))
       i.set(Math.max(-w / 2 + r, Math.min(w / 2 - r, v.x)), Math.max(-h / 2 + r, Math.min(h / 2 - r, v.y)), Math.max(-d / 2 + r, Math.min(d / 2 - r, v.z)))
@@ -114,7 +117,11 @@ rod (top, bottom, h, c, ...at) {
 
   function join (parts) {
     const count = parts.reduce((n, p) => n + p.attributes.position.count, 0); const g = new THREE.BufferGeometry()
-    for (const name of ['position', 'normal', 'color']) { const all = new Float32Array(count * 3); let i = 0; for (const p of parts) { all.set(p.attributes[name].array, i); i += p.attributes[name].array.length } g.setAttribute(name, new THREE.BufferAttribute(all, 3)) }
+    for (const [name, much] of [['position', 0], ['normal', 127], ['color', 255]]) { // directions and colours need no more than a byte each
+      const all = much ? new (much > 127 ? Uint8Array : Int8Array)(count * 3) : new Float32Array(count * 3); let i = 0
+      for (const p of parts) { const a = p.attributes[name].array; if (much && a instanceof Float32Array) for (let k = 0; k < a.length; k++) all[i + k] = Math.round(Math.max(-1, Math.min(1, a[k])) * much); else all.set(a, i); i += a.length }
+      g.setAttribute(name, new THREE.BufferAttribute(all, 3, much > 0))
+    }
     return g
   }
   S.Form = Form
@@ -124,14 +131,37 @@ rod (top, bottom, h, c, ...at) {
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
   for (const k in MATS) { LAID[k] = MATS[k].clone(); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
+  const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
+  const PARTS = [spread(12), spread(42)] // parts of a ball, evenly spread
+
   // One planet's scenery. put(dx, dz, ry, fn, {y, s}): fn(form) draws a thing standing there.
   // mover(fn(group) → tick(t, dt, night)): something alive; place it with group.position (dx, height, dz).
+  // None of it is made at once: work(ms) does a little of what there is to do, always in the same
+  // order, and says when all is done (worlds.js, a few milliseconds a frame; far.js, in one go).
   class Scene {
     // mid: what dx, dz are counted from (her home counts from the world's own 0, 0). ground(x, z): how
     // high it is there, where it is not even; then y only says so when it is no whole number.
     constructor (key, mid = Planet.get(key).mid) { this.o = Planet.get(key); this.mid = mid; this.taken = []; this.list = { body: [], small: [], glow: [], glass: [], shade: [] }; this.fine = { body: [], small: [], glow: [], glass: [], shade: [] } // fine: too small to be seen from another planet
-     ; this.movers = []; this.root = new THREE.Group() }
-    put (dx, dz, ry, fn, { y = 0, s = 1 } = {}) {
+      this.signs = []
+      this.movers = []; this.solids = []
+      this.root = new THREE.Group(); this.small = new THREE.Group(); this.root.add(this.small); this.todo = []; this.now = null
+    }
+
+    later (job) { this.todo.push(job); return this } // what a job itself asks for comes right after it
+    put (...what) { return this.later(() => this.lay(...what)) }
+    scatter (...what) { return this.later(() => this.strew(...what)) }
+    mover (make) { const inner = new THREE.Group(); this.later(() => this.live(make, inner)); return inner }
+    work (ms = Infinity) {
+      const end = performance.now() + ms
+      do {
+        if (this.now) { if (this.now.next().done) this.now = null; continue }
+        const job = this.todo.shift(); if (!job) return true
+        const rest = this.todo; this.todo = []; const r = job(); this.todo = this.todo.length ? this.todo.concat(rest) : rest; if (r && r.next) this.now = r
+      } while (performance.now() < end)
+      return false
+    }
+
+    lay (dx, dz, ry, fn, { y = 0, s = 1 } = {}) {
       const x = this.mid[0] + dx; const z = this.mid[1] + dz; const f = new Form(); let wide = 0; let tall = 0; const done = []
       const lies = this.ground && Number.isInteger(y) ? this.ground(x, z) : 0; if (lies) y = lies - 64 // on a planet with hills and a shore: wherever the ground really is
       f.at(x, 64 + y, z, ry, s, fn); Planet.frame(x, 64 + y, z, spot)
@@ -139,6 +169,7 @@ rod (top, bottom, h, c, ...at) {
         const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) { wide = Math.max(wide, Math.hypot(p.getX(i) - x, p.getZ(i) - z)); if (m.userData.kind !== 'shade') tall = Math.max(tall, p.getY(i) - 64 - y) }
         this.bed(p, x, y, z, lies); p.applyMatrix4(spot); done.push(m)
       }
+      if (LIVE) for (const [b, m] of f.signs) { const g = Signs.quad(b, m); const p = g.attributes.position; this.bed(p, x, y, z, lies); p.applyMatrix4(spot); this.signs.push([b, g]) }
       const list = wide < 1.3 ? this.fine : this.list; for (const m of done) list[m.userData.kind === 'body' && wide < 0.5 && tall < 0.75 ? 'small' : m.userData.kind].push(m.geometry)
       this.taken.push({ v: this.way(dx, dz), r: Math.min(wide, 6) }); return this
     }
@@ -172,16 +203,16 @@ rod (top, bottom, h, c, ...at) {
     // s: [smallest, largest], y, solid: how high it stops people, where: (dx, dz, far) → may it be there }]
     // front: [[x, z, ry, s], ...] puts copies exactly there (from the planet's middle), back: the same, counted from the
     // point furthest away. These come first; n is then how many more are strewn (0 when it is left out).
-    scatter (things, { seed = 1, free = () => true } = {}) {
-      const random = S.random(seed); const R = this.o.r; const big = this.taken.filter((q) => q.r > 1.4); this.solids = this.solids || []
+    * strew (things, { seed = 1, free = () => true } = {}) {
+      const random = S.random(seed); const R = this.o.r; const big = this.taken.filter((q) => q.r > 1.4)
       const set = (thing, i, v, dx, dz, r, s, ry) => {
         const mark = this.taken.length
-        if (thing.move) this.mover((g) => { g.position.set(dx, thing.y || 0, dz); g.rotation.y = ry; g.scale.setScalar(s); const tick = thing.move(g, random, i); this.settle(g); return tick }); else this.put(dx, dz, ry, (f) => thing.draw(f, random, i), { y: thing.y || 0, s })
+        if (thing.move) this.live((g) => { g.position.set(dx, thing.y || 0, dz); g.rotation.y = ry; g.scale.setScalar(s); const tick = thing.move(g, random, i); this.settle(g); return tick }); else this.lay(dx, dz, ry, (f) => thing.draw(f, random, i), { y: thing.y || 0, s })
         this.taken.length = mark; const own = { v, r, thing }; this.taken.push(own); if (r > 1.4) big.push(own)
         if (thing.solid) this.solids.push([Math.round(dx * 10) / 10, Math.round(dz * 10) / 10, Math.round(r * 8) / 10, Math.ceil(thing.solid * s)])
       }
       const fixed = (thing) => (thing.front || []).map((q) => [q, q[0], q[1]]).concat((thing.back || []).map((q) => { const l = Math.hypot(q[0], q[1]) || 1e-3; const k = (Math.PI * R - l) / l; return [q, q[0] * k, q[1] * k] }))
-      for (const thing of things) fixed(thing).forEach(([q, dx, dz], i) => set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0))
+      for (const thing of things) for (const [i, [q, dx, dz]] of fixed(thing).entries()) { set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0); yield }
       for (const thing of things) for (let j = 0, had = fixed(thing).length; j < (thing.n === undefined ? (had ? 0 : 1) : thing.n); j++) {
         const i = had + j
         const s = thing.s ? thing.s[0] + (thing.s[1] - thing.s[0]) * random() : 1; const r = thing.r * s; let best = null; let most = -1; const same = big.concat(this.taken.filter((q) => q.thing === thing))
@@ -191,31 +222,48 @@ rod (top, bottom, h, c, ...at) {
           const room = same.reduce((k, q) => Math.min(k, v.angleTo(q.v) * R - q.r), 99); if (room > most) { most = room; best = { v, dx, dz } }
         }
         if (!best) continue
-        const ry = thing.face === undefined ? random() * Math.PI * 2 : thing.face; set(thing, i, best.v, best.dx, best.dz, r, s, ry)
+        const ry = thing.face === undefined ? random() * Math.PI * 2 : thing.face; set(thing, i, best.v, best.dx, best.dz, r, s, ry); yield
       }
-      return this
     }
 
-    mover (make) { const g = new THREE.Group(); const inner = new THREE.Group(); g.add(inner); const tick = make(inner); S.carry(g); this.root.add(g); this.movers.push({ g, inner, tick }); return inner }
-    finish () { // everything that stands still becomes one mesh a kind
-      this.small = new THREE.Group(); this.root.add(this.small)
+    live (make, inner = new THREE.Group()) { const g = new THREE.Group(); g.add(inner); const tick = make(inner); S.carry(g); this.root.add(g); this.movers.push({ g, inner, tick }); inner.updateMatrix() }
+    // Everything that stands still becomes a few big meshes, one for each part of the ball, so that what lies beyond the
+    // horizon need not be drawn; whatever has more than `few` corners. Once with the graphics card they are not kept here as well.
+    finish (few = 0) {
       for (const [lists, to] of [[this.list, this.root], [this.fine, this.small]]) for (const kind in lists) {
-        const parts = lists[kind]; if (!parts.length) continue
-        const m = new THREE.Mesh(join(parts), LAID[kind]); if (kind === 'glass') m.renderOrder = 6; to.add(m)
+        if (!lists[kind].length) continue; const parts = PARTS[kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
+        for (const g of lists[kind]) { const v = this.up(g); let best = 0; let most = -2; parts.forEach((p, i) => { const d = p.dot(v); if (d > most) { most = d; best = i } }); some[best].push(g) }
+        for (const all of some) {
+          if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
+          const m = new THREE.Mesh(join(all), LAID[kind]); if (kind === 'glass') m.renderOrder = 6; this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null })
+        }
+        lists[kind] = left
       }
-      this.list = this.fine = null; return this.root
+      if (!few && this.signs.length) { this.root.add(...Signs.sheet(this.signs, true)); this.signs = [] }
+      return this.root
+    }
+
+    up (g) { const a = g.attributes.position.array; const k = Math.floor(a.length / 6) * 3; const [x, y, z] = this.o.space; return new THREE.Vector3(a[k] - x, a[k + 1] - y, a[k + 2] - z).normalize() } // over which spot it stands, more or less
+    // m.userData.lies: [over which spot, from how far round the ball one can see some of it]
+    reach (m) {
+      m.geometry.computeBoundingSphere(); const a = m.geometry.attributes.position.array; const [x, y, z] = this.o.space; const v = m.geometry.boundingSphere.center.clone().sub(Scene.v.set(x, y, z)).normalize(); let far = 0
+      for (let i = 0; i < a.length; i += 3) { const p = a[i] - x; const q = a[i + 1] - y; const r = a[i + 2] - z; const l = Math.sqrt(p * p + q * q + r * r); far = Math.max(far, Math.acos(Math.max(-1, Math.min(1, (p * v.x + q * v.y + r * v.z) / l))) + Math.acos(Math.min(1, this.o.r / l))) }
+      m.userData.lies = [v, far]
     }
 
     seen (camera, near) { // draws only what can be seen from there
       const [x, y, z] = this.o.space; const v = Scene.v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const r = this.o.r + 13; const wide = Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect); const deep = Math.max(0, -v.z)
-      this.root.visible = v.z < r && Math.abs(v.x) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide) && Math.abs(v.y) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide); this.small.visible = near || v.length() < r + 40
+      this.root.visible = v.z < r && Math.abs(v.x) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide) && Math.abs(v.y) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide); this.small.visible = near || v.length() < r + 40; if (!this.root.visible) return
+      const eye = Scene.v.setFromMatrixPosition(camera.matrixWorld).sub(Scene.w.set(x, y, z)); const own = Math.acos(Math.min(1, this.o.r / eye.length())); eye.normalize()
+      for (const list of [this.root.children, this.small.children]) for (const m of list) if (m.userData.lies) m.visible = eye.angleTo(m.userData.lies[0]) < own + m.userData.lies[1]
+      for (const { g, inner } of this.movers) { const p = inner.position; g.visible = eye.angleTo(this.way(p.x, p.z)) < own + 0.8 }
     }
 
     tick (t, dt, night) {
       for (const m of this.movers) { if (m.tick) m.tick(t, dt, night); const p = m.inner.position; S.move(m.g, this.mid[0] + p.x, 64, this.mid[1] + p.z, this.mid) }
     }
   }
-  Scene.v = new THREE.Vector3(); S.Scene = Scene
+  Scene.v = new THREE.Vector3(); Scene.w = new THREE.Vector3(); S.Scene = Scene
 
   // ----- carried whole: people, animals, whatever moves -----
   // carry(object): from now on its place on the ball is what move() says, for all of it at once.

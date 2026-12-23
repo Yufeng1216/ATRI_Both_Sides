@@ -89,13 +89,19 @@ const TimberKit = (() => {
       bulb(f,brass,x+k*.13,y+1,z+.18,.065)
     }
   }
-  return { dou,tile,beam,lacquer,lime,brass,stone,leaf,pine,red,each,shade,pole,bulb,sheet,roof,lantern,lattice,door }
+  // A small cloud with curled ends: heads of several sizes on one flat foot
+  function cloud (f,i=0) {
+    const white = [0xcfe2dc,0xffffff]
+    for (const [x,y,z,r] of [[0,.34,0,.62],[-.78,.2,.06,.46],[.82,.22,-.05,.5],[-1.42,.08,0,.28],[1.5,.1,.04,.3],[.3,.14,.36,.4],[-.36,.12,-.34,.38]]) f.egg(r,r*.82,r*.86,white,(i%2?-1:1)*x,y+r*.3,z)
+    f.soft(3.3,.16,.86,.08,white,0,.06,0)
+  }
+  return { cloud,dou,tile,beam,lacquer,lime,brass,stone,leaf,pine,red,each,shade,pole,bulb,sheet,roof,lantern,lattice,door }
 })()
 window.Bamboo = (() => {
   const { sin, cos, PI } = Math, H = PI / 2, both = [-1, 1]
-  const ink = [0x202538, 0x50606a], ash = [0x596073, 0xb2c1b8], milk = [0xc7cbbc, 0xfff9e8], wood = [0x492f35, 0x995a41]
+  const milk = [0xc7cbbc, 0xfff9e8], wood = [0x492f35, 0x995a41]
   const jade = [0x164442, 0x539d80], moss = [0x417040, 0xb0ce68], gold = [0x985329, 0xffce71], red = [0x962333, 0xff7341]
-  const sun = [0xff9b48, 0xffefad], clay = [0x784741, 0xdca16b]
+  const clay = [0x784741, 0xdca16b]
   const loop = (n, fn) => Array.from({ length: n }, (_, i) => fn(i, 2 * PI * i / n))
   const bead = (f, c, x, y, z, w, h = w, d = w, a = 0) =>
     f.add(new THREE.SphereGeometry(1, 9, 6), c, x, y, z, 0, 0, a, { scale: [w, h, d] })
@@ -107,28 +113,6 @@ window.Bamboo = (() => {
     })
   }
   // Songyan's sleeves and bronze hand light
-  const sleeve = k => ({ x: k * .32, y: .8, z: 0, draw: f => {
-    f.rod(.125, .194, .41, jade, k * .065, -.155, -.06, .35, 0, k * .29); bead(f, ash, k * .12, -.36, -.14, .097)
-    f.rod(.19, .197, .042, gold, k * .117, -.32, -.12, .35, 0, k * .29); if (k > 0) {
-      f.ring(.093, .015, gold, .12, -.4, -.235); bead(f, sun, .12, -.59, -.235, .1, .14, .1)
-      for (const j of both) f.rod(.092, .116, .054, gold, .12, -.59 + j * .113, -.235)
-    }
-  } })
-  const friend = make => make(1.55, f => {
-    for (const k of both) bead(f, ink, k * .17, .11, -.046, .15, .13, .2)
-    f.egg(.41, .43, .31, ink, 0, .6, 0); f.rod(.31, .44, .55, [0x21483c, 0x84a452], 0, .56, 0)
-    f.ring(.392, .026, gold, 0, .5, 0, H); bead(f, gold, 0, .47, -.407, .058)
-  }, { arm1: sleeve(1), 'arm-1': sleeve(-1), head: { x: 0, y: .89, z: 0, draw: f => {
-    f.soft(.78, .47, .64, .21, ink, 0, .19, 0); f.egg(.335, .22, .155, ash, 0, .155, -.224)
-    for (const k of both) {
-      bead(f, [0x124047, 0x30968c], k * .133, .14, -.371, .072, .018, .016, .08 * k)
-      loop(4, i => bead(f, jade, k * (.129 + .016 * i), .215 + i * .009, -.361, .084, .011, .016, k * i * .14))
-    }
-    pine(f, 0, .389, 0, .23)
-  } }, tail: { x: 0, y: .45, z: .29, draw: f => {
-    f.tube([[0, 0, 0], [.07, -.16, .29], [.21, -.21, .59]], .059, ink, .13)
-    f.tube([[.21, -.21, .59], [.27, -.29, .78], [.19, -.33, .98]], .13, [0x388bab, 0x192539], .005)
-  } } })
   const { dou,tile,beam,lacquer,lime,brass,stone,leaf,shade,pole,roof,lantern,lattice,door } = TimberKit
   // Three-bay mountain gate on stone feet
   function gate (f) {
@@ -150,8 +134,7 @@ window.Bamboo = (() => {
         f.box(.39,.12,.41,brass,k*x,1,0)
       }
       f.box(2.14,.13,.48,brass,2.7*k,2.93,0)
-      f.box(1.58,.51,.14,jade,0,3.94,.3*k)
-      loop(5,j => f.box(.18,.18,.14,brass,(j-2)*.28,3.94,.36*k,0,0,.78))
+      f.box(1.58,.51,.14,jade,0,3.94,.3*k).sign({ t: k>0 ? '和平谷' : '天下太平', at: [0,3.94,.375*k], w: 1.5, h: .46, ry: k>0 ? 0 : PI, bg: '#1f4a45', fg: '#ffe08a', dim: true, dots: 150 })
     }
     f.box(4.12,.92,.51,lacquer,0,4.01,0)
     roof(f,4.48,2.64,1.2,1.21)
@@ -213,13 +196,7 @@ window.Bamboo = (() => {
     f.rock(2.28,1.97,2.25,[0xc77e11,0xffd448],0,7.03,0,{seed:4})
   }
   // Incense tripod
-  function censer (f) {
-    shade(f,.82)
-    f.lathe([[.55,-.1],[.62,.13],[.32,.25],[.32,.47],[.68,.69],[.58,1.01],[.73,1.08],[.65,1.17],[0,1.14]],jade)
-    for (const k of both) f.ring(.23,.053,brass,k*.71,1.02,0)
-    f.rod(.682,.69,.069,brass,0,.91,0)
-    loop(7,i => f.rod(.013,.022,.75,red,(i-3)*.057,1.47,0,0,0,(3-i)*.086))
-  }
+  const censer = (f) => Crafts.burner(f)
   // Steam baskets, noodles, tea service, apothecary drawers and paper umbrellas
   function wares (f,i) {
     f.box(2.49,.88,.71,wood,0,.36,1.38)
@@ -255,7 +232,12 @@ window.Bamboo = (() => {
   }
   // Market festoons
   function silk (f) {
-    f.tube(loop(7,j => [(j-3)*.89,4.02+(j-3)**2*.068,0]),.037,beam)
+    // from post to post across the street
+    f.tube([[-3.02,4.86,0],...loop(7,j => [(j-3)*.89,4.02+(j-3)**2*.068,0]),[3.02,4.86,0]],.037,beam)
+    for (const k of both) {
+      f.rod(.09,.12,5.1,lacquer,3.05*k,2.5,0); f.rod(.24,.3,.4,stone,3.05*k,.16,0)
+      f.box(.3,.07,.07,brass,3.0*k,4.86,0); f.box(.27,.1,.27,brass,3.05*k,5.06,0); bead(f,brass,3.05*k,5.2,0,.13)
+    }
     loop(7,j => lantern(f,(j-3)*.89,3.61+(j-3)**2*.068,0,.92))
   }
   // Slate processional roads with golden sandstone edging
@@ -337,5 +319,5 @@ vec3 back(vec2 q){
   return south(q)
 }`.replace(/^  (.+)$/gm,'  $1;')
   // how high the ground is there, for whoever walks (../bake.js): the steps and the top of the mountain
-  return { build: (S) => BambooTown.build(S), friend, get LAND () { return LAND() }, get rise () { return BambooTown.rise }, draw: { gate, tower, ginkgo, censer, wares, silk } }
+  return { build: (S) => BambooTown.build(S), get LAND () { return LAND() }, get rise () { return BambooTown.rise }, draw: { gate, tower, ginkgo, censer, wares, silk } }
 })()
