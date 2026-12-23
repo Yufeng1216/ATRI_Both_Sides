@@ -15,6 +15,7 @@ CODE = os.path.join(ROOT, "home")
 DATA = os.path.join(ROOT, "data", "home")
 SERVER = os.path.join(DATA, "server")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+PATIENCE = 20  # seconds the world has to save itself
 
 
 def missing():
@@ -38,6 +39,8 @@ class World(QObject):
     def __init__(self):
         super().__init__()
         self.proc = None
+        self.ending = None  # the one before it, still saving
+        self.due = False    # to be started as soon as that one is gone
         self.url = ""       # the window's address, there within a second
         self.up = False     # she is in it
         self.can = []       # what she can do there
@@ -52,8 +55,15 @@ class World(QObject):
         return self.running and self.up
 
     def start(self):
-        if self.running:
+        if self.running or self.due:
             return
+        if self.ending is not None and self.ending.poll() is None:  # both would want the same files and ports
+            self.due = True
+            return
+        self._start()
+
+    def _start(self):
+        self.due = False
         self.url, self.up = "", False
         os.makedirs(DATA, exist_ok=True)
         with open(os.path.join(DATA, "home.log"), "w", encoding="utf-8") as log:
@@ -89,13 +99,25 @@ class World(QObject):
             pass  # it is ending
 
     def quit(self):
-        """The world is saved and everything ends by itself once its input is closed."""
+        """The world is saved and everything ends by itself once its input is closed; what hangs is ended by force."""
+        self.due = False
         proc, self.proc, self.url, self.up = self.proc, None, "", False
         if proc is not None:
+            self.ending = proc
             try:
                 proc.stdin.close()
             except OSError:
                 pass
+            threading.Thread(target=self._gone, args=(proc,), daemon=True).start()
+
+    def _gone(self, proc):
+        try:
+            proc.wait(PATIENCE)
+        except subprocess.TimeoutExpired:  # with the Minecraft server it started
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, creationflags=NO_WINDOW)
+            proc.wait()
+        if self.due:
+            self._start()
 
 
 class Window:

@@ -34,6 +34,6 @@ class AtDesk:
     def key(self, combo, run):
         """A hotkey for something she does on the desktop."""
         if self.host.away():
-            self.host.system_line(f"她在 Home，快捷键 {combo} 没有执行；叫她回来就能用")
+            self.host.system_line(f"她在 Home，快捷键 {combo} 没有执行；点一下小图标叫她回来就能用")
         else:
             run()

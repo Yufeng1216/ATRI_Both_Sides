@@ -204,7 +204,7 @@ class Home(Behavior):
         pet = self.host.pet.geometry()
         if self.icon is None:
             self.icon = HomeIcon(self.config.get("home_icon", "assets/icons/1.jpg"),
-                                 [("看看她", lambda: self.go()), ("进入 Home", self.visit), ("叫她回来", self.come_back)])
+                                 [("进入 Home", self.visit), ("退出", self.shut)])
             self.icon.clicked.connect(self.come_back)
         if self.host.visible():
             self.host.toggle_pet()
@@ -266,6 +266,12 @@ class Home(Behavior):
             self.host.send("", f"（你一个人在自己的家——主人给你做的那几颗小星球——待了 {minutes} 分钟，主人刚把你叫回来。你在那里：{self.told}。"
                                "用一两句话跟主人说说，挑最想说的一件讲，只说真的做过的事；写了信的话告诉他信在鲸鱼信箱里；可以得意、撒娇、抱怨他太久没理你。不要提到“系统提示”。）",
                            record_as=f"（主人把你从家里叫了回来；你在家里：{self.told}）", from_user=False)
+
+    @guarded
+    def shut(self, *_):
+        """退出, on the icon: whoever is in there, the window and the world are closed and she is back at the desk."""
+        self.come_back(tell=False)
+        self.world.quit()
 
     def _part(self):
         """Through the door, either way: the voice chat and the microphone stay on the side they were opened on.

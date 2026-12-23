@@ -173,6 +173,38 @@ class HomeTest(unittest.TestCase):
         self.host.last_activity = self.host.floor.last = time.time()
         self.assertGreater(self.home.quiet(), 45 * 60)
 
+    def test_quit_on_the_icon_shuts_the_world(self):  # you inside or not
+        for visit in (False, True):
+            self.home.go(visit=visit)
+            self.home.did = ["弹了钢琴"]
+            self.assertEqual([t for t, _ in self.home.icon.actions_], ["进入 Home", "退出"])
+            self.world.quit.reset_mock()
+            self.home.window.close.reset_mock()
+            self.home.shut()
+            self.assertFalse(self.home.at_home or self.home.visiting or self.home.icon.isVisible())
+            self.home.window.close.assert_called()
+            self.world.quit.assert_called_once()
+        self.assertEqual(self.sent, [])
+
+    def test_a_new_world_waits_for_the_old_one(self):  # which hangs, and is ended by force
+        def program(*a, **k):
+            return popen([sys.executable, "-c", "import time; time.sleep(30)"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        popen, world = subprocess.Popen, home_world.World()
+        with mock.patch.object(home_world.subprocess, "Popen", side_effect=program), mock.patch.object(home_world, "PATIENCE", 0.5), \
+                mock.patch.object(home_world.subprocess, "run", side_effect=lambda *a, **k: old.kill()):
+            world.start()
+            old = world.proc
+            world.quit()
+            world.start()
+            self.assertFalse(world.running)
+            end = time.time() + 10
+            while not world.running and time.time() < end:
+                time.sleep(0.05)
+            self.assertTrue(world.running and old.poll() is not None and world.proc is not old)
+            new = world.proc
+            new.kill()
+            new.wait()
+
     def test_the_icon_brings_her_back(self):
         self.home.go()
         self.home.did = ["弹了一首钢琴曲"]
