@@ -7,7 +7,7 @@ const Whale = (() => {
   const HOVER = 7; const BELLY = 0.8 // it levels out so high above a stop before it sinks; its belly keeps clear of the ground there
   let g = null; const parts = {};
   function build (scene) {
-    const SKIN = [0x8fc4ea, 0x3f86c4]; const FIN = [0x6fb0e0, 0x3a7cba]; const GOLD = [0xd3a552, 0xf6dc98]; const CREAM = [0xe6edf6, 0xffffff]
+    const FIN = [0x6fb0e0, 0x3a7cba]; const GOLD = [0xd3a552, 0xf6dc98]; const CREAM = [0xe6edf6, 0xffffff]
     g = new THREE.Group(); const add = (fn, to = g) => { const o = Shapes.form(fn); to.add(o); return o }; const fat = (o) => o.traverse((m) => { if (!m.geometry) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, p.getX(i) * 1.25); if (p.getY(i) < 0) p.setY(i, p.getY(i) * 1.35) } }) // a big fat fish, that is what everybody calls it
     fat(add((f) => {
       const body = [[0, -3.1], [0.5, -2.95], [1.02, -2.55], [1.38, -1.9], [1.52, -1], [1.5, 0], [1.3, 1], [0.92, 2], [0.52, 2.8], [0.3, 3.2], [0, 3.25]]; const round = (k, c, y, tall) => f.turn(0, y, 0, Math.PI / 2, 0, 0, 1, () => f.lathe(body.map(([r, z]) => [r * k, z * (0.98 + k * 0.02)]), c, 0, 0, 0, 0, 0, 0, { scale: [1, 1, tall] }))

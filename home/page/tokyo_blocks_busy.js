@@ -9,7 +9,7 @@
   const times = (n, fn) => { for (let k = 0; k < n; k++) fn(k, k - (n - 1) / 2) } // (k, from the middle)
   const of = (list, n) => list[((n % list.length) + list.length) % list.length]
   const INK = 0x231f33; const DARK = [0x2a2a3c, 0x454860]; const STEEL = [0x7f8fa3, 0xd5dee8]; const WHITE = [0xdfe3ea, 0xffffff]; const GREY = [0x6d7480, 0x9aa2ae]; const STONE = [0xa9a8b0, 0xd6d4d8]
-  const PANE = [0x3f7fae, 0xa8dcf2]; const DIM = [0x26375c, 0x4f7aa8]; const BULB = [0xffcf7a, 0xfff3c4]; const GOLD = [0xc98a22, 0xffdc7a]; const WOOD = [0x7a4a30, 0xc08a58]; const LEAF = [0x2f8a4f, 0x8fd06a]
+  const PANE = [0x3f7fae, 0xa8dcf2]; const BULB = [0xffcf7a, 0xfff3c4]; const GOLD = [0xc98a22, 0xffdc7a]; const WOOD = [0x7a4a30, 0xc08a58]; const LEAF = [0x2f8a4f, 0x8fd06a]
   const CYAN = 0x35e0ff; const PINK = 0xff4fa8; const SUN = 0xffe14a; const LIME = 0x7dff8a; const FIRE = 0xff7a35; const LILA = 0xb18cff; const NEON = [CYAN, PINK, SUN, LIME, FIRE, LILA]
 
   // ----- shapes the kit has not, or has only finer -----

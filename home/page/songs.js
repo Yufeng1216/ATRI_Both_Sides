@@ -18,8 +18,7 @@ const Songs = (() => {
   const two = (c) => [[0, low(c[0], 48), 0.9], [2, low(c[0], 48) - 5, 0.9]]
   const waltz = (c) => [[0, low(c[0], 50), 2], [1, c[1], 0.9], [2, c[2], 0.9]]
   const every = (n, at, fn) => (c, i) => i % n === at ? fn(c, i) : []
-  const EIGHTHS = beats(0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5); const OFF = beats(0.5, 1.5, 2.5, 3.5)
-  const walk = (c) => { const n = low(c[0], 45); return [[0, n, 0.9], [1.5, n, 0.4], [2, n + 12, 0.4], [2.5, n + 7, 0.9], [3.5, n, 0.4]] }
+  const OFF = beats(0.5, 1.5, 2.5, 3.5)
 
   // beats: in a bar; swing: how late the off-beat is; tune: verses, as long as the chords (the second is thinned out of
   // the first where there is none); lead: [who, how loud, who plays the second verse]; back: [who, how loud, how],

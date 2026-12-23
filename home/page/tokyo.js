@@ -154,7 +154,7 @@ window.Tokyo = (() => {
     shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike, slab, rim, quad, cooler, downpipe } = Shitamachi
   const { sin, cos, PI } = Math, H = PI / 2, sides = [-1, 1]
   const milk = [0xd9ae81, 0xfff5d6], red = [0xa93635, 0xff7152], sky = [0x28838e, 0x94e3df], ink = [0x243447, 0x507081]
-  const wood = [0x925445, 0xe6ac70], leaf = [0x237568, 0x93ca72], light = [0xffac48, 0xfff7bd]
+  const light = [0xffac48, 0xfff7bd]
   const each = (n, fn) => Array.from({ length: n }, (_, i) => fn(i, i * PI * 2 / n))
   const live = (S, x, z, a, s, make) => S.mover(g => { g.position.set(x, 0, z); return make(g) })
   // Bean's bellows, mismatched optics and furled umbrella.

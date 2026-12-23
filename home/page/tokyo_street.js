@@ -59,9 +59,6 @@ const Street = (() => {
   }
   const flower = (f, c, x, y, z, r, heart = 0xffd34a) => { flat(f, star(r, 0.62), c, x, y, z); spot(f, r * 0.32, heart, x, y, z + 0.012, 6) }
   // leaves one by one, standing out all round a middle
-  const puff = (f, c, x, y, z, w, h, d, n, seed = 0) => { // a head of leaves or blossom: many soft clumps round a middle, a few single leaves on it
-    const each = 1.45 / Math.sqrt(n); times(n, (j) => { const up = 1 - 1.8 * (j + 0.5) / n; const a = j * 2.4 + seed; const q = Math.sqrt(1 - up * up) * 0.66; const r = each * (0.9 + 0.2 * ((j * 3 + seed) % 4) / 3); lump(f, c, x + w * q * sin(a), y + h * up * 0.66, z + d * q * cos(a), w * r, h * r, d * r, 7, 4, 0, a) })
-  }
   const fan = (f, x, y, z, n, long, wide, c, up = 0.5, turn = 0) => times(n, (j, a, w) => f.at(x, y, z, w + turn, () => f.add(new THREE.ShapeGeometry(shape(petal(long, wide, 1.1))), j % 2 ? c[0] : c[1], 0, 0, 0.02, H - up)))
 
   const THINGS = {}; const T = THINGS

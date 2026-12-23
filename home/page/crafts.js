@@ -10,7 +10,7 @@ const Crafts = (() => {
 
   // a town bicycle: spokes, chain, mudguards, a basket of wire, a bell
   function bike (f, c = [0x1f8f86, 0x5fd0bd], i = 0) {
-    const R = 0.33; const back = [-0.52, 0.36, 0]; const fore = [0.56, 0.36, 0]; const crank = [-0.08, 0.31, 0]; const seat = [-0.2, 0.83, 0]; const neck = [0.36, 0.86, 0]
+    const R = 0.33; const back = [-0.52, 0.36, 0]; const fore = [0.56, 0.36, 0]; const crank = [-0.08, 0.31, 0]; const seat = [-0.2, 0.83, 0]
     for (const [x, y] of [back, fore]) {
       f.ring(R, 0.028, DARK, x, y, 0); f.ring(R - 0.036, 0.012, STEEL, x, y, 0); f.rod(0.028, 0.028, 0.1, STEEL, x, y, 0, H)
       f.as('small', () => turns(8, (j, a) => f.rod(0.005, 0.005, R - 0.04, 0xdfe7ee, x + sin(a) * (R - 0.04) / 2, y + cos(a) * (R - 0.04) / 2, j % 2 ? 0.012 : -0.012, 0, 0, -a)))
@@ -46,14 +46,6 @@ const Crafts = (() => {
     f.soft(0.3, 0.4, 0.05, 0.02, RED, 0, 0.67, 0.25); f.box(0.2, 0.17, 0.014, WHITE, 0, 0.73, 0.281); for (let j = 0; j < 4; j++) f.box(0.14, 0.011, 0.008, 0x6a7080, 0, 0.785 - j * 0.035, 0.29); f.ball(0.02, GOLD, 0.11, 0.56, 0.278); for (const y of [0.54, 0.8]) f.rod(0.016, 0.016, 0.07, RED, -0.155, y, 0.268)
   }
 
-  // a two-wheeled cart with barrels of rice wine, or with boxes under a cloth
-  function cart (f, i) {
-    f.shade(1.1, 0, 0, 0.7); for (const s of both) { f.at(0, 0.42, s * 0.5, 0, 1, () => { f.ring(0.39, 0.035, DEEP, 0, 0, 0).ring(0.415, 0.014, DARK, 0, 0, 0).rod(0.075, 0.075, 0.13, WOOD, 0, 0, 0, H).rod(0.035, 0.035, 0.16, DARK, 0, 0, 0, H); turns(10, (j, a) => f.rod(0.016, 0.02, 0.33, WOOD, 0.2 * sin(a), 0.2 * cos(a), 0, 0, 0, -a)) }); f.tube([[-1.0, 0.55, s * 0.3], [0, 0.55, s * 0.3], [0.9, 0.56, s * 0.29], [1.5, 0.66, s * 0.26]], 0.034, WOOD); f.rod(0.024, 0.024, 0.55, DEEP, 0.95, 0.28, s * 0.29) }
-    f.rod(0.03, 0.03, 0.62, WOOD, 1.47, 0.655, 0, H).rod(0.035, 0.035, 1.0, DARK, 0, 0.42, 0, H); for (let j = 0; j < 9; j++) f.box(0.17, 0.035, 0.72, j % 2 ? WOOD : [0x9a6a3e, 0xdcaa6c], -0.82 + j * 0.2, 0.605, 0)
-    if (i % 2) for (const [x, y, z] of [[-0.55, 0.63, -0.03], [0.1, 0.63, 0.02], [-0.22, 1.19, 0]]) f.at(x, y, z, 0, 1, () => { // straw-wrapped barrels
-      f.lathe([[0, 0], [0.26, 0], [0.295, 0.12], [0.295, 0.42], [0.26, 0.54], [0, 0.55]], [0xe6d3a0, 0xfff6dc], 0, 0, 0); for (const h of [0.06, 0.48]) f.ring(0.28, 0.018, [0xb98a4a, 0xe8c684], 0, h, 0, H); turns(8, (j, a) => f.tube([[0.275 * sin(a), 0.05, 0.275 * cos(a)], [0.31 * sin(a + 0.2), 0.27, 0.31 * cos(a + 0.2)], [0.275 * sin(a + 0.4), 0.49, 0.275 * cos(a + 0.4)]], 0.01, 0xc79a55)); f.rod(0.13, 0.13, 0.02, 0xffffff, 0, 0.27, 0.297, H).ring(0.115, 0.014, RED, 0, 0.27, 0.31); f.star(0.07, 0xc7342a, 0, 0.27, 0.31)
-    }); else { for (const [x, y, z, w, h, c] of [[-0.45, 0.62, 0, 0.62, 0.4, WOOD], [0.3, 0.62, 0.04, 0.55, 0.3, [0xa5713f, 0xe0b074]], [-0.42, 1.02, -0.02, 0.5, 0.3, [0xa5713f, 0xe0b074]]]) { f.box(w, h, 0.56, c, x, y + h / 2, z); for (const s of both) for (const k of both) f.box(0.05, h + 0.01, 0.05, DEEP, x + s * (w / 2 - 0.02), y + h / 2, z + k * 0.27); for (const k of both) f.box(w * 0.86, 0.02, 0.012, DEEP, x, y + h / 2, z + k * 0.282); f.box(0.18, 0.13, 0.014, 0xffffff, x, y + h * 0.6, z + 0.285).rod(0.04, 0.04, 0.02, RED, x, y + h * 0.6, z + 0.288, H) } for (const x of [-0.62, -0.25]) f.tube([[x, 0.6, 0.31], [x, 1.0, 0.31], [x, 1.34, 0.27], [x, 1.35, -0.27], [x, 0.6, -0.31]], 0.012, 0xe8d3a0) }
-  }
 
   // a clay pot, leaves that arch, flowers with petals (pot colour c)
   function plant (f, x, z, s = 1, c = RED, kind = 0) {
@@ -109,6 +101,6 @@ const Crafts = (() => {
   function starfish (f, r, c, x, y, z, a, b, d) { // rounded arms with rows of knobs, two sleepy eyes
     f.turn(x, y, z, a, b, d, 1, () => { f.egg(r * 0.45, r * 0.45, r * 0.25, c, 0, 0, 0); for (let j = 0; j < 5; j++) f.turn(0, 0, 0, 0, 0, j * 1.257, 1, () => { f.egg(r * 0.24, r * 0.62, r * 0.17, c, 0, r * 0.45, 0); for (let k = 0; k < 3; k++) f.ball(r * (0.07 - k * 0.013), 0xfff0d0, 0, r * (0.3 + k * 0.24), r * (0.17 - k * 0.03)) }); for (const s of both) f.ball(r * 0.07, DARK, s * r * 0.15, r * 0.06, r * 0.24) })
   }
-  return { bike, fox, post, cart, plant, well, burner, lion, tin, anemones, jars, starfish }
+  return { bike, fox, post, plant, well, burner, lion, tin, anemones, jars, starfish }
 })()
 window.Crafts = Crafts

@@ -566,7 +566,6 @@ const Calm = (() => {
   function keg (f, x, y, z, k = 0, s = 1) { // rice wine in its coat of straw
     f.at(x, y, z, 0, s, () => { f.lathe([[0, 0], [0.24, 0], [0.285, 0.1], [0.285, 0.4], [0.24, 0.5], [0, 0.51]], [0xe0cc98, 0xfff4d4], 0, 0, 0); for (const y of [0.05, 0.45]) f.add(new THREE.CylinderGeometry(0.275, 0.275, 0.05, 14), straw, 0, y, 0); disc(f, 0.15, of([[0xc8382c, 0xf07860], [0x2f5fa8, 0x7aa8e4], [0x3f7a4a, 0x8ac088]], k), 0, 0.25, 0.275, 0.04, 12); f.box(0.13, 0.13, 0.02, 0xfffaf0, 0, 0.25, 0.3, 0, 0, H / 2).box(0.06, 0.06, 0.02, of([0xc8382c, 0x2f5fa8, 0x3f7a4a], k), 0, 0.25, 0.315, 0, 0, H / 2) })
   }
-  const slab4 = (f, x, y, z, w, h, c) => { f.box(w, h, 0.05, c, x, y, z); for (const k of pm) f.box(w + 0.05, 0.045, 0.08, beam, x, y + k * h / 2, z) }
   // The stable of the wrestlers: a gate for giants, giants' sandals, their belts drying in the wind
   function stable (f, v) {
     const wall = of([[0xc8c4bc, 0xf4f0e6], [0xd8c49c, 0xf8ecce], [0xb4c0c4, 0xe6eef0]], v); const c = 0x3f4f62; const h = 5.95; const z = 0.95; const m = v % 2 ? 1 : -1; const gate = of([[0x9a6a40, 0xd8a870], [0x7a4a34, 0xb47a58]], v)

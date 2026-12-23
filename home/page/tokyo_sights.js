@@ -4,7 +4,7 @@
 'use strict'
 const Sights = (() => {
   const { sin, cos, PI, H, pm, row, oak, beam, dark, tile, edge, plaster, copper, verm, sun, bulb, pane, shadow, cut, roof, sash, pin, oval, wire, lantern, noren, pot, bike, slab, quad, tone, casement, balustrade, cooler, downpipe } = Shitamachi
-  const red = [0xc23524, 0xf0563a]; const orange = [0xe2512c, 0xff7a3e]; const white = [0xdfe3ea, 0xffffff]; const stone = [0x8c8f98, 0xc6c7ca]; const steel = [0x7f8fa3, 0xd5dee8]
+  const red = [0xc23524, 0xf0563a]; const white = [0xdfe3ea, 0xffffff]; const stone = [0x8c8f98, 0xc6c7ca]; const steel = [0x7f8fa3, 0xd5dee8]
   const green = [0x2f6b62, 0x5fa58c]; const gold = [0xc98a2e, 0xffdc77]; const brick = [0xa04a38, 0xcf6d50]; const blossom = [0xffc2d4, 0xfff0f4]
   const NEON = [0x35e0ff, 0xff4fa8, 0xffe14a, 0x7dff8a, 0xff7a35, 0xb18cff]
   const glow = (f, fn) => f.as('glow', () => fn(f)); const css = (c) => '#' + c.toString(16).padStart(6, '0'); const INK = '#231c3a'
@@ -207,7 +207,7 @@ const Sights = (() => {
           const q = i + k * 3 + (s > 0 ? 1 : 0); f.box(1.12, 0.16, out, tint(y, y + 0.6), 0, 0.42, out / 2).box(1.18, 0.05, out + 0.05, trim, 0, 0.5, out / 2 + 0.02); f.plate([[-0.46, 0], [0.46, 0], [0.56, 0.14], [-0.56, 0.14]], out * 0.7, tint(y, y + 0.6), 0, 0.2, out * 0.35, 0, 0, 0, 0)
           casement(f, 0, 0.9, out - 0.1, 0.98, 0.74, { n: 3, lit: isLit(q), cloth: cloth(q), trim, sill: false }); for (const t of pm) { f.at(t * 0.5, 0.9, out / 2 - 0.03, t * H, () => { quad(f, 0, 0, 0.012, out - 0.06, 0.74, isLit(q) ? bulb : pane); f.box(out - 0.06, 0.04, 0.03, trim, 0, 0, 0.02) }); f.box(0.07, 0.8, 0.07, trim, t * 0.51, 0.9, out - 0.02) }
           f.box(1.18, 0.06, out + 0.08, trim, 0, 1.31, out / 2 + 0.02); f.turn(0, 1.4, out / 2 + 0.03, 0.42, 0, 0, () => { f.box(1.22, 0.05, out + 0.14, roofs, 0, 0, 0); row(5, (j, a) => f.box(0.035, 0.04, out + 0.14, roofs, a * 0.28, 0.035, 0)) })
-          if (q % 3 === 0) box(f, 0, 0.6, out + 0.1, 0.8, q); 
+          if (q % 3 === 0) box(f, 0, 0.6, out + 0.1, 0.8, q)
         })
         f.box(0.2, 0.2, 0.05, trim, 0, y + 1.05, z + 0.025); for (const a of [-0.05, 0, 0.05]) f.box(0.15, 0.02, 0.03, dark, 0, y + 1.05 + a, z + 0.055) // an air brick between the flats
       }
@@ -247,7 +247,7 @@ const Sights = (() => {
   // behind the house: a way out over iron stairs, kitchens, pipes, bins
   function rear (f, { w, d, n, i, no, top, tint, trim }) {
     f.at(0, 0, 0, PI, () => {
-      const z = d / 2; const iron = [0x46576b, 0x6a7a5c, 0x7a4a3c][i % 3]; const X = 1.02; wall(f, w, z, BASE, top, row(n, (k) => [BASE + k * F + 0.08, BASE + k * F + 1.4, [[-0.98, -0.42], [0.42, 1.06]]]), tint)
+      const z = d / 2; const iron = [0x46576b, 0x6a7a5c, 0x7a4a3c][i % 3]; wall(f, w, z, BASE, top, row(n, (k) => [BASE + k * F + 0.08, BASE + k * F + 1.4, [[-0.98, -0.42], [0.42, 1.06]]]), tint)
       for (let k = 0; k < n; k++) {
         const y = BASE + k * F; f.box(0.54, 1.3, 0.05, DOOR, -0.7, y + 0.74, z - 0.1).box(0.3, 0.4, 0.02, pane, -0.7, y + 1.06, z - 0.066).box(0.05, 0.05, 0.06, gold, -0.51, y + 0.7, z - 0.05); f.box(0.64, 0.56, 0.1, tint(y, y + 0.6), 0.74, y + 0.36, z - 0.08); casement(f, 0.74, y + 1.0, z - WALL, 0.58, 0.68, { lit: isLit(i + k * 2 + 1), cloth: k % 2 ? 3 : 0, trim, sill: false }); f.box(0.76, 0.05, 0.16, trim, 0.74, y + 0.62, z + 0.03); cooler(f, 0.8, y + 0.34, z)
         f.box(1.8, 0.05, 0.5, iron, -0.72, y + 0.04, z + 0.27); balustrade(f, -1.62, 0.18, y + 0.06, z + 0.5, 0.6, iron, 0.3); const l = Math.hypot(1.1, F); const a = Math.atan2(F, 1.1) * (k % 2 ? -1 : 1); const m = y - F / 2 + 0.04; for (const q of pm) f.box(l, 0.08, 0.03, iron, -0.72, m, z + 0.27 + q * 0.15, 0, 0, a); row(5, (j, u) => f.add(new THREE.PlaneGeometry(0.24, 0.3), iron, -0.72 + u * 0.21, m + u * 0.21 * F / 1.1 * Math.sign(a), z + 0.27, -H)); f.box(l, 0.03, 0.03, iron, -0.72, m + 0.5, z + 0.43, 0, 0, a)

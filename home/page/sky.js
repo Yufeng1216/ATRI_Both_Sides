@@ -75,7 +75,7 @@ const Sky = (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setIndex(index); g.computeVertexNormals(); return g
   }
 
-  const time = { value: 0 }; const light = { value: 1 }; const v3 = (a) => `vec3(${a.map((x) => x.toFixed(3)).join(',')})`
+  const time = { value: 0 }; const light = { value: 1 }
   // fair-weather clouds going round a planet: how many, how far above the ground, how big
   function puffy (scene, o, white, heaps, count, high, big, from = 0) {
     const puffs = new THREE.Group(); puffs.position.set(...o.space); puffs.userData.key = o.key

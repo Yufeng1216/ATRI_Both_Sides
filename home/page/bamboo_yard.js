@@ -26,7 +26,6 @@ const Yard = (() => {
   }
 
   // ----- the rest -----
-  const bowlOf = (f, x, y, z, r, c, n, fill) => { f.lathe([[r * 0.5, 0], [r * 0.95, r * 0.35], [r, r * 0.5], [r * 0.9, r * 0.5], [0, r * 0.25]], CANE, x, y, z); f.ring(r * 0.97, 0.014, 0x8a5f30, x, y + r * 0.5, z, H); each(n, (j, a) => fill(x + r * 0.55 * sin(a * 2.4) * ((j % 3 + 1) / 3), y + r * 0.45, z + r * 0.55 * cos(a * 2.4) * ((j % 3 + 1) / 3), j)) }
   const bush = (f, x, y, z, s, c, blooms) => { f.rock(0.3 * s, 0.26 * s, 0.3 * s, leaf, x, y + 0.2 * s, z, { fine: 1, seed: Math.round(x * 9 + z * 5) }); if (blooms) each(9, (j) => { const a = j * 2.4; const u = 0.2 + j * 0.11; f.ball(0.035 * s, blooms, x + 0.3 * s * sin(a) * cos(u), y + 0.2 * s + 0.27 * s * sin(u), z + 0.3 * s * cos(a) * cos(u)) }) }
   const KINDS = {
     well: [1, [1.02, 0.85, 0.95], (f, i) => Crafts.well(f, i)],

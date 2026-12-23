@@ -81,6 +81,8 @@ flowchart TD
     H --> SA["status.py<br/>how it is with her now"]
 ```
 
+Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` map, `N` mute, `-` `=` volume.
+
 While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
 
 The six planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat) and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.

@@ -15,9 +15,17 @@
 
 </div>
 
+## What she does
+
+- **Talk**: type or speak; she answers in her own voice, with expressions and gestures
+- **Phone calls**: call her from anywhere and send her photos
+- **Tools**: web, weather, your screen or camera, opening programs, a small game to play together
+- **Companion**: talks first, remembers what is on your mind, keeps a diary, has moods and affection
+- **Home**: she lives on six little planets; walk in to stroll, ride and visit the neighbours with her
+
 ## Quick start
 
-Needs Windows, Python 3.9, a Genie-TTS (GPT-SoVITS) voice model with a reference `.wav`, and either [Ollama](https://ollama.com/) or an OpenAI-compatible API key (DeepSeek by default). The 模式 menu can also answer through a subscription CLI you are signed in to (Claude Code, Codex, Antigravity).
+Needs Windows, Python 3.9, a Genie-TTS (GPT-SoVITS) voice model, and [Ollama](https://ollama.com/) or an OpenAI-compatible API key. The menus are in Chinese.
 
 ```powershell
 git clone https://github.com/Yufeng1216/ATRI_Chatbot.git
@@ -27,21 +35,15 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.y
 ./gui.bat
 ```
 
-Put the voice model in `onnx_model/` and the reference clip in `ref/`, then point `config.yaml` at them. For voice input and voice chat, unpack [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) into `models/asr/`. All settings are explained in [`config.example.yaml`](config.example.yaml).
+1. Put the voice model in `onnx_model/` and a reference clip in `ref/`, then set their paths in `config.yaml`.
+2. Voice input (optional): unpack [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) into `models/asr/`.
+3. Home (optional): install Node.js 18+ and Java 17+, then run `setup_home.bat` once.
 
-## What she does
+[All settings](config.example.yaml) · [Architecture and flowcharts](docs/ARCHITECTURE.md)
 
-- **Talk**: click her to type, or hold a voice chat; she answers sentence by sentence in her own voice, with 31 expressions and 42 actions.
-- **Phone calls**: call her from your phone anywhere (Cloudflare Tunnel) and send her photos. Right-click → 设置 → 手机通话.
-- **Tools**: web search, weather, looks at your screen (`Ctrl+Alt+S`) or through the camera, opens sites and the programs under `apps`, plays a pixel runner with you.
-- **Companion**: talks first, remembers things to bring up later, browses on her own, peeks at your windows, plays when bored (right-click → 陪伴).
-- **Memory**: long-term memory, a diary when you quit, a mood and an affection level.
-- **Home**: left alone for long, she turns into a small icon and lives on her own little planets in a real, offline Minecraft world: plays the piano, writes you letters, rides the whale bus to her neighbours. Walk in and talk with her there, together or each on your own planet; only the conversation and her memory are shared with the desktop, a voice chat ends at the door (right-click → 进入 Home). Tokyo has twelve wards, each with its own houses and streets, trains, your flat and a theme hotel with a lift. Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` map, `N` mute, `-` `=` volume. Run `setup_home.bat` once (Node.js 18+, Java 17+).
-- **Outfits**: four outfits, changed in a puff of smoke.
+## Privacy
 
-Pictures she sees go only with that one request and are never saved; set `vision: false` to send text only. Password and payment windows are skipped. The menus are in Chinese.
-
-[How the code fits together →](docs/ARCHITECTURE.md)
+Pictures she sees go to the model with that one request and are never saved; `vision: false` sends none. Password and payment windows are skipped.
 
 ## Notice
 

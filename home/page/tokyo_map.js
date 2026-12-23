@@ -8,7 +8,7 @@
 'use strict'
 const TokyoMap = (() => {
   const P = typeof module !== 'undefined' ? require('./planet') : window.Planet; const W = typeof module !== 'undefined' ? require('./walk') : window.Walk
-  const { sin, cos, PI, hypot } = Math; const H = PI / 2; const o = P.get('tokyo'); const R = o.r; const BALL = R + 1
+  const { sin, cos, PI, hypot } = Math; const o = P.get('tokyo'); const R = o.r; const BALL = R + 1
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
   const unit = (a) => { const l = hypot(...a); return a.map((q) => q / l) }; const mix = (a, b, k) => unit(a.map((q, i) => q + (b[i] - q) * k))
   // name, how it is written there, in kana, the word of its voice (voice/): along the line, from Asakusa on
@@ -28,7 +28,6 @@ const TokyoMap = (() => {
   })
   function way (w, x, z) { const v = W.way({ mid: [0, 0], r: R }, x, z); return [0, 1, 2].map((k) => w.x[k] * v[0] + w.y[k] * v[1] + w.z[k] * v[2]) } // from the sheet to the ball
   const flat = (v) => { const [x, z] = W.flat({ mid: [0, 0], r: R }, v); return [x, z] }
-  const local = (w, v) => flat([dot(v, w.x), dot(v, w.y), dot(v, w.z)]) // and back: where a way lies on the sheet of w
   const heading = (v, d) => { const g = W.turned(v, d, true); return Math.atan2(g[0], g[2]) } // a direction along the ball, as a turn on the planet's map
   // [x, z, turned, size] on the sheet of ward i → the same on the planet's map (the middle itself has no direction there)
   M.put = (i, [x, z, a = 0, s = 1]) => {
@@ -81,8 +80,6 @@ const TokyoMap = (() => {
     return loop(round([...out, ...way1(A, out[out.length - 1]), ...home, ...way1(B, home[home.length - 1])], 0.4, 0.9, 0.9))
   })()
 
-  // ----- the spots one can sit in, use or ride: [x, z, turned] on the map -----
-  M.SPOTS = {}
   return M
 })()
 if (typeof module !== 'undefined') module.exports = TokyoMap; else window.TokyoMap = TokyoMap

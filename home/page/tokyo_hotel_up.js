@@ -7,7 +7,7 @@ const HotelUp = (() => {
   const FLOORS = [2.85, 5.45]; const HIGH = 2.4 // the upper face of each floor; how high the rooms are
   const LIFT = { x: -2.55, z: 0.95, half: 0.42 }
   const q = Math.PI / 2; const both = [-1, 1]
-  const milk = 0xffefd1; const rose = 0xf28eab; const ruby = 0xb33167; const gold = 0xefad51; const sun = 0xffdf87; const navy = 0x252056; const wood = 0x833f37; const aqua = 0x75fff1; const white = 0xffffff
+  const milk = 0xffefd1; const ruby = 0xb33167; const gold = 0xefad51; const sun = 0xffdf87; const navy = 0x252056; const wood = 0x833f37; const aqua = 0x75fff1; const white = 0xffffff
   // the ways in: 201, 202, 203
   const DOORS = [[-1.98, -1.08], [-0.1, 0.8], [1.15, 2.05]]
   const TOP = 2 // of a door
