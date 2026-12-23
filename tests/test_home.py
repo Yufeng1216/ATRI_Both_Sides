@@ -140,7 +140,7 @@ class HomeTest(unittest.TestCase):
             pet=SimpleNamespace(geometry=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
             ears=SimpleNamespace(listening=False), input_bar=SimpleNamespace(isVisible=lambda: False),
             visible=lambda: self.shown[0], busy=lambda: False, typing=lambda: False, on_call=lambda: False,
-            on_phone=lambda: False, system_line=lambda t: None, on_status=lambda t: None,
+            on_phone=lambda: False, hush=lambda: None, system_line=lambda t: None, on_status=lambda t: None,
             toggle_pet=lambda: self.shown.__setitem__(0, not self.shown[0]),
             send=lambda *a, **k: self.sent.append(a))
         self.home = Home(h, {"home_after_minutes": 45})
@@ -234,6 +234,22 @@ class HomeTest(unittest.TestCase):
             think.reset_mock()
             self.assertIn("做不了", self.tools["run"]("fly_moon"))
             think.assert_not_called()
+
+    def test_a_voice_chat_stays_on_its_side_of_the_door(self):
+        h, call = self.host, [False]
+        h.on_call, h.toggle_call, h.hush = lambda: call[0], lambda: call.__setitem__(0, not call[0]), mock.Mock()
+        h.ears = SimpleNamespace(listening=False, cancel=mock.Mock())
+        call[0] = True  # opened on the desktop
+        self.home.go(visit=True)
+        self.assertFalse(call[0])
+        call[0] = h.ears.listening = True  # opened in there
+        self.home.did = ["弹了钢琴"]
+        self.home.come_back()
+        self.assertFalse(call[0])
+        h.ears.cancel.assert_called()
+        h.hush.assert_called_once()
+        self.assertEqual(self.sent, [])  # and she does not start talking on the desktop
+        self.assertIn("弹了钢琴", self.home.told)  # but she remembers
 
     def test_you_on_the_whale_without_her(self):
         self.home.go(visit=True)

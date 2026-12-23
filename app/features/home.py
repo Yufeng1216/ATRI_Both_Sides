@@ -5,7 +5,7 @@ writes her diary and letters. A window shows her; while you are in there too, yo
 keyboard or voice exactly as on the desktop (the same her, the same conversation), wherever on the
 planets you two are, together or each on another one. The others who live there never hear that; what they say is heard only close by.
 
-She comes back when you click the icon or call her on the desktop, and tells you what she did.
+She comes back when you click the icon or call her on the desktop, and tells you what she did if she was there alone.
 进入 Home in the menu lets you walk in yourself at any time.
 
 The world runs in home_world.py, what she does is decided in home_plan.py, what stays from one
@@ -181,6 +181,8 @@ class Home(Behavior):
     @guarded
     def go(self, visit=False):
         """She goes home; with visit, you come along."""
+        if visit and not self.visiting:
+            self._part()
         self.visiting = self.visiting or visit
         if visit:
             self.you.enter()
@@ -240,6 +242,10 @@ class Home(Behavior):
     def come_back(self, *_, tell=True):
         if not self.at_home:
             return
+        with_you = self.visiting
+        self._part()
+        if with_you and not self.host.visible():
+            self.host.hush()  # what she was saying in there ends there
         self.at_home = self.visiting = False
         self.went.emit(False)
         self.you.leave()
@@ -250,21 +256,24 @@ class Home(Behavior):
         self.window.close()
         self.unused_since = self.user_at = time.time()  # the world stays a little, in case you go again
         self.icon.hide()
-        if self.host.ears.listening:
-            self.host.ears.cancel()
         if not self.host.visible():
             self.host.toggle_pet()
-        if self.host.on_call():  # the call goes on at the desk
-            self.host.place_input()
-            self.host.island.show()
         self.back_at, self.told = time.time(), "；".join(self.did[-8:])
         self.host.engine.lived("从小星球回到了主人的桌面上")
         minutes = int((time.time() - self.left_at) // 60)
         self.host.system_line(f"她从 Home 回来了（待了 {minutes} 分钟）" + (f"：{self.told}" if self.told else ""))
-        if tell and self.told and not self.host.busy() and not self.host.on_call() and not self.host.on_phone():
+        if tell and self.told and not with_you and not self.host.busy() and not self.host.on_phone():  # (you saw it yourself)
             self.host.send("", f"（你一个人在自己的家——主人给你做的那几颗小星球——待了 {minutes} 分钟，主人刚把你叫回来。你在那里：{self.told}。"
                                "用一两句话跟主人说说，挑最想说的一件讲，只说真的做过的事；写了信的话告诉他信在鲸鱼信箱里；可以得意、撒娇、抱怨他太久没理你。不要提到“系统提示”。）",
                            record_as=f"（主人把你从家里叫了回来；你在家里：{self.told}）", from_user=False)
+
+    def _part(self):
+        """Through the door, either way: the voice chat and the microphone stay on the side they were opened on.
+        Only the conversation itself is one and the same."""
+        if self.host.on_call():
+            self.host.toggle_call()
+        if self.host.ears.listening:
+            self.host.ears.cancel()
 
     def on_switched(self):
         if not self.enabled and not self.visiting:
