@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global Ads, Akihabara, Crafts, Extras, Folk, Homes, Hotel, Icons, Inside, Lookout, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Tokyo, TokyoMap, Town, Train */
+/* global Facades, Ads, Akihabara, Crafts, Extras, Folk, Homes, Hotel, Icons, Inside, Lookout, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -97,8 +97,8 @@ const TokyoPlan = (() => {
     for (const kind in things) {
       const mine = things[kind]; if (kind === 'folk' || kind === 'wheel') continue
       const size = SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
-      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind)
-      put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, draw, mine.map(([p]) => p))
+      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => Facades.coat(kind, M.WARDS[mine[i][1]].key, draw)(f, i)
+      put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, worn, mine.map(([p]) => p))
     }
     for (const run of P.plan.lines) list.push(Old.poles(run))
     // the railway: its bed and wire, its posts, stations and level crossings (train.js, tokyo_rail.js)

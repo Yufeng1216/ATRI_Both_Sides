@@ -6,7 +6,7 @@ const TokyoGround = (() => {
   const KIND = { street: 0, avenue: 1, paved: 2, temple: 3, gravel: 4, pink: 5, rail: 6 }
   const AREA = { slabs: 0, temple: 1, grass: 2, water: 3, gravel: 4, boards: 5, pad: 6, scramble: 7 }
   // the pavement of each: how it is tinted, how fine
-  const TONE = { asakusa: [1.02, 0.97, 0.9, 1.4], ueno: [1.0, 1.0, 0.94, 1.2], akihabara: [0.92, 0.96, 1.05, 1.5], ikebukuro: [1.04, 0.94, 0.86, 1.7], shinjuku: [0.93, 0.96, 1.04, 1.5], harajuku: [1.06, 0.96, 1.0, 1.6], shibuya: [0.97, 0.98, 1.03, 1.3], odaiba: [0.92, 1.01, 1.06, 1.1], roppongi: [1.05, 1.02, 0.97, 0.9], ginza: [1.07, 1.01, 0.88, 0.9], beika: [1.03, 0.98, 0.93, 1.6], ryogoku: [0.98, 1.0, 0.95, 1.3] }
+  const TONE = { asakusa: [0.98, 0.96, 0.92, 1.4], ueno: [0.96, 0.98, 0.97, 1.2], akihabara: [0.88, 0.93, 1.0, 1.5], ikebukuro: [0.94, 0.93, 0.94, 1.7], shinjuku: [0.86, 0.9, 0.98, 1.5], harajuku: [0.99, 0.95, 0.98, 1.6], shibuya: [0.91, 0.94, 1.0, 1.3], odaiba: [0.92, 0.99, 1.04, 1.1], roppongi: [0.84, 0.88, 0.95, 0.9], ginza: [0.92, 0.95, 1.0, 0.9], beika: [0.98, 0.97, 0.95, 1.6], ryogoku: [0.95, 0.97, 0.96, 1.3] }
   const n = (v) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); const vec = (...v) => `vec${v.length}(${v.map(n).join(',')})`
   const list = (type, name, all) => `const ${type} ${name}[${all.length}]=${type}[${all.length}](${all.join(',')});`
   // where people cross: over every street a little after it leaves another one
@@ -42,7 +42,7 @@ ${list('float', 'WIDE', wide)}
 ${list('int', 'AT', at)}
 ${list('int', 'FROM', from)}
 ${list('int', 'OVER', over)}
-vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xbfb8b2),c(0xe6dfd6),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
+vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xb3b7bd),c(0xdadee3),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
 float bars(float u){ return abs(fract(u*1.65)-.5)/1.65-.16; }
 vec3 ground(vec2 p){
   float r=max(length(p),1e-4), a=r/${o.r.toFixed(1)}; vec3 v=vec3(p.x/r*sin(a),cos(a),p.y/r*sin(a));
@@ -58,7 +58,7 @@ vec3 ground(vec2 p){
   float cross1=9.; vec2 mark=vec2(0.);
   for(int i=FROM[w];i<FROM[w+1];i++){
     vec4 s=AREA[i]; vec2 u=(q-s.xy)/s.zw; float d=(length(u)-1.)*min(s.z,s.w); int k=WHAT[i];
-    if(k==0) col=mix(col,slabs(q*1.2,1.1)*vec3(1.05,.99,.92),on(d,.04));
+    if(k==0) col=mix(col,slabs(q*1.2,1.1)*vec3(1.,1.,1.01),on(d,.04));
     else if(k==1) temple=min(temple,d);
     else if(k==2){ d+=.6*(noise(q*.9)-.5); vec3 g=mix(c(0x6ba85a),c(0x9ccb6c),fbm(q*1.2)); vec2 f=dots(q,.4,.05,.6); g=mix(g,mix(c(0xffb7cc),c(0xffeaf0),f.y),f.x); col=mix(col,c(0xb9b2a4),on(d-.2,.04)); col=mix(col,g,on(d,.06)); }
     else if(k==3){ float e=d+(w==7?0.:.35*(noise(q*1.3)-.5)); col=mix(col,c(0xb9b2a4),on(e-.24,.04)); if(e<0.) col=water(q,e,c(0x6fc3c0),c(0x2f7f92)); }
@@ -69,7 +69,7 @@ vec3 ground(vec2 p){
   }
   col=mix(col,slabs(q,.85)*vec3(1.04,1.,.92),on(temple,.03)); col=mix(col,c(0xb7483a),on(abs(temple+.22)-.06,.015));
   col=mix(col,mix(c(0xd3c7ab),c(0xf0e6cc),noise(q*13.)),on(gravel,.05));
-  col=mix(col,slabs(q*1.7,1.5)*vec3(1.,.96,.92),on(paved,.04)); col=mix(col,c(0x9a938c),on(abs(paved+.12)-.05,.015));
+  col=mix(col,slabs(q*1.7,1.5)*vec3(.95,.96,.98),on(paved,.04)); col=mix(col,c(0x8c9198),on(abs(paved+.12)-.05,.015));
   { vec2 b=floor(q*1.1); col=mix(col,mod(b.x+b.y,2.)<.5?c(0xffc9dc):c(0xd8eefc),on(pink,.03)); }
   // asphalt, its kerbs and lines
   float tar=min(min(road,avenue),cross1);

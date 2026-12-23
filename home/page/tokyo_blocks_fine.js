@@ -740,6 +740,7 @@
   }
 
   const fit = (draws) => draws.map((draw) => (f, v = 0) => f.turn(0, 0, 0, 0, 0, 0, [0.985, 1, 0.98], () => draw(f, v))) // a hair of air to the neighbours
+  window.Rooftop = { rim, fence, rail, aircon, tank, aerial, shed, fan } // for tokyo_uppers.js
   window.Blocks = Object.assign(window.Blocks || {}, {
     ginza: fit([arcade, lace, deco, jewel, brick, kimono, gown]),
     roppongi: fit([leaves, gallery, stack, needle, villa, hotel, drum]),

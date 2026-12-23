@@ -14,12 +14,17 @@ const Shapes = (() => {
     glass: new THREE.MeshLambertMaterial({ ...white, transparent: true, opacity: 0.3, depthWrite: false }),
     shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   }
+  // 'pane': a window. By day it is glass; at night its colour is what one sees behind it: a lit room, or a dark one.
+  S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [] })
+  const lit = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	float room = dot(vColor, vec3(.3, .5, .2)); diffuseColor.rgb = mix(mix(vec3(.045, .085, .14), vec3(.3, .43, .54), smoothstep(.1, 1., room)), vColor, smoothstep(.1, .8, night));`) }; m.customProgramCacheKey = () => 'pane'; return m }
+  MATS.pane = lit(new THREE.MeshBasicMaterial(white))
   const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
   const col = new THREE.Color(); const col2 = new THREE.Color()
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
 
   class Form {
-    constructor () { this.parts = { body: [], small: [], glow: [], glass: [], shade: [] }; this.signs = []; this.m = new THREE.Matrix4(); this.kind = 'body' }
+    constructor () { this.parts = empty(); this.signs = []; this.m = new THREE.Matrix4(); this.kind = 'body' }
 
     // Everything fn adds is moved there first.
     at (x, y, z, ry = 0, s = 1, fn) { if (typeof ry === 'function') { fn = ry; ry = 0 } else if (typeof s === 'function') { fn = s; s = 1 } return this.turn(x, y, z, 0, ry, 0, s, fn) }
@@ -36,7 +41,8 @@ const Shapes = (() => {
 
     // color: one, or [low, high]. edged: flat faces with sharp corners.
     add (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, { edged = false, scale = null } = {}) {
-      let g = geo.index ? geo.toNonIndexed() : geo
+      let g = geo.index ? geo.toNonIndexed() : geo; let kind = this.kind
+      const coat = this.tone && this.tone(this, g, color, x, y, z, kind); if (coat) ({ color, kind } = coat) // tokyo_tone.js
       if (edged) g.computeVertexNormals()
       const n = g.attributes.position.count; const c = new Float32Array(n * 3)
       if (Array.isArray(color)) {
@@ -47,7 +53,7 @@ const Shapes = (() => {
       g.setAttribute('color', new THREE.BufferAttribute(c, 3))
       const s = scale ? new THREE.Vector3(...scale) : new THREE.Vector3(1, 1, 1)
       g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), s)); g.applyMatrix4(this.m)
-      this.parts[this.kind].push(g); return this
+      this.parts[kind].push(g); return this
     }
 
     // ----- shapes: size, colour, x, y, z of the middle, turns, {edged, scale} -----
@@ -129,7 +135,7 @@ const Shapes = (() => {
 
   const LOW = 1.3; const follow = (h) => { const k = Math.max(0, Math.min(1, (h - 0.3) / (LOW - 0.3))); return 1 - k * k * (3 - 2 * k) }
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
-  for (const k in MATS) { LAID[k] = MATS[k].clone(); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
+  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') lit(LAID[k]); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
   const PARTS = [spread(12), spread(42)] // parts of a ball, evenly spread
@@ -141,7 +147,7 @@ const Shapes = (() => {
   class Scene {
     // mid: what dx, dz are counted from (her home counts from the world's own 0, 0). ground(x, z): how
     // high it is there, where it is not even; then y only says so when it is no whole number.
-    constructor (key, mid = Planet.get(key).mid) { this.o = Planet.get(key); this.mid = mid; this.taken = []; this.list = { body: [], small: [], glow: [], glass: [], shade: [] }; this.fine = { body: [], small: [], glow: [], glass: [], shade: [] } // fine: too small to be seen from another planet
+    constructor (key, mid = Planet.get(key).mid) { this.o = Planet.get(key); this.mid = mid; this.taken = []; this.list = empty(); this.fine = empty() // fine: too small to be seen from another planet
       this.signs = []
       this.movers = []; this.solids = []
       this.root = new THREE.Group(); this.small = new THREE.Group(); this.root.add(this.small); this.todo = []; this.now = null

@@ -1,6 +1,6 @@
 // What the wards round Tokyo's middle are known by (set out in tokyo_sites.js). Each: (f, i) => draws one at the origin,
 // its front to +z. The names on them are the places' own or made up; the boards themselves: signs.js.
-/* global THREE, Shapes, Shitamachi, Sights, Ads, Crafts */
+/* global Tone, THREE, Shapes, Shitamachi, Sights, Ads, Crafts */
 'use strict'
 const Icons = (() => {
   const { sin, cos, PI, H, pm, row, oak, beam, dark, tile, copper, verm, sun, bulb, pane, shadow, cut, tree, pin, oval, wire, lantern, noren } = Shitamachi
@@ -92,11 +92,11 @@ const Icons = (() => {
     f.box(1.5, 1.8, 1.5, s, 0, 6.9, 0.6).box(1.7, 0.16, 1.7, white, 0, 7.8, 0.6).box(1.7, 0.16, 1.7, white, 0, 6.1, 0.6); for (const a of [0, H, PI, -H]) f.at(0, 7, 0.6, a, () => { f.rod(0.56, 0.56, 0.08, gold, 0, 0, 0.75, H); glow(f, () => f.rod(0.49, 0.49, 0.1, [0xfff6dc, 0xffffff], 0, 0, 0.76, H)); for (let k = 0; k < 12; k++) f.box(0.03, 0.08, 0.02, dark, 0.41 * sin(k * PI / 6), 0.41 * cos(k * PI / 6), 0.82, 0, 0, -k * PI / 6); f.box(0.045, 0.3, 0.02, dark, -0.06, 0.11, 0.83, 0, 0, 0.5).box(0.035, 0.42, 0.02, dark, 0.12, 0.15, 0.84, 0, 0, -0.7) })
     f.lathe([[0.75, 0], [0.7, 0.2], [0.45, 0.5], [0.4, 0.9], [0.12, 1.2], [0.03, 2]], [0x4a8a78, 0x86c0a8], 0, 7.86, 0.6)
   }
-  const LUX = [['白夜 PARFUM', [0x1b1a26, 0x3a3648], '#ffe9ae', 0xffdc77], ['宝石 一粒', [0xe8e4dc, 0xffffff], '#2f4a7a', 0x9ad0f0], ['革と鞄 飴色', [0x7a4a2c, 0xb87848], '#fff3d8', 0xffc070], ['パーラー 銀座', [0xb83a4a, 0xf07a7a], '#ffffff', 0xffd8dc]]
+  const LUX = [['白夜 PARFUM', [0x1b1a26, 0x3a3648], '#ffe9ae', 0xffdc77], ['宝石 一粒', [0xe8e4dc, 0xffffff], '#2f4a7a', 0x9ad0f0], ['革と鞄 飴色', [0x3b3f47, 0x6d737d], '#f3e6cc', 0xffc070], ['パーラー 銀座', [0xa9b3bf, 0xe4eaf0], '#8a3a48', 0xffd8dc]]
   function brand (f, i) { // a front of cut glass, light behind it
     const [t, c, fg, light] = LUX[i % 4]; const h = 5.6 + (i % 3) * 0.9; const w = 3.7; shadow(f, 2.1, 1.7); f.box(w, h, 2.9, c, 0, h / 2, 0)
     for (const q of [0, 1]) f.at(0, 0, 0, q * PI, () => {
-      const n = Math.floor((h - 2.6) / 0.62); for (let y = 0; y < n; y++) row(6, (j, a) => { const lit = (j + y * 2 + i) % 3 === 0; const p = () => f.box(0.5, 0.52, 0.05, lit ? light : pane, a * 0.58, 2.95 + y * 0.62, 1.47, 0, 0, i % 2 ? 0 : PI / 4 * (i % 4 === 2)); if (lit) glow(f, p); else p() }); f.box(w + 0.06, 0.1, 0.2, gold, 0, 2.5, 1.5).box(w + 0.06, 0.1, 0.2, gold, 0, h, 1.4)
+      const n = Math.floor((h - 2.6) / 0.62); for (let y = 0; y < n; y++) row(6, (j, a) => { const lit = (j + y * 2 + i) % 5 === 0; f.as(lit ? 'glow' : 'pane', () => f.box(0.5, 0.52, 0.05, lit ? light : Tone.room(j * 3 + y * 7 + i), a * 0.58, 2.95 + y * 0.62, 1.47, 0, 0, i % 2 ? 0 : PI / 4 * (i % 4 === 2))) }); f.box(w + 0.06, 0.1, 0.2, gold, 0, 2.5, 1.5).box(w + 0.06, 0.1, 0.2, gold, 0, h, 1.4)
       f.box(w - 0.3, 2.1, 0.06, dark, 0, 1.15, 1.45); glow(f, () => { for (const s of pm) f.box(1.05, 1.7, 0.05, [0xffe9c0, 0xffffff], s * 1.12, 1.1, 1.48); f.box(0.8, 1.9, 0.05, [0xffd89a, 0xfff2d0], 0, 1.05, 1.48) }); for (const s of pm) { f.box(0.6, 0.5, 0.2, white, s * 1.12, 0.5, 1.6); if (i % 4 === 0) f.soft(0.2, 0.3, 0.12, 0.03, gold, s * 1.12, 0.92, 1.6).ball(0.06, gold, s * 1.12, 1.13, 1.6); else if (i % 4 === 1) f.ring(0.13, 0.025, gold, s * 1.12, 0.92, 1.6).ball(0.05, 0x9af0ff, s * 1.12, 1.08, 1.6); else if (i % 4 === 2) f.soft(0.36, 0.26, 0.12, 0.04, [0x8a4a24, 0xd08a4a], s * 1.12, 0.88, 1.6).ring(0.1, 0.015, gold, s * 1.12, 1.03, 1.6); else f.lathe([[0.02, 0], [0.12, 0.2], [0.13, 0.3]], 0xffffff, s * 1.12, 0.75, 1.6).ball(0.1, [0xf49ab2, 0xffe0ea], s * 1.12, 1.1, 1.6).ball(0.04, verm, s * 1.12, 1.2, 1.6) }
       f.sign({ t, at: [0, 2.24, 1.5], w: 2.6, h: 0.32, bg: null, fg, dots: 130 }); f.box(0.1, 1.9, 0.5, dark, 1.8, 4, 1.65); for (const s of pm) f.sign({ t: t.replace(/ .*/, ''), down: true, at: [1.8 + s * 0.055, 4, 1.65], w: 0.46, h: 1.8, ry: s * H, bg: '#ffffff', fg: INK, dots: 100 })
     })
@@ -108,7 +108,7 @@ const Icons = (() => {
   // ----- Roppongi -----
   function hills (f) { // the round tower
     const c = [0x5a6e88, 0x9ab4cc]; shadow(f, 2.8); f.rod(2.5, 2.6, 2.2, stone, 0, 1, 0); for (let k = 2; k < 23; k++) f.at(0, 0, 0, k * PI / 12.5, () => { f.box(0.56, 1.36, 0.05, k % 4 ? [0x1f3a66, 0x4f86b4] : bulb, 0, 1.08, 2.53).box(0.07, 1.5, 0.1, dark, 0.315, 1.08, 2.53) }); f.rod(2.7, 2.7, 0.14, white, 0, 2.15, 0); const R = (y) => 2.05 - 0.25 * Math.pow((y - 2.2) / 15, 2)
-    for (let k = 0; k < 15; k++) { const y = 2.75 + k; f.rod(R(y + 0.4), R(y - 0.4), 0.8, (k + 1) % 5 ? pane : [0x46607c, 0x86a8c4], 0, y, 0); f.rod(R(y) + 0.05, R(y) + 0.05, 0.16, c, 0, y + 0.48, 0) } for (const a of [0.4, 2.5, 4.6]) f.at(0, 0, 0, a, () => f.box(0.7, 15.6, 0.5, c, 0, 10, 1.72)); glow(f, () => { for (let k = 0; k < 40; k++) { const y = 2.7 + (k * 7 % 15); const a = k * 2.4; f.at(0, 0, 0, a, () => f.box(0.3, 0.5, 0.03, bulb, 0, y, R(y) + 0.01)) } })
+    for (let k = 0; k < 15; k++) { const y = 2.75 + k; f.rod(R(y + 0.4), R(y - 0.4), 0.8, [0x2c3a4e, 0x50647c], 0, y, 0); if ((k + 1) % 5) f.as('pane', () => { for (let a = 0; a < 16; a++) f.at(0, 0, 0, (a + 0.5) * PI / 8, () => f.box(0.74, 0.74, 0.04, Tone.room(k * 5 + (a >> 1) * 3), 0, y, R(y) - 0.03)) }); f.rod(R(y) + 0.05, R(y) + 0.05, 0.16, c, 0, y + 0.48, 0) } for (const a of [0.4, 2.5, 4.6]) f.at(0, 0, 0, a, () => f.box(0.7, 15.6, 0.5, c, 0, 10, 1.72)); glow(f, () => { for (let k = 0; k < 40; k++) { const y = 2.7 + (k * 7 % 15); const a = k * 2.4; f.at(0, 0, 0, a, () => f.box(0.3, 0.5, 0.03, bulb, 0, y, R(y) + 0.01)) } })
     f.rod(1.3, 1.7, 0.9, c, 0, 18, 0); f.rod(1.4, 1.4, 0.1, white, 0, 18.5, 0); for (const s of pm) pin(f, 0.03, 1.4, steel, s * 0.6, 19, 0); f.at(0, 0, 0, 0, () => { f.box(2.6, 0.14, 1.4, white, 0, 2.0, 2.7); for (const s of pm) f.rod(0.07, 0.07, 2, steel, s * 1.1, 1, 3.2); glow(f, () => f.box(1.6, 1.6, 0.1, bulb, 0, 0.95, 2.55)); f.box(2.7, 0.46, 0.1, dark, 0, 2.36, 3.3).sign({ t: '六本木ヒルズ', at: [0, 2.36, 3.36], w: 2.6, h: 0.4, bg: '#231c3a', fg: '#ffe9ae', dots: 120 }) })
   }
   function spider (f) { // eight thin legs one walks between, a net of marble eggs under her

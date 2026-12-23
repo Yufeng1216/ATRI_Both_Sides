@@ -42,7 +42,7 @@ function bake (key, s, { THREE, Bend, skin, rise }) {
     for (const q of hits) note(...q)
   }
 
-  for (const lists of [s.list, s.fine]) for (const kind of ['body', 'glass', 'glow']) for (const g of lists[kind]) triangles(g, null, false, kind)
+  for (const lists of [s.list, s.fine]) for (const kind of ['body', 'glass', 'glow', 'pane']) for (const g of lists[kind]) triangles(g, null, false, kind)
   const carry = new THREE.Matrix4(); const m = new THREE.Matrix4()
   for (const { g, inner, tick } of s.movers) { // alive, but staying where it is
     if (inner.userData.walks || inner.userData.passes) continue

@@ -289,7 +289,7 @@ window.Tokyo = (() => {
     noren(f, s * .88, 2.33, 2.01, 1.72, c === verm ? tile : verm)
     for (const k of pm) lantern(f, k * 1.67, 2.08, 2.36, 1.02, k < 0 ? verm : sun)
     { const k = low ? .75 : .7; f.at(-s * .86 - (i === 6 ? .41 : 0), .09, 2.2 - 2.13 * k, 0, k, () => goods(f, i)) } // before the window, so that the doors stay free
-    if (low) { f.box(.9, .1, .9, tile, 0, 4.0, 0); pin(f, .39, .67, plaster, 0, 4.38, 0); f.ring(.2, .062, plaster, .44, 4.38, 0); pin(f, .345, .025, beam, 0, 4.715, 0); Ads.old(f, i, { w: 2.9, y: 3.66, z: 1.98, side: 2.03, deep: .65 }); for (const k of pm) f.box(.09, .72, .09, beam, k * 1.2, 3.42, 1.88) } else Ads.old(f, i, { w: 2.9, y: 3.02, z: 2.1, side: 2.03, deep: .65 })
+    if (low) { Ads.old(f, i, { w: 2.9, y: 3.66, z: 1.98, side: 2.03, deep: .65 }); for (const k of pm) f.box(.09, .72, .09, beam, k * 1.2, 3.42, 1.88) } else Ads.old(f, i, { w: 2.9, y: 3.02, z: 2.1, side: 2.03, deep: .65 })
     tub(f, s * 1.8, .09, 2.36, 1, sun, i); if (i % 2) tub(f, s * 1.84, .09, 1.98, .8, tile, i + 1)
     // what hangs on the other walls: rain pipes, the meter, a machine for the heat; behind: the kitchen door, crates, a broom
     for (const k of pm) f.at(k * 2, 0, -.55, k * H, () => { if (!low) downpipe(f, k * .84, h, .01, 0x8a7a6a); f.box(.26, .36, .12, [0xc4c9d0, 0xeceff2], -k * .3, 1.75, .08); f.add(new THREE.CircleGeometry(.08, 9), dark, -k * .3, 1.8, .145); f.box(.025, 1.0, .025, dark, -k * .3, 2.4, .04) })

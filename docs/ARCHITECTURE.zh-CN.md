@@ -154,7 +154,7 @@ flowchart LR
     SI --> PN["tokyo_plan.js<br/>沿街排满房子（相邻不重样），再放路灯、树、<br/>街边小物、车站、行人"]
     SI --> TG["tokyo_ground.js<br/>路面"]
     DR["画法：tokyo（木作）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
-    BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> PN
+    BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_uppers：方正的楼层和平屋顶"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_rooms（十种店铺）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN

@@ -19,7 +19,7 @@ const Planet = (() => {
     { key: 'prince', tint: 0x7f8fd0, name: 'B-612', mid: [256, 0], r: 10, space: [-16, 103, -405], spawn: [256, 64, 5], stop: [252, 64, 8], berth: [254.5, 65.3, 10, 0], upright: [], dry: true },
     { key: 'sponge', tint: 0xf0c77e, name: '比奇堡', mid: [512, 0], r: 17, space: [26, 451, 63], spawn: [512, 64, 7], stop: [508, 64, 10], berth: [511, 65.3, 11.5, 0], upright: [], dry: true },
     { key: 'wars', tint: 0xe0986a, name: '双日星', mid: [768, 0], r: 17, space: [347, -179, -45], spawn: [768, 64, 7], stop: [764, 64, 10], berth: [767, 65.3, 11.5, 0], upright: [], dry: true },
-    { key: 'tokyo', tint: 0xd98f86, name: '东京', mid: [1024, 0], r: 51, space: [-1702, -816, -53], spawn: [1018, 64, -96], stop: [1006, 64, -108], berth: [1013.875, 65.3, -104.31, -0.49], upright: [], dry: true },
+    { key: 'tokyo', tint: 0x9aabc2, name: '东京', mid: [1024, 0], r: 51, space: [-1702, -816, -53], spawn: [1018, 64, -96], stop: [1006, 64, -108], berth: [1013.875, 65.3, -104.31, -0.49], upright: [], dry: true },
     { key: 'bamboo', tint: 0x9ccbab, name: '和平谷', mid: [1280, 0], r: 17, space: [20, -17, 411], spawn: [1280, 64, 7], stop: [1276, 64, 10], berth: [1279, 65.3, 11.5, 0], upright: [], dry: true }
   ]
   const n = (v) => Number(v).toFixed(4)

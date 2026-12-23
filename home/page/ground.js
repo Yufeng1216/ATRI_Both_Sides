@@ -106,7 +106,7 @@ void main(){
   vec3 n = normalize(vP); float a = acos(clamp(n.y, -1., 1.)); vec2 p = length(n.xz) > 1e-5 ? normalize(n.xz) * a * ${o.r.toFixed(1)} : vec2(0.);
   vec2 q = length(n.xz) > 1e-5 ? normalize(n.xz) * (3.14159 - a) * ${o.r.toFixed(1)} : vec2(0.); float edge = a + (noise(n.xz * 5. + n.y * 3.) + noise(n.xz * 11.) * .5 - .75) * .34; // where the far side begins
   vec3 k = edge < 1.74 ? ground(p) : back(q); if (abs(edge - 1.74) < .06) k = mix(ground(p), back(q), smoothstep(1.68, 1.8, edge)); float rim = pow(1. - clamp(dot(normalize(vN), normalize(vE)), 0., 1.), 3.2); k = mix(k, vec3(1., .95, .92), rim * .3);
-  gl_FragColor = vec4(k * mix(vec3(.46, .47, .72), vec3(1.), light), .3);
+  gl_FragColor = vec4(k * mix(vec3(${o.key === 'tokyo' ? '.22, .28, .42' : '.46, .47, .72'}), vec3(1.), light), .3);
 }` }))
     m.position.set(...o.space); scene.add(m); return m
   }

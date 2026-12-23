@@ -21,7 +21,7 @@ const Sky = (() => {
     prince: { day: [0x0b1740, 0x142a5e, 0x2f4f8c, 0x081230], stars: 0.55 },
     sponge: { dawn: [0x6fb8c4, 0x8fd0c4, 0xffd0a8, 0x4f9fc8], day: [0x5cc6ae, 0x50bcbc, 0x369fdf, 0x2478c8], dusk: [0x4a7fb0, 0xc58ab0, 0xffa878, 0x2f6aa8], night: [0x123a5c, 0x1c5a78, 0x2f86a0, 0x0d2a4a] },
     wars: { dawn: [0xa0a0b8, 0xe0b8a8, 0xffd8a8, 0x8f7068], day: [0x8fa0ae, 0xcdb9a2, 0xf7dcb0, 0x86685f], dusk: [0x6a5878, 0xd07858, 0xffb060, 0x5a3c48], night: [0x1c2036, 0x3a3450, 0x7a5a58, 0x1c1a2c] },
-    tokyo: { dawn: [0x7098b8, 0xd0c0b0, 0xffdca0, 0xc89878], day: [0x5fa6c8, 0xa5d2d4, 0xf9e3b4, 0xdca982], dusk: [0x5a5880, 0xd08060, 0xffb858, 0x805048], night: [0x1a2440, 0x34405c, 0x806850, 0x241c28] },
+    tokyo: { dawn: [0x5c82aa, 0xa9bccd, 0xf0dccb, 0x8d9db0], day: [0x4f82b0, 0x92b6d2, 0xdbe7ef, 0x9db0c0], dusk: [0x2b3d6c, 0x6b7aa6, 0xe6ab92, 0x3b4964], night: [0x070f25, 0x14274a, 0x39568a, 0x0c172e] },
     bamboo: { dawn: [0x7088a8, 0xc0bcc0, 0xf8dcc8, 0x98b0a8], day: [0x4f6f92, 0x93b3bd, 0xeeeedd, 0x8cb0a6], dusk: [0x40507c, 0xa87c90, 0xf0b090, 0x587080], night: [0x101c30, 0x203a4c, 0x4c6c74, 0x142830], stars: 0.05 }
   }
   const TIMES = [[0, 'night'], [4.8, 'night'], [6.5, 'dawn'], [8.5, 'day'], [16, 'day'], [18.2, 'dusk'], [20.5, 'night'], [24, 'night']]
@@ -152,7 +152,7 @@ const Sky = (() => {
     const u = S.dome.material.uniforms; u.a.value = tints[0]; u.b.value = tints[1]; u.d.value = tints[2]; u.e.value = tints[3]
     S.air = S.air || new THREE.Color(); S.air.copy(tints[2]).lerp(tints[1], 0.5)
     S.light = l; S.night = Math.max(0, Math.min(1, (0.85 - l) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)
-    S.white.color.copy(c(0xffffff)).lerp(tints[1], S.night * 0.6)
+    S.white.color.copy(c(0xffffff)).lerp(tints[1], S.night * (0.6 + 0.22 * (mix.tokyo || 0)))
     const starry = Math.max(S.night, out); stars.material.opacity = starry; stars.visible = starry > 0.02
     for (const key in SKIES) much[key] = mix[key]; window.Heavens.tick(t, much, sky, eye, dim, tints[1])
     time.value = window.Ground.home.t.value = t % 1000; S.dome.quaternion.copy(sky); S.dome.position.copy(eye); stars.quaternion.copy(sky); stars.position.copy(eye); for (const p of clouds) { p.visible = here === p.userData.key; if (p.visible) p.rotation.y += dt * 0.012; upright(p, eye) }

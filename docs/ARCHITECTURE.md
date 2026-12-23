@@ -154,7 +154,7 @@ flowchart LR
     SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations, passers-by"]
     SI --> TG["tokyo_ground.js<br/>the paving"]
     DR["drawings: tokyo (joinery), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
-    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> PN
+    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_uppers: square storeys, flat roofs"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_rooms (ten kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
