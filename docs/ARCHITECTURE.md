@@ -133,7 +133,7 @@ flowchart LR
     HM --> WO["worlds.js<br/>which planets are really there"]
     ST --> WO
     WO --> HJ["home.js<br/>camera, input"]
-    SK["sky.js, heavens.js<br/>sky and clouds: dawn, day, dusk and night by the computer's clock"] --> HJ
+    SK["sky.js, heavens.js, skyline.js<br/>sky, clouds and the grey city beyond Tokyo: dawn, day, dusk and night by the computer's clock"] --> HJ
     DL["doll.js, doll_her.js, doll_seasons.js<br/>her: a 3D doll and clothes for four seasons"] --> PE["people.js<br/>stand, walk, sit, hold things, hug"] --> HJ
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
@@ -154,7 +154,7 @@ flowchart LR
     SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations, passers-by"]
     SI --> TG["tokyo_ground.js<br/>the paving"]
     DR["drawings: tokyo (joinery), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
-    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_uppers: square storeys, flat roofs"] --> PN
+    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_rooms (ten kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN

@@ -64,6 +64,14 @@
       row(7,j=>b(.08,16.7,.09,milk,j*(w-.34)/6,13,z+.045))
       b(.24,17,.22,milk,w/2-.08,13,z-.07)
       if (i) b(6.87-(i%2?1.7:0),2.19,.04,[0x114480,0x59ccff],0,1.86,i%2?3.59:2.49)
+      if (i) { // fish, bubbles and waves on the wall round the tank
+        const w1=6.87-(i%2?1.7:0), z1=(i%2?3.59:2.49)+.022, flat=(g,c,x,y,sx=1,sy=1,r=0)=>f.add(g,c,x,y,z1,0,0,r,{scale:[sx,sy,1]})
+        row(Math.round(w1/.62),(j,k)=>{ const u=k===undefined?j:k; const x=j*.62; f.as('small',()=>f.box(.02,2.19,.02,0x2b6fae,x+.31,1.86,z1)) })
+        for (let k=0;k<9;k++) { const x=((k*2.37)%1-.5)*(w1-.9), y=1.15+(k*.71)%1.45, e=k%2?1:-1, q=.8+(k%3)*.35, c=[0xe8f8ff,0xffc46a,0x9fe6ff][k%3]
+          flat(new THREE.CircleGeometry(.13*q,14),c,x,y,1.55,.8); flat(new THREE.CircleGeometry(.1*q,3),c,x-e*.24*q,y,1,1.1,e>0?0:Math.PI); f.ball(.018,ink,x+e*.11*q,y+.02,z1+.012) }
+        for (let k=0;k<14;k++) f.ring(.035+(k%3)*.022,.009,0xd6f4ff,((k*1.618)%1-.5)*(w1-.4),1+(k*.53)%1.7,z1+.01)
+        f.box(w1,.07,.06,milk,0,2.94,z1).box(w1,.16,.08,ink,0,.82,z1)
+      }
     }))
     b(4.86,.5,3.8,milk,0,21.52,-.2)
     b(2.85,.63,2.3,0xb5ceea,0,22,-.2)

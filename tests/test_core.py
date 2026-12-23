@@ -131,6 +131,34 @@ class PhoneCallTest(unittest.TestCase):
         c.feed(loud)  # after hanging up: ignored
         self.assertFalse(c.talking)
 
+    def _over_her(self, mic, gain):
+        """She talks for 3 s; mic(i) is what else the microphone hears from block i on. Did it cut her off?"""
+        import numpy as np
+        import call as call_mod
+        cut = []
+        c = call_mod.Call({"asr_threshold": 0.02}, on_level=lambda v: None, on_speech=lambda: cut.append(1),
+                          on_text=lambda t: None, on_error=print)
+        c.active, n, clock = True, call_mod.BLOCK, [1000.0]
+        rng = np.random.default_rng(1)
+        with mock.patch.object(call_mod.time, "time", lambda: clock[0]):
+            c.play_env, c.play_started = np.full(60, 0.2, dtype=np.float32), clock[0]
+            for i in range(60):
+                clock[0] += 0.05
+                t = np.arange(i * n, (i + 1) * n) / call_mod.RATE
+                her = np.sin(2 * np.pi * 260 * t) * 0.2 * 1.41 * gain
+                c._block((her + rng.normal(0, 0.0004, n) + mic(i, t, rng)).astype(np.float32))
+        time.sleep(0.05)
+        return bool(cut)
+
+    def test_a_soft_voice_cuts_in_on_headphones(self):
+        import numpy as np
+        voice = lambda i, t, rng: 0.011 * sum(np.sin(2 * np.pi * 140 * k * t) / k for k in (1, 2, 3)) * (i >= 30)
+        keys = lambda i, t, rng: rng.normal(0, 0.012, len(t)) * (i >= 30 and i % 2) * np.exp(-np.arange(len(t)) / 200)
+        self.assertTrue(self._over_her(voice, 0.001))
+        self.assertFalse(self._over_her(keys, 0.001))  # typing does not
+        self.assertFalse(self._over_her(lambda i, t, rng: 0, 0.001))
+        self.assertFalse(self._over_her(lambda i, t, rng: 0, 0.3))  # nor does she herself, out of the speakers
+
     def test_phone_line_waits_for_the_start_up_question(self):
         from types import SimpleNamespace
         import phone_call

@@ -110,8 +110,8 @@ const Facades = (() => {
   const PLAIN = [undefined, 0x7b8794, 0xdfe3e4, 0xa58a76, 0x9aa6b2, undefined, 0xc9ced2, 0x596573, 0xcfc8ba]; const WALLS = { today: PLAIN, both: PLAIN } // their walls: white, grey, charcoal, now and then brown tile or cream
   F.coat = (kind, ward, draw) => {
     const foot = FOOT[ward] || 0; if (WALLS[kind]) return (f, i) => Tone.wear({ k: COMMON[kind], foot, seed: i, wall: WALLS[kind][i % WALLS[kind].length] }, draw)(f, i); if (kind in COMMON) return Tone.wear({ k: COMMON[kind], foot }, draw)
-    if (!/^(street\.|flat\.|lamp$|bush$|chain$|cycle$|tree$|ginkgo$|cherry$|picnic$|taxi$|lady$|light$|swan$|fox$|ticket$|rickshaw$|censer$|neon$|dog$|spider$|clock$|parasol$|nobori$|board$|stall$|sushi$|radio$|robot$|sign$)/.test(kind)) return Tone.wear({ k: 0, wide: 14 }, draw) // a sight keeps its colours, only its windows are lit from within
-    return foot && /^(street\.|flat\.|lamp$|bush$|chain$|cycle$)/.test(kind) ? Tone.wear({ k: foot, foot }, draw) : draw
+    if (!/^(street\.|flat\.|lamp$|bush$|chain$|cycle$|tree$|ginkgo$|cherry$|picnic$|taxi$|lady$|light$|swan$|fox$|ticket$|rickshaw$|censer$|neon$|dog$|spider$|clock$|parasol$|nobori$|board$|stall$|sushi$|radio$|robot$|sign$)/.test(kind)) return Tone.wear({ k: 0, wide: 14, plain: /^(gate|hall|pagoda|market|shrine|lane|alley|torii|inari|zoo|skytree|swan)$/.test(kind) }, draw) // a sight keeps its colours, only its windows are lit from within
+    return foot && /^(street\.|flat\.|lamp$|bush$|chain$|cycle$)/.test(kind) ? Tone.wear({ k: foot, foot, plain: true }, draw) : draw
   }
   for (const ward in F.STYLE) {
     const all = window.Blocks[ward]

@@ -42,7 +42,7 @@ const Shapes = (() => {
     // color: one, or [low, high]. edged: flat faces with sharp corners.
     add (geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, { edged = false, scale = null } = {}) {
       let g = geo.index ? geo.toNonIndexed() : geo; let kind = this.kind
-      const coat = this.tone && this.tone(this, g, color, x, y, z, kind); if (coat) ({ color, kind } = coat) // tokyo_tone.js
+      const coat = this.tone && this.tone(this, g, color, x, y, z, kind, geo.type); if (coat) ({ color, kind } = coat) // tokyo_tone.js
       if (edged) g.computeVertexNormals()
       const n = g.attributes.position.count; const c = new Float32Array(n * 3)
       if (Array.isArray(color)) {

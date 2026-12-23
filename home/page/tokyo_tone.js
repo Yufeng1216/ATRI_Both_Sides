@@ -2,8 +2,8 @@
 // of the houses, where the young and the families are, it is as colourful as ever. Tone.wear(style, draw) is that draw in a coat of
 // its own: above the ground floor its colours turn cold, and its windows become panes, glass by day and lit from within at night
 // (shapes.js: 'pane'). style: { k: how cold above (0 to 1), foot: how cold at the foot, wall: '#hex' for the great walls, cut: how
-// high the old house is kept, bare: without what hung there, upper: (f, v, boards) what stands on it instead (tokyo_uppers.js) }.
-/* global THREE */
+// high the old house is kept, bare: without what hung there, upper: (f, v, boards) what stands on it instead (tokyo_uppers.js), plain: no joints on its walls (tokyo_trim.js) }.
+/* global THREE, Trim */
 'use strict'
 const Tone = (() => {
   const { max, min, abs, floor, sin } = Math
@@ -30,17 +30,18 @@ const Tone = (() => {
   const LAMPS = (a) => { c.set(a); return c.r > 0.93 && c.g > 0.85 && c.b < 0.97 && c.r - c.b > 0.04 } // the cream every lit window has been painted with
   const BLUE = (a, b) => { c.set(a); d.set(b); return c.b > c.r + 0.1 && c.b > 0.3 && c.r < 0.36 && d.b > d.r + 0.08 && d.g > 0.7 } // and the blue of the dark ones
 
-  const paint = (style) => function (f, g, color, x, y, z, kind) {
+  const paint = (style) => function (f, g, color, x, y, z, kind, type) {
     g.computeBoundingBox(); g.boundingBox.getSize(size); g.boundingBox.getCenter(mid); v3.set(mid.x + x, mid.y + y, mid.z + z).applyMatrix4(f.m); const high = v3.y; const big = max(size.x, size.y, size.z); const thin = min(size.x, size.y, size.z); const middle = size.x + size.y + size.z - big - thin
     const foot = high < FOOT && size.y < 3; const pair = Array.isArray(color)
     if (pair && thin < 0.35 && middle > 0.16 && big < (style.wide || 5) && (!foot || style.foot > 0.5)) {
       if (kind === 'glow' && LAMPS(color[1])) return foot ? { color: [0x8aa8c4, 0xe6f2fc], kind } : { color: T.room(at(v3) + (style.seed || 0)), kind: 'pane' }
       if (kind === 'body' && BLUE(...color)) return { color: T.room(at(v3) + (style.seed || 0)), kind: 'pane' }
     }
+    const solid = style.solid && kind === 'body' && type === 'BoxGeometry' && thin > 0.9 && size.y > 1.4 ? { m: f.m.clone(), x, y, z, w: size.x, h: size.y, d: size.z } : null; if (solid) { style.solid.push(solid); solid.wall = pair ? color[1] : color }
     let k = foot ? style.foot || 0 : style.k; if (!k) return null
-    if (style.wall && !foot && kind === 'body' && big > 1.5 && middle > 1) return { color: T.wall(style.wall), kind }
+    if (style.wall && !foot && kind === 'body' && big > 1.5 && middle > 1) { if (solid) solid.wall = style.wall; return { color: T.wall(style.wall), kind } }
     if (kind === 'glow') k *= 0.55; else if (big < 0.3) k *= 0.8
-    return { color: both(color, (h) => T.cold(h, k, style.light || 0, big > 1.2 && middle > 0.25)), kind }
+    color = both(color, (h) => T.cold(h, k, style.light || 0, big > 1.2 && middle > 0.25)); if (solid) solid.wall = pair ? color[1] : color; return { color, kind }
   }
 
   // ----- a house in its coat -----
@@ -63,8 +64,8 @@ const Tone = (() => {
   }
   T.wear = (style, draw) => (f, v = 0) => {
     const out = f.m; const tone = f.tone; const from = {}; for (const k in f.parts) from[k] = f.parts[k].length; const boards = f.signs.length
-    f.m = new THREE.Matrix4(); f.tone = paint(style)
-    try { draw(f, v); if (style.upper) { const loose = keep(f, from, boards, typeof style.cut === 'function' ? style.cut(v) : style.cut || FOOT, style.bare); f.tone = null; style.upper(f, v, loose) } } finally { f.tone = tone; f.m = out }
+    f.m = new THREE.Matrix4(); const solid = style.plain ? null : []; f.tone = paint({ ...style, solid })
+    try { draw(f, v); f.tone = null; for (const b of (solid || []).slice(0, 5)) { const m = f.m; f.m = b.m; Trim.skin(f, b, !!style.cut && b.y - b.h / 2 < 0.4); f.m = m } if (style.upper) { const loose = keep(f, from, boards, typeof style.cut === 'function' ? style.cut(v) : style.cut || FOOT, style.bare); f.tone = null; style.upper(f, v, loose) } } finally { f.tone = tone; f.m = out }
     for (const k in from) for (let n = from[k]; n < f.parts[k].length; n++) f.parts[k][n].applyMatrix4(out)
     for (let n = boards; n < f.signs.length; n++) f.signs[n][1] = out.clone().multiply(f.signs[n][1])
   }

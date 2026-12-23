@@ -2,7 +2,7 @@
 // stars and a crescent over B-612, two suns and a grey station over the desert, a white mountain behind
 // Tokyo's roofs, hills in the mist. sky.js shows
 // them as much as one is there, and turns them with the ground.
-/* global THREE, Planet, Shapes */
+/* global THREE, Planet, Shapes, Skyline */
 'use strict'
 window.Heavens = (() => {
   // On so small a ball the ground ends far below the level of one's eyes: what stands on the horizon has its foot down there.
@@ -13,7 +13,7 @@ window.Heavens = (() => {
     constructor () { this.p = []; this.c = []; this.b = []; this.s = [] } // s: how far across a brush line (-1..1), how soft its edge is, how thick the paint
     at (y, a, size, tilt, color, beat, draw) { // y: how high, 0 horizon .. 1 overhead; a: round the sky
       const r = Math.sqrt(1 - y * y); const mid = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).multiplyScalar(FAR); const look = new THREE.Matrix4().lookAt(new THREE.Vector3(), mid, new THREE.Vector3(0, 1, 0)); const q = new THREE.Quaternion().setFromRotationMatrix(look).multiply(new THREE.Quaternion().setFromAxisAngle(FRONT, tilt)); const v = new THREE.Vector3(); const c = new THREE.Color()
-      const put = (x, z, tint) => { v.set(x * size, z * size, 0).applyQuaternion(q).add(mid); this.p.push(v.x, v.y, v.z); c.set(tint).toArray(this.c, this.c.length); this.b.push(beat); this.s.push(0, 0, 1) }
+      const put = (x, z, tint, lit = false) => { v.set(x * size, z * size, 0).applyQuaternion(q).add(mid); this.p.push(v.x, v.y, v.z); c.set(tint).toArray(this.c, this.c.length); this.b.push(beat); this.s.push(0, 0, lit ? 2 : 1) } // lit: a window, bright at night too
       const fill = (outline, tint = color) => { for (let i = 0; i < outline.length; i++) { const e = outline[(i + 1) % outline.length]; put(0, 0, tint); put(...outline[i], tint); put(...e, tint) } } // star-shaped round 0, 0
       const line = (points, thick, tint = color) => { // closed, of even width
         const n = points.length; const side = points.map((p, i) => { const a = points[(i + n - 1) % n]; const b = points[(i + 1) % n]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] })
@@ -32,7 +32,7 @@ window.Heavens = (() => {
 
     mesh () {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('tint', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('beat', new THREE.Float32BufferAttribute(this.b, 1)); g.setAttribute('brush', new THREE.Float32BufferAttribute(this.s, 3))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { much: { value: 0 }, dim: { value: 1 }, air: { value: new THREE.Color() }, t: { value: 0 } }, vertexShader: VERTEX, fragmentShader: 'varying vec3 vC; varying float vB; varying vec3 vS; uniform float much, t, dim; uniform vec3 air; void main(){ float ink = vS.y > 0. ? vS.z * (1. - smoothstep(1. - vS.y, 1., abs(vS.x))) : 1.; if (vS.y > 0.) ink *= dim; gl_FragColor = vec4(vS.y > 0. ? vC : mix(air, vC, dim), ink * much * (vB > 0. ? .72 + .28 * sin(t * (.8 + fract(vB * 7.3)) + vB * 9.) : 1.)); }' }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { much: { value: 0 }, dim: { value: 1 }, air: { value: new THREE.Color() }, t: { value: 0 } }, vertexShader: VERTEX, fragmentShader: 'varying vec3 vC; varying float vB; varying vec3 vS; uniform float much, t, dim; uniform vec3 air; void main(){ float ink = vS.y > 0. ? vS.z * (1. - smoothstep(1. - vS.y, 1., abs(vS.x))) : 1.; if (vS.y > 0.) ink *= dim; gl_FragColor = vec4(vS.y > 0. ? vC : mix(air, vC, vS.z > 1.5 ? max(dim, .8) : dim), ink * much * (vB > 0. ? .72 + .28 * sin(t * (.8 + fract(vB * 7.3)) + vB * 9.) : 1.)); }' }))
       m.renderOrder = -8; return m
     }
   }
@@ -114,13 +114,10 @@ window.Heavens = (() => {
     strip(row(edge, end, 130, hem), 0.0085, LINE); strip(row(-WIDE, WIDE, 260, side), 0.013, LINE)
     for (const [x, y, u, v, bend] of [[-0.6, 0.085, -0.38, 0.16, 0.014], [-0.5, 0.045, -0.37, 0.09, 0.008], [-0.83, -0.03, -0.66, 0.035, 0.01], [0.36, 0.125, 0.56, 0.035, -0.012], [0.5, 0.13, 0.63, 0.07, -0.007], [0.72, 0.005, 0.88, -0.05, -0.008]]) strip(Array.from({ length: 19 }, (_, i) => { const t = i / 18; return [x + (u - x) * t, y + (v - y) * t - Math.sin(t * Math.PI) * Math.abs(bend)] }), 0.015, 0xf4fbff, true)
   }
-  function tokyo () { // a snow-capped mountain far off, the roofs of a city in the haze, swallows (its clouds are real ones: sky.js)
+  function tokyo () { // a snow-capped mountain far off, a grey city (skyline.js), swallows (its clouds are real ones: sky.js)
     const s = new Sheet(); const random = Shapes.random(63)
     s.at(LOW + 0.08, -1.35, 230, 0, 0x86a6c8, 0, (line, fill, put) => fuji((x, y, tint) => put(x, y > -0.5 ? y + 0.25 : -1, tint))) // high enough for its blue to show over the roofs
-    for (const [n, tint] of [0xb9cbd6, 0x9db3c4].entries()) for (let i = 0; i < 26; i++) s.at(LOW + 0.13 - n * 0.05, i * 0.2417 + n * 0.12, 72, 0, tint, 0, (line, fill, put) => {
-      for (const q of [[-1.3, -7], [1.3, -7], [1.3, 0.04], [-1.3, -7], [1.3, 0.04], [-1.3, 0.04]]) put(...q, tint)
-      for (let k = 0; k < 7; k++) { const x = -1.1 + k * 0.32; const w = 0.12 + random() * 0.06; const h = 0.25 + random() * (k % 3 ? 0.35 : 0.75); const box = (a, b, c, d) => { for (const q of [[a, b], [c, b], [c, d], [a, b], [c, d], [a, d]]) put(...q, tint) }; box(x - w, -0.5, x + w, h); if (random() > 0.6) box(x - 0.012, h, x + 0.012, h + 0.22) }
-    })
+    Skyline.draw(s, random, FAR)
     for (let i = 0; i < 16; i++) s.at(0.28 + random() * 0.3, 0.5 + random() * 1.4, 5 + random() * 4, random() - 0.5, 0x35536e, 0, (line, fill) => { fill([[1, 0.45], [0.35, 0.2], [0, -0.08], [-0.35, 0.2], [-1, 0.45], [-0.3, 0.02], [-0.18, -0.5], [0, -0.22], [0.18, -0.5], [0.3, 0.02]]) })
     return s.mesh()
   }

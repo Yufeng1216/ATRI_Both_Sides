@@ -5,7 +5,8 @@ Her voice comes out of the speakers and back into the microphone, so a loud micr
 is not enough to mean "you are talking". The controller tells the call what she is
 playing (play()); from that clip's loudness and the measured speaker-to-mic gain the
 call knows how much of what it hears is just her, and only counts what is clearly more.
-Headphones avoid the problem entirely.
+On headphones there is no echo to be careful about: the bar then follows the room's own
+noise, so a soft voice cuts in too, as long as it sounds like a voice (no keys, no clicks).
 
 On a phone call (phone.py) the phone is the microphone: start(remote=True) opens no
 device here, and the phone's audio arrives through feed()."""
@@ -24,9 +25,24 @@ SILENCE_TO_SEND = 0.6         # a pause this long ends what you were saying
 MAX_UTTERANCE = 20.0
 START_BLOCKS_QUIET = 4        # 0.2 s of voice to count as talking while she is quiet ...
 START_BLOCKS_OVER_HER = 7     # ... and 0.35 s while she is talking (stricter: echo)
+START_BLOCKS_HEADPHONES = 5   # ... or 0.25 s when none of her comes back into the microphone
+HEADPHONES = 0.02             # echo gain below which she is heard on headphones only
+QUIET_FLOOR = 0.003           # on headphones a voice this soft counts, if it is one (_voiced)
 PLAYBACK_LATENCY = 0.12       # speaker -> microphone delay, roughly
 ECHO_WINDOW = 60              # blocks (3 s of her talking) the echo gain is estimated from
 LOG_FILE = "data/call_log.txt"  # levels only (no audio, no words), to tune the detector
+
+
+def _voiced(block):
+    """Does it hum like a voice (70-400 Hz, regular), not click or hiss?"""
+    x = block - block.mean()
+    power = float(np.dot(x, x))
+    if power <= 0:
+        return False
+    spectrum = np.fft.rfft(x, 2 * len(x))
+    like = np.fft.irfft(spectrum * np.conj(spectrum))[:len(x)]
+    lags = np.arange(RATE // 400, RATE // 70)
+    return float((like[lags] / (1 - lags / len(x))).max()) > 0.5 * power
 
 
 class Call:
@@ -49,6 +65,7 @@ class Call:
         self.echo_gain = 0.3   # mic level / her clip's level, learned while she talks
         self.ratios = deque(maxlen=ECHO_WINDOW)
         self.noise = 0.004
+        self.room = 0.004       # the same without a lower limit, for headphones
         self.log = None
         self.stats = []
         self.timing = None
@@ -159,7 +176,10 @@ class Call:
         now = time.time()
         rms = float(np.sqrt(np.mean(block * block)) + 1e-9)
         her = self._her_level(now)
-        threshold = max(float(self.config.get("asr_threshold", 0.02)), self.noise * 4.0)
+        threshold = usual = max(float(self.config.get("asr_threshold", 0.02)), self.noise * 4.0)
+        headphones = len(self.ratios) >= 6 and self.echo_gain < HEADPHONES
+        if headphones:
+            threshold = min(usual, max(QUIET_FLOOR, self.room * 6.0))
         if her > 0.01:
             if not self.talking:
                 # The echo is what is left when you are silent, so a low percentile of the
@@ -169,17 +189,20 @@ class Call:
                 if len(self.ratios) >= 6:
                     self.echo_gain = float(np.percentile(self.ratios, 20))
             # Anything up to ~2.5x the expected echo is still her.
-            threshold = max(threshold, 2.5 * self.echo_gain * her + self.noise * 2)
+            threshold = max(threshold, 2.5 * self.echo_gain * her + (self.room if headphones else self.noise) * 2)
         elif not self.talking and rms < threshold:
             self.noise = max(0.002, 0.95 * self.noise + 0.05 * rms)  # the room, when nobody talks
-        loud = rms > threshold
+        if not self.talking and rms < usual:  # a noise that stays (a fan) becomes the room, a word does not
+            self.room += (rms - self.room) * (0.1 if rms < self.room else 0.01)
+        loud = rms > threshold and (rms > usual or self.talking or _voiced(block))
         self.on_level(min(1.0, rms * 12))
         self._log(now, rms, her, threshold)
 
         if not self.talking:
             self.ring = (self.ring + [block])[-int(PRE_ROLL * 20):]
             self.loud_blocks = self.loud_blocks + 1 if loud else max(0, self.loud_blocks - 1)
-            need = START_BLOCKS_OVER_HER if her > 0.01 else START_BLOCKS_QUIET
+            need = (START_BLOCKS_QUIET if her <= 0.01 else
+                    START_BLOCKS_HEADPHONES if headphones else START_BLOCKS_OVER_HER)
             if self.loud_blocks >= need:
                 self.talking, self.talk_started, self.last_voice = True, now, now
                 self.frames = list(self.ring)
