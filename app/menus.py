@@ -8,7 +8,7 @@ Three sets, and which one shows depends on where things stand:
 When that changes, a menu still open from before is closed (sync()).
 
 The host (the AtriPet controller) is used through: gated, on_phone(), call, ears, pet,
-phone, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
+phone, home, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
 toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), open_memory(), open_diary(), clear_memory(),
 show_preview(), quit(); and thoughts (心事)."""
@@ -79,6 +79,7 @@ class Menus:
         menu.addAction("输入框", h.toggle_input)  # the voice island comes with it
         call = menu.addAction("结束语音聊天" if h.call.active else "语音聊天", h.toggle_call)
         self.call_actions.append(call)
+        menu.addAction("进入 Home", h.home.visit)
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))

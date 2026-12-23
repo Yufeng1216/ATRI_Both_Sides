@@ -93,7 +93,7 @@ from menus import Menus
 from phone_call import PhoneCall
 from playback import Playback
 from voice_chat import VoiceChat
-from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts
+from features import Browse, CameraGlance, Floor, Home, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
@@ -517,7 +517,8 @@ class AtriPet(QObject):
         self.runner = RunnerPlay(self, config)
         self.thoughts = Thoughts(self, config)
         self.browse = Browse(self, config)
-        self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner]
+        self.home = Home(self, config)  # 她的家: a Minecraft island she goes to when left alone
+        self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner, self.home]
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
@@ -767,6 +768,9 @@ class AtriPet(QObject):
     def _show_bubble(self, text, note=False):
         """note: a short line for whoever is at the computer, shown even on a phone call
         (her words on a phone call are not: they are for you, not for the room)."""
+        if self.home.at_home:  # she says it there, in her window
+            self.home.said(text)
+            return
         if not self.pet.isVisible() or (self.on_phone() and not note):
             return
         self.bubble.set_text(text)
@@ -799,6 +803,7 @@ class AtriPet(QObject):
         self.ears.start()
 
     def _on_voice_state(self, state):
+        self.home.hearing(state)
         if state == "idle" and self.island.state == "note":
             return
         self.island.set_state(state)
@@ -825,6 +830,8 @@ class AtriPet(QObject):
             self.send(text, text)
         else:
             self.island.set_state("note", "没听清呢…")
+            if self.home.at_home:
+                self.home.said("没听清呢…")
             QTimer.singleShot(2600, self._maybe_hide_island)
             self.pet.set_expression("疑惑", hold=3.0, flourish=False)
 

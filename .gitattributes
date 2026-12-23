@@ -2,6 +2,9 @@
 
 *.py text eol=lf
 *.md text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.html text eol=lf
 *.yaml text eol=lf
 *.bat text eol=crlf
 
@@ -9,3 +12,5 @@
 *.jpg binary
 *.ico binary
 *.moc3 binary
+*.woff2 binary
+*.bin binary

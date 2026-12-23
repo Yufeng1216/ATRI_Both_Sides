@@ -66,6 +66,8 @@ def tool_allowed(name, asked):
         return own and bool(_ASKS_CAMERA.search(asked))
     if name == "play_game":
         return own and bool(_ASKS_GAME.search(asked))
+    if name == "at_home":
+        return own
     if name == "switch_model":
         return own and bool(_ASKS_MODEL.search(asked))
     if name == "use_computer":
@@ -87,6 +89,7 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 主人让你玩小游戏、想和你一起玩、要跟你比跑酷时调用 play_game。
 主人让你换模型、换模式（比如“换成 Opus”“切到高性能”）时调用 switch_model；换衣服不算。
 主人让你在电脑上的某个程序里做事（放歌、搜东西、点按钮、打字、发消息、调设置）时调用 use_computer，task 写清楚完整要做什么；只是打开程序或网站用 open_app。
+主人说要去亚托莉的家、去小星球，或者（她在小星球上时）叫她做事、约她一起做什么、去哪颗星球时调用 at_home。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
@@ -548,6 +551,7 @@ class ChatEngine:
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
         self.tools = Tools(config) if config.get("tools_enabled", True) else None
+        self.asks_tools = []  # more reasons to plan tools first: f(your words) -> bool, from other modules
         if self.tools and config.get("computer_control", False):
             from hands import Hands  # 操作电脑: she looks with this same model
             self.tools.hands = Hands(config, self.see)
@@ -1133,7 +1137,8 @@ class ChatEngine:
 
             raw, answered = self.cli.reply(messages, use_tool, lambda: ReplyParser(self.first_min),
                                            on_event, is_current)
-        if not answered and self.tools and needs_tools(asked) and not asked.startswith("（"):
+        if not answered and self.tools and not asked.startswith("（") and (
+                needs_tools(asked) or any(f(asked) for f in self.asks_tools)):
             planned = self._plan_tools(asked)
             if not planned and _MUST_LOOK_UP.search(asked):
                 planned = [{"function": {"name": "web_search", "arguments": {"query": asked.strip()[:60]}}}]

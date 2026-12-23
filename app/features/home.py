@@ -1,0 +1,468 @@
+"""她的家: left alone for much longer than it takes her to chat, peek or play, she turns into
+a small icon and goes home: the little planets you made for her in a real Minecraft world on this
+computer, where she lives by herself. The model chosen for her decides each thing she does there and
+writes her diary and letters. A window shows her; while you are in there too, you can talk to her by
+keyboard or voice exactly as on the desktop (the same her, the same conversation), wherever on the
+planets you two are, together or each on another one. The others who live there never hear that; what they say is heard only close by.
+
+She comes back when you click the icon or call her on the desktop, and tells you what she did.
+进入 Home in the menu lets you walk in yourself at any time.
+
+The world runs in home_world.py, what she does is decided in home_plan.py, what stays from one
+time to the next is in home_life.py."""
+import ctypes
+import ctypes.wintypes
+import re
+import threading
+import time
+
+from PyQt5.QtCore import QTimer, pyqtSignal
+from PyQt5.QtWidgets import QApplication
+
+import home_company
+import home_life
+import home_plan
+import home_world
+from brain import now_text
+from home_icon import HomeIcon
+
+from .base import Behavior, guarded
+
+WARM_UP = 60        # s before she leaves: the world starts already, so the window opens at once
+KEEP = 180          # s an unused world stays up
+STUCK = 300         # s after which an outing is given up
+SIZE = (960, 660)
+TALKING = 45        # s after your last words during which she starts nothing new by herself
+TOOL = "at_home"
+TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
+AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
+
+
+def full_screen():
+    """A film or a game covers the screen: not the moment to open a window."""
+    user = ctypes.windll.user32
+    hwnd = user.GetForegroundWindow()
+    name = ctypes.create_unicode_buffer(64)
+    user.GetClassNameW(hwnd, name, 64)
+    if not hwnd or name.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
+        return False
+    r = ctypes.wintypes.RECT()
+    user.GetWindowRect(hwnd, ctypes.byref(r))
+    ctypes.windll.user32.MonitorFromWindow.restype = ctypes.c_void_p
+    class Info(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("all", ctypes.wintypes.RECT), ("work", ctypes.wintypes.RECT), ("flags", ctypes.c_ulong)]
+    info = Info(size=ctypes.sizeof(Info))
+    ctypes.windll.user32.GetMonitorInfoW(ctypes.c_void_p(ctypes.windll.user32.MonitorFromWindow(hwnd, 2)), ctypes.byref(info))
+    m = info.all
+    return r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+
+
+class Home(Behavior):
+    key = "home"
+    label = "很久不理她就回 Home"
+    name = "Home"
+    default = True
+    interval = 2000
+    said_on, said_off = "开（很久没人理她，她就回自己的小星球待着）", "关"
+
+    planned = pyqtSignal(int, object)  # which stay, (what, thought, more)
+    asked = pyqtSignal(str)            # what you asked her to do there (her tool, the whale stop)
+
+    def __init__(self, host, config):
+        self.config = config
+        self.missing_now = home_world.missing()  # looked up once: context() is asked with every message
+        self.after = max(1.0, float(config.get("home_after_minutes", 45))) * 60
+        self.world = home_world.World()
+        self.window = home_world.Window()
+        self.icon = None
+        self.at_home = False
+        self.visiting = False     # you are in there too
+        self.you = home_company.Company()
+        self.stay = 0             # number of this stay; answers for an older one are ignored
+        self.left_at = 0.0
+        self.user_at = time.time()
+        self.unused_since = 0.0
+        self.life = home_life.Life(home_world.DATA)
+        self.step = None          # (what, thought, more) to do next
+        self.did, self.recent = [], []
+        self.planet = "home"      # which planet she is on
+        self.heard = []           # what the others said close to her
+        self.doing = None         # (what, since, more)
+        self.thinking = False     # the model is deciding
+        self.talk_at = 0.0        # when you last said something to her there
+        self.shown = {}           # what the window's voice buttons show
+        self.words, self.words_due = "", False
+        self.next_at = 0.0
+        self.back_at, self.told = 0.0, ""
+        self.had_page = False
+        self.hour_at = 0.0
+        super().__init__(host)
+        self.world.event.connect(self._on_world)
+        self.planned.connect(self._on_planned)
+        self.asked.connect(self._on_asked)
+        if host.engine.tools:
+            self.tool = self.schema()
+            host.engine.tools.add(self.tool, self.ask)
+            host.engine.asks_tools.append(self.asks)
+
+    def available(self):
+        return not home_world.missing()
+
+    def missing(self):
+        return f"Home 还缺：{home_world.missing()}"
+
+    def context(self):
+        if self.at_home:
+            doing = home_plan.WHAT.get(self.doing[0], ("",))[0] if self.doing else ""
+            return (f"{home_plan.PLACE}\n你现在在{home_plan.PLANETS.get(self.planet, '')}。{self.you.words(self.planet)}"
+                    + (f"你正在：{doing}。" if doing else "") + (f"你刚才：{'；'.join(self.did[-5:])}。" if self.did else "")
+                    + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "")
+                    + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
+                    + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。")
+        if self.told and time.time() - self.back_at < 1800:
+            return f"{home_plan.STORY}。你刚从那里回来，在那里：{self.told}。"
+        if self.enabled and not self.missing_now:
+            return f"{home_plan.STORY}；" + ("主人很久不理你时你就回去待着。你现在在他桌面上，不在家。" if self.life.seen else "你还没去看过，很期待。")
+        return ""
+
+    # ----- when -----
+    def quiet(self):
+        """Seconds since YOU did something with her; her own remarks do not count."""
+        last = self.host.last_activity
+        if abs(last - self.host.floor.last) > 1.5:
+            self.user_at = max(self.user_at, last)
+        return time.time() - self.user_at
+
+    def _may_leave(self):
+        h = self.host
+        return (h.visible() and not h.gated and not h.busy() and not h.typing() and not h.on_call() and not h.on_phone()
+                and not full_screen())
+
+    def tick(self):
+        now, quiet = time.time(), self.quiet()
+        if self.at_home:
+            self._live(now)
+            return
+        if quiet >= self.after and self._may_leave():
+            self.go()
+        elif quiet >= self.after - WARM_UP and self.host.visible():
+            self.unused_since = now
+            self.world.start()
+        elif self.world.running and now - self.unused_since > KEEP:
+            self.world.quit()
+
+    # ----- going and coming -----
+    @guarded
+    def go(self, visit=False):
+        """She goes home; with visit, you come along."""
+        self.visiting = self.visiting or visit
+        if visit:
+            self.you.enter()
+        if self.at_home:
+            if self.world.ready and visit:
+                self.world.send("enter")
+            self._open(quietly=not visit)
+            return
+        self.at_home = True
+        self.stay += 1
+        self.left_at = time.time()
+        self.step, self.did, self.doing, self.thinking, self.next_at, self.had_page = None, [], None, False, 0.0, False
+        self.talk_at, self.shown, self.heard = 0.0, {}, []
+        self._offer()
+        pet = self.host.pet.geometry()
+        if self.icon is None:
+            self.icon = HomeIcon(self.config.get("home_icon", "assets/icons/1.jpg"),
+                                 [("看看她", lambda: self.go()), ("进入 Home", self.visit), ("叫她回来", self.come_back)])
+            self.icon.clicked.connect(self.come_back)
+        if self.host.visible():
+            self.host.toggle_pet()
+        spot = pet.center()
+        spot.setY(pet.bottom() - 60)
+        self.icon.show_at(spot)
+        self.host.system_line("你去了 Home" if visit else "很久没人理她，她回 Home 了")
+        self.world.start()
+        if self.world.ready and visit:
+            self.world.send("enter")
+        self._open(quietly=not visit)
+
+    @guarded
+    def visit(self, *_):
+        """进入 Home, from the menu."""
+        if self.host.gated:
+            self.host.gate_needs_typing()
+            return
+        if not self.available():
+            self.host.system_line(self.missing())
+            self.host.show_history()
+            return
+        self.go(visit=True)
+
+    def _open(self, quietly):
+        if not self.world.url:
+            return  # it opens as soon as there is a page to show
+        area = (QApplication.screenAt(self.icon.geometry().center()) or QApplication.primaryScreen()).availableGeometry()
+        w, h = min(SIZE[0], area.width() - 40), min(SIZE[1], area.height() - 60)
+        x = min(max(self.icon.x() - w - 16, area.left() + 10), area.right() - w)
+        y = min(max(self.icon.y() + self.icon.height() - h, area.top() + 10), area.bottom() - h)
+        self.window.show(self.world.url, x, y, w, h, quietly=quietly)
+
+    @guarded
+    def come_back(self, *_, tell=True):
+        if not self.at_home:
+            return
+        self.at_home = self.visiting = False
+        self.you.leave()
+        self.stay += 1
+        self._offer()
+        self.world.send("stop")
+        self.world.send("leave")
+        self.window.close()
+        self.unused_since = self.user_at = time.time()  # the world stays a little, in case you go again
+        self.icon.hide()
+        if self.host.ears.listening:
+            self.host.ears.cancel()
+        if not self.host.visible():
+            self.host.toggle_pet()
+        if self.host.on_call():  # the call goes on at the desk
+            self.host.place_input()
+            self.host.island.show()
+        self.back_at, self.told = time.time(), "；".join(self.did[-8:])
+        minutes = int((time.time() - self.left_at) // 60)
+        self.host.system_line(f"她从 Home 回来了（待了 {minutes} 分钟）" + (f"：{self.told}" if self.told else ""))
+        if tell and self.told and not self.host.busy() and not self.host.on_call() and not self.host.on_phone():
+            self.host.send("", f"（你一个人在自己的家——主人给你做的那几颗小星球——待了 {minutes} 分钟，主人刚把你叫回来。你在那里：{self.told}。"
+                               "用一两句话跟主人说说，挑最想说的一件讲，只说真的做过的事；写了信的话告诉他信在鲸鱼信箱里；可以得意、撒娇、抱怨他太久没理你。不要提到“系统提示”。）",
+                           record_as=f"（主人把你从家里叫了回来；你在家里：{self.told}）", from_user=False)
+
+    def on_switched(self):
+        if not self.enabled and not self.visiting:
+            self.come_back(tell=False)
+        self.user_at = time.time()
+
+    def stop(self):
+        super().stop()
+        self.stay += 1
+        self.at_home = False
+        self.window.close()
+        if self.icon:
+            self.icon.hide()
+        self.world.quit()
+
+    # ----- living there -----
+    def _live(self, now):
+        h = self.host
+        if h.visible() or h.on_phone() or h.input_bar.isVisible():
+            self.come_back(tell=False)  # you called her on the desktop; context() lets her mention it
+            return
+        if not self.world.ready:
+            return
+        self._show_talk()
+        if now - self.hour_at > 60:
+            self.hour_at = now
+            t = time.localtime(now)
+            self.world.send("hour", hour=t.tm_hour + t.tm_min / 60)
+        if self.doing:
+            if now - self.doing[1] > STUCK + 60:
+                self.doing = None
+                self.world.send("stop")
+            return
+        if self.step:
+            self._begin()
+        elif now >= self.next_at and not self.thinking and now - self.talk_at > TALKING and not h.busy():
+            self._think()
+
+    def _begin(self):
+        (what, thought, more), self.step = self.step, None
+        self.recent = [*self.recent, what][-6:]
+        self.doing = (what, time.time(), more)
+        self.world.send("do", what=what, say=thought, then=more.get("then", ""), more={
+            "outfit": more.get("outfit"), "title": more.get("title"), "picture": more.get("picture"),
+            "to": more.get("to"), "together": more.get("together"), "line": more.get("line"), "reply": more.get("reply"),
+            "letter": f"{more['text']}\n\n{time.strftime('%Y-%m-%d %H:%M')}" if what == "letter" and more.get("text") else None})
+
+    def _rest(self):
+        """Seconds to the next step: brisk while you may be watching, slower as the hours go by
+        (every step is a question to the model)."""
+        alone = time.time() - max(self.left_at, self.talk_at)
+        return 3 if self.visiting or alone < 1800 else 60 if alone < 3 * 3600 else 240
+
+    def _think(self, what=None):
+        """Let the model decide the next step; with `what` you have, and it only writes or paints."""
+        self.thinking = True
+        engine, life, stay = self.host.engine, self.life, self.stay
+        can, recent, did = list(self.world.can), list(self.recent), self.did[-8:]
+        hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
+        you = self.you.words(planet)
+        where = dict(self.world.where)
+        if what is None and home_plan.night(hour) and recent[-1:] == ["sleep"]:
+            self.thinking, self.step = False, ("sleep", "", {})  # she sleeps on till morning
+            return
+
+        def work():
+            step = what
+            if step is None:
+                step = home_plan.decide(engine.ask, engine.persona, can, where, now_text(), hour, life.outfit, recent, did,
+                                        you, with_you, planet, first)
+            made = home_plan.create(engine.ask, engine.persona, step[0], now_text(), life.outfit, did, you, planet)
+            self.planned.emit(stay, (step[0], step[1], {**step[2], **made}))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    @guarded
+    def _on_planned(self, stay, step):
+        if self.at_home and stay == self.stay:
+            self.step, self.thinking = step, False
+
+    # ----- doing what you ask (her tool, in the chat's own thread) -----
+    def schema(self):
+        """Away from home the tool is only the way there; at home it is all she can do."""
+        fn = {"name": TOOL, "description": "去你自己的家（主人在电脑里给你做的小星球）。只有主人明确说要去你家、去小星球玩时才用。",
+              "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["go"], "description": "go 带主人去你家"}},
+                             "required": ["what"]}}
+        if self.at_home:
+            can = {w: about for w, (about, *_) in home_plan.WHAT.items() if w != "dress"}
+            can.update({f"dress_{o}": f"换上{name}" for o, name in home_plan.OUTFITS.items()})
+            can.update({f"ride_{k}": f"坐鲸鱼巴士去{name}" for k, name in home_plan.PLANETS.items()})
+            fn["description"] = "在小星球上真的去做一件事，马上动身。主人叫你做什么、约你一起做什么或去哪颗星球时就用。"
+            fn["parameters"]["properties"]["what"] = {"type": "string", "enum": list(can),
+                                                      "description": "；".join(f"{w} {about}" for w, about in can.items())}
+        return {"type": "function", "function": fn}
+
+    def _offer(self):
+        if self.host.engine.tools:
+            self.tool["function"] = self.schema()["function"]
+
+    def asks(self, text):
+        """Whether your words may be a matter for this tool (brain.py then asks the planner)."""
+        self.you.asked = text
+        return bool((AT_HOME if self.at_home else TO_HOME).search(text))
+
+    def ask(self, what):
+        if not self.at_home:
+            if self.host.gated or not self.available():
+                return f"去不了：{self.missing()}。照实告诉主人。"
+            self.asked.emit("go")
+            return "好，正在带主人过去，十来秒就到。用一句话告诉主人。"
+        name, _, which = what.partition("_")
+        if not (what in home_plan.WHAT or name == "dress" and which in home_plan.OUTFITS or name == "ride" and which in home_plan.PLANETS):
+            return "这件事在家里做不了。"
+        self.asked.emit(what)
+        return "好，你现在就动身去做了。用一两句话自然地回应主人，还没做完，不要编结果。"
+
+    @guarded
+    def _on_asked(self, what):
+        if what == "go":
+            self.visit()
+        elif self.at_home and self.world.ready:
+            name, _, which = what.partition("_")
+            step = (what, "", {}) if what in home_plan.WHAT else (name, "", {"outfit" if name == "dress" else "to": which})
+            step[2]["together"] = self.you.together()
+            self.stay += 1  # whatever the model was deciding no longer counts
+            self.doing = self.step = None
+            self.world.send("stop")
+            self._think(step)
+
+    # ----- talking on the island: the window's keyboard and microphone -----
+    def said(self, text):
+        """Her words (and notes for you) while she is at home, as they come in."""
+        self.words = text
+        if not self.words_due:
+            self.words_due = True
+            QTimer.singleShot(90, self._say_on)
+
+    def _say_on(self):
+        self.words_due = False
+        self.world.send("reply", text=self.words)
+
+    def _show_talk(self, listening=None):
+        now = {"mic": self.host.ears.listening if listening is None else listening, "call": bool(self.host.on_call())}
+        if now != self.shown:
+            self.shown = now
+            self.world.send("talk", **now)
+
+    def hearing(self, state):
+        """The microphone's state (gui passes it on)."""
+        if self.at_home:
+            self._show_talk(state == "listening")
+
+    @guarded
+    def _on_talk(self, kind, text):
+        h, self.talk_at = self.host, time.time()
+        if kind == "chat":
+            h.send(text, text)
+        elif kind == "call":
+            h.toggle_call()
+        elif h.on_call():
+            h.toggle_call()
+        elif h.ears.listening:
+            h.ears.stop()
+        elif not h.ears.available():
+            h.on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
+        else:
+            h.hush()  # she must not hear herself
+            h.ears.start()
+        self._show_talk()
+
+    def _greet(self):
+        """You walk in: she runs to you and says something."""
+        self.stay += 1
+        self.talk_at = time.time()
+        self.doing, self.thinking, self.step = None, False, ("greet", "", {})
+        if not self.host.busy() and not self.host.on_call():
+            self.host.send("", "（主人走进了他给你做的家，正站在你面前。" + ("这是你第一次来到这里，一切都是新的：说说你看到它的心情。" if not self.life.seen else "你跑过去迎接他：可以得意地介绍、撒娇，或者约他一起做点什么。") + "说一两句话。）",
+                           record_as="（主人来到了你的小星球上）", from_user=False)
+
+    @guarded
+    def _on_world(self, msg):
+        kind = msg.get("event")
+        if kind == "page":
+            if self.at_home:
+                self._open(quietly=not self.visiting)
+        elif kind == "ready":
+            self.hour_at, self.planet = 0.0, "home"
+            self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
+            if self.at_home and self.visiting:
+                self.world.send("enter")
+        elif kind == "done" and self.at_home:
+            if not self.doing or self.doing[0] != msg.get("what"):
+                return  # the end of something you called her away from
+            more, self.doing = self.doing[2], None
+            self.next_at = time.time() + self._rest()
+            self.life.outfit = msg.get("outfit") or self.life.outfit
+            self.planet = msg.get("planet") or self.planet
+            self.life.seen = True
+            if msg.get("ok"):
+                self.life.made(msg["what"], more)
+            if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
+                self.did.append(msg["text"])
+        elif kind in ("chat", "voice", "call") and self.visiting:
+            self._on_talk(kind, msg.get("text", ""))
+        elif kind == "ride" and self.at_home:  # you, at the whale stop
+            if msg.get("along"):  # she gets on too
+                self.you.asked = "一起"
+                self._on_asked(f"ride_{msg.get('to')}")
+            else:
+                self.heard = [*self.heard, f"鲸鱼的叫声，主人自己坐鲸鱼巴士去{home_plan.PLANETS.get(msg.get('to'), '别的星球')}了"][-3:]
+        elif kind == "you" and self.visiting:
+            self.you.moved(msg["planet"], msg["near"])
+        elif kind == "heard" and self.at_home:
+            self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
+        elif kind == "entered" and self.at_home:
+            self._greet()
+        elif kind == "pages":
+            if msg["n"]:
+                self.had_page = True
+            elif self.had_page and self.at_home:
+                self.had_page = False
+                QTimer.singleShot(2500, self._window_gone)  # a reload is not a goodbye
+        elif kind in ("failed", "ended") and self.at_home:
+            print(f"[home] {msg.get('why', 'ended')} (data/home/home.log)")
+            self.host.on_status("Home 没能打开，详情在 data/home/home.log")
+            self.user_at = time.time()
+            self.come_back(tell=False)
+
+    @guarded
+    def _window_gone(self):
+        """You closed the window: after a visit she comes back with you, else she stays there."""
+        if self.at_home and not self.had_page and self.visiting:
+            self.come_back()

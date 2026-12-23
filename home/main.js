@@ -1,0 +1,115 @@
+// Her home, as one program: the little server, her body, you as a guest, and the window's page.
+// app/features/home.py starts it and talks to it in lines of JSON:
+//   in:  {"cmd":"do","what":"paint","say":"...","then":"...","more":{...}} (she says one, and the other a little later)  {"cmd":"stop"}  {"cmd":"hour","hour":18.5}
+//        {"cmd":"have","outfit":"sundress","picture":[12 rows],"letters":["..."]} (what she has from before)
+//        {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you
+//        {"cmd":"talk","mic":true,"call":false}  {"cmd":"listen"}  {"cmd":"enter"}  {"cmd":"leave"}
+//        {"cmd":"quit"} (also when the input closes)
+//   out: {"event":"page","url":"..."} (the window can open)  {"event":"ready","can":[...],"where":{...}}
+//          {"event":"done","what":"fish","ok":true,"text":"..."}
+//        {"event":"chat","text":"..."}  {"event":"voice"}  {"event":"call"} (you, in the window)
+//        {"event":"ride","to":"prince","along":true} (you, at the whale stop; whether she gets on too)
+//        {"event":"you","planet":"tokyo","near":true} (where you are, whether she is close)  {"event":"heard","who":"小王子","text":"..."}
+//        {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
+const path = require('path')
+const readline = require('readline')
+
+process.stdout.on('error', () => {}) // the pet is gone already
+const say = (o) => process.stdout.write(JSON.stringify(o) + '\n')
+console.log = console.info = console.warn = (...a) => process.stderr.write(a.join(' ') + '\n') // the libraries' chatter
+const { Server, PORT } = require('./server')
+const { View } = require('./view')
+const { Body } = require('./body')
+const { ACTIVITIES, WHERE, OUTFITS } = require('./life')
+const { Guest } = require('./guest')
+const { Bus } = require('./bus')
+const Planet = require('./page/planet')
+require('./bake').load(path.join(__dirname, 'ground.bin'))
+
+const WEB = 25580
+const dir = path.resolve(process.argv[2] || path.join(__dirname, '../data/home/server'))
+const server = new Server(dir, process.argv[3] || 'java', (t) => say({ event: 'note', text: t }))
+const view = new View(WEB)
+const body = new Body(PORT, view, server)
+const guest = new Guest(view)
+const bus = body.bus = new Bus(view)
+body.master = () => guest.pos
+guest.her = () => body.place()
+body.onRide = (o) => guest.taken(o)
+const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.z - b.z) } // how far she is from you
+let waits = null
+guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the whale; when it is out with somebody, it comes as soon as it is free
+  if (!guest.pos || guest.planet() !== from) return
+  if (bus.busy) { if (tries) { clearTimeout(waits); waits = setTimeout(() => guest.onRide(o, from, tries - 1), 500) } return }
+  const along = apart() < 12 && (/follow|greet/.test(body.what) || Math.random() < 0.35) // walking with you she gets on too; else it is as she likes
+  say({ event: 'ride', to: o.key, along }); if (!along) bus.fly(from, o, { you: true }, () => guest.taken(o))
+}
+let near = ''
+setInterval(() => { // where you are, whenever that changes
+  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12 }) : ''
+  if (now && now !== near) say(JSON.parse(now)); near = now
+}, 1000).unref()
+guest.onHeard = (who, text) => say({ event: 'heard', who, text })
+let quitting = false
+
+async function quit (code = 0) {
+  if (quitting) return
+  quitting = true
+  setTimeout(() => process.exit(code), 15000).unref()
+  try { body.stop(); guest.leave(); body.leave(); view.close() } catch (e) {}
+  await server.stop()
+  process.exit(code)
+}
+
+function setHour (h) {
+  if (!Number.isFinite(h)) return
+  view.setHour(h)
+  server.run(`time set ${Math.floor((h + 18) % 24 * 1000)}`)
+}
+
+function have ({ outfit, picture, letters }, show) {
+  if (OUTFITS[outfit]) body.outfit = outfit
+  if (Array.isArray(picture)) { body.picture = view.picture = picture; if (show) view.tell('picture', picture) }
+  if (Array.isArray(letters)) guest.letters = letters.slice(-5)
+}
+
+async function command (c) {
+  if (c.cmd === 'do') {
+    if (c.say) view.tell('say', String(c.say).slice(0, 80))
+    const more = c.more || {}; const turn = body.turn + 1
+    if (c.then) setTimeout(() => { if (body.turn === turn && body.what) view.tell('say', String(c.then).slice(0, 80)) }, 15000 + Math.random() * 6000)
+    have({ picture: more.picture, letters: more.letter && [...guest.letters, more.letter] }, false)
+    const r = await body.do(c.what, more)
+    if (!r.stopped) say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r })
+  } else if (c.cmd === 'say') view.tell('say', String(c.text).slice(0, 80))
+  else if (c.cmd === 'reply') { body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
+  else if (c.cmd === 'have') have(c, true)
+  else if (c.cmd === 'stop') body.stop()
+  else if (c.cmd === 'hour') setHour(c.hour)
+  else if (c.cmd === 'enter') { guest.enter(); say({ event: 'entered' }) } else if (c.cmd === 'leave') guest.leave()
+  else if (c.cmd === 'quit') quit()
+}
+
+process.on('uncaughtException', (e) => process.stderr.write(`[home] ${e.stack}\n`))
+process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.stack}\n`))
+
+;(async () => {
+  try {
+    view.onPage = (kind, d, page) => {
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
+    }
+    view.onCount = (n) => say({ event: 'pages', n })
+    const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)
+    await view.listen()
+    say({ event: 'page', url: `http://127.0.0.1:${WEB}/` })
+    await server.start()
+    server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
+    await body.join(); view.ready = true
+    setHour(now.getHours() + now.getMinutes() / 60)
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE })
+  } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
+})()
+
+const lines = readline.createInterface({ input: process.stdin })
+lines.on('line', (l) => { let c; try { c = JSON.parse(l) } catch (e) { return } command(c).catch((e) => process.stderr.write(`[home] ${e.stack}\n`)) })
+lines.on('close', () => quit())

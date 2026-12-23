@@ -9,7 +9,7 @@ phone_call.py does the phone's side. This module decides what changes on the pet
 - after hanging up everything is as it was before.
 
 The host (the AtriPet controller) is used through: gated, call, ears, voice, engine,
-pet, phone, menus, history, input_bar, island, bubble, reply_text, last_activity, trace,
+pet, phone, menus, history, input_bar, island, bubble, reply_text, last_activity, trace, home,
 hush(), busy(), send(...), on_status(text), place_input(), gate_needs_typing()."""
 import difflib
 import time
@@ -19,6 +19,9 @@ from phone_call import HINT as PHONE_HINT
 
 # At the desk she is right there on the screen, so she must not act as if you could not see her.
 DESK_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你就在他的桌面上，他看得见你。"
+             "像当面说话一样自然、口语地回答，一般一两句话就好。）")
+
+HOME_HINT = ("（主人正在开着麦克风和你面对面语音聊天：你们在你家的小星球上，他看得见你。"
              "像当面说话一样自然、口语地回答，一般一两句话就好。）")
 
 
@@ -43,7 +46,7 @@ class VoiceChat:
             return
         if h.ears.listening:
             h.ears.cancel()
-        if not h.pet.isVisible():
+        if not h.pet.isVisible() and not (h.home.at_home and not remote):  # at home her window shows her
             h.pet.show()
         if remote:
             h.hush()  # what she was saying started on the computer's speakers
@@ -64,10 +67,11 @@ class VoiceChat:
             prompt, record_as = h.phone.greeting()
             h.send("", prompt, record_as=record_as, from_user=False)
             return
-        h.island.show()
-        h.island.raise_()
+        if not h.home.at_home:
+            h.island.show()
+            h.island.raise_()
         h.history.add_line("系统", "开始语音聊天（戴耳机效果最好）")
-        h.send("", "（主人打开了语音聊天，想和你直接说话。你就在他桌面上，他看得见你；"
+        h.send("", f"（主人打开了语音聊天，想和你直接说话。你就在{'你家的小星球上' if h.home.at_home else '他桌面上'}，他看得见你；"
                "自然地打个招呼，一句话就好。）",
                record_as="（主人开始和你语音聊天）", from_user=False)
 
@@ -118,7 +122,7 @@ class VoiceChat:
         h.island.set_state("call")
         if h.call.remote:
             h.phone.heard(text)
-        hint = PHONE_HINT if h.call.remote else DESK_HINT
+        hint = PHONE_HINT if h.call.remote else HOME_HINT if h.home.at_home else DESK_HINT
         if h.call.timing:
             h.trace.begin(*h.call.timing, phone=h.call.remote)
         h.send(text, f"{text}\n{hint}", record_as=text)

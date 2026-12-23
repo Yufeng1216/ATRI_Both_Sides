@@ -154,6 +154,7 @@ STATUS = {
     "read_webpage": "正在看网页 {host}…",
     "get_weather": "正在查{city}的天气…",
     "look_at_screen": "正在看主人的屏幕…",
+    "at_home": "正在准备动身…",
     "open_app": "正在打开{name}…",
     "look_through_camera": "正在用摄像头看主人…",
     "play_game": "正在打开小游戏…",

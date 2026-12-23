@@ -58,6 +58,8 @@ idle_max_minutes: 8
 idle_max_in_a_row: 3     # stop after this many unanswered remarks
 idle_animations: true    # small idle moves (look around, ahoge twitch, yawns at night)
 auto_pajamas: true       # pajamas from 23:00 to 07:00
+home_after_minutes: 45   # left alone this long she goes to her own little planets (setup_home.bat)
+home_icon: assets/icons/1.jpg   # her face in the small icon while she is there
 
 # Genie-TTS
 tts_enabled: true

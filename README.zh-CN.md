@@ -36,6 +36,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 - **工具**：上网查资料、查天气、看你的屏幕（`Ctrl+Alt+S`）或用摄像头看你、打开网站和 `apps` 里列的程序、陪你玩像素跑酷。
 - **陪伴**：主动找你聊天、记着心事到时候提起、自己上网逛逛、偷偷窥屏、无聊时自己玩（右键 → 陪伴）。
 - **记忆**：长期记忆，退出时写日记，有心情和好感度。
+- **Home**：很久没人理她，她就变成小图标，回自己的六颗小星球待着（真的 Minecraft 世界，完全离线）：弹琴、写信、坐鲸鱼巴士串门。你也能走进去和她说话，或者各逛各的星球（右键 → 进入 Home）。先运行一次 `setup_home.bat`（需要 Node.js 18+、Java 17+）。
 - **换装**：四套衣服，换的时候冒一团烟。
 
 她看到的画面只随那一次请求发出，不保存；设 `vision: false` 就只发文字。密码和付款类窗口不看。
@@ -44,4 +45,4 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 
 ## 声明
 
-实验性同人项目，仅支持 Windows；不包含模型权重和声音素材。ATRI 及相关角色素材归各自权利人所有，不授权再分发或商业使用。
+实验性同人项目，仅支持 Windows；不包含模型权重和声音素材。ATRI、星球上的邻居及相关角色素材归各自权利人所有，不授权再分发或商业使用。星球里的手写字体是[小赖字体](https://github.com/lxgw/kose-font)（SIL OFL 1.1）。
