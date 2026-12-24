@@ -7,7 +7,7 @@ window.DollHer = (() => {
   const { sin, cos, abs, PI, exp } = Math
   const tau = 2 * PI
   const sides = [-1, 1]
-  const skin = 0xfff6e9
+  const skin = 0xf9dfcb
   const size = {
     hip: .789, knee: .424, shoulder: 1.174, elbow: .924, hand: .258,
     neck: 1.268, side: .133, legs: .066, face: [.24, .24, .1365, .1125, .1425, .119]
@@ -564,7 +564,7 @@ window.DollHer = (() => {
 
   function neck (f,narrow) {
     // short, a little wider where it runs out into the shoulders
-    loft(f, skin, [[512,31,33,-1],[478,narrow ? 30 : 33,narrow ? 31 : 33,-2,0,0,0xf6cdb9],[462,narrow ? 31 : 36,narrow ? 32 : 36,-3,0,0,0xffe6d6],[449,narrow ? 37 : 46,41,-3],
+    loft(f, skin, [[512,31,33,-1],[478,narrow ? 30 : 33,narrow ? 31 : 33,-2,0,0,0xedbf9f],[462,narrow ? 31 : 36,narrow ? 32 : 36,-3,0,0,0xf6d6bd],[449,narrow ? 37 : 46,41,-3],
       [434,64,49],[416,80,53],[391,87,56],[375,0]],24)
   }
   function bodice (f,dress) {
