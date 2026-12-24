@@ -11,7 +11,7 @@ const StreetSound = (() => {
   // a place a sound comes from: duller and softer from further off
   function from (loud, off, wet = 0.15) {
     const { ctx, out, hall } = Sound; const g = ctx.createGain(); g.gain.value = loud; const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 9000 - 7000 * off; low.connect(g); g.connect(out)
-    const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(hall); return low
+    const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(hall); setTimeout(() => { low.disconnect(); g.disconnect(); w.disconnect() }, 12000); return low
   }
   function slide (to, at, type, pitches, long, peak) { // one note that glides through these pitches
     const { ctx } = Sound; const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(pitches[0], at); pitches.slice(1).forEach((p, i) => o.frequency.linearRampToValueAtTime(p, at + long * (i + 1) / (pitches.length - 1)))

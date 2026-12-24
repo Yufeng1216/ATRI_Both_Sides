@@ -164,6 +164,23 @@ class HomeTest(unittest.TestCase):
     def alone(self, minutes):
         self.home.user_at = self.host.last_activity = time.time() - minutes * 60
 
+    def test_she_leaves_it_at_your_talk(self):  # nothing new and no word to herself while you two talk, nor right after
+        self.home.go(visit=True)
+        self.world.ready, self.home.next_at = True, 0.0
+        self.home.step = ("tea", "", {})  # her own idea, from before
+        self.home._on_world({"event": "chat", "text": "你好"})
+        self.assertIsNone(self.home.step)
+        self.assertTrue(self.home.talking())
+        self.home.step, self.home.wished = ("tea", "", {}), True  # but what you asked for is done
+        self.home._converse()
+        self.assertIsNotNone(self.home.step)
+        self.home.talk_at = time.time() - 121
+        self.assertFalse(self.home.talking())
+        script = ("const { Hush } = require('./home/hush'); let l = {}; const h = new Hush(() => l); const o = [h.on(9e6)]; h.talk(9e6);"
+                  "o.push(h.on(9e6 + 119e3), h.on(9e6 + 121e3)); l = { call: true }; o.push(h.on(2e7)); l = {}; o.push(h.on(2e7 + 5e4), h.on(3e7)); console.log(JSON.stringify(o))")
+        out = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True).stdout
+        self.assertEqual(json.loads(out), [False, True, False, True, True, False])
+
     def test_goes_only_after_long(self):
         self.alone(20)
         self.home.tick()

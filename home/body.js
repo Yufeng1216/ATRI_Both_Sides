@@ -42,6 +42,8 @@ class Body {
     this.onRide = () => {} // you are taken along to this planet
     this.bus = null    // the whale (bus.js)
     this.riding = false
+    this.asked = false // the outing is your wish
+    this.hush = { on: () => false } // you two are talking (hush.js)
     this.listening = 0 // until when she turns to you, because you are talking
     this.turn = 0 // the outing going on; an older one stops at its next step
   }
@@ -87,6 +89,9 @@ class Body {
   planet () { return Planet.of(this.at ? this.at.pos.x : 0) }
   place () { return this.at ? new Vec3(this.at.pos.x, this.at.pos.y, this.at.pos.z) : null }
   _set (x, z, yaw) { const o = Planet.of(x); const p = Walk.data[o.key] ? Walk.open(o, { x, z }) : { x, z }; this.at = { pos: { x: p.x, y: 64, z: p.z, yaw, fall: 0 }, yaw } } // only where the whale sets her down, and at the start
+
+  // She has come in together with you: beside you, before anybody can see it.
+  arrive (you) { const o = Planet.of(you.x); this.stop(); const p = Walk.open(o, { x: you.x + 0.9, z: you.z + 0.5 }); this._set(p.x, p.z, Walk.toward(o, p, you)); this.server.run(`tp ${this.name} ${o.spawn.join(' ')}`) }
 
   // The player nobody sees comes after her: to the block `place`, or whatever it can stand on near her.
   async _bring (place = null) {

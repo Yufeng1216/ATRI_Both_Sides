@@ -13,7 +13,7 @@ const Crowd = (() => {
   const busy = key => /^(shibuya|shinjuku|akihabara|ikebukuro)$/.test(key)
 
   const vertexShader = `
-  attribute vec3 base, upAxis, front, accent;
+  attribute vec3 base, upAxis, front, accent, gait;
   attribute vec4 stepData;
   attribute float joint, job;
   uniform float night, clockTime, brolly;
@@ -25,26 +25,43 @@ const Crowd = (() => {
   mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
   void main(){
     float phase=stepData.x, walk=stepData.y, size=stepData.z;
-    float j=abs(joint), side=sign(joint), sway=sin(phase)*walk;
-    float swing=side*sway, lift=max(0.,side*cos(phase))*walk;
+    float j=abs(joint), side=sign(joint);
+    float sway=cos(phase)*walk, swing=side*sway;
     float busy=sin(clockTime*2.65+phase);
-    float lean=.085*walk, bob=-.058*sway*sway;
+    float extensionZ=(.25*gait.x-.036)*sway;
+    float lean=gait.z*walk, bob=-.008*walk-.54*extensionZ*extensionZ;
     bool seat=job==4. || job==5.;
     if(job==1.) lean+=.32*pow(max(0.,sin(clockTime*1.13+phase)),4.);
     if(job==2.) lean+=.14+.055*busy;
     if(job==5.) lean+=.16+.07*busy;
     vec3 p=position;
-    if(seat) bob=-.44;
+    if(seat) bob=-.55;
     if(j<=3.){
-      float hip=-.405*swing-.17*lift, knee=.64*lift;
-      if(seat){hip=-1.57;knee=1.57;}
-      if(j==3.) p.yz=rot(-hip-knee)*(p.yz-vec2(.08,0.))+vec2(.08,0.);
-      if(j>=2.) p.yz=rot(knee)*(p.yz-vec2(.45,0.))+vec2(.45,0.);
-      p.yz=rot(hip)*(p.yz-vec2(.9,0.))+vec2(.9,0.);
-      if(!seat) p.y-=.01*sway*sway;
+      // One cycle per stride. Roll around the heel on arrival and the toe on departure.
+      float t=fract(phase/6.2831853+(side<0. ? .5 : 0.));
+      float u=smoothstep(.56,1.,t);
+      float pitch=walk*(-.18*(1.-smoothstep(0.,.094,t))+.79*smoothstep(.39,.62,t)
+                         -.97*smoothstep(.64,.94,t));
+      float pivot=pitch<0. ? -.064 : .162;
+      float z=(.25-t+u)*gait.x*walk;
+      vec2 ankle=rot(pitch)*vec2(.08,-pivot)+vec2(.0,z+pivot);
+      ankle.x+=.081*walk*sin(3.14159265*u);
+      // Equal .47 links, solved in the sagittal plane. Hip yaw is absorbed here
+      // so the planted foot keeps its world position.
+      float pelvis=.022*swing;
+      vec2 reach=vec2(1.02+bob-ankle.x,ankle.y-pelvis);
+      float bend=acos(clamp(length(reach)/.94,0.,1.));
+      float hip=-atan(reach.y,reach.x)-bend, knee=2.*bend;
+      if(seat){hip=-1.5707963;knee=1.5707963;pitch=0.;pelvis=0.;}
+      if(j==3.) p.yz=rot(pitch-hip-knee)*(p.yz-vec2(.08,0.))+vec2(.08,0.);
+      if(j>=2.) p.yz=rot(knee)*(p.yz-vec2(.55,0.))+vec2(.55,0.);
+      p.yz=rot(hip)*(p.yz-vec2(1.02,0.))+vec2(1.02,pelvis);
+      p.x-=side*abs(gait.y)*walk*clamp((1.02-position.y)/.94,0.,1.);
     } else if(j<8.){
       if(j==4. || j==5.){
-        float a=.375*swing;
+        float a=(.19+gait.z*2.)*side*cos(phase-.21)*walk;
+        if(j==5.) a*=.47;
+        if(side<0. && gait.y<0.) a=0.;
         if(side>0. && job>0.) a=0.;
         if(side>0. && (job==1. || job==2.)){
           a=busy*.22;
@@ -53,17 +70,32 @@ const Crowd = (() => {
         if(seat) a=job==5. ? (side>0. ? -.36-.4*busy : 0.) : -.77;
         if(job==5.) p.x-=side*(side>0. ? .158 : .128)*clamp((p.z+.02)*4.,0.,1.);
         if(job==6. && side>0.) a-=.7+.46*busy;
-        p.yz=rot(a)*(p.yz-vec2(1.48,0.))+vec2(1.48,0.);
-        if(j==5.) p.yz=rot(.17*sway)*(p.yz-vec2(.85,.07))+vec2(.85,.07);
+        p.yz=rot(a)*(p.yz-vec2(1.52,0.))+vec2(1.52,0.);
+        if(j==5.){
+          vec2 grip=rot(a)*vec2(-.67,.067)+vec2(1.52,0.);
+          p.yz=rot(-a)*(p.yz-grip)+grip;
+        }
       }
-      if(seat && j==6. && p.y<.88) p.y=.88;
-      if(j==6. && p.y<.88) p.z+=(.88-p.y)*(.19*sway+.14*abs(sway));
+      if(j==6.){
+        if(seat && p.y<1.02){
+          float lap=1.02-p.y;
+          p.y=1.02+p.z*.74-max(0.,lap-.47);
+          p.z=min(.47,lap)+.025;
+        }
+        float hem=max(0.,1.02-p.y);
+        // Negative trunk parts are open coat panels. Skirts follow both knees.
+        float spread=abs(cos(phase-.15));
+        if(joint<0.) p.z+=hem*walk*(.064*sin(phase-.6)-.058+.46*spread*p.z);
+        else p.z+=hem*walk*(.096+.042*sin(phase-.6)+1.52*spread*p.z);
+        p.xz=rot(mix(.115,-.12,smoothstep(1.02,1.49,p.y))*sway)*p.xz;
+      } else if(j<6.) p.xz=rot(-.12*sway)*p.xz;
       if(j==7.){
-        p.yz=rot(job==3. ? .38+.06*busy : .035*busy)*(p.yz-vec2(1.54,0.))+vec2(1.54,0.);
+        p.yz=rot(job==3. ? .35+.04*busy : .016*busy)*(p.yz-vec2(1.54,0.))+vec2(1.54,0.);
+        p.z+=max(0.,1.72-p.y)*walk*(.067*sin(phase-.8)-.074);
         p.xz=rot(job==6. ? .52*busy : .06*busy)*p.xz;
       }
       p.yz=rot(lean)*(p.yz-vec2(.91,0.))+vec2(.91,0.);
-      p.x+=.027*sway;
+      p.x+=.012*sin(phase)*walk;
     }
     float up1=1.;
     if(j==10.){ // an umbrella: up when it rains, else rolled up in the hand of whoever always has one
@@ -72,7 +104,8 @@ const Crowd = (() => {
       p=mix(rolled,p,up1);
     }
     ground=j==9. ? p.xz/vec2(.36,.26) : vec2(0.);
-    if(j<8.) p.y+=bob;
+    if(j<8. || j==10.) p.y+=bob;
+    if(j==8.) p.z-=.026*sway*clamp(p.y,0.,1.);
     mat3 axes=mat3(cross(upAxis,front),upAxis,front);
     vec3 origin=(room*vec4(base,1.)).xyz;
     vec3 world=origin+mat3(room)*axes*p*size;
@@ -89,7 +122,7 @@ const Crowd = (() => {
     } else {
       // Lift the greys at night, keeping hair, shoes and bags one shade deeper.
       tint=(accent+.026*night)*(.82+.18*color.r)*mist+rim*night*vec3(.009,.011,.014);
-      tint=min(tint,vec3(.57));
+      tint=min(tint,vec3(.57))*.86;
     }
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`
@@ -102,7 +135,9 @@ const Crowd = (() => {
     float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
     float r=dot(ground,ground);
     if(visibility<=grain || r>1.) discard;
-    gl_FragColor=r>0. ? vec4(vec3(.30,.31,.33)+.026*night,.14) : vec4(tint,.2);
+    // The alpha is the weight of the outline (ink.js): whoever fades loses it first, else every little hole gets a black edge.
+    float line=smoothstep(.96,1.,visibility);
+    gl_FragColor=r>0. ? vec4(vec3(.30,.31,.33)+.026*night,.14*line) : vec4(tint,.2*line);
     #include <encodings_fragment>
   }`
 
@@ -184,7 +219,7 @@ const Crowd = (() => {
         const kind = (fine ? ['coat','long','suit','office','bun','coat'] : kinds)[Math.floor(rand()*(fine ? 6 : 12))]
         const pace = (fine ? 1.07 : rush ? 1.87 : 1.49)*(.85+rand()*.28)*(kind === 'trolley' ? .68 : 1)
         const wait = type && j%3 === 0 ? .9+rand()*1.8 : 0
-        list.push({kind,path,pace,wait,offset:(j+rand()*.6)/count,scale:(kind === 'trolley' ? .79 : .88)+rand()*.18})
+        list.push({kind,path,pace,wait,offset:(j+rand()*.6)/count,scale:(kind === 'trolley' ? .7 : .76)+rand()*.13})
       }
     }
     return list
@@ -213,11 +248,17 @@ const Crowd = (() => {
         return a
       }
       const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), step = attr('stepData',4)
-      const accent = attr('accent',3), job = attr('job',1)
+      const accent = attr('accent',3), job = attr('job',1), gait = attr('gait',3)
       people.forEach((p,j) => {
         const c = new THREE.Color(k === 'brolly' ? VINYL[p.j*5%VINYL.length] : tones[(p.j*17+3)%tones.length]).convertSRGBToLinear()
         p.ink = c
         p.job = (k === 'brolly' ? 8+p.j*.618%1*.8 : ({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
+        // Stable across culling and shared with the separate umbrella batch.
+        const slim = Figures.feminine(k === 'brolly' ? p.kind : k)
+        const pocket = ['hood','coat','phone'].includes(k)
+        const stride = (indoor ? 1.16 : slim ? 1.34 : 1.46) + .14*(p.j*.75487766%1)
+        p.gait = [stride,(slim ? .023 : .012)*(pocket ? -1 : 1),.019+.029*(p.j*.41421%1)]
+        p.rate = 2*PI/(stride*(indoor ? (p.scale || .96)*.82 : p.scale))
         if (indoor) {
           const q = p.path || []
           p.route = [[p.x,p.z],...q,[p.x,p.z]]
@@ -236,15 +277,15 @@ const Crowd = (() => {
         if (a) room.multiplyMatrices(a.userData.carry,root.matrixWorld)
         else room.copy(root.matrixWorld)
       }
-      root.add(mesh); batches.push({people,base,up,front,step,accent,job,mesh,g,rain:k === 'brolly'})
+      root.add(mesh); batches.push({people,base,up,front,step,accent,job,gait,mesh,g,rain:k === 'brolly'})
     }
-    const all = ['base','up','front','step','accent','job']
+    const all = ['base','up','front','step','accent','job','gait']
     function update (now = Date.now(), sight = null) { // sight: those one cannot see are left out (sight.js)
       const least = sight && sight.high(3)
       const time = now*.001
       uniforms.clockTime.value = time% (200*PI)
       for (let b=0;b<batches.length;b++) {
-        const {people,base,up,front,step,accent,job,mesh,g,rain} = batches[b]
+        const {people,base,up,front,step,accent,job,gait,mesh,g,rain} = batches[b]
         mesh.visible = !rain || brolly.value > 0; if (!mesh.visible) continue
         let j = 0
         for (let n=0;n<people.length;n++) {
@@ -258,11 +299,11 @@ const Crowd = (() => {
                 while (p.far[i]<=s) i++
                 const a=p.route[i-1], c=p.route[i], u=(s-p.far[i-1])/(p.far[i]-p.far[i-1])
                 x=a[0]+u*(c[0]-a[0]); z=a[1]+u*(c[1]-a[1])
-                yaw=Math.atan2(c[0]-a[0],c[1]-a[1]); walk=.72*smooth(min(s,p.long-s)*4); phase+=s*5.4
+                yaw=Math.atan2(c[0]-a[0],c[1]-a[1]); walk=smooth(min(s,p.long-s)*4); phase+=s*p.rate
               }
             }
-            base.setXYZ(j,x,p.y || 0,z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
-            step.setXYZW(j,phase,walk,p.scale || .96,1)
+            base.setXYZ(j,x,(p.y || 0)+(/^(sit|eat)$/.test(p.kind) ? .06 : 0),z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
+            step.setXYZW(j,phase,walk,(p.scale || .96)*.82,1)
           } else {
             const {run,len} = p.path, period=len/p.pace+p.wait, elapsed=(time+p.offset*period)%period
             const stop=min(.85,len*.19), s=elapsed*p.pace-min(p.wait,max(0,elapsed-stop/p.pace))*p.pace
@@ -273,9 +314,9 @@ const Crowd = (() => {
             if (sight && !sight.stands(x,y,z,4,least)) continue
             base.setXYZ(j,o.space[0]+x*r,o.space[1]+y*r,o.space[2]+z*r)
             up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
-            step.setXYZW(j,s*4.57/p.scale+p.j,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
+            step.setXYZW(j,s*p.rate+p.j*2.37,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
           }
-          accent.setXYZ(j,p.ink.r,p.ink.g,p.ink.b); job.setX(j,p.job); j++
+          accent.setXYZ(j,p.ink.r,p.ink.g,p.ink.b); job.setX(j,p.job); gait.setXYZ(j,...p.gait); j++
         }
         g.instanceCount = j; mesh.visible = j > 0
         for (const name of all) { const a = batches[b][name]; a.updateRange.count = j*a.itemSize; a.needsUpdate = j > 0 }

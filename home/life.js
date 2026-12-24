@@ -250,7 +250,7 @@ for (const [key, npc] of Object.entries(NPCS)) {
     const [x, y, z] = npc.at; await this.go(turn, npc.from || [x, y, z + 2], 1); await this.look(new Vec3(x + 0.5, y + 1.3, z + 0.5)); await this.emptyHand()
     this.pose = 'wave'; await this.wait(turn, 2.5); this.pose = ''
     const said = line || pick(npc.lines); this.view.tell('npc', { who: key, text: said }); await this.wait(turn, 4 + said.length * 0.12)
-    this.pose = 'talk'; if (reply) this.view.tell('say', reply); await this.wait(turn, 4 + (reply || '').length * 0.15)
+    this.pose = 'talk'; if (reply && (this.asked || !this.hush.on())) this.view.tell('say', reply); await this.wait(turn, 4 + (reply || '').length * 0.15)
     return reply ? `去找${npc.name}说话。${npc.name}说：“${said}”，你回答：“${reply}”` : `去看了${npc.name}，${npc.name}说：“${said}”`
   }
 }

@@ -180,7 +180,7 @@ const Hanabi = (() => {
   H.board = f => {
     for (const x of [-.76,.76]) f.box(.089,2.25,.087,wood,x,1.125,0).box(.196,.087,.67,ink,x,.044,0)
     f.box(1.49,1.65,.066,white,0,1.33,0).box(1.87,.093,.38,blue,0,2.224,0)
-    ;['隅田川 花火大会','午後七時 開始','菊 ・ 牡丹 ・ 柳','千輪 ・ 型物','スターマイン','ナイアガラ','午後十一時 終了'].forEach((t,i) => label(f,t,0,1.99-i*.22,.051,1.38,.198,i ? '#252042' : '#ffffff',i ? null : '#cb2336'))
+    ;['隅田川 花火大会','日没より 開始','菊 ・ 牡丹 ・ 柳','千輪 ・ 型物','スターマイン','ナイアガラ','明け方まで'].forEach((t,i) => label(f,t,0,1.99-i*.22,.051,1.38,.198,i ? '#252042' : '#ffffff',i ? null : '#cb2336'))
   }
   H.stage = f => {
     f.box(2.64,1.08,2.64,wood,0,.54,0)
@@ -288,93 +288,154 @@ const Hanabi = (() => {
       row(9,.398,x => f.rod(.131,.131,.52,ink,x,.828,z).rod(.14,.14,.044,0x9296a5,x,1.043,z))
     })
   }
-  // A batch has one clock. Emit the tail as successively older samples of the same trajectory.
+  // A batch has one clock. A star and its ribbon read the same launch record.
+  // 0 petal, 1 kamuro, 2 lift, 3 crackle, 4 strobe, 5 falls, 6 comet,
+  // 7 outline. Only the points pass also draws 8 flash, 9 smoke, 10 water, 11 halo.
+  const inks = [[1,.096,.028],[1,.58,.075],[.024,1,.48],[.075,.34,1],[.57,.115,1],[.76,.89,1],[1,.048,.43]]
   const vertexShader = `
     uniform mat4 carry;
     uniform float clock;
-    attribute vec4 drift, info;
+    attribute vec4 flight, birth, style;
+    #ifdef TRAIL
+      attribute vec3 origin;
+    #endif
     varying vec4 tint;
-    varying float haze;
+    varying vec3 stroke;
     vec3 dye(float h) {
-      h = mod(h,6.);
-      if(h<1.) return vec3(1.,.055,.13);
-      if(h<2.) return vec3(1.,.57,.085);
-      if(h<3.) return vec3(.065,1.,.51);
-      if(h<4.) return vec3(.09,.47,1.);
-      if(h<5.) return vec3(.73,.16,1.);
-      return vec3(1.,.92,.63);
+      ${inks.map(([r,g,b],i) => 'if(h<'+(i+.5)+') return vec3('+[r,g,b].map(n=>n.toFixed(3)).join(',')+');').join('\n')}
+      return vec3(1.);
     }
     void main(){
-      float time = mod(clock, PERIOD) - info.x;
-      #ifdef QUARTER
-        if(clock>=14380.) time = mod(clock+5., PERIOD) - info.x;
-      #endif
-      float mode = info.y, life = info.w, lag = drift.w;
-      float age = time - lag;
+      float age = clock-birth.x, life = birth.y, mode = style.z, seed = style.w;
       gl_Position = vec4(2.,2.,2.,1.);
-      gl_PointSize = 1.;
-      if(age < 0. || age > life) return;
-      vec3 p = position;
-      float u = age/life;
-      float size = .42, alpha = 1.-smoothstep(.58,1.,u);
-      vec3 c = mix(dye(info.z),dye(info.z+2.),smoothstep(.38,.67,u));
-      haze = 0.;
-      if(mode<.5){
-        p += drift.xyz*(1.-exp(-1.55*age));
-        p.y -= .93*age*age;
-        size *= 1.-.46*u;
-        alpha *= exp(-6.*lag);
-      } else if(mode<1.5){
-        p += drift.xyz*(1.-exp(-.86*age));
-        p.y -= .88*age*age;
-        c = mix(dye(5.),vec3(1.,.24,.023),u);
-        alpha *= exp(-3.1*lag);
-      } else if(mode<2.5){
-        p = mix(drift.xyz,p,u*(1.54-.54*u));
-        p.x += .045*sin(39.*u);
-        c = dye(5.);
+      gl_PointSize = 0.;
+      if(age<0. || age>=life) return;
+      float u = age/life, a = age, lag = 0.;
+      #ifdef TRAIL
+        lag = position.x;
+        a -= lag*min(age,style.y*1.35);
+        vec3 p = origin;
+      #else
+        vec3 p = position;
+      #endif
+      float k = flight.w, drag = exp(-k*a);
+      p += flight.xyz*(k>0. ? 1.-drag : a);
+      p.y -= style.x*a*a;
+      mat4 eye = viewMatrix*carry*modelMatrix;
+      vec4 v = eye*vec4(p,1.);
+      gl_Position = projectionMatrix*v;
+      float depth = max(.1,-v.z);
+      float scale = 1050.*projectionMatrix[1][1]/depth;
+      float alpha = 1.-smoothstep(.68,1.,u);
+      float size = .33, width = .093;
+      float flicker = seed*93.+a*32.;
+      vec3 hot = vec3(1.,.94,.76), gold = vec3(1.,.51,.068);
+      vec3 c = mix(dye(birth.z),dye(birth.w),smoothstep(.36,.55,a/life));
+      stroke = vec3(0.,mode,seed);
+      #ifndef TRAIL
+      if(mode>7.5){
+        if(mode<8.5){
+          size = mix(5.6,1.,u);
+          alpha = .93*(1.-u)*(1.-u);
+          c = mix(hot,c,u);
+        }else if(mode<9.5){
+          size = 2.+a*2.5;
+          alpha = (.116*exp(-a*3.8)+.032)*(1.-u);
+          c = mix(c,vec3(.59,.54,.68),.26+.55*u);
+        }else if(mode<10.5){
+          // At a grazing angle many ripples project onto the same few pixels.
+          alpha *= 1.-.74*smoothstep(16.,46.,depth);
+          size = .47+seed*.94+.17*sin(flicker*.55);
+          alpha *= (.43+.34*sin(flicker*.49))*(.74+.26*exp(-age*2.));
+        }else{
+          size = style.y*(.46+.54*(1.-drag));
+          alpha = (.205*exp(-a*4.)+.135)*(1.-u);
+        }
+        gl_PointSize = clamp(size*scale,2.6,mode==10. ? 208. : 1250.);
+        tint = vec4(c,alpha);
+        return;
+      }
+      #endif
+      if(mode==1.){
+        float twinkle = pow(.5+.5*sin(flicker),6.);
+        c = mix(vec3(1.,.74,.26),gold,smoothstep(.15,.76,u));
+        c += twinkle*vec3(0.,.21,.34);
+        alpha = (1.-smoothstep(.83,1.,u))*(.70+.18*sin(flicker)+.12*twinkle);
+        size = .33+.21*twinkle;
+        width = .109;
+      }else if(mode==2. || mode==6.){
+        size = .38;
+        width = mode==2. ? .104 : .14;
+        if(mode==2.) alpha = .86;
+      }else if(mode==3.){
+        float snap = pow(.5+.5*sin(seed*81.+a*(35.+seed*21.)),8.);
+        alpha *= mix(.84,.27+.73*snap,smoothstep(.22,.48,u));
+        size += snap*.22;
+        c = mix(c,hot,snap*.78);
+      }else if(mode==4.){
+        alpha *= .09+.91*smoothstep(.16,.56,sin(a*24.+seed*5.));
+        size = .42;
+      }else if(mode==5.){
+        size = .074;
+        width = .027;
+        alpha = (.51+.2*sin(flicker))*(1.-smoothstep(.89,1.,u));
+      }else if(mode==7.){
         size = .34;
-        alpha = exp(-6.*lag);
-      } else if(mode<3.5){
-        p += drift.xyz*age;
-        size = 1.4+age*2.;
-        alpha = .054*sin(3.14159*u);
-        c = mix(c,vec3(.57,.56,.68),.72);
-        haze = 1.;
-      } else if(mode<4.5){
-        p.y -= 2.75*age*age;
-        p.xz += drift.xz*age;
-        c = mix(dye(5.),dye(1.),u);
-        size = .119;
-        alpha *= exp(-7.*lag);
-      } else if(mode<5.5){
-        size = .83+.3*sin(26.*age+drift.x);
-        alpha *= .36+.21*sin(drift.x+age*17.);
-        haze = 2.;
-      } else {
-        size = 6.-4.*u;
-        c = dye(5.);
+        width = .056;
+      }else{
+        // A carrier burns right up to its four-way split or secondary break.
+        if(life<1.1) alpha = 1.;
+        alpha *= .91+.09*sin(flicker);
       }
-      if(mode<2.){
-        alpha *= .84+.16*sin(age*31.+drift.y*19.);
-        c = mix(vec3(1.,.96,.73),c,smoothstep(0.,.14,age));
+      // Keep the shared origin small even when hundreds of stars coincide.
+      if(mode!=2. && mode!=5. && mode!=6.){
+        c = mix(hot,c,smoothstep(.015,.16,a));
+        alpha *= mix(.024,1.,smoothstep(.01,.27,age));
       }
-      vec4 pEye = viewMatrix * carry * modelMatrix * vec4(p,1.);
-      gl_Position = projectionMatrix * pEye;
-      gl_PointSize = clamp(size * 1050. * projectionMatrix[1][1] / max(.1,-pEye.z),1.6,180.);
-      tint = vec4(c, alpha);
+      c = mix(c,vec3(1.,.31,.034),smoothstep(.78,1.,u)*(mode==1. ? .45 : 1.));
+      #ifdef TRAIL
+        vec3 speed = flight.xyz*(k>0. ? k*drag : 1.);
+        speed.y -= 2.*style.x*a;
+        vec3 tangent = mat3(eye)*speed;
+        vec2 d = tangent.xy+v.xy*(tangent.z/depth);
+        vec2 normal = vec2(-d.y,d.x)*inversesqrt(max(.000001,dot(d,d)));
+        float w = clamp(width*1.75,5.6/scale,26./scale)*mix(1.,.36,lag);
+        gl_Position.xy += normal*position.z*w*vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+        stroke = vec3(position.z,lag,a*81.+seed*173.);
+        c = mix(c,gold,.86*smoothstep(.24,.92,lag));
+        alpha *= (1.-lag*lag)*(.97-.4*lag)*smoothstep(0.,.14,a);
+      #else
+        gl_PointSize = clamp(1.25*size*(1.-.26*u)*scale,7.,60.);
+        alpha *= .91;
+      #endif
+      tint = vec4(c,alpha);
     }`
   const fragmentShader = `
     varying vec4 tint;
-    varying float haze;
+    varying vec3 stroke;
     void main(){
-      vec2 q = gl_PointCoord*2.-1.;
-      if(haze>1.5) q.y *= 6.;
-      float r = length(q);
-      if(r>1.) discard;
-      float core = 1.-smoothstep(.09,.32,r);
-      float a = haze>.5 ? pow(1.-r,2.) : core+.46*pow(1.-r,2.);
-      gl_FragColor = vec4(tint.rgb + .32*core,tint.a*a);
+      #ifdef TRAIL
+        float d = abs(stroke.x);
+        float light = .72*(1.-smoothstep(.025,.42,d))+.40*(1.-d)*(1.-d);
+        float dust = fract(floor(stroke.z)*.618034);
+        light *= mix(1.,.24+1.6*dust,smoothstep(.23,.87,stroke.y));
+        gl_FragColor = vec4(tint.rgb,tint.a*light);
+      #else
+        vec2 q = gl_PointCoord*2.-1.;
+        float mode = stroke.y;
+        if(mode==10.) q.y *= 6.+stroke.z*5.;
+        float r = length(q);
+        if(r>=1.) discard;
+        float halo = (1.-r)*(1.-r);
+        float core = 1.-smoothstep(.035,.27,r);
+        if(mode>8.5){
+          if(mode==10.) halo = (1.-r)*(1.-.31*r);
+          if(mode==9.) halo *= .77+.23*sin(9.*q.x+stroke.z*17.)*cos(11.*q.y);
+          gl_FragColor = vec4(tint.rgb,tint.a*halo);
+        }else{
+          gl_FragColor = vec4(tint.rgb+.16*core,tint.a*(.61*core+.39*halo));
+        }
+      #endif
     }`
   const outlines = {
     cat: [[-1,.03],[-.93,.94],[-.43,.58],[.43,.58],[.93,.94],[1,.03],[.91,-.47],[.51,-.8],[0,-.87],[-.51,-.8],[-.91,-.47],[-1,.03]],
@@ -385,24 +446,55 @@ const Hanabi = (() => {
       return [sin(a)**3,(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))/16]
     })
   }
+  const rise = e => e.kind==='mine' ? .86 : e.kind==='fan'||e.kind==='tiger' ? 0 : 1.78
   function drawShell (e, add, rand) {
-    const { t, x, y, hue, kind } = e, mine = kind === 'mine', willow = kind === 'willow'
-    const rise = mine ? .88 : 1.78, radius = mine ? 4.9 : 11.6
-    for (let i=0;i<31;i++) add(x,y,0,t-rise,2,5,rise,Math.round(x/3)*.398,1.094,0,i*.013)
-    add(x,y,0,t,6,5,.186)
-    for (let i=0;i<6;i++) add(x,y,0,t,3,hue,4,.8+rand(),rand()-.42,rand()-.5)
-    for (let i=0;i<84;i++) {
-      const a = x*.39+rand()*2.7-1.35, b = -1.24-rand()*4.87
-      add(a,.054,b,t,5,hue,1.83,rand()*19)
+    const { t,x,y,z,hue,core,kind,radius:r } = e
+    const mine = kind==='mine', willow = kind==='willow', lift = rise(e)
+    const life = willow ? 5.86 : mine ? 1.44 : !lift ? 1.92 : 2.76
+    const change = kind==='change' || kind==='glitter'
+    // Broken glints stretch towards the steps. Scene.settle bends their centres
+    // onto the river along with the rest of the low points in this batch.
+    for (let i=0;i<(mine?48:willow?244:156);i++) {
+      const d = rand()**1.24, w = (rand()+rand()-1)*(.48+d*1.39)*(i%4?1:2.6)
+      add(x*(.16+.41*d)+w,.058,-6.72+d*9.13,0,0,0,0,t,life,hue,change?core:hue,0,0,10)
     }
-    const spark = (a,b,c,life,color,n,delay=0,dx=0,dy=0,dz=0) => {
-      for (let j=0;j<n;j++) add(x+dx,y+dy,dz,t+delay,willow?1:0,color,life,a,b,c,j*(willow ? .036 : .021))
+    if (!lift) {
+      const tiger = kind==='tiger'
+      for (let j=-6;j<=6;j++) {
+        const a = j*(tiger?.085:.176), h = (tiger?18:13)*(1-.004*j*j)
+        const n = tiger ? 7 : 3
+        for (let i=0;i<n;i++) {
+          const s = i ? .81+.19*rand() : 1
+          add(Math.round(j*.66)*.398,1.09,0,h*sin(a)*s+rand()*.48,h*cos(a)*s,3+rand()*1.8,.84,
+            t+(tiger?Math.abs(j):j+6)*.038,1.38+rand()*.32,i?1:hue,core,1.85,i?.57:1,6)
+        }
+      }
+      return
     }
+    // Solve for the mortar velocity that ends exactly at the break.
+    const tube = Math.max(-4,Math.min(4,Math.round(x/3)))*.398, k = .68, f = 1/(1-Math.exp(-k*lift))
+    add(tube,1.09,0,(x-tube)*f,(y-1.09+lift*lift)*f,z*f,k,t-lift,lift,1,5,1,.62,2)
+    add(x,y,z,0,0,0,0,t,.205,hue,hue,0,0,8)
+    add(x,y,z,0,0,0,2.2,t,life,hue,change?core:hue,0,1.95*r,11)
+    for (let i=0;i<(mine?3:8);i++) {
+      const a = i*2.4, d = rand()*r*.22
+      add(x+d*cos(a),y+d*sin(a),z+rand(),.9+rand(),rand()-.28,rand()-.5,0,t,life,hue,hue,0,0,9)
+    }
+    // A golden-angle spiral on each sphere keeps the petals even at any bearing.
+    const sphere = (n,fn) => {
+      const phase = rand()*2*PI
+      for (let i=0;i<n;i++) {
+        const v = 1-(2*i+1)/n, a = i*2.39996323+phase, d = sqrt(1-v*v)
+        fn(d*cos(a),v,d*sin(a),i)
+      }
+    }
+    const star = (a,b,c,h,end,span,mode=0,duration=2.34+rand()*.42) =>
+      add(x,y,z,a,b,c,1.38,t,duration,h,end,.98,span,mode)
     if (outlines[kind]) {
       const trace = points => {
         for (let i=1;i<points.length;i++) {
           const [u,v] = points[i-1], a = points[i][0]-u, b = points[i][1]-v, n = Math.ceil(Math.hypot(a,b)*21)
-          for (let j=0;j<n;j++) spark(-(u+a*j/n)*radius,(v+b*j/n)*radius*.84,-(v+b*j/n)*radius*.543,2.44,hue,2)
+          for (let j=0;j<n;j++) star(-(u+a*j/n)*r,(v+b*j/n)*r*.59,-(v+b*j/n)*r*.81,hue,hue,.22,7,2.65)
         }
       }
       trace(outlines[kind])
@@ -413,60 +505,196 @@ const Hanabi = (() => {
       }
       return
     }
-    const buds = kind==='senrin' ? 11 : 1, count = buds>1 ? 44 : mine ? 72 : 260
-    for (let k=0;k<buds;k++) {
-      const angle = k*2.4, r = buds>1 ? 9.6*sqrt(k/10) : 0, delay = buds>1 ? .26+k*.041 : 0
-      for (let i=0;i<count;i++) {
-        const b = 1-(i+.5)*2/count, a = i*2.4, scale = (buds>1 ? 3 : radius)*(.94+rand()*.12)
-        const d = sqrt(1-b*b)*scale
-        spark(d*cos(a),b*scale,d*sin(a), (willow?3.7:mine?1.1:1.81)+rand()*.54,(hue+k)%6,willow?17:kind==='kiku'?11:mine?4:1,delay,r*cos(angle),r*sin(angle)-delay*delay,r*.4*sin(k))
-      }
+    if (willow) {
+      // A broad umbrella with a skirt of lower branches. Match the fall to
+      // the height of each branch, so even the high tips reach the river.
+      sphere(396,(a,b,c) => {
+        const v = .44+.7*b, d = r*sqrt(1-v*v*.74)*(.91+.09*rand())/Math.hypot(a,c)
+        const duration = 5.32+rand()*.54
+        add(x,y,z,a*d,v*r,c*d*.67,.83,t,duration,1,1,(y+v*r+2)/(duration*duration),2.26+rand()*.54,1)
+      })
+      return
+    }
+    if (kind==='senrin') {
+      sphere(13,(a,b,c,i) => {
+        const dt = .31+i*.033, h = [hue,core,1,6,5][i%5], d = r*.77
+        const px = x+a*d, py = y+b*d, pz = z+c*d
+        add(x,y,z,a*d/dt,b*d/dt,c*d/dt,0,t,dt,1,1,0,.28,0)
+        add(px,py,pz,0,0,0,0,t+dt,.13,h,h,0,0,8)
+        sphere(30,(u,v,w) => add(px,py,pz,u*3,v*3,w*3,2,t+dt,1.46+rand()*.35,h,h,1,.54,0))
+      })
+      return
+    }
+    if (kind==='crossette') {
+      sphere(48,(a,b,c) => {
+        const dt = .82+rand()*.18, d = r*(1-Math.exp(-1.38*dt)), angle = rand()*half
+        star(a*r,b*r,c*r,hue,hue,.76,0,dt)
+        for (let j=0;j<4;j++) {
+          const u = cos(angle+j*half)*3.7, v = sin(angle+j*half)*3.7
+          add(x+a*d,y+b*d-.98*dt*dt,z+c*d,u+a,v*.64+b,-v*.77+c,1.73,t+dt,1.54,hue,core,1.4,.71,0)
+        }
+      })
+      return
+    }
+    if (kind==='palm') {
+      sphere(16,(a,b,c,i) => {
+        for (let j=0;j<10;j++) {
+          const d = r*(1-.023*j)
+          star(a*d+rand()*.37,(b+.32)*d,c*d+rand()*.37,1,i%3?hue:5,1.34,3)
+        }
+      })
+      return
+    }
+    if (kind==='ring'||kind==='saturn') {
+      const ball = kind==='saturn'
+      row(128,2*PI/128,a => {
+        const u = r*cos(a), v = r*sin(a)
+        star(u*.951-v*.31,v*(ball?.98:.59)+u*.18,-v*(ball?.19:.81)-u*.25,hue,hue,.34)
+      })
+      if (ball) sphere(156,(a,b,c) => star(a*r*.55,b*r*.55,c*r*.55,core,core,.79))
+      return
+    }
+    const cores = kind==='double' ? 2 : kind==='botan'||kind==='kiku' ? 1 : 0
+    const n = mine ? 78 : r>=13 ? 304 : r>=10 ? 256 : 194
+    const mode = kind==='glitter' ? 3 : kind==='strobe' ? 4 : 0
+    const span = mine ? .5 : kind==='kiku' ? 1.32 : cores ? .66 : 1.03
+    sphere(n,(a,b,c,i) => {
+      const d = r*(.976+.048*rand()), h = !mode && !change && i%9===0 ? 1 : hue
+      star(d*a,d*b,d*c,h,change?core:h,span,mode,(mine?1.16:2.32)+rand()*(mine?.28:.44))
+    })
+    for (let layer=1;layer<=cores;layer++) {
+      const d = r*(layer===1?.53:.25), h = layer===1 ? core : core===1 ? 5 : 1
+      sphere(layer===1?66:30,(a,b,c) => star(d*a,d*b,d*c,h,h,.61))
     }
   }
   function curtain (add,rand) {
-    for (let i=0;i<4000;i++) {
-      const x = rand()*7-3.5, y = arch(x)-.29, t = 48+rand()*6+x*.16
-      const dx = rand()*.3-.15
-      for (let j=0;j<3;j++) add(x,y,.86,t,4,1,sqrt(y/2.75),dx,0,.21,j*.032)
-      if (i%8===0) add(x,.026,1.15+rand()*.56,t+.47,5,1,.43,x)
+    for (const side of pm) {
+      for (let i=0;i<3420;i++) {
+        const x = (rand()-.5)*8.18, y = arch(x)-.3, t = 47.76+rand()*5.78+x*.094
+        const life = sqrt(y/2.75)
+        add(x,y,side*1.01,rand()*.52-.26,0,side*(.12+rand()*.52),0,t,life,5,1,2.75,.39,5)
+        if (!(i%6)) add(x,.05,side*(1.21+rand()*.77),0,0,0,0,t+life-.08,.41,1,1,0,0,10)
+      }
     }
   }
-  function batch (g, period, list, clock) {
-    const geo = new THREE.BufferGeometry(), pos = [], drift = [], info = [], cuts = []
-    const rand = Shapes.random(861)
-    function add (x,y,z,t,mode,color,life,a=0,b=0,c=0,lag=0) {
-      pos.push(x,y,z); drift.push(a,b,c,lag); info.push(t,mode,color,life)
+  // Both sides of a seam see the very same launch, including its random seed.
+  // On the last lap advance the quarter by five seconds and fit the fall into
+  // those five seconds. No launch from the following night may leak through.
+  function phaseAt (now,period) {
+    if (period===900 && now>=T.LONG-20) {
+      if (now>=T.LONG-5) return (now-T.LONG+5)*1.18
+      return (now+5)%period
     }
-    if (!list) curtain(add,rand)
-    else {
-      // Duplicate only the few shells straddling the phase seam.
-      const emit = e => { cuts.push([e.t,pos.length/3]); drawShell(e,add,rand) }
-      for (const e of list) if (e.t>period-5) emit({ ...e,t:e.t-period })
-      for (const e of list) emit(e)
-      for (const e of list) if (e.t<2) emit({ ...e,t:e.t+period })
+    return now%period
+  }
+  function scheduled (period,at) {
+    if (period!==360) return true
+    const q = Math.round(at/900)*900
+    return at<T.LONG && (!q || at<q-(q===T.LONG?17:12) || at>=q+6)
+  }
+  function batch (g,period,list) {
+    const stride = 15, blocks = [], segments = 5
+    let rand, group
+    function add (x,y,z,a,b,c,k,t,life,h,end,gravity,span,mode) {
+      const block = list ? group : Math.floor(t*5)
+      const part = blocks[block] || (blocks[block] = { start:Infinity, end:-Infinity, points:[], trails:[] })
+      part.start = Math.min(part.start,t)
+      part.end = Math.max(part.end,t+life)
+      const seed = rand()
+      part.points.push(x,y,z,a,b,c,k,t,life,h,end,gravity,span,mode,seed)
+      if (mode<8) part.trails.push(x,y,z,a,b,c,k,t,life,h,end,gravity,span,mode,seed)
     }
-    const count = pos.length/3
-    geo.setDrawRange(0,count)
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
-    geo.setAttribute('drift',new THREE.Float32BufferAttribute(drift,4))
-    geo.setAttribute('info',new THREE.Float32BufferAttribute(info,4))
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { clock, carry: { value: g.parent.userData.carry || (g.parent.userData.carry = new THREE.Matrix4()) } },
-      defines: { CARRIED:'', PERIOD:period+'.', ...(period===900 ? { QUARTER:'' } : {}) }, vertexShader,
-      fragmentShader, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
-    })
-    const m = new THREE.Points(geo,mat)
-    m.frustumCulled = false; m.renderOrder = 9; m.visible = false; g.add(m)
-    return t => {
-      // Bring the closing volley forward so the last embers fade by 23:00.
-      const phase = (period===900 && t>=14380 ? t+5 : t)%period
-      if (!list) { m.visible = phase>=47 && phase<56; return }
-      let a=0
-      while (a<cuts.length && (cuts[a][0]<phase-5 || (t<period && cuts[a][0]<=0))) a++
-      let b=a
-      while (b<cuts.length && cuts[b][0]<phase+1.8) b++
-      m.visible = t>=0 && b>a
-      if (m.visible) geo.setDrawRange(cuts[a][1],(b<cuts.length?cuts[b][1]:count)-cuts[a][1])
+    if (list) {
+      for (const shift of [-period,0,period]) list.forEach((e,i) => {
+        const t = e.t+shift
+        if (t<=-6 || t-rise(e)>=period) return
+        rand = Shapes.random(861+i*31469+period)
+        group = blocks.length
+        drawShell({...e,t},add,rand)
+        blocks[group].t = t
+      })
+    } else {
+      rand = Shapes.random(861)
+      curtain(add,rand)
+    }
+    const cuts = blocks.filter(Boolean)
+    const points = new Float32Array(cuts.reduce((n,c) => n+c.points.length,0))
+    const baked = new Float32Array(cuts.reduce((n,c) => n+c.trails.length,0))
+    let capacity = 0, p = 0, r = 0
+    for (const part of cuts) {
+      part.p = p/stride
+      part.r = r
+      points.set(part.points,p)
+      baked.set(part.trails,r)
+      p += part.points.length
+      r += part.trails.length
+      part.lastP = p/stride
+      part.lastR = r
+      part.points = part.trails = null
+      // At most the preceding six seconds and one lift can share a window.
+      const first = cuts.find(c => c.start>=part.start-8)
+      capacity = Math.max(capacity,r-first.r)
+    }
+    const stream = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity),stride)
+    stream.setUsage(THREE.DynamicDrawUsage)
+    const heads = new THREE.BufferGeometry(), ribbons = new THREE.InstancedBufferGeometry()
+    function attributes (geo,buffer,name) {
+      geo.setAttribute(name,new THREE.InterleavedBufferAttribute(buffer,3,0))
+      geo.setAttribute('flight',new THREE.InterleavedBufferAttribute(buffer,4,3))
+      geo.setAttribute('birth',new THREE.InterleavedBufferAttribute(buffer,4,7))
+      geo.setAttribute('style',new THREE.InterleavedBufferAttribute(buffer,4,11))
+    }
+    attributes(heads,new THREE.InterleavedBuffer(points,stride),'position')
+    attributes(ribbons,stream,'origin')
+    const strip = [], indices = []
+    for (let j=0;j<=segments;j++) {
+      // Keep the template above Scene.settle's ground-following threshold.
+      for (const side of pm) strip.push(j/segments,2,side)
+      const i = j*2
+      if (j) indices.push(i-2,i-1,i,i,i-1,i+1)
+    }
+    ribbons.setIndex(indices)
+    ribbons.setAttribute('position',new THREE.Float32BufferAttribute(strip,3))
+    ribbons.instanceCount = 0
+    const clock = {value:0}, parent = g.parent.userData
+    const carry = {value:parent.carry || (parent.carry = new THREE.Matrix4())}
+    function layer (geo,trail) {
+      const mat = new THREE.ShaderMaterial({
+        uniforms:{clock,carry}, defines:trail?{CARRIED:'',TRAIL:''}:{CARRIED:''},
+        vertexShader, fragmentShader, side:THREE.DoubleSide,
+        transparent:true, blending:THREE.AdditiveBlending, depthWrite:false
+      })
+      const m = trail ? new THREE.Mesh(geo,mat) : new THREE.Points(geo,mat)
+      m.frustumCulled = false; m.renderOrder = trail ? 8 : 9; m.visible = false; g.add(m)
+      return m
+    }
+    const lines = layer(ribbons,true), sparks = layer(heads,false)
+    let previous, through
+    return now => {
+      sparks.visible = lines.visible = false
+      if (now<0 || now>=T.LONG) return
+      const phase = clock.value = phaseAt(now,period)
+      let first, last
+      for (const c of cuts) {
+        if (c.end<=phase || c.start>phase) continue
+        if (list && ((now<period && c.t<=0) || !scheduled(period,now-phase+c.t))) continue
+        if (!first) first = c
+        last = c
+      }
+      if (!first) return
+      sparks.visible = true
+      heads.setDrawRange(first.p,last.lastP-first.p)
+      // r128 has no base instance. Slide the immutable records into a fixed
+      // instance buffer only on cue changes. Between cues only the clock moves.
+      if (previous!==first || through!==last) {
+        const length = last.lastR-first.r
+        stream.array.set(baked.subarray(first.r,last.lastR))
+        stream.updateRange.count = length
+        stream.needsUpdate = true
+        ribbons.instanceCount = length/stride
+        previous = first; through = last
+      }
+      lines.visible = ribbons.instanceCount>0
     }
   }
   // One looping noise bed per voice. Envelopes stay silent outside earshot.
@@ -496,53 +724,82 @@ const Hanabi = (() => {
         f.cancelScheduledValues(t); f.setValueAtTime(780,t); f.exponentialRampToValueAtTime(1640,t+.94)
         pulse(hiss.amp,t,.49,1.6)
       } else {
-        pulse(boom.amp,t,mode===2 ? 3.4 : 1.7,1.97)
-        for (let i=0;i<13;i++) pulse(snap.amp,t+.152+i*.051+rand()*.021,.066*rand(),.028)
+        const crown = mode===4, glitter = mode===5
+        boom.filter.frequency.value = crown ? 76 : 106
+        pulse(boom.amp,t,mode===3 ? 1.7 : 3.4,1.97)
+        if (crown) pulse(boom.amp,t+.26,2.87,2.54)
+        for (let i=0;i<(glitter?36:13);i++) {
+          pulse(snap.amp,t+(glitter?.35:.152)+i*.051+rand()*.021,(glitter?.105:.066)*rand(),.028)
+        }
       }
     }
   }
-  const clock = { value:0 }
+  const clock = { value:-1 }
   H.falls = g => {
     if (typeof document==='undefined') return
-    const run = batch(g,60,null,clock)
+    const run = batch(g,60,null)
     return () => run(clock.value)
   }
   H.move = g => {
     if (typeof document==='undefined') return
-    const regular = batch(g,360,T.show,clock), quarter = batch(g,900,T.finale,clock)
+    const regular = batch(g,360,T.show), quarter = batch(g,900,T.finale)
     const inv = new THREE.Matrix4(), eye = new THREE.Vector3()
+    // Ordinary lights don't use the planet's carry shader. Convert the
+    // weighted centre of the flashes back into the light's parent frame.
+    const wash = new THREE.PointLight(0xffffff,0,46,1.5)
+    wash.visible = false; g.add(wash)
     let sound, last = -8, now, distance
     function events (list,period) {
-      const phase = (period===900 && now>=14380 ? now+5 : now)%period
-      for (let i=0;i<list.length;i++) {
-        const e = list[i]
+      const phase = phaseAt(now,period)
+      for (const e of list) {
         let age = phase-e.t
-        if (age < -5 && now>=period) age+=period
-        if (age < -2 || age>5) continue
-        const mine = e.kind==='mine'
-        if (age>=0) H.glow += (mine ? .45 : 1)*Math.exp(-age*3)
+        if (age < -6 && now>=period) age+=period
+        if (age < -2 || age>5 || !scheduled(period,now-age)) continue
+        const lift = rise(e)
+        if (age>=0) {
+          const power = (lift===1.78 ? 1 : .35)*(.86*Math.exp(-age*4.5)+.14*Math.exp(-age))
+          const rgb = inks[e.hue]
+          H.glow += power
+          wash.position.x += e.x*power*.67
+          wash.position.y += (lift?e.y*.61:6)*power
+          wash.position.z += e.z*power*.48
+          wash.color.r += rgb[0]*power
+          wash.color.g += rgb[1]*power
+          wash.color.b += rgb[2]*power
+        }
         if (!sound || distance>=51 || now-last>.28 || now<=last) continue
-        const d = Math.hypot(eye.x-e.x,eye.y-e.y,eye.z)
-        const heard = age-d*.85/343, lead = age+(mine ? .88 : 1.78)-distance*.85/343
-        if (lead>=0 && lead<now-last && !mine) sound(1)
-        if (heard>=0 && heard<now-last) sound(mine?3:2)
+        const d = Math.hypot(eye.x-e.x,eye.y-e.y,eye.z-e.z)
+        const heard = age-d*.85/343, lead = age+lift-distance*.85/343
+        if (lead>=0 && lead<now-last && lift===1.78) sound(1)
+        if (heard>=0 && heard<now-last) sound(e.kind==='willow'?4:e.kind==='glitter'?5:lift===1.78?2:3)
       }
     }
     return () => {
       now = clock.value = T.at()
       regular(now); quarter(now); H.glow = 0
       distance = Infinity
-      if (now>=0 && window.Folk && window.Folk.eye) {
-        g.updateMatrix(); inv.copy(g.parent.userData.carry).multiply(g.matrix).invert()
-        distance = eye.copy(window.Folk.eye).applyMatrix4(inv).length()
-        if (!sound && distance<51 && window.Sound && window.Sound.ctx) sound = voice(window.Sound.ctx,window.Sound.out)
-      }
-      if (sound) sound(0,distance)
+      wash.visible = now>=0
+      wash.intensity = 0
       if (now>=0) {
+        g.updateMatrix()
+        const carry = g.parent.userData.carry
+        if (window.Folk && window.Folk.eye) {
+          inv.copy(carry).multiply(g.matrix).invert()
+          distance = eye.copy(window.Folk.eye).applyMatrix4(inv).length()
+          if (!sound && distance<51 && window.Sound && window.Sound.ctx) sound = voice(window.Sound.ctx,window.Sound.out)
+        }
+        wash.position.set(0,0,0); wash.color.setRGB(0,0,0)
         events(T.show,360); events(T.finale,900)
+        if (H.glow>.001) {
+          wash.color.multiplyScalar(1/H.glow)
+          wash.position.multiplyScalar(1/H.glow).applyMatrix4(g.matrix).applyMatrix4(carry)
+          wash.position.applyMatrix4(inv.copy(g.matrix).invert())
+          wash.intensity = 2.4*Math.min(1,H.glow)
+        }
         if (now%60>48 && now%60<55) H.glow += .12
         H.glow = Math.min(1,H.glow)
       }
+      if (sound) sound(0,distance)
       last = now
     }
   }

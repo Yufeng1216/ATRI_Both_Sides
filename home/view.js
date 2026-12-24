@@ -49,7 +49,7 @@ class View {
     if (this.playing) s.emit('play', true)
     if (this.picture) s.emit('picture', this.picture)
     if (this.talking) s.emit('talk', this.talking)
-    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock']) s.on(kind, (d) => this.onPage(kind, d, s.id))
+    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock', 'guide']) s.on(kind, (d) => this.onPage(kind, d, s.id))
     s.on('disconnect', () => { this.pages.delete(s); this.onCount(this.pages.size) })
   }
 

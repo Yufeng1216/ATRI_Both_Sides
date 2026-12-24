@@ -1,7 +1,8 @@
-// The little globe in the corner: a clear blue ball for the planet you are on. It rolls under you
-// as you walk: you are the pin, always in the middle, ahead is up. On it: the whale bus, the tabby
-// bus and the nearest train of Tokyo where they are just now, a few places worth finding, and her while she is on the same planet. M puts it away.
-/* global Walk, Tabby, Train */
+// The little globe in the corner, drawn like a page of a comic (globe_art.js): it rolls under you as you walk; you are the
+// pin, always in the middle, ahead is up. On it: the whale bus, the tabby bus and the nearest train where they are just
+// now, the wards, where you are heading, and her while she is on the same planet. M makes it large: then it can be turned
+// with the mouse, and a click on a place (or anywhere on the ground) shows the way there (guide.js). H puts it away.
+/* global Guide, GlobeArt, Planet, Walk, Tabby, Train */
 'use strict'
 const Globe = (() => {
   let R = 58 // points: half of its width, for the planet you are on
@@ -34,32 +35,70 @@ const Globe = (() => {
   }
   if (typeof document === 'undefined') return G
 
-  const box = document.createElement('div'); box.id = 'globe'; document.body.appendChild(box)
+  const box = document.createElement('div'); box.id = 'globe'; document.body.appendChild(box); const paper = document.createElement('canvas'); box.append(paper); const ink = paper.getContext('2d')
   const add = (html, kind) => { const e = document.createElement('div'); e.className = kind; e.innerHTML = html; box.append(e); return e }
-  const WHALE = '<svg viewBox="0 0 24 16"><path d="M2 8C2 3.6 6 2 10 2.4c4 .4 6 3 8.2 3.2.4-1.6 0-2.8-1.4-4 2 0 3 .8 3.6 1.8.8-.8 1.8-1.2 3.2-1-.4 2-1.4 3-2.8 3.6C20.4 11 16 14.4 10.4 14.4 5 14.4 2 12 2 8Z" fill="#4a9ae0" stroke="#17132a" stroke-width="1.3" stroke-linejoin="round"/><circle cx="6.2" cy="7.4" r="1" fill="#17132a"/></svg>'
-  add('<svg viewBox="0 0 20 26"><path d="M10 24.6C5.6 18.6 2 14.2 2 9.6a8 8 0 0 1 16 0c0 4.6-3.6 9-8 15Z" fill="#ff5f7e" stroke="#17132a" stroke-width="1.7" stroke-linejoin="round"/><circle cx="10" cy="9.6" r="3" fill="#fff" stroke="#17132a" stroke-width="1.3"/></svg>', 'you'); const her = add('<img src="icon.png">', 'her')
-  const CAT = '<svg viewBox="0 0 22 20"><path d="M3 2.2 7.6 5a10 10 0 0 1 6.8 0L19 2.2c1 3 1 5.400 .8 7.600C19.800 14.800 16 18 11 18s-8.800-3.200-8.800-8.200C2 7.600 2 5.200 3 2.200Z" fill="#ff9d3c" stroke="#17132a" stroke-width="1.5" stroke-linejoin="round"/><circle cx="7.6" cy="10.4" r="1.1" fill="#17132a"/><circle cx="14.4" cy="10.4" r="1.1" fill="#17132a"/></svg>'
-  const RAIL = '<svg viewBox="0 0 20 22"><rect x="2.5" y="2" width="15" height="15" rx="4" fill="#8fc93a" stroke="#17132a" stroke-width="1.5"/><rect x="5" y="5" width="10" height="5.500" rx="1.200" fill="#fff" stroke="#17132a" stroke-width="1.1"/><circle cx="6.4" cy="13.700" r="1.200" fill="#17132a"/><circle cx="13.600" cy="13.700" r="1.200" fill="#17132a"/><path d="M6 17 4 20.500M14 17l2 3.500" stroke="#17132a" stroke-width="1.500" stroke-linecap="round"/></svg>'
-  let shown = null; let marks = []; let hidden = false; let taken = []
-  const named = (e) => (e.long = e.long || [...e.textContent].reduce((n, c) => n + (c > '\u2e80' ? 12 : 7.5), 0)) // how wide its name is
-  // edge: from round the back it waits, paler, at the rim, so that one knows which way to go; the others are not seen from there.
-  function pin (e, at, edge) {
-    let [x, y, near] = at; if (edge && near < 0) { const l = Math.hypot(x, y) || 1; x /= l; y /= l }
-    e.style.transform = `translate(${(x * R).toFixed(1)}px, ${(-y * R).toFixed(1)}px)`; e.style.opacity = near > 0 ? 1 : edge ? 0.55 : 0
-    const half = named(e) / 2 + 2; const [a, b] = [x * R, -y * R + (y > 0 ? -11 : 11)] // the middle of its name, and no name on top of another
-    const free = near > (edge ? -2 : 0.36) && taken.every((q) => Math.abs(q[0] - a) > q[2] + half || Math.abs(q[1] - b) > 13); e.classList.toggle('high', y > 0); e.classList.toggle('bare', !free); if (free) taken.push([a, b, half])
+  const A = GlobeArt.icons; add(A.pin, 'you'); const her = add('<img src="icon.png"><span>亚托莉</span>', 'her'); const goal = add(A.flag + '<span></span>', 'goal')
+  let shown = null; let marks = []; let hidden = false; let taken = []; let big = false; let zoom = 1; let lay = null; let drawn = 0; let over = null; let now = null; let mouse = null
+  const small = (e) => !big && /whale|her|you/.test(e.className) // without a name there
+  const named = (e) => (e.long = e.long || [...e.textContent].reduce((n, c) => n + (c > '\u2e80' ? 14 : 8.5), 0)) // how wide its name is
+  // edge: from round the back it waits, paler, at the rim, so that one knows which way to go; the others are not seen from there. quiet: only a dot in the small one.
+  function pin (e, at, edge, quiet) {
+    let [x, y, near] = at; const out = Math.hypot(x, y) * zoom > 1; if (edge && (near < 0 || out)) { const l = Math.hypot(x, y) || 1; x /= l * zoom; y /= l * zoom }
+    x *= zoom; y *= zoom; const seen = near > 0.02 && !(out && !edge); e.style.transform = `translate(${(x * R).toFixed(1)}px, ${(-y * R).toFixed(1)}px) scale(${big ? 1.35 : 1})`; e.style.opacity = seen && !(edge && out) ? 1 : edge ? 0.75 : 0
+    const scale = big ? 1.35 : 1; const half = named(e) * scale / 2 + 2; const [a, b] = [x * R, -y * R + (e.className.startsWith('ward') ? 0 : y > 0 ? -11 : 11) * scale] // the middle of its name, and no name on top of another
+    const free = !quiet && !(small(e)) && (edge || (seen && near > (big ? 0.1 : 0.36))) && taken.every((q) => Math.abs(q[0] - a) > q[2] + half || Math.abs(q[1] - b) > 15 * scale); e.classList.toggle('high', y > 0); e.classList.toggle('bare', !free); if (free) taken.push([a, b, half])
+    e.at = seen || edge ? [x * R, -y * R] : null
   }
-  G.key = () => { hidden = !hidden }
+  const wide = () => { R = big ? Math.min(innerHeight * 0.43, innerWidth * 0.36, 430) : G.wide(shown) / 2; box.style.width = box.style.height = R * 2 + 'px'; const k = Math.min(2, devicePixelRatio || 1); paper.width = paper.height = Math.round(R * 2 * k); ink.setTransform(k, 0, 0, k, R * k, R * k); drawn = 0 }
+  // The large one lies as you left it: three directions of the ball, to the right, up and towards you.
+  const basis = (o, x, z, yaw) => { const up = Walk.way(o, x, z); return [Walk.turned(up, [Math.cos(yaw), 0, -Math.sin(yaw)]), Walk.turned(up, [-Math.sin(yaw), 0, -Math.cos(yaw)]), up] }
+  function roll (dx, dy) { // by so many points of the screen
+    const turn = (i, j, a) => { const c = Math.cos(a); const s = Math.sin(a); const p = lay[i]; const q = lay[j]; lay[i] = p.map((v, k) => v * c + q[k] * s); lay[j] = q.map((v, k) => v * c - p[k] * s) }
+    turn(0, 2, dx / R / zoom); turn(1, 2, -dy / R / zoom); drawn = 0
+  }
+  const ball = (x, y) => { const a = x / R / zoom; const b = -y / R / zoom; const c = 1 - a * a - b * b; return c < 0 ? null : [0, 1, 2].map((k) => lay[0][k] * a + lay[1][k] * b + lay[2][k] * Math.sqrt(c)) }
+  G.big = () => big
+  G.open = (on = !big) => {
+    if (on && (!now || hidden)) { if (!now) return; hidden = false } big = on; zoom = 1; G.hover(1e6, 0); mouse = null; spot = [0, 0]; ring.style.display = 'none'; document.body.classList.toggle('map', big); if (big) { lay = basis(now.o, now.x, now.z, now.yaw); if (document.pointerLockElement) document.exitPointerLock() } else { try { const l = document.querySelector('body > canvas').requestPointerLock(); if (l && l.catch) l.catch(() => {}) } catch {} } if (shown) wide()
+  }
+  G.zoom = (d) => { zoom = Math.max(1, Math.min(3.2, zoom * (d < 0 ? 1.18 : 1 / 1.18))); drawn = 0 }
+  G.roll = roll
+  // what lies under this point (from the middle of the map): a place with a name, else the bare ground
+  G.under = (x, y) => { let best = null; let least = 17; for (const m of marks) if (m.e.at && !m.from) { const d = Math.hypot(m.e.at[0] - x, m.e.at[1] - y); if (d < least) { least = d; best = m } } return best }
+  G.choose = (x, y) => {
+    if (Math.hypot(x, y) > R) { G.open(false); return } const m = G.under(x, y); const v = m ? m.v : ball(x, y); if (!v) return
+    if (Guide.goal && Math.hypot(goal.at ? goal.at[0] - x : 99, goal.at ? goal.at[1] - y : 99) < 15) { Guide.pick(null); return } // the flag again: never mind
+    const [gx, gz] = Walk.flat(now.o, v); Guide.pick({ name: m ? m.name : '', x: gx, z: gz, v }); G.open(false)
+  }
+  // for the pad: a ring on the map which the stick leads, and what lies in it
+  const ring = document.createElement('div'); ring.className = 'ring'; box.append(ring); let spot = [0, 0]
+  G.point = (dx, dy) => { let [x, y] = [spot[0] + dx, spot[1] + dy]; const l = Math.hypot(x, y); const most = R * 0.82; if (l > most) { const k = most / l; roll(x - x * k, -(y - y * k)); x *= k; y *= k } spot = [x, y]; ring.style.display = 'block'; ring.style.transform = `translate(${x}px, ${y}px)`; G.hover(x, y) }
+  G.take = () => { if (ring.style.display === 'block') G.choose(...spot) }
+  G.key = (code) => { if (code === 'KeyM') G.open(); else if (code === 'KeyH') { hidden = !hidden; if (hidden && big) G.open(false) } else if (code === 'Escape' && big) G.open(false); else return false; return true }
+  const place = (e) => { const b = box.getBoundingClientRect(); return [e.clientX - b.left - R, e.clientY - b.top - R] }
+  box.addEventListener('pointerdown', (e) => { if (!big) return; mouse = { x: e.clientX, y: e.clientY, far: 0 }; box.setPointerCapture(e.pointerId) })
+  box.addEventListener('pointermove', (e) => { if (!big) return; if (mouse) { const [dx, dy] = [e.clientX - mouse.x, e.clientY - mouse.y]; mouse.far += Math.hypot(dx, dy); mouse.x = e.clientX; mouse.y = e.clientY; if (mouse.far > 4) roll(-dx, dy) } else G.hover(...place(e)) })
+  box.addEventListener('pointerup', (e) => { const m = mouse; mouse = null; if (big && m && m.far <= 4) G.choose(...place(e)) })
+  document.addEventListener('pointerdown', (e) => { if (big && !box.contains(e.target)) { e.stopPropagation(); G.open(false) } }, true)
+  window.addEventListener('wheel', (e) => { if (big) { e.stopImmediatePropagation(); G.zoom(e.deltaY) } }, { capture: true, passive: true })
+  G.hover = (x, y) => { const m = G.under(x, y); if (m !== over) { if (over) over.e.classList.remove('hot'); over = m; if (m) m.e.classList.add('hot') } box.style.cursor = m ? 'pointer' : '' }
+
   // o: the planet you are on, or null in the air; at: where she is, if she is on it too.
   G.tick = (o, x, z, yaw, at) => {
-    box.style.opacity = o && !hidden ? 1 : 0; if (!o || hidden) return
-    if (shown !== o.key) {
-      shown = o.key; for (const m of marks) m.e.remove(); R = G.wide(o) / 2; box.style.width = box.style.height = R * 2 + 'px'
-      marks = [{ e: add(WHALE + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true }, ...(o.key === 'tokyo' ? [{ e: add(CAT + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(RAIL + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...MARKS[o.key].map((m) => ({ e: add(`<i></i><span>${m[0]}</span>`, 'mark'), v: G.spot(o, m) }))]
+    now = o ? { o, x, z, yaw } : null; if (!o && big) G.open(false); box.style.opacity = o && !hidden ? 1 : 0; if (!o || hidden) return
+    if (shown !== o) {
+      shown = o; for (const m of marks) m.e.remove(); wide()
+      const mark = (m) => ({ e: add(`<i></i><span>${m[0]}</span>`, o.key === 'tokyo' && m[0] !== '我的家' ? 'mark quiet' : 'mark'), v: G.spot(o, m), name: m[0], quiet: o.key === 'tokyo' && m[0] !== '我的家' })
+      const wards = o.key === 'tokyo' ? M.WARDS.map((w, i) => ({ e: add(`<span>${w.name}</span>`, 'ward'), v: M.way(i, 0, 3), name: w.name })) : []
+      marks = [{ e: add(A.whale + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true, name: '大肥鱼巴士站' }, ...(o.key === 'tokyo' ? [{ e: add(A.cat + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(A.train + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...wards, ...MARKS[o.key].map(mark)]
     }
-    const see = G.view(o, x, z, yaw); taken = []; her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
+    const lies = big ? lay : basis(o, x, z, yaw); const see = (v) => lies.map((q) => dot(q, v)); taken = []
+    const you = see(Walk.way(o, x, z)); pin(box.querySelector('.you'), you, true); her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
+    const to = Guide.goal; goal.style.display = to ? '' : 'none'; if (to) { const l = goal.lastElementChild; const t = to.long === undefined ? to.name : `${to.name} ${to.long}米`.trim(); if (l.textContent !== t) { l.textContent = t; goal.long = 0 } pin(goal, see(Walk.way(o, to.x, to.z)), true) }
     for (const m of marks) if (m.from) { const c = m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
-    for (const m of marks) pin(m.e, see(m.v), m.edge)
+    for (const m of marks) pin(m.e, see(m.v), m.edge, m.quiet && !big)
+    const t = performance.now(); if (t - drawn < (big ? 30 : 90)) return; drawn = t
+    const face = see(Walk.turned(Walk.way(o, x, z), [-Math.sin(yaw), 0, -Math.cos(yaw)])); GlobeArt.draw(ink, { o, R, zoom, see, big, you, ahead: Math.atan2(face[0], face[1]), line: Guide.road })
   }
   return G
 })()

@@ -26,24 +26,35 @@
   #talk button.on { color: #fff; background: #f08fa0; animation: beat 1.4s infinite; }
   @keyframes beat { 50% { background: #f7b6c0 } }
   #talk svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
-  #sound { position: fixed; right: 16px; top: 16px; display: flex; align-items: center; gap: 6px; opacity: .35; transition: opacity .3s; color: #17132a; filter: drop-shadow(0 0 1.5px #fff); }
-  #sound:hover, #sound.hot { opacity: 1; } #sound svg { width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
-  #sound input { width: 0; opacity: 0; margin: 0; height: 3px; appearance: none; border-radius: 2px; background: #17132a55; transition: width .3s, opacity .3s; cursor: pointer; } #sound:hover input, #sound.hot input { width: 96px; opacity: 1; }
-  #sound input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid #17132a; } #sound .off { display: none; } #sound.quiet .off { display: block; }
-  #dial { position: fixed; right: 16px; top: 50px; display: flex; align-items: center; gap: 6px; opacity: .35; transition: opacity .3s; color: #17132a; filter: drop-shadow(0 0 1.5px #fff); }
-  #dial:hover, #dial.hot { opacity: 1; } #dial svg { width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
-  #dial input { width: 0; opacity: 0; margin: 0; height: 3px; appearance: none; border-radius: 2px; background: #17132a55; transition: width .3s, opacity .3s; cursor: pointer; } #dial:hover input, #dial.hot input { width: 96px; opacity: 1; }
-  #dial input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid #17132a; } #dial b { font-weight: 400; font-size: 17px; opacity: 0; transition: opacity .3s; text-shadow: 0 0 3px #fff, 0 0 3px #fff; } #dial:hover b, #dial.hot b { opacity: 1; } #dial.turned { opacity: .8; } #dial .moon, #dial.night .sun { display: none; } #dial.night .moon { display: block; }
-  #globe { position: fixed; left: 30px; top: 24px; width: 116px; height: 116px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none; background: radial-gradient(circle at 34% 28%, #ffffffd0 0 5%, #c4ebffa8 18%, #7dcdfca0 55%, #45aef0b8 100%); box-shadow: 0 0 0 1.5px #17132a; }
-  #globe > div { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  /* the corner: one strip of cold glass, like the map, with everything one can turn; another tool is one more <label class="tool"> in it */
+  #corner { position: fixed; right: 18px; top: 18px; display: flex; flex-direction: column; padding: 3px; border: 1.5px solid #ffffffd9; border-radius: 10px; background: #e6eef6b8; box-shadow: 0 1px 8px #2b364833; opacity: .8; transition: opacity .3s; }
+  #corner:hover, #corner:has(.hot) { opacity: 1; }
+  .tool { position: relative; display: block; color: #2b3648; cursor: pointer; } .tool + .tool { border-top: 1px solid #ffffffb0; }
+  .tool svg { display: block; width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .tool:hover svg { color: #f0654a; }
+  .tool span { position: absolute; right: calc(100% + 9px); top: 1px; height: 26px; display: flex; align-items: center; gap: 9px; padding: 0 11px; border: 1.5px solid #ffffffd9; border-radius: 10px; background: #e6eef6b8; box-shadow: 0 1px 8px #2b364833; opacity: 0; transform: translateX(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
+  .tool span::after { content: ''; position: absolute; left: 100%; top: 0; width: 14px; height: 100%; } /* so that the mouse does not fall between them */
+  .tool:hover span, .tool.hot span { opacity: 1; transform: none; pointer-events: auto; } .tool b { font-weight: 400; font-size: 17px; min-width: 40px; text-align: right; }
+  .tool input { width: 104px; height: 4px; margin: 0; appearance: none; border-radius: 2px; background: #6d7d92; cursor: pointer; } .tool input::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #f0654a; border: 2px solid #fff; }
+  #sound .off { display: none; } #sound.quiet .off { display: block; } #dial.turned svg { color: #f0654a; } #dial .moon, #dial.night .sun { display: none; } #dial.night .moon { display: block; }
+  #globe { position: fixed; left: 26px; top: 22px; width: 116px; height: 116px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none;  }
+  #globe canvas { width: 100%; height: 100%; border-radius: 50%; backdrop-filter: blur(4px); } body:not(.ready) #globe, body:not(.ready) #corner { opacity: 0 !important; }
+  body.map #globe canvas { backdrop-filter: blur(7px); } body.map #globe { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: auto; cursor: grab; touch-action: none; } body.map #globe:active { cursor: grabbing; } body.map #talk, body.map #held { display: none; }
+  #globe > div { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
   #globe svg, #globe img, #globe i { position: absolute; transform: translate(-50%, -50%); }
-  #globe .you { z-index: 2; } #globe .you svg { width: 19px; }
+  #globe .you { z-index: 3; } #globe .you svg { width: 17px; transform: translate(-50%, -96%); }
+  #globe .goal { z-index: 2; } #globe .goal svg { width: 19px; transform: translate(-18%, -92%); }
   #globe .her { z-index: 1; } #globe img { width: 25px; }
   #globe .whale svg { width: 21px; } #globe .cat svg { width: 16px; }
-  #globe i { width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.3px #17132a; }
-  #globe span { position: absolute; transform: translate(-50%, 5px); font-size: 12px; line-height: 1; white-space: nowrap; color: #17132a; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+  #globe i { width: 4px; height: 4px; border-radius: 50%; background: #2b3648; box-shadow: 0 0 0 1.5px #f4f8fc; } #globe .hot i { background: #f0654a; width: 7px; height: 7px; }
+  #globe span { position: absolute; transform: translate(-50%, 5px); font-size: 13px; line-height: 1; white-space: nowrap; color: #131c2a; -webkit-text-stroke: 3.5px #f7fafd; paint-order: stroke fill; } /* a pale edge: readable on any street behind the glass */
   #globe .high span { transform: translate(-50%, -17px); } /* away from the pin */
-  #globe .whale span { transform: translate(-50%, 8px); } #globe .whale.high span { transform: translate(-50%, -20px); } #globe .bare span { display: none; }
+  #globe .whale span, #globe .goal span { transform: translate(-50%, 8px); } #globe .whale.high span { transform: translate(-50%, -20px); } #globe .bare span { display: none; } #globe .hot span { display: block; color: #f0654a; z-index: 4; }
+  #globe .ward span { transform: translate(-50%, -50%); font-size: 14px; } body:not(.map) #globe .whale span, body:not(.map) #globe .her span, body:not(.map) #globe .quiet { display: none; } /* the small one: the wards, the pictures, and where you are heading */
+  #globe > .ring { display: none; width: 22px; height: 22px; margin: -14px; border: 3px solid #f0654a; border-radius: 50%; box-shadow: 0 0 0 2px #2b3648, inset 0 0 0 2px #2b3648; z-index: 6; }
+  #pad { position: fixed; right: 18px; bottom: 18px; padding: 9px 15px 10px; font-size: 15px; line-height: 1.55; color: #2b3648; border: 1.5px solid #ffffffd9; border-radius: 10px; background: #e6eef6b8; box-shadow: 0 1px 8px #2b364833; opacity: 0; transition: opacity .4s; pointer-events: none; }
+  #pad.on { opacity: 1; } #pad b { display: inline-block; min-width: 46px; margin-right: 8px; font-weight: 400; color: #f0654a; }
+  #ward { position: fixed; left: 50%; top: 15%; transform: translate(-50%, -14px); display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 26px 9px; color: #2b3648; border: 1.5px solid #ffffffd9; border-radius: 10px; background: #e6eef6b8; box-shadow: 0 1px 8px #2b364833; opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; }
+  #ward.on { opacity: 1; transform: translate(-50%, 0); } #ward b { font-weight: 400; font-size: 30px; line-height: 1.15; letter-spacing: 6px; margin-right: -6px; } #ward span { font-size: 14px; color: #f0654a; letter-spacing: 2px; }
   #letter { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); width: 300px; max-height: 60vh; overflow: auto; padding: 22px 24px;
     border-radius: 6px; font: 18px/1.8 Hand, "Microsoft YaHei UI", serif; white-space: pre-wrap; display: none; background: #fffaf1; }
   #cover { position: fixed; inset: 0; background: #fff; transition: opacity .9s; pointer-events: none; }
@@ -64,7 +75,7 @@
   <button type="button" id="mic" title="说一句（V）"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
   <button type="button" id="call" title="语音聊天（C）"><svg viewBox="0 0 24 24"><path d="M6 3.5h3l1.6 4.2-2 1.6a12 12 0 0 0 6 6l1.6-2 4.3 1.6v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 5.700a2 2 0 0 1 2-2.200z"/></svg></button>
 </form>
-<label id="sound" title="背景声（- 小一点，= 大一点，N 静音）"><input type="range" min="0" max="100" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/><path class="off" d="M3 3l18 18"/></svg></label><label id="dial" title="世界里的时间（[ 早一点，] 晚一点，点一下回到现在）"><b></b><input type="range" min="0" max="23.99" step="0.01" tabindex="-1"><svg viewBox="0 0 24 24"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"/></g><path class="moon" d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></svg></label>
+<div id="corner"><label id="sound" class="tool" title="背景声（- 小一点，= 大一点，N 静音）"><span><input type="range" min="0" max="100" tabindex="-1"></span><svg viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/><path class="off" d="M3 3l18 18"/></svg></label><label id="dial" class="tool" title="世界里的时间（[ 早一点，] 晚一点，点一下回到现在）"><span><input type="range" min="0" max="23.99" step="0.01" tabindex="-1"><b></b></span><svg viewBox="0 0 24 24"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"/></g><path class="moon" d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></svg></label></div>
 <div id="cover"></div>
 <script src="revive.js"></script>
 <script src="planet.js"></script>
@@ -75,7 +86,7 @@
 <script src="/socket.io/socket.io.min.js"></script>
 <script src="weather.js"></script><script src="tokyo_glow.js"></script><script src="tokyo_depths.js"></script><script src="sight.js"></script><script src="shapes.js"></script>
 <script src="signs.js"></script><script src="crafts.js"></script>
-<script src="people.js"></script>
+<script src="measure.js"></script><script src="people.js"></script>
 <script src="doll.js"></script>
 <script src="doll_her.js"></script><script src="doll_seasons.js"></script>
 <script src="blocky.js"></script>
@@ -96,7 +107,7 @@
 <script src="tokyo_ads.js"></script><script src="tokyo_street.js"></script><script src="tokyo_blocks_fine.js"></script><script src="tokyo_blocks_busy.js"></script><script src="tokyo_blocks_calm.js"></script><script src="tokyo_facades.js"></script><script src="tokyo_sights.js"></script>
 <script src="tokyo_icons.js"></script><script src="tokyo_homes.js"></script><script src="tokyo_extra.js"></script><script src="tokyo_old.js"></script><script src="tokyo_rail.js"></script><script src="akihabara.js"></script><script src="tokyo_ground.js"></script><script src="tokyo_modern.js"></script><script src="tokyo_hotel.js"></script><script src="tokyo_sky.js"></script><script src="tokyo_halls.js"></script><script src="tokyo_bigrooms.js"></script><script src="tokyo_palaces.js"></script>
 <script src="tokyo_shops_play.js"></script><script src="tokyo_shops_food.js"></script><script src="tokyo_shops_town.js"></script><script src="tokyo_tanuki.js"></script><script src="tokyo_todai.js"></script><script src="tokyo_boards.js"></script><script src="tokyo_blend.js"></script><script src="tokyo_dress.js"></script><script src="tokyo_flank.js"></script><script src="tokyo_luxe.js"></script><script src="tokyo_hanabi.js"></script>
-<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_corners.js"></script><script src="tokyo_plan.js"></script>
+<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_corners.js"></script><script src="tokyo_wayfind.js"></script><script src="tokyo_plan.js"></script>
 <script src="bamboo.js"></script>
 <script src="noodles.js"></script><script src="bamboo_shops.js"></script><script src="bamboo_yard.js"></script><script src="bamboo_town.js"></script>
 <script src="prince_far.js"></script>
@@ -117,7 +128,8 @@
 <script src="fx.js"></script>
 <script src="talk.js"></script><script src="sound.js"></script><script src="instruments.js"></script><script src="songs.js"></script><script src="music.js"></script><script src="station.js"></script><script src="her_eyes.js"></script>
 <script src="steer.js"></script>
-<script src="globe.js"></script>
+<script src="guide.js"></script><script src="globe_art.js"></script><script src="globe.js"></script>
+<script src="gamepad.js"></script>
 <script src="weather_show.js"></script><script src="street_sound.js"></script><script src="dial.js"></script>
 <script src="camera_ease.js"></script>
 <script src="home.js"></script>

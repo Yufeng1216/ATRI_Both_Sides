@@ -30,9 +30,10 @@ window.Heavens = (() => {
       draw(line, fill, put, brush); return this
     }
 
-    mesh () {
+    // whole: what is filled in comes and goes in dots, like print, not see-through: one would look through a house at those behind it
+    mesh (whole = false) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('tint', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('beat', new THREE.Float32BufferAttribute(this.b, 1)); g.setAttribute('brush', new THREE.Float32BufferAttribute(this.s, 3))
-      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { much: { value: 0 }, dim: { value: 1 }, air: { value: new THREE.Color() }, t: { value: 0 } }, vertexShader: VERTEX, fragmentShader: 'varying vec3 vC; varying float vB; varying vec3 vS; uniform float much, t, dim; uniform vec3 air; void main(){ float ink = vS.y > 0. ? vS.z * (1. - smoothstep(1. - vS.y, 1., abs(vS.x))) : 1.; if (vS.y > 0.) ink *= dim; gl_FragColor = vec4(vS.y > 0. ? vC : mix(air, vC, vS.z > 1.5 ? max(dim, .8) : dim), ink * much * (vB > 0. ? .72 + .28 * sin(t * (.8 + fract(vB * 7.3)) + vB * 9.) : 1.)); }' }))
+      const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { whole: { value: whole ? 1 : 0 }, much: { value: 0 }, dim: { value: 1 }, air: { value: new THREE.Color() }, t: { value: 0 } }, vertexShader: VERTEX, fragmentShader: 'varying vec3 vC; varying float vB; varying vec3 vS; uniform float much, t, dim, whole; uniform vec3 air; void main(){ float seen = much; if (whole > .5) { vec2 q = mat2(.707, .707, -.707, .707) * gl_FragCoord.xy * .9; if (much < .995 && .5 + .25 * (cos(q.x) + cos(q.y)) > much) discard; seen = 1.; } float ink = vS.y > 0. ? vS.z * (1. - smoothstep(1. - vS.y, 1., abs(vS.x))) : 1.; if (vS.y > 0.) ink *= dim; gl_FragColor = vec4(vS.y > 0. ? vC : mix(air, vC, vS.z > 1.5 ? max(dim, .8) : dim), ink * seen * (vB > 0. ? .72 + .28 * sin(t * (.8 + fract(vB * 7.3)) + vB * 9.) : 1.)); }' }))
       m.renderOrder = -8; return m
     }
   }
@@ -119,7 +120,7 @@ window.Heavens = (() => {
     s.at(LOW + 0.08, -1.35, 230, 0, 0x86a6c8, 0, (line, fill, put) => fuji((x, y, tint) => put(x, y > -0.5 ? y + 0.25 : -1, tint))) // high enough for its blue to show over the roofs
     Skyline.draw(s, random, FAR)
     for (let i = 0; i < 16; i++) s.at(0.28 + random() * 0.3, 0.5 + random() * 1.4, 5 + random() * 4, random() - 0.5, 0x35536e, 0, (line, fill) => { fill([[1, 0.45], [0.35, 0.2], [0, -0.08], [-0.35, 0.2], [-1, 0.45], [-0.3, 0.02], [-0.18, -0.5], [0, -0.22], [0.18, -0.5], [0.3, 0.02]]) })
-    return s.mesh()
+    return s.mesh(true)
   }
   function bamboo () { // ranges of hills in the mist, a large moon, cranes
     const s = new Sheet(); const random = Shapes.random(64)

@@ -25,7 +25,7 @@ class Guest {
 
   enter () {
     if (this.pos) return
-    const her = this.her(); const o = her ? Planet.of(her.x) : Planet.LIST[0]; this.put(o, o.spawn[0] + 0.5, o.spawn[2] + 0.5, 0)
+    const p = Doors.before('yours', 1.7); const o = Planet.get(Doors.ALL.yours.key); this.put(o, p.x, p.z); this.yaw = this.face = Walk.toward(o, this.pos, Doors.middle('yours')) // you always come in before the door of your own flat
     this.timer = setInterval(() => this._tell(), 50)
     this.view.play(true)
   }
@@ -51,6 +51,7 @@ class Guest {
   up () { if (!this.sat) return; const { until } = this.sat; this.sat = null; if (until) { this.pos = this.from; this.puts++; this.by = '' } else if (Walk.roof(this.planet(), this.from)) { this.pos = this.from; this.puts++; this.by = '' } else this.put(this.planet(), this.from.x, this.from.z) }
   // ----- something small (uses.js): you stand there with it for a few seconds; what came of it is told -----
   use (u) {
+    if (u.map) { this.view.tell('map'); return }
     const p = this.pos; const o = this.planet(); const told = u.told.filter((t) => t !== this.last); this.last = told[Math.floor(Math.random() * told.length)]
     this.yaw = this.face = Walk.toward(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); this.sit({ at: [p.x, p.y, p.z], yaw: this.yaw, pose: u.pose, item: u.item, does: u.does, until: Date.now() + u.secs * 1000 }); this.view.tell('held', this.last)
   }

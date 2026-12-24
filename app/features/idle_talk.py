@@ -33,6 +33,8 @@ class IdleTalk(Behavior):
 
     def tick(self):
         silent = time.time() - self.host.last_activity
+        if self.host.away() and silent < 240:
+            return  # in Home she has enough to do; nothing right after you have talked
         if silent < self.next_idle or not self.host.floor.free(quiet=0, during_call=True):
             return
         minutes = max(1, int(silent // 60))

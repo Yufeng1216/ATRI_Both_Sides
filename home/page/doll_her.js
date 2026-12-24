@@ -2,7 +2,7 @@
 'use strict'
 
 // ATRI. Measurements in the patterns below are thousandths of a world unit.
-// The face looks down -Z. Y on the head starts at the underside of the chin.
+// The face looks down -Z. Head patterns use Y = 6 at the neck pivot.
 window.DollHer = (() => {
   const { sin, cos, abs, PI, exp } = Math
   const tau = 2 * PI
@@ -61,30 +61,40 @@ window.DollHer = (() => {
     f.parts[f.kind].push(g)
   }
 
-  // Horizontal slices: height, cheek/temple radius, front, back, fullness.
-  // The lower rings travel forwards from the ear to round off under the chin.
+  // Chin to crown coordinates. Each section gives height at the midline,
+  // half width, front and back extents, forward sweep and jaw lift.
   const cranium = [
-    [285,0,-8,-8,0], [283,22,17,35,0], [274,50,46,63,0],
-    [254,80,76,93,.02], [226,100,95,114,.05], [193,110,107,125,.1],
-    [159,110,112,128,.16], [133,106,112,126,.18],
-    [111,101,109,122,.16], [91,99,106,116,.16],
-    [74,98,108,105,.21], [61,93,109,87,.22],
-    [47,81,107,57,.18], [33,64,104,20,.13],
-    [20,45,102,-19,.09], [10,26,100,-49,.06],
-    [3,11,94,-73,.04], [0,0,84,-84,0]
+    [285,0,-8,8,0,0], [282,26,20,36,0,0], [270,55,50,67,1,0],
+    [248,82,77,95,4,0], [218,99,96,115,9,0], [184,106,107,125,15,0],
+    [151,108,112,128,24,0], [128,108,111,127,32,0],
+    [111,107,109,124,36.5,0], [96,106,106.5,120,36,0],
+    [82,105,106,115,36,0], [70,102,106.5,109,36.5,1],
+    [61,97.5,106.5,103,36,4], [56,94,106.2,98,35,6],
+    [52,90.9,105.5,92,34,7.6], [48,87.7,104.2,85,33,9],
+    [43,83.7,102.7,76,31,10.5], [37,78.1,101.1,61,28.5,12],
+    [29,69,98,40,23.5,13], [21,57.6,92.5,12,18,11.5],
+    [15,43.2,89,-17,11,8.5], [10,28,87,-41,5,5.5],
+    [7,15,84.5,-58,1.8,2.6], [5.5,6,81,-69,.4,.65], [5,0,77,-77,0,0]
   ]
   function skull () {
     const g = grid(64, 54, true, (u, t) => {
-      const [y, w, front, back, fill] = spline(cranium, t)
-      const a = u * tau, h = cos(a), x = w * sin(a)
+      const [level, w, front, back, sweep, lift] = spline(cranium, t)
+      // Spend more of the same ring on the bridge, nose and lips.
+      const angle = u * tau, a = angle - .32 * sin(angle) - .16 * sin(2 * angle)
+      const h = cos(a), s = sin(a), x = w * s
+      const y = level + lift * (1 - h) * (.7 + .3 * h)
       const r = (front + back) / 2
-      let z = back - r * (1 + h)
-      if (h > 0 && t > 0 && t < 1) {
-        z -= fill * r * h * sin(a) ** 2
-        z += 2.6 * bell((abs(x) - 54) / 32) * bell((y - 90) / 17)
-        z -= 5.5 * bell((abs(x) - 57) / 28) * bell((y - 64) / 17)
-        z -= (6.5 * bell((y - 56) / 7) + 3.4 * bell((y - 68) / 19)) * bell(x / 10)
-        z -= 1.7 * bell((y - 28) / 6) * bell(x / 19)
+      // Carry the curvature through the temples and around the ear.
+      const turn = step(24, 73, level) * step(170, 117, level)
+      let z = back - r * (1 + h) - sweep * s * s * (.75 + .25 * h + turn * (.68 * s * s - .36))
+      if (h > 0) {
+        const mask = step(0, .48, h) * step(0, 13, y)
+        const socket = 3.1 * bell((abs(x) - 65) / 40) * bell((y - 92) / 17)
+        const cheek = 5.6 * bell((abs(x) - 73) / 30) * bell((y - 58) / 18)
+        const bridge = 3.7 * bell(x / 13) * bell((y - 69) / 23)
+        const tip = 7.6 * bell(x / 10) * bell((y - 55) / 7.9)
+        const lips = (5.1 * bell((y - 35.5) / 4) + 3.2 * bell((y - 29.5) / 3.6)) * bell(x / 16)
+        z += mask * (socket - cheek - bridge - tip - lips)
       }
       const px = h < 0 ? 120 * Math.sign(x) : x
       return [x, y - 6, z, null, .5 - px / 240, h < -.5 ? 0 : (y + 5) / 240]
@@ -150,9 +160,9 @@ window.DollHer = (() => {
       c.restore()
     }
     function eye (k) {
-      wash(12, 52, 87, 58, happy ? '#ff9889b5' : '#ff8674ae')
-      wash(14, 54, 65, 38, '#ffb79d65')
-      stroke('M15 51 l-4 8 M26 51 l-4 8', '#ec898181', 2.3)
+      wash(24, 58, 80, 54, happy ? '#ff9889b5' : '#ff8674ae')
+      wash(25, 59, 60, 36, '#ffb79d65')
+      stroke('M23 56 l-4 8 M34 56 l-4 8', '#ec898181', 2.3)
       wash(4, -43, 74, 25, '#dc7f7560')
       fill('M-54 -81 Q-41 -93 -5 -89 Q24 -86 46 -74 Q19 -83 -6 -84 Q-39 -87 -54 -81', '#906453')
       if (happy) {
@@ -182,19 +192,19 @@ window.DollHer = (() => {
     const shade = gradient(98, 234, [[0,'#cf857850'],[1,'#ed9b8600']])
     c.fillStyle = shade
     c.fillRect(20, 0, 472, 235)
-    c.translate(256, 318)
+    c.translate(256, 312)
     for (const k of sides) {
       c.save()
       c.scale(k, 1)
-      c.translate(112, 0)
-      c.scale(1.04, 1.02)
+      c.translate(110, 0)
+      c.scale(1, 1.02)
       eye(k)
       c.restore()
     }
-    wash(0, 70, 12, 9, '#ffb393aa')
-    oval(-1, 70, 1.9, 3.4, '#c67c68')
-    oval(-3, 64, 3, 2, '#fffefa')
-    c.translate(0, 126)
+    wash(0, 73, 12, 9, '#ffb393aa')
+    oval(-1, 73, 1.9, 3.4, '#c67c68')
+    oval(-3, 67, 3, 2, '#fffefa')
+    c.translate(0, 118)
     wash(0, 3, 42, 14, '#ffb4a056')
     if (happy || mood === 'talk') {
       c.scale(happy ? .91 : .62, happy ? .9 : .81)
@@ -243,58 +253,61 @@ window.DollHer = (() => {
   }
 
   function crown (f, hat) {
-    // Overlapping fans run off the whorl to different depths at the temples and nape.
-    for (let j = 0; j < 22; j++) {
-      const angle = j * tau / 22
-      const variation = sin(13 * j + .4)
-      const base = tint(ash, fawn, .3 + .25 * variation)
-      fabric(f, 6, 19, false, (u, t) => {
-        const s = 2 * u - 1
-        const a = angle + s * .176 + .34 * (1 - t) ** 3
-        const back = step(.7, -.35, cos(angle))
-        const end = 1.05 + 1.00 * back + .08 * variation
-        const b = t * end
-        const rise = (1 - s * s) * 3 + variation * 1.8
-        const x = (124 + rise) * sin(b) * sin(a) + 7 * (1 - t) ** 2
-        const y = 150 + (149 + rise) * cos(b)
-        const z = 6 - (135 + rise) * sin(b) * cos(a)
-        return [x, y, z, hairColor(base,y,s,t,angle)]
-      })
-    }
-    lock(f, flax, [[5,299,10,2,0],[7,294,-43,15,.05],[6,267,-92,25,.1],
-      [4,218,-125,26,.06],[-2,164,-121,24,.03],[-11,111,-112,14,0],[-13,74,-110,0,0]])
-    lock(f, ash, [[6,301,2,2,0],[20,292,-52,10,.34],[26,250,-102,15,.3],
-      [22,201,-123,14,.22],[13,137,-118,14,.1],[-5,77,-111,0,.04]])
+    // One continuous shell. Each sector runs from a shared valley to
+    // the next, with its own tip height, parting and colour.
+    const sectors = [
+      [-.81,137,122,.29,ash], [-.45,149,117,.42,flax],
+      [-.14,148,78,.69,flax], [.23,149,115,.63,ash],
+      [.44,143,120,.34,ash]
+    ]
     for (const k of sides) {
-      const left = k === 1
-      lock(f, ash, [[5*k,299,9,3,.1],[37,287,-53,16,.52],[58,245,-94,24,.6],
-        [65,195,-111,26,.52],[65,149,-112,19,.46],[left ? 60 : 70,left ? 108 : 115,-105,0,.44]], k)
-      lock(f, flax, [[6*k,299,12,2,.05],[46,286,-37,12,.64],[83,245,-68,23,.94],
-        [100,182,-82,25,.96],[99,117,-90,20,.75],[84,70,-97,14,.55],[50,39,-104,0,.33]], k)
-      lock(f, ash, [[7*k,300,9,1,.4],[61,282,-15,18,1.08],[102,240,-43,28,1.2],
-        [122,175,-49,29,1.24],[119,106,-55,34,1.12],[103,37,-65,28,.93],[58,0,-66,0,.75]], k)
-      lock(f, fawn, [[49,280,9,3,.7],[102,230,-18,23,1.3],[126,173,-13,30,1.53],
-        [128,93,-12,32,1.6],[115,30,-32,17,1.25],[92,5,-45,0,.9]], k)
+      const side = [[.81,137,41,.25,flax],[1.12,54,14,.38,ash],[1.5,37,10,.32,fawn]]
+      for (let j = 0; j < 6; j++) {
+        const a = 1.86 + (PI - 1.86) * j / 6
+        side.push([a,88 + 6 * sin(j * 2),73 + 5 * sin(j),.5,
+          tint(ash, fawn, .3 + .25 * sin(13 * j + .4))])
+      }
+      if (k > 0) sectors.push(...side)
+      else {
+        const mirrored = side.map(([, ,tip,p,base], j) => {
+          const [a,h] = side[j + 1] || [PI,88]
+          return [-a,h,tip,1 - p,base]
+        })
+        sectors.unshift(...mirrored.reverse())
+      }
     }
-    lock(f, flax, [[3,301,5,2,0],[15,290,-64,11,.32],[31,249,-112,17,.25],
-      [34,186,-122,21,.24],[31,148,-118,14,.12],[32,105,-108,0,0]], -1)
-    // Parting, temple wisps, and the two smaller points at the cheeks.
-    lock(f, flax, [[-3,297,-24,1,0],[-17,273,-91,7,-.18],[-25,200,-129,7,-.28],
-      [-24,138,-117,5,-.22],[-19,98,-111,0,-.1]])
-    lock(f, ash, [[34,279,-59,3,.35],[46,236,-113,11,.37],[54,190,-123,11,.36],
-      [52,147,-114,6,.35],[47,122,-109,0,.31]])
-    for (const k of sides) {
-      lock(f, flax, [[34,283,-58,2,.4],[72,244,-95,11,.74],[89,181,-106,10,.8],
-        [91,119,-100,9,.78],[82,82,-98,6,.7],[55,48,-106,0,.51]],k,.35)
-      lock(f, ash, [[76,258,-56,3,.74],[110,219,-73,10,1.08],
-        [121,152,-65,10,1.25],[114,87,-75,10,1.15],[90,31,-84,0,.91]],k)
-    }
-    lock(f, flax, [[-2,301,0,.6,0],[-14,293,-64,3,-.08],[-15,257,-114,4,-.2],
-      [-13,208,-138,2.6,-.1],[-6,145,-125,1,-.05],[-6,117,-117,0,0]])
-    lock(f, ash, [[11,301,-8,.4,0],[26,291,-62,4,.3],[44,250,-109,4,.38],
-      [48,195,-129,2,.4],[57,145,-115,2,.4],[57,116,-106,0,.42]],-1)
-    lock(f, flax, [[7,298,-34,1,.1],[43,264,-92,4,.4],[68,215,-115,4,.64],
-      [77,149,-104,3,.64],[76,104,-91,0,.6]])
+    const n = sectors.length, around = 12, dome = 22, rows = dome + 12
+    // Return along the underside after rounding the hem. Both layers
+    // meet at the same rim, so even a grazing view sees solid ends.
+    fabric(f, n * around, 2 * rows + 2, true, (u, t, row) => {
+      const index = Math.round(u * n * around), j = Math.floor(index / around)
+      const [a,h,tip,p,base] = sectors[j]
+      const [b,end] = sectors[j + 1] || [PI,88]
+      const v = index % around / around
+      const s = 2 * v - 1
+      const angle = mix(a,b,s < 0 ? p * (1 + s) : p + (1 - p) * s)
+      const hem = mix(tip,s < 0 ? h : end,abs(s) ** 1.32)
+      const i = Math.min(row,2 * rows + 2 - row)
+      const lower = clamp((i - dome) / (rows - dome))
+      const arc = Math.min(i / dome,1) * PI / 2
+      const inset = row <= rows ? 0 : row === rows + 1 ? 1.8 : 3.6
+      const y = 150 + (151 - inset) * cos(arc) + (hem - 150) * lower -
+        (i > rows ? 1.5 : 0)
+      const front = step(1.6,.55,abs(angle))
+      const cheek = step(91,5,y)
+      const sweep = step(2.25,1.05,abs(angle))
+      const theta = angle + .22 * (1 - sin(arc)) ** 2 +
+        .065 * sin(3 * angle + .5) * step(115,205,y) -
+        Math.sign(angle) * .35 * cheek * sweep - .09 * step(156,78,y) * front
+      const relief = step(297,194,y) * (1 - .7 * front * step(148,85,y))
+      const ridge = (1 - s * s) * relief * (5 - 3 * front)
+      const r = sin(arc)
+      const x = (125 + ridge - inset - (21 + 10 * sweep) * cheek) * r * sin(theta) + 7 * (1 - r) ** 2
+      const temple = step(.36,.8,abs(angle)) * sweep * step(169,88,y)
+      const z = 6 - temple * (6 + 7 * bell((y - 60) / 17)) * step(28,54,y) - (135 - 11 * front + ridge - inset - (4 + 3.4 * front) * step(137,78,y)
+        - 26 * cheek) * r * cos(theta) - 7 * cheek * sweep
+      return [x,y,z,hairColor(base,y,s,Math.min(i / rows,1),angle)]
+    })
     if (!hat) lock(f, ash, [[7,296,1,3,0],[-12,314,3,3,0],[-12,343,7,3,0],[4,367,6,2,0],[42,385,0,0,0]], 1,.65)
   }
 

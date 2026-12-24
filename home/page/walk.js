@@ -7,7 +7,7 @@
 // Used by the window (you) and by body.js (she, when she walks with you).
 'use strict'
 const Walk = (() => {
-  const P = typeof module !== 'undefined' ? require('./planet') : window.Planet
+  const P = typeof module !== 'undefined' ? require('./planet') : window.Planet; const M = typeof module !== 'undefined' ? require('./measure') : window.Measure
   const CELL = 0.2; const LOW = 60; const FINE = 22; const SWIM = 62.1; const WIDE = 0.27; const UP = 1.1; const OUT = 3.1; const Q = Math.PI / 4
   const W = { SWIM, data: {}, roofs: [] } // roofs: high above the ground one can walk on too: { key, y, over(way, y), shut(way, y), high(way)? } (lookout.js, storeys.js), the higher ones first; and below it: under (cellars.js)
   const edge = (o) => Math.ceil((o.r + 1) * Math.PI / 2 / CELL) // little pieces along a side of the cube round the ball
@@ -64,13 +64,16 @@ const Walk = (() => {
 
   W.roof = (o, p, v = W.way(o, p.x, p.z)) => o.key === 'tokyo' && (p.y > 66 || p.y < 65.2) ? W.roofs.find((d) => d.under ? p.y < 65.2 && d.over(v, p.y) : p.y > 66 && p.y > d.y - 1 && d.over(v)) : undefined // the one somebody is on
 
+  // Where the keys, or the stick of a pad, send you: [turned from ahead, how hard: 0...1], or null.
+  W.push = (keys) => { if (keys.stick) return keys.stick; const f = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0); const s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); return f || s ? [Math.atan2(-s, f), 1] : null }
+
   // One step of `me` ({ x, y, z, yaw, fall }) on planet o. keys as in the game; returns how fast it goes.
   // Going straight on round the ball turns one on the map: yaw follows.
   W.step = (o, me, keys, dt) => {
     let v = W.way(o, me.x, me.z); const roof = W.roof(o, me, v); const shut = roof ? (o, q, y) => roof.shut(q, y) : W.shut; const swims = me.y < SWIM + 0.4 && W.at(o, v) === 0; me.wet = swims
-    const f = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0); const s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); let went = 0
-    if (f || s) {
-      const pace = swims ? 3 : keys.sneak ? 1.5 : keys.sprint && (f > 0 || keys.free) ? 6.4 : 4.4; const face = me.yaw + Math.atan2(-s, f); const now = shut(o, v, me.y, swims); const far = pace * dt / (roof ? o.r + roof.y - 63 : o.r + 1)
+    const push = W.push(keys); let went = 0
+    if (push) {
+      const pace = (swims ? 3 : keys.sneak ? 1.5 : keys.sprint && (Math.cos(push[0]) > 0.1 || keys.free) ? 6.4 : 4.4) * push[1] * (0.4 + 0.6 * M.of(o.key)); const face = me.yaw + push[0]; const now = shut(o, v, me.y, swims); const far = pace * dt / (roof ? o.r + roof.y - 63 : o.r + 1)
       const go = (from, a, s) => along(from, turned(from, [-Math.sin(face + a), 0, -Math.cos(face + a)]), s); const side = me.side || 1
       for (const a of [0, 0.35, 0.7, 1.05, 1.4, 1.75].flatMap((a) => (a ? [a * side, -a * side] : [0]))) { // along what is in the way
         const [q, t] = go(v, a, far * Math.max(0.35, Math.cos(a))); const is = shut(o, q, me.y, swims); if (is && (!now || is > now || (is === now && a))) continue

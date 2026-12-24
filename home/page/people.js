@@ -1,6 +1,6 @@
 // The people on the planets: how they stand, walk, sit and hold things. What they look like is
 // doll.js (her) and blocky.js (you), which give them their joints.
-/* global THREE, Planet, Shapes */
+/* global THREE, Planet, Shapes, Walk */
 'use strict'
 const PX = 1 / 16 * 0.94
 
@@ -157,7 +157,7 @@ class Person {
     const before = this.pos.clone()
     this.pos.lerp(this.to, k)
     const v = this.pace !== undefined ? this.pace : this.pos.x < Planet.SKY / 2 ? Walk.apart(Planet.of(before.x), before, this.pos) / Math.max(dt, 0.001) : 0; this.pace = undefined
-    this.speed += (Math.min(v / 4.3, 1.3) - this.speed) * Math.min(1, dt * 10)
+    this.speed += (Math.min(v / 4.3 / (this.size || 1), 1.3) - this.speed) * Math.min(1, dt * 10)
     const dy = Math.atan2(Math.sin(this.toYaw - this.yaw), Math.cos(this.toYaw - this.yaw))
     this.yaw += dy * (1 - Math.exp(-dt * 10))
     this.walk += dt * 9 * Math.min(1, this.speed * 1.2)

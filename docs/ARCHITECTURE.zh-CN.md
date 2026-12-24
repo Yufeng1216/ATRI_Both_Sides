@@ -81,9 +81,9 @@ flowchart TD
     H --> SA["status.py<br/>她现在的状态"]
 ```
 
-按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`M` 地图、`N` 静音、`-` `=` 音量。
+按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`M` 大地图、`H` 收起地图、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
 
-你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
+你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。`hush.js`：你们说话时和说完后的一阵子她不自己开口，你安静久了才恢复。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
 
 六颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京（你的公寓在这里）、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
 
@@ -138,7 +138,10 @@ flowchart LR
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
-    GL["globe.js<br/>左上角的小地图（M 收起）"] --> HJ
+    GL["globe.js、globe_art.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
+    GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
+    GP["gamepad.js<br/>Xbox 手柄"] --> SR
+    ME["measure.js<br/>人在每颗星球上多大（东京造得小，人也小）"] --> PE
     TA["talk.js<br/>输入框、字幕"] --> HJ
     HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]
     BK["bake.js<br/>按画出来的形状算出：<br/>ground.bin 哪里能走、多高<br/>sight.bin 镜头看不穿哪里"] --> WK
@@ -157,8 +160,9 @@ flowchart LR
     BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_depths：核心商业区隔着玻璃看得见的房间<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
     DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
     LX["tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
-    HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，19 点到 23 点"] --> PN
+    HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，天黑就一直放"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
+    WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
     CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
     IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
@@ -167,7 +171,7 @@ flowchart LR
     TR --> STN["station.js<br/>报站是 ATRI 的声音，在车站附近才听得见"]
 ```
 
-夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
+夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
 

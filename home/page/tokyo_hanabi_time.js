@@ -31,32 +31,87 @@ const HanabiTime = (() => {
     const target = W.on(o, places.barge[0], [0,0,0])
     function seat (place, xyz, say, does, pose) {
       const p = W.on(o, place, xyz, pi)
-      seats.push({ say, does, pose, at: [p.x-o.mid[0],p.y,p.z-o.mid[1]], yaw: p.yaw, look: W.toward(o,p,target), tilt: pose==='sit' ? .96 : .8 })
+      seats.push({ say, does, pose, at: [p.x-o.mid[0],p.y,p.z-o.mid[1]], yaw: p.yaw, look: W.toward(o,p,target), tilt: pose==='sit' ? .5 : .6 })
     }
     for (const p of places.steps) for (const x of [-.78,.78]) seat(p,[x,.684,-.151],'坐看烟花','坐在隅田川边的石阶上','sit')
     for (const p of places.sheet) seat(p,[-.38,.045,.89],'躺看烟花','躺在蓝色野餐布上看烟花','sleep')
     return { places, uses, seats }
   }
-  const local = new Date(0), T = { shift: 0 }
+  const local = new Date(0), T = { shift: 0, LONG: 39600 } // every night, all night: from half past six till half past five (a whole number of both rounds)
   let minute, offset
   function at (ms = Date.now() + T.shift) { // shift: the world's hour may have been turned (dial.js)
     const m = Math.floor(ms / 60000)
     if (m !== minute) { minute = m; local.setTime(ms); offset = local.getTimezoneOffset() }
-    const t = (ms / 1000 - offset * 60) % 86400 - 68400
-    return t >= 0 && t < 14400 ? t : -1
+    const t = (ms / 1000 - offset * 60 + 19800) % 86400 // seconds since half past six in the evening
+    return t < T.LONG ? t : -1
   }
   const show = [], finale = []
-  function fire (list, t, kind, x, y, hue) { list.push({ t, kind, x, y, hue: hue % 6 }) }
-  for (let i = 0; i < 60; i++) {
-    const k = i % 10, j = Math.floor(i / 10)
-    if (k === 8) continue
-    if (k === 7) {
-      for (let a = 0; a < 9; a++) fire(show, i*6+1+a*.35, 'mine', (a-4)*2, 9+4*(a%2), j+a)
-    } else fire(show, i*6+1.9, ['kiku','botan','kiku','willow','senrin',['heart','cat','robot','star'][j%4],'botan','','willow','senrin'][k], 5*Math.sin(i*2), 17+i*7%9, i+j)
+  // The first six inks are vermilion, gold, emerald, blue, violet and silver.
+  // Each minute passes a different pair of colours from the near bank to the far.
+  // The flowers open beyond the far bank, over the roofs: from the water's edge one sees them without bending one's neck.
+  function fire (list, t, kind, x, y, z, radius, hue, core = 1) {
+    if (y > 20) { x *= 1.35; y = y * .8 - 1; z += 19; radius *= 1.12 }
+    list.push({ t, kind, x, y, z, radius, hue, core })
   }
-  // The last crowns open exactly on the quarter.
-  for (let i = 0; i < 24; i++) fire(finale, 890+i*.34, i%3 ? 'mine' : 'senrin', (i%7-3)*3, 10+i%5*3, i)
-  for (let i = -1; i <= 1; i++) fire(finale, 900, i ? 'kiku' : 'willow', i*10, i ? 19 : 26, i+2)
+  for (let i = 0; i < 6; i++) {
+    const [a,b] = [[3,6],[0,2],[4,1],[2,3],[6,5],[1,0]][i], side = i%2 ? -1 : 1
+    let n = 0 // most flowers have a smaller one beside them, half a beat later and further off; the golden willow stands alone
+    const at = (t,kind,x,y,z,r,h,c) => {
+      fire(show,60*i+t,kind,side*x,y,z,r,h,c)
+      if (y > 20 && r < 14 && !/heart|cat|robot|star|willow/.test(kind) && (t < 24 || t > 34) && ++n%3) fire(show,60*i+t+.55+.2*(n%2),n%2 ? 'kiku' : 'botan',side*(x > 0 ? x-13 : x+13),y-3+n%4,z+7,r*.78,(h+3)%6,c)
+    }
+    at(1.8, i%2 ? 'botan' : 'kiku', 0,30,7,12,a,b)
+    at(3.7, 'botan', 10,25,3,8,b,5)
+    at(5.25, i%2 ? 'ring' : 'palm', -6,21,2,8,b,5)
+    at(8.35, ['heart','cat','robot','star','heart','cat'][i], 0,27,5,9,b,5)
+    at(9.9, 'kiku', 9,30,9,10,a,1)
+    at(11.55,'botan',-9,24,3,8,b,a)
+    at(11.94,'double',9,36,12,13,a,b)
+    at(13.6,'glitter',-6,26,5,9,1,b)
+    at(14.9,i%2 ? 'crossette' : 'saturn',1,29,6,11,a,5)
+    at(17.55,'strobe',-13,29,8,9,5,a)
+    at(17.76,'change',11,24,1,8,b,a)
+    at(18.06,'kiku',0,39,14,14,a,1)
+    at(20.52,'fan',0,0,0,0,b,1)
+    at(21.35,'senrin',-7,31,9,12,a,b)
+    at(22.08,'glitter',9,25,4,9,b,1)
+    at(22.64,'double',-2,38,13,15,a,b)
+    // Leave the entire sky to kamuro, including the time it takes to fall.
+    at(27,'willow',0,36,10,17.4,1,5)
+    at(33.2,'kiku',8,29,9,10,a,b)
+    at(34.76,i%2 ? 'saturn' : 'crossette',-3,27,6,10,b,a)
+    at(36.3,'botan',8,24,3,8,a,5)
+    at(38,'change',4,34,9,13,a,b)
+    at(39.6,'ring',-9,26,4,9,1,b)
+    at(41.9,'senrin',0,29,6,12,b,a)
+    at(43.5,'kiku',9,32,10,11,b,1)
+    at(45.4,'palm',-8,26,4,9,b,1)
+    at(46.8,'botan',7,34,11,12,a,b)
+    at(48.9,'tiger',0,0,0,0,1,a)
+    at(49.62,'saturn',0,28,5,11,b,a)
+    at(51.7,'glitter',-10,25,3,8,a,1)
+    at(52.18,'strobe',11,29,7,10,5,b)
+    at(53.25,'double',0,38,12,14,b,a)
+    at(54.74,'fan',0,0,0,0,a,b)
+    for (let j=0;j<7;j++) at(55.1+j*.31,'mine',4*(j-3),12+3*(j%2),1+j%3,4.8,j%2?a:b,1)
+    at(57.6,'kiku',-11,31,8,11,b,1)
+    at(57.88,'glitter',10,24,2,8,a,5)
+    at(58.65,'change',1,39,14,15,1,a)
+  }
+  // Replace the end of every fifteenth minute with a wide, rising barrage.
+  fire(finale,889.7,'tiger',0,0,0,0,1,5)
+  for (let j=0;j<3;j++) {
+    const t = 890+j*2.06, h = [3,6,0][j]
+    for (let k=0;k<5;k++) fire(finale,t+k*.19,'mine',(j%2?-1:1)*6*(k-2),12+k*1.6,1+k,5,k%2?h:1,5)
+    fire(finale,t+.83,['botan','strobe','glitter'][j],-12,28,5,10,h,5)
+    fire(finale,t+1.04,['saturn','crossette','botan'][j],12,31,8,11,5,h)
+    fire(finale,t+1.34,['double','senrin','kiku'][j],0,39,13,15.6,h,1)
+  }
+  fire(finale,896,'fan',0,0,0,0,1,5)
+  fire(finale,896.52,'glitter',-9,25,6,9,1,5)
+  fire(finale,896.78,'glitter',9,25,6,9,1,5)
+  // The last crown opens exactly on the quarter.
+  fire(finale,900,'willow',0,36,10,17.4,1,5)
   // Heights above the bank in each piece's own frame.
   const arch = x => 1.92-.065*x*x
   function floor (key,x,z) {

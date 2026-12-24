@@ -5,8 +5,8 @@
 'use strict'
 const Folk = (() => {
   const { sin, cos } = Math
-  const TALL = 1.32 // grown-ups are a little taller than you (1.6 m, which is 1.9 blocks with the hair)
-  // name: [the picture's width, height, how many blocks tall, times TALL]
+  const TALL = 0.95 // nearly a block to a metre here: grown-ups are a little taller than you (1.6 m, measure.js)
+  // name: [the picture's width, height, how many metres tall]
   const WHO = {
     detective: [179, 522, 1.14], foxboy: [268, 777, 1.6], pirate: [349, 844, 1.72], moon: [381, 793, 1.62], fighter: [340, 901, 1.86], slayer: [284, 773, 1.66], singer: [355, 757, 1.6], knight: [408, 788, 1.64], sorcerer: [305, 849, 1.86], pilot: [188, 756, 1.56],
     hokusai: [276, 723, 1.6], nobunaga: [347, 776, 1.78], soseki: [215, 736, 1.68], murasaki: [400, 708, 1.6], musashi: [320, 778, 1.8], basho: [273, 715, 1.6], sumo: [300, 757, 1.84], miko: [232, 704, 1.58], kimono: [339, 788, 1.72], happi: [316, 751, 1.72],
@@ -53,7 +53,7 @@ const Folk = (() => {
   // On the train: cards inside its car. all: [who, along, across, high]. The ones on the benches turn only so far; no shade of theirs falls on the street.
   F.riders = (car, all, i) => {
     if (typeof document === 'undefined') return () => {}
-    const cards = all.map(([who, x, z, y]) => { const [w, h, size] = WHO[who]; const tall = size * (size < 1.35 && who !== 'satchel' ? 1.14 : 1.08); const m = new THREE.Mesh(new THREE.PlaneGeometry(tall * w / h, tall), paper(who)); m.geometry.translate(0, tall / 2, 0); m.position.set(x, y, z); car.add(m); return m })
+    const cards = all.map(([who, x, z, y]) => { const [w, h, size] = WHO[who]; const tall = size * (size < 1.35 && who !== 'satchel' ? 0.91 : 0.9); const m = new THREE.Mesh(new THREE.PlaneGeometry(tall * w / h, tall), paper(who)); m.geometry.translate(0, tall / 2, 0); m.position.set(x, y, z); car.add(m); return m })
     return F.face(car, cards, i)
   }
   F.seated = () => move((i) => Sites.PICNIC[i])

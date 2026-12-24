@@ -81,9 +81,9 @@ flowchart TD
     H --> SA["status.py<br/>how it is with her now"]
 ```
 
-Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` map, `N` mute, `-` `=` volume.
+Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` large map, `H` puts the map away, `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
 
-While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
+While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. `hush.js`: while you two talk, and for a while after, she does not start by herself. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
 
 The six planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat) and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
 
@@ -138,7 +138,10 @@ flowchart LR
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
     WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
-    GL["globe.js<br/>the little map in the corner (M puts it away)"] --> HJ
+    GL["globe.js, globe_art.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
+    GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
+    GP["gamepad.js<br/>an Xbox controller"] --> SR
+    ME["measure.js<br/>how large people are on each planet (Tokyo is built smaller, so are they)"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
     HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
     BK["bake.js<br/>worked out from the shapes drawn:<br/>ground.bin where one can stand, how high<br/>sight.bin what the camera cannot see through"] --> WK
@@ -157,8 +160,9 @@ flowchart LR
     BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_depths: rooms seen through the glass in the busy wards<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
     DS["tokyo_dress: measures each front and gives it<br/>tokyo_boards: great pictures and sleeves of signs in the busy streets, or<br/>tokyo_blend: colours that fade storey by storey up to the cold city"] --> PN
     LX["tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
-    HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, 19:00 to 23:00"] --> PN
+    HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, all night long"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
+    WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN
     CN["tokyo_corners.js<br/>police boxes, coin parking, animal barriers, shrine seals, station lunches,<br/>what the season puts up, and street corners that change with the hour"] --> PN
     IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
@@ -167,7 +171,7 @@ flowchart LR
     TR --> STN["station.js<br/>calls in ATRI's voice, heard only near a station"]
 ```
 
-By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
+By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
 

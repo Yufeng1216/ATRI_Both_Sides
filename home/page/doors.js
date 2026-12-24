@@ -12,6 +12,7 @@ const Doors = (() => {
   const D = { ALL, open: {} }; const kept = {}
   const spot = (d, x) => { const [hx, hz] = d.hinge; if (d.key === 'home') return { x: d.house[0] + hx + x, z: d.house[1] + hz }; return Walk.on(Planet.get(d.key), d.house, [hx + x, 0, hz]) } // (hers stands on straight ground)
   D.middle = (name) => { const d = ALL[name]; return d.middle || (d.middle = spot(d, -d.wide / 2)) }
+  D.before = (name, far, side = 0) => { const d = ALL[name]; const [hx, hz] = d.hinge; const x = hx - d.wide / 2 + side; return d.key === 'home' ? { x: d.house[0] + x, z: d.house[1] + hz + far } : Walk.on(Planet.get(d.key), d.house, [x, 0, hz + far]) } // outside, so far from it
   const cells = (d) => { if (!d.cells) { const o = Planet.get(d.key); const all = new Set(); for (let x = 0; x <= d.wide; x += 0.05) { const p = spot(d, -x); all.add(Walk.cell(o, Walk.way(o, p.x, p.z))) } d.cells = [...all] } return d.cells }
   function lay (name, shut) { // onto the ground, or off it again
     const d = ALL[name]; const ground = Walk.data[d.key]; if (!ground || !!kept[name] === shut) return

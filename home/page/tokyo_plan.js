@@ -113,6 +113,7 @@ const TokyoPlan = (() => {
     const posts = row(Math.round(L / 6.7), (i) => (i + 0.5) * L / Math.round(L / 6.7)).map((s) => { const near = M.WARDS.find((w) => apart(w.s, s) < 5.2); return cross.some((c) => apart(c, s) < 2.2) ? null : [s, near ? -near.side : 1] }).filter(Boolean)
     put(0.5, 0, Rail.pole, posts.map(([s, k]) => on(s, k * 1.86, k > 0 ? PI : 0)))
     put(3.4, 0, (f, i) => Rail.station(f, Train.STOPS[i], i), M.WARDS.map((_, i) => Sites.station(i)))
+    Wayfind.add(put, live)
     const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(0.4, (g, random, i) => { const arm = Shapes.form((f) => Extras.arm(f)); arm.position.set(...Extras.HINGE); g.add(arm); let down = 0; return (t, dt) => { const now = Date.now(); const { v } = M.rail.at(gates[i].s); const near = Train.soon(now, v); down += Math.sign((near ? 1 : 0) - down) * Math.min(Math.abs((near ? 1 : 0) - down), dt / 1.6); arm.rotation.z = (1 - down) * 1.36 } }, gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(1.2, (g) => { const car = Shapes.form((f) => Piece.cabin(f)); g.add(car); g.userData.passes = true; return () => car.position.set(Lookout.LIFT[0], Lookout.at(Date.now()).h, Lookout.LIFT[1]) }, [Lookout.PLACE])

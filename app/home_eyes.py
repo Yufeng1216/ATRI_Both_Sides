@@ -69,7 +69,7 @@ class Eyes:
             while still() is None and time.time() < end:
                 time.sleep(1)
             time.sleep(7)  # she sits down first
-            if not still():
+            if not still() or self.home.talking():
                 return
             try:
                 words = self.remark(engine, now_text())

@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global CameraEase, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, io */
+/* global CameraEase, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -16,7 +16,7 @@ socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
 socket.on('doors', Doors.set)
-socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket)
+socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
 socket.on('reply', (text) => { Stories.hush(); Talk.say(text, false) })
 socket.on('fly', Whale.start)
@@ -24,13 +24,13 @@ socket.on('npc', Stories.said)
 socket.on('mine', (text) => { if (me.on) Talk.mine(text) })
 socket.on('talk', Talk.state)
 socket.on('look', (id) => HerEyes.look(id, her, (d) => socket.emit('seen', d)))
-socket.on('letter', Talk.letter)
+socket.on('letter', Talk.letter); socket.on('map', () => Globe.open(true))
 socket.on('picture', (rows) => { picture = rows; Props.paint(rows) })
 const head = new THREE.Vector3()
 let hint = '' // what E does where you are: there as long as you are
-const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = hint; el.style.opacity = hint ? 1 : 0 }
+const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = Pad.say(hint); el.style.opacity = hint ? 1 : 0 }
 socket.on('held', (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) })
-socket.on('hint', (text) => { hint = text; if (!$('held').t) told() })
+socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
 socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
 socket.on('disconnect', () => { document.body.classList.remove('ready') })
 Talk.emit = (kind, data) => socket.emit(kind, data)
@@ -44,7 +44,7 @@ function furnish (renderer) {
 }
 
 // ----- mouse and keys -----
-const canvas = () => document.querySelector('canvas')
+const canvas = () => document.querySelector('body > canvas')
 const keys = {}
 const MOVES = { KeyW: 'forward', KeyS: 'back', KeyA: 'left', KeyD: 'right', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', ArrowUp: 'forward', ArrowDown: 'back', ArrowLeft: 'left', ArrowRight: 'right' }
 window.addEventListener('pointerdown', (e) => {
@@ -68,7 +68,7 @@ function key (e, down) {
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
   if (Talk.typing() || (down && (Sound.key(e.code) || Dial.key(e.code))) || !me.on) return
   const m = MOVES[e.code]
-  if (down && !e.repeat && e.code === 'KeyM') { Globe.key(); return }
+  if (down && !e.repeat && Globe.key(e.code)) return
   if (down && !e.repeat && e.code === 'KeyE') { socket.emit('act'); return }
   if (down && !e.repeat && (e.code === 'KeyQ' || e.code === 'KeyF')) { socket.emit(e.code === 'KeyQ' ? 'pat' : 'hug'); return }
   if (m) { e.preventDefault(); keys[m] = down }
@@ -97,23 +97,26 @@ function before (renderer, camera) {
   if (!lamps.length) furnish(renderer)
   her.group.visible = her.placed && (me.on || cam.now > 0.9); you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
   Whale.tick(scene, t, dt, her, you); const flying = !!(me.on ? you : her).riding // the one the camera is with
+  Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
+  for (const who of [her, you]) if (who.placed || who.riding) Measure.grow(who, who.riding || who.pos.x > 5000 ? (Whale.ride ? Whale.ride.to : here) : Planet.of(who.pos.x).key, dt)
   her.update(dt, t); you.update(dt, t)
   over.camera = camera
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
   }
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
-  me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere) })
+  me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
   for (const o of scene.children) { if (o.isAmbientLight) { o.intensity = Sky.light * 0.66; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
   for (const l of lamps) l.intensity = Sky.night * 1.25
 
   const who = me.on ? you : her
   if (who.placed) {
-    if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
+    const was = here; if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
+    if (here !== was && !flying && !Worlds.ready(here)) { document.body.classList.remove('ready'); cam.intro = true; cam.now = 66 } // set down where nothing is yet: the white cover, till it is there
     const look = me.on ? me : cam; const pitch = look.pitch
-    const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1))
+    const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += (who.size || 1) * (cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1)))
     const reset = !cam.ready || cam.at.distanceTo(eye) > 60 || cam.who !== who
     const third = !cab && !flying && cam.far >= 1.3
     if (reset || flying) cam.at.copy(flying ? who.pos : eye)
@@ -158,10 +161,11 @@ function before (renderer, camera) {
   if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour) }
 
   // her words, over her head; at the edge when she is out of sight
-  over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1))
+  over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1) * (her.size || 1))
   Crowd.follow(youHere && here === 'tokyo' && you.placed && !you.riding ? you.pos : null) // passers-by fade where you stand
   const mine = me.on && youHere && you.placed && !you.riding && you.pos.x < 5000 ? Planet.of(you.pos.x) : null
   Globe.tick(mine, you.pos.x, you.pos.z, me.yaw, mine && her.placed && !her.riding && her.pos.x < 5000 && Planet.of(her.pos.x) === mine ? her.pos : null)
+  Guide.tick(scene, t, dt, mine, mine && you)
   if (!document.body.classList.contains('ready') && Worlds.ready(here) && !Signs.busy && who.placed && cam.ready) document.body.classList.add('ready')
 }
 const plain = THREE.Object3D.prototype.onBeforeRender

@@ -3,6 +3,7 @@
 // about it beyond that is the model's (app/features/home.py hears of it as "touch").
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
+const Measure = require('./page/measure')
 
 const FAR = 1.6 // as far as you reach
 const SECS = { pat: 3.4, hug: 4.2 }
@@ -31,7 +32,7 @@ class Touch {
     const c = this.can(); if (!c || !SECS[kind] || (c === 'asleep' && kind === 'hug')) return false
     const { body, guest } = this; const o = guest.planet(); const her = body.at.pos; const you = guest.pos; const until = Date.now() + SECS[kind] * 1000
     body.touched = { kind, until }; body.stepped = 0
-    if (!body.seated && c === 'yes') { const yaw = Walk.toward(o, her, you); body.at.yaw = her.yaw = yaw; body.at.pitch = 0; this._close(o, her, you, kind === 'hug' ? 0.4 : 0.62) }
+    if (!body.seated && c === 'yes') { const yaw = Walk.toward(o, her, you); body.at.yaw = her.yaw = yaw; body.at.pitch = 0; this._close(o, her, you, (kind === 'hug' ? 0.4 : 0.62) * Measure.of(o.key)) }
     guest.yaw = guest.face = Walk.toward(o, you, her)
     guest.sit({ at: [you.x, you.y, you.z], yaw: guest.face, pose: kind === 'hug' ? 'embrace' : 'stroke', does: kind === 'hug' ? '抱着你' : '摸你的头', until })
     const list = WORDS[c === 'asleep' ? c : kind].filter((w) => w !== this.last); this.last = list[Math.floor(Math.random() * list.length)]

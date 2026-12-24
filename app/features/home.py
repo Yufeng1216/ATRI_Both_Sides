@@ -34,7 +34,7 @@ WARM_UP = 60        # s before she leaves: the world starts already, so the wind
 KEEP = 180          # s an unused world stays up
 STUCK = 300         # s after which an outing is given up
 SIZE = (960, 660)
-TALKING = 45        # s after your last words during which she starts nothing new by herself
+TALKING = 120       # s after the last word of either of you during which she starts nothing new and says nothing to herself (home/hush.js)
 TOUCH = 40          # s between two answers in words to being patted or hugged
 TOOL = "at_home"
 TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
@@ -97,6 +97,8 @@ class Home(Behavior):
         self.heard = []           # what the others said close to her
         self.doing = None         # (what, since, more)
         self.thinking = False     # the model is deciding
+        self.wished = False       # ... on something you asked for
+        self.along = self.beside = False  # you two set out together, from the desktop
         self.talk_at = 0.0        # when you last said something to her there
         self.shown = {}           # what the window's voice buttons show
         self.words, self.words_due = "", False
@@ -130,7 +132,7 @@ class Home(Behavior):
                     + f"眼前是什么样你可以自己看：想看、或他问你看到什么时，用工具 {home_eyes.TOOL}。"
                     + "你不在主人的桌面上：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
         if self.told and time.time() - self.back_at < 1800:
-            return f"{home_plan.STORY}。你刚从那里回来，在那里：{self.told}。"
+            return f"{home_plan.STORY}。你刚从那里回来，在那个虚拟世界里：{self.told}。"
         if self.enabled and not self.missing_now:
             return f"{home_plan.STORY}；" + ("主人很久不理你时你就回去待着。你现在在他桌面上，不在家。" if self.life.seen else "你还没去看过，很期待。")
         return ""
@@ -188,10 +190,10 @@ class Home(Behavior):
             self.you.enter()
         if self.at_home:
             if self.world.ready and visit:
-                self.world.send("enter")
+                self._enter()
             self._open(quietly=not visit)
             return
-        self.at_home = True
+        self.at_home, self.along = True, visit
         self.went.emit(True)
         self.stay += 1
         self.left_at = self.there_at = time.time()
@@ -214,8 +216,13 @@ class Home(Behavior):
         self.host.system_line("你去了 Home" if visit else "很久没人理她，她回 Home 了")
         self.world.start()
         if self.world.ready and visit:
-            self.world.send("enter")
+            self._enter()
         self._open(quietly=not visit)
+
+    def _enter(self):
+        """You come in, always before the door of your own flat; she beside you if you set out together."""
+        self.world.send("enter", along=self.along)
+        self.beside, self.along = self.along, False
 
     @guarded
     def visit(self, *_):
@@ -308,6 +315,8 @@ class Home(Behavior):
             self.hour_at = now
             t = time.localtime(now)
             self.world.send("hour", hour=t.tm_hour + t.tm_min / 60)
+        if (self.host.busy() or self.host.on_call()) and self.visiting:
+            self.talk_at = now  # the last word counts, not the first
         if self.doing:
             if now - self.doing[1] > STUCK + 60:
                 self.doing = None
@@ -315,7 +324,7 @@ class Home(Behavior):
             return
         if self.step:
             self._begin()
-        elif now >= self.next_at and not self.thinking and now - self.talk_at > TALKING and not h.busy():
+        elif now >= self.next_at and not self.thinking and not self.talking() and not h.busy():
             self._think()
 
     def _begin(self):
@@ -340,7 +349,7 @@ class Home(Behavior):
 
     def _think(self, what=None):
         """Let the model decide the next step; with `what` you have, and it only writes or paints."""
-        self.thinking = True
+        self.thinking, self.wished = True, what is not None
         engine, life, stay = self.host.engine, self.life, self.stay
         can, recent, did = list(self.world.can), list(self.recent), self.did[-8:]
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
@@ -368,6 +377,17 @@ class Home(Behavior):
     def _on_planned(self, stay, step):
         if self.at_home and stay == self.stay:
             self.step, self.thinking = step, False
+            if self.talking() and not self.wished:
+                self.step = None  # you have begun to talk: she thinks again afterwards
+
+    def talking(self):
+        return time.time() - self.talk_at < TALKING
+
+    def _converse(self):
+        """You say something: what she was about to start by herself waits, and is thought of anew."""
+        self.talk_at = time.time()
+        if self.step and not self.wished:
+            self.step = None
 
     # ----- doing what you ask (her tool, in the chat's own thread) -----
     def schema(self):
@@ -430,6 +450,7 @@ class Home(Behavior):
     def heard_you(self, text):
         """Your own words, as a line in the window, while you are in there."""
         if self.at_home and self.visiting:
+            self._converse()
             self.world.send("mine", text=text)
 
     def _say_on(self):
@@ -449,7 +470,8 @@ class Home(Behavior):
 
     @guarded
     def _on_talk(self, kind, text):
-        h, self.talk_at = self.host, time.time()
+        h = self.host
+        self._converse()
         if kind == "chat":
             h.send(text, text)
         elif kind == "call":
@@ -481,10 +503,11 @@ class Home(Behavior):
         """You walk in: she runs to you and says something."""
         self.stay += 1
         self.talk_at = time.time()
-        self.doing, self.thinking, self.step = None, False, ("greet", "", {})
+        self.doing, self.thinking, self.step, self.wished = None, False, ("greet", "", {}), True
+        near = self.beside or self.planet == "tokyo"
         if not self.host.busy() and not self.host.on_call():
-            self.host.send("", "（主人走进了他给你做的家，正站在你面前。" + ("这是你第一次来到这里，一切都是新的：说说你看到它的心情。" if not self.life.seen else "你跑过去迎接他：可以得意地介绍、撒娇，或者约他一起做点什么。") + "说一两句话。）",
-                           record_as="（主人来到了你的小星球上）", from_user=False)
+            self.host.send("", "（主人进来了：他在他给你做的虚拟世界里，刚落在东京那间小公寓的门口，向日葵庄101。" + ("你和他一起来的，就在他身边。" if near else f"你在{home_plan.NAMES.get(self.planet, '')}，正要坐大肥鱼巴士过去找他。") + ("这是你第一次来到这里，一切都是新的：说说你看到它的心情。" if not self.life.seen else "跟他打个招呼：可以撒娇，或者约他一起做点什么。") + "说一两句话。）",
+                           record_as="（主人来到了你们的小星球世界）", from_user=False)
 
     @guarded
     def _on_world(self, msg):
@@ -496,7 +519,7 @@ class Home(Behavior):
             self.hour_at, self.planet, self.ride, self.you.sky = 0.0, "home", "", None
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
             if self.at_home and self.visiting:
-                self.world.send("enter")
+                self._enter()
         elif kind == "done" and self.at_home:
             if not self.doing or self.doing[0] != msg.get("what"):
                 return  # the end of something you called her away from

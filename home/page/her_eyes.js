@@ -6,7 +6,7 @@ const HerEyes = (() => {
   const WIDE = 768; const HIGH = 480; const UP = new THREE.Vector3(0, 1, 0)
   const E = {}; let target = null; let asked = null; let again = null; const eye = new THREE.PerspectiveCamera(74, WIDE / HIGH, 0.08, 3200)
   function stand (her) { // the camera to where her eyes are; returns how the ground lies there
-    const p = her.pos.clone(); p.y += /sleep/.test(her.pose) ? 0.5 : /sit|floor|swing/.test(her.pose) ? 1.1 : 1.5
+    const p = her.pos.clone(); p.y += (her.size || 1) * (/sleep/.test(her.pose) ? 0.5 : /sit|floor|swing/.test(her.pose) ? 1.1 : 1.5)
     const at = Planet.bend(p.clone()); const up = p.x > Planet.SKY / 2 ? Whale.up.clone() : Planet.bend(p.clone().add(UP)).sub(at).normalize(); const turn = new THREE.Quaternion().setFromUnitVectors(UP, up)
     eye.position.copy(at); eye.quaternion.setFromEuler(new THREE.Euler(-0.08, her.yaw, 0, 'YXZ')).premultiply(turn); eye.updateMatrixWorld(true); eye.matrixWorldInverse.copy(eye.matrixWorld).invert(); return turn
   }

@@ -29,6 +29,8 @@ const { Bus } = require('./bus')
 const { nearby } = require('./nearby')
 const { Touch } = require('./touch')
 const Levels = require('./levels')
+const { Hush } = require('./hush')
+const { Guide } = require('./guide')
 const Clock = require('./world_clock')
 const Weather = require('./page/weather')
 const Planet = require('./page/planet')
@@ -40,12 +42,15 @@ const dir = path.resolve(process.argv[2] || path.join(__dirname, '../data/home/s
 const server = new Server(dir, process.argv[3] || 'java', (t) => say({ event: 'note', text: t }))
 const view = new View(WEB)
 const body = new Body(PORT, view, server)
+const hush = body.hush = new Hush(() => view.talking)
+const mutter = (text) => { if (!hush.on()) view.tell('say', String(text).slice(0, 80)) } // to herself
 const guest = new Guest(view)
 const bus = body.bus = new Bus(view)
 body.master = () => guest.pos
 guest.her = () => body.place()
 body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
+const guide = new Guide(view, guest)
 guest.close = () => touch.hint(); guest.onTouch = (kind) => touch.start(kind); body.hugs = () => touch.start('hug', true)
 const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
 let waits = null
@@ -70,7 +75,7 @@ async function quit (code = 0) {
   if (quitting) return
   quitting = true
   setTimeout(() => process.exit(code), 15000).unref()
-  try { body.stop(); guest.leave(); body.leave(); view.close() } catch (e) {}
+  try { body.stop(); guide.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
   await server.stop()
   process.exit(code)
 }
@@ -95,20 +100,21 @@ function have ({ outfit, picture, letters }, show) {
 
 async function command (c) {
   if (c.cmd === 'do') {
-    if (c.say) view.tell('say', String(c.say).slice(0, 80))
+    if (c.say) mutter(c.say)
+    body.asked = !!c.asked
     const more = c.more || {}; const turn = body.turn + 1
-    if (c.then) setTimeout(() => { if (body.turn === turn && body.what) view.tell('say', String(c.then).slice(0, 80)) }, 15000 + Math.random() * 6000)
+    if (c.then) setTimeout(() => { if (body.turn === turn && body.what) mutter(c.then) }, 15000 + Math.random() * 6000)
     have({ picture: more.picture, letters: more.letter && [...guest.letters, more.letter] }, false)
     const r = await body.do(c.what, more)
     if (!r.stopped) { say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r }); body.rest(!!c.asked) }
-  } else if (c.cmd === 'say') view.tell('say', String(c.text).slice(0, 80))
-  else if (c.cmd === 'mine') view.tell('mine', String(c.text).slice(0, 300))
-  else if (c.cmd === 'reply') { body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
+  } else if (c.cmd === 'say') mutter(c.text)
+  else if (c.cmd === 'mine') hush.talk(), view.tell('mine', String(c.text).slice(0, 300))
+  else if (c.cmd === 'reply') { hush.talk(); body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
   else if (c.cmd === 'have') have(c, true)
-  else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) view.tell('say', String(c.text).slice(0, 80)) }
+  else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) mutter(c.text) }
   else if (c.cmd === 'stop') body.stop()
   else if (c.cmd === 'hour') setHour(Clock.hour(c.hour)) // the real one, as the desktop has it
-  else if (c.cmd === 'enter') { guest.enter(); say({ event: 'entered' }) } else if (c.cmd === 'leave') guest.leave()
+  else if (c.cmd === 'enter') { guest.enter(); if (c.along) body.arrive(guest.pos); say({ event: 'entered' }) } else if (c.cmd === 'leave') { guide.pick(null); guest.leave() }
   else if (c.cmd === 'quit') quit()
 }
 
@@ -118,7 +124,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)

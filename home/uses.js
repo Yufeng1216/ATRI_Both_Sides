@@ -14,6 +14,7 @@ const Cellars = require('./page/cellars')
 const Street = require('./page/tokyo_street')
 const Corners = require('./page/tokyo_corners')
 const Season = require('./page/season')
+const Wayfind = require('./page/tokyo_wayfind')
 const Clock = require('./world_clock') // some are there only at their hours
 
 const tokyo = Planet.get('tokyo'); const bamboo = Planet.get('bamboo'); const sponge = Planet.get('sponge'); const ward = (key, x, z) => Sites.spot(key, x, z).slice(0, 2)
@@ -126,6 +127,8 @@ const USES = {
 }
 
 USES.tokyo.push(...Corners.uses(Sites, Season, (place, x, z) => of(tokyo, place, x, z))) // the small corners, and what the hour brings to them
+
+USES.tokyo.push(...Wayfind.boards().map((b) => ({ say: '看周边地图', does: `在${Sites.ward(b.ward)}的地图板前看路`, at: of(tokyo, [b.x, b.z, b.yaw], 0, 1.1), from: 1.3, map: true }))) // the town maps: the globe comes up large
 
 for (const u of USES.home) u.at = [u.at[0] - Planet.get('home').mid[0], u.at[1] - Planet.get('home').mid[1]] // (her home's middle is not at the world's own 0, 0)
 
