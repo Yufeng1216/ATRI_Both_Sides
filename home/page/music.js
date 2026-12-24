@@ -49,7 +49,7 @@ const Music = (() => {
     'wars.pm': 0.2985,
     'tokyo.am': 0.1995,
     'tokyo.day': 0.3350,
-    'tokyo.pm': 0.6457,
+    'tokyo.pm': 0.1928,
     'tokyo.live': 0.2723,
     'tokyo.bar': 0.3162,
     'tokyo.food': 0.3589,
@@ -59,12 +59,6 @@ const Music = (() => {
   }
   // Private recordings are optional. Values are integrated LUFS measured over each file.
   const levels = {
-    'home.am': -19.2,
-    'home.day': -30.8,
-    'home.pm': -19.7,
-    'home.rain': -34.7,
-    'home.room': -34.6,
-    'home.sleep': -36.4,
     'tokyo.am': -31.7,
     'tokyo.day': -27.5,
     'tokyo.pm': -23.2,
@@ -79,28 +73,13 @@ const Music = (() => {
     'tokyo.roof': -25.9,
     'tokyo.flat': -23.2,
     'tokyo.rail': -29.3,
-    'sponge.am': -25.3,
-    'sponge.day': -28.1,
-    'sponge.pm': -29,
-    'sponge.beach': -28.1,
-    'sponge.food': -26.6,
-    'wars.am': -26.8,
-    'wars.day': -26,
-    'wars.pm': -25.7,
-    'wars.dusk': -42.5,
-    'wars.wild': -27.2,
-    'bamboo.am': -27.9,
-    'bamboo.day': -30,
-    'bamboo.pm': -30.7,
-    'bamboo.grove': -27.9,
-    'bamboo.market': -28,
-    'prince.rose': -28.6,
-    'prince.sky': -26.9,
-    'flight.day': -27.6,
-    'flight.night': -29.1
   }
   const unavailable = new Set()
   const positions = new Map()
+  // Alternate the two recordings in Tokyo's six original slots.
+  const stockTurn = new Set()
+  const paired = key => levels[key] !== undefined && trims[key] !== undefined
+  const fadeSeconds = 8
   let current = null
   let pending = ''
   let since = 0
@@ -108,20 +87,13 @@ const Music = (() => {
   // Resolve special locations before the normal planet/time schedule.
   M.scene = (planet, hour, state) => {
     const base = planet && Songs.at(planet, hour)
-    if (!state) return base
-    const { flying, who, pitch, rain } = state
-    if (flying) return hour >= 5 && hour < 18 ? 'flight.day' : 'flight.night'
-    if (!who || !who.placed || !base || planet.includes('.')) return base
+    if (state && state.flying) return ''
+    if (!state || planet !== 'tokyo' || !state.who || !state.who.placed) return base
+    const { who, rain } = state
     const p = who.pos
     const pose = who.pose || ''
     const o = Planet.get(planet)
-    const x = p.x - o.mid[0]; const z = p.z - o.mid[1]
-    const around = (a, b, r) => Math.hypot(x - a, z - b) < r
-    if (planet === 'home') {
-      if (/sleep/.test(pose)) return 'home.sleep'
-      if (p.x > 4 && p.x < 13 && p.z > -9 && p.z < -2.2) return 'home.room'
-      if (rain) return 'home.rain'
-    } else if (planet === 'tokyo') {
+    {
       if (/rail/.test(pose)) return 'tokyo.rail'
       if (/wheel/.test(pose)) return 'tokyo.wheel'
       if (Lookout.up(p) && Lookout.over(Walk.way(o, p.x, p.z))) return 'tokyo.roof'
@@ -134,26 +106,28 @@ const Music = (() => {
       if (rain) return 'tokyo.rain'
       if (hour >= 23 || hour < 5) return 'tokyo.late'
       if (hour >= 17 && hour < 18) return 'tokyo.dusk'
-    } else if (planet === 'sponge') {
-      if (around(11, 11.4, 6)) return 'sponge.food'
-      if (around(4, 25, 8)) return 'sponge.beach'
-    } else if (planet === 'wars') {
-      if (hour >= 17 && hour < 18.5) return 'wars.dusk'
-      if (!around(0, 0, 21)) return 'wars.wild'
-    } else if (planet === 'bamboo') {
-      if (around(-9.1, -5.2, 5)) return 'bamboo.grove'
-      if (around(4.05, 0.05, 3) || around(-3.35, 0.2, 3)) return 'bamboo.market'
-    } else if (planet === 'prince') {
-      if (pitch > 0.45) return 'prince.sky'
-      if (around(0, -0.6, 3)) return 'prince.rose'
     }
     return base
   }
 
-  function retire (track) {
+  const fading = new Set()
+  function ramp (gain, level, seconds) {
+    const now = Sound.ctx.currentTime
+    const g = gain.gain
+    const start = g.value
+    g.cancelScheduledValues(now)
+    g.setValueAtTime(start, now)
+    for (let i = 1; i <= 32; i++) {
+      const t = i / 32
+      g.linearRampToValueAtTime(start + (level - start) * t * t * (3 - 2 * t), now + seconds * t)
+    }
+  }
+  function retire (track, seconds = 8) {
     const { audio, source, gain, id } = track
-    if (!track.failed) positions.set(id, audio.currentTime)
+    if (track.finished) positions.delete(id)
+    else if (!track.failed) positions.set(id, audio.currentTime)
     const release = () => {
+      fading.delete(gain)
       audio.onerror = null
       audio.pause()
       source.disconnect()
@@ -162,14 +136,15 @@ const Music = (() => {
       audio.load()
     }
     if (audio.paused) return release()
-    gain.gain.setTargetAtTime(0, Sound.ctx.currentTime, 0.48)
-    setTimeout(release, 3300)
+    fading.add(gain)
+    ramp(gain, 0, seconds)
+    setTimeout(release, seconds * 1000 + 100)
   }
 
   function open (key, local) {
     const id = key + (local ? '.local.m4a' : '.mp3')
     const audio = new Audio('bgm/' + id)
-    audio.loop = true
+    audio.loop = !paired(key) || unavailable.has(key + (local ? '.mp3' : '.local.m4a'))
     if (positions.has(id)) audio.currentTime = positions.get(id)
     const source = Sound.ctx.createMediaElementSource(audio)
     const gain = Sound.ctx.createGain()
@@ -190,10 +165,21 @@ const Music = (() => {
   }
 
   M.tick = (planet, hour, near, state) => {
+    if (state && state.flying) planet = ''
     const now = Sound.ctx.currentTime
+    if (!planet && pending) for (const gain of fading) ramp(gain, 0, 0.3)
     const base = planet && Songs.at(planet, hour)
     const scene = M.scene(planet, hour, state)
-    const local = levels[scene] !== undefined && !unavailable.has(scene + '.local.m4a')
+    const pair = paired(scene) && !unavailable.has(scene + '.local.m4a') && !unavailable.has(scene + '.mp3')
+    const advance = pair && current && current.key === scene && !current.failed &&
+      (current.audio.ended || current.audio.duration - current.audio.currentTime <= fadeSeconds)
+    if (advance) {
+      current.finished = true
+      if (current.id.endsWith('.mp3')) stockTurn.delete(scene)
+      else stockTurn.add(scene)
+    }
+    const local = levels[scene] !== undefined && !unavailable.has(scene + '.local.m4a') &&
+      !(pair && stockTurn.has(scene))
     const key = local ? scene : base
     const id = key + (local ? '.local.m4a' : '.mp3')
     if (current && current.failed) {
@@ -205,9 +191,8 @@ const Music = (() => {
     }
     if (pending !== id) { pending = id; since = now }
     if (current && current.id !== id) {
-      const travel = !key || key.startsWith('flight.') || current.key.startsWith('flight.')
-      if (!travel && now - since < 1.25) return
-      retire(current)
+      if (key && !advance && now - since < 2) return
+      retire(current, key ? fadeSeconds : 0.3)
       current = null
       M.playing = ''
     }
@@ -217,7 +202,7 @@ const Music = (() => {
     M.playing = key
     if (near !== current.near) {
       current.near = near
-      current.gain.gain.setTargetAtTime(current.trim * (near ? 1 : 0.62), now, 0.8)
+      ramp(current.gain, current.trim * (near ? 1 : 0.62), fadeSeconds)
     }
   }
   return M
