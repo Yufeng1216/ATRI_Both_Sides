@@ -10,14 +10,13 @@ When that changes, a menu still open from before is closed (sync()).
 The host (the AtriPet controller) is used through: gated, on_phone(), call, ears, pet,
 phone, home, desk, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
 toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
-clipboard_task(kind), show_history(), open_memory(), open_diary(), clear_memory(),
-show_preview(), quit(), status (status.py); and thoughts (心事)."""
+clipboard_task(kind), show_history(), memory_view (memory_view.py), clear_memory(),
+show_preview(), quit(), status (status.py)."""
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QAction, QApplication, QMenu, QSystemTrayIcon
 
 from ears import mic_names
 from outfits import OUTFITS
-from thoughts_view import ThoughtsDialog
 
 
 class Menus:
@@ -101,10 +100,8 @@ class Menus:
 
         memory = menu.addMenu("记忆")
         memory.addAction("对话历史", h.show_history)
-        memory.addAction("查看长期记忆", h.open_memory)
-        memory.addAction("她的日记", h.open_diary)
+        memory.addAction("她的记忆", h.memory_view.open)
         memory.addAction("她现在的状态", h.status.show)
-        memory.addAction("她的心事", self._show_thoughts)
         memory.addSeparator()
         memory.addAction("清空聊天记录", h.clear_memory)
 
@@ -131,12 +128,8 @@ class Menus:
         menu = QMenu()
         menu.addAction("输入框", self.host.toggle_input)
         menu.addSeparator()
-        menu.addAction("退出", self.host.quit)  # before the quiz: no diary, no memory update
+        menu.addAction("退出", self.host.quit)  # before the quiz: no memory update
         return menu
-
-    def _show_thoughts(self):
-        thoughts = self.host.thoughts
-        ThoughtsDialog(thoughts.list, thoughts.enabled).exec_()
 
     # ----- 麦克风 -----
     def _mic_menu(self, parent):

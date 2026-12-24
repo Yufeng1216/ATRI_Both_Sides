@@ -1,6 +1,6 @@
-"""The talk of a session that is over, until it has gone into her diary and long-term memory.
+"""The talk of a session that is over, until it has gone into her memory.
 
-The chat is put here first and cleared at once; the writing comes after. So whatever ends the
+The chat is put here first and cleared at once; the remembering comes after. So whatever ends the
 program (退出, a shutdown, a crash, a model that does not answer), the next start opens with an
 empty chat, and what was not finished is finished then. The file is deleted when all is done."""
 import json
@@ -35,35 +35,17 @@ class LastSession:
     def add(self, messages):
         if messages:
             with self.lock:
-                self._save(self._load() + [{"messages": messages, "diary": False}])
+                self._save(self._load() + [{"messages": messages}])
 
-    def finish(self, write_diary, update_memory):
-        """Both take the messages; update_memory returns whether it worked, write_diary
-        the entry ("" = none: tried again only if the memory update failed too). Returns whether nothing is left to do."""
+    def finish(self, update_memory):
+        """update_memory takes the messages and returns whether it worked. Returns whether nothing is left to do."""
         with self.busy:
             while True:
                 with self.lock:
                     sessions = self._load()
                 if not sessions:
                     return True
-                first = sessions[0]
-                diary = None
-                if not first["diary"]:
-                    diary = threading.Thread(target=self._diary, args=(write_diary, first["messages"]), daemon=True)
-                    diary.start()
-                ok = update_memory(first["messages"])
-                if diary:
-                    diary.join()
-                if not ok:
+                if not update_memory(sessions[0]["messages"]):
                     return False
                 with self.lock:
                     self._save(self._load()[1:])
-
-    def _diary(self, write_diary, messages):
-        if not write_diary(messages):
-            return
-        with self.lock:  # noted at once, so a retry does not write the same day twice
-            sessions = self._load()
-            if sessions:
-                sessions[0]["diary"] = True
-                self._save(sessions)

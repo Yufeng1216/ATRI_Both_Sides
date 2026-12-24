@@ -59,7 +59,7 @@ def split_prompt(messages):
     if isinstance(last, list):  # already in OpenAI form (brain._openai_messages)
         images = [p["image_url"]["url"].partition("base64,")[2] for p in last if p["type"] == "image_url"]
         last = "\n".join(p["text"] for p in last if p["type"] == "text")
-    if not mark and len(messages) == 2:  # a plain task: memory, diary, 心事
+    if not mark and len(messages) == 2:  # a plain task: memory, 心事
         return fixed.rstrip(), last, images
     parts = []
     if len(messages) > 2:

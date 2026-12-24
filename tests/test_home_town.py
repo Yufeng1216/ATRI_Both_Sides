@@ -93,12 +93,57 @@ class ClockTest(unittest.TestCase):
 class PlaceTest(unittest.TestCase):
     def test_a_shut_door_is_in_the_way(self):
         d = node("""
-            flat(); const D = require('./page/doors'); const out = []; D.set({ hers: true, yours: true })
+            flat(); const D = require('./page/doors'); const out = []; D.set(Object.fromEntries(Object.keys(D.ALL).map((n) => [n, true])))
             for (const [name, a] of Object.entries(D.ALL)) {
-              const o = P.get(a.key); const before = Buffer.from(W.data[a.key]).toString('hex'); const m = D.middle(name); const free = () => W.free(o, m.x, m.z)
+              const o = P.get(a.key); const before = Buffer.from(W.data[a.key]).toString('hex'); const m = D.middle(name); const roof = a.y && require('./page/storeys').tower
+              const free = () => roof ? roof.free(1, ...roof.local(m, 1)) : W.free(o, m.x, m.z)
+              if (roof && D.near(o, { ...m, y: 64 }, 1)) throw Error('door on the wrong floor')
               const all = [free()]; D.set({ [name]: false }); all.push(free(), D.through(free), free(), D.near(o, m, 1)[1] === name); D.set({ [name]: true }); out.push([...all, before === Buffer.from(W.data[a.key]).toString('hex')]) }
             say(out)""")
-        self.assertEqual(d, [[True, False, True, False, True, True]] * 2)
+        self.assertEqual(d, [[True, False, True, False, True, True]] * 8)  # hers, yours, four front doors and two inner doors
+
+    def test_the_homes_of_the_residents(self):  # one walks in from the street, the door knows who lives there, nobody else is sent in
+        d = node("""
+            require('./bake').load('ground.bin'); const D = require('./page/doors'); D.fresh(); const Homes = require('./homes'); const { route } = require('./route'); const { places } = require('./places'); const out = []; const all = places('tokyo')
+            for (const id of Homes.IDS) {
+              const h = Homes.of(id); const lift = Homes.lift(id); const y = (p) => W.high(W.at(T, W.way(T, p.x, p.z)))
+              const ground = (p, q) => D.through(() => route(T, { ...p, y: y(p) }, q)).at(-1) || p
+              const go = (p, q) => {
+                if (!lift) return ground(p, q)
+                const path = Homes.path(id, p, q); const [x, z] = path.at(-1)
+                if (path.some((v) => v.length !== 2 || !v.every(Number.isFinite))) wrong.push('bad way')
+                return { x, z, y: lift.y }
+              }
+              if (!!lift !== (id === 'victoria')) wrong.push(id + ' lift')
+              if (lift) {
+                const S = require('./page/storeys'); const L = require('./levels')
+                if (lift.secs !== S.SECS || L.of({ ...lift.top, y: lift.y }) !== 'tower1' || L.hers('tower1')) wrong.push('storey')
+                for (const [a, b] of [[h.step, lift.foot], [lift.foot, h.step]]) if (W.apart(T, ground(a, b), b) > 0.6) wrong.push('lobby')
+              }
+              const start = lift ? lift.top : h.step
+              if (W.apart(T, go(start, h.inside), h.inside) > 0.6) wrong.push(id + ' cannot get in')
+              for (const s of h.spots) {
+                const e = go(start, s)
+                if (!h.holds(e.x, e.z) || W.apart(T, e, s) > (s.from || 1.6)) wrong.push(s.does + ' ' + W.apart(T, e, s).toFixed(2))
+                if (W.apart(T, go(e, start), start) > 0.6) wrong.push('stuck at ' + s.does)
+              }
+              const mine = all.filter((q) => q.home === id); const other = Homes.IDS.find((n) => n !== id); const at = (n, p) => [{ id: n, x: p.x, z: p.z }]
+              const door = []
+              for (const name of Object.keys(D.ALL).filter((n) => D.ALL[n].home === id)) {
+                const m = D.middle(name); const before = D.before(name, 1.3)
+                if (Homes.pass(at(other, before))) wrong.push('wrong owner')
+                Homes.pass(at(id, before)); if (!D.open[name]) wrong.push('shut ' + name)
+                Homes.pass(at(id, m)); if (!D.open[name]) wrong.push('shut on owner')
+                Homes.pass([], [m]); if (!D.open[name]) wrong.push('shut on guest')
+                Homes.pass(at(id, h.bed)); if (D.open[name]) wrong.push('left open ' + name)
+                Homes.pass([]); D.set({ [name]: true }); if (Homes.pass([]) || !D.open[name]) wrong.push('manual door')
+                D.set({ [name]: false }); door.push(name)
+              }
+              out.push([h.holds(h.inside.x, h.inside.z), h.holds(h.step.x, h.step.z), Homes.at(h.bed.x, h.bed.z) === id, h.bed.own, mine.length === h.spots.length, mine.filter((q) => q.bed).length, mine.filter((q) => !q.own).length >= 2, mine.filter((q) => q.own).length >= 4, door]) }
+            say([wrong, out])""")
+        self.assertEqual(d[0], [])
+        self.assertEqual(d[1], [[True, False, True, True, True, 1, True, True, doors] for doors in
+                                [["shibu", "shibu.room"], ["vivi", "vivi.room"], ["victoria"], ["maya"]]])
 
     def test_pat_and_hug(self):
         d = node("""
@@ -129,14 +174,60 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(node_shares("""
             let k = 0; const { USES, near } = require('./uses'); const { route } = require('./route'); require('./bake').load('ground.bin')
             for (const o of P.LIST) for (const u of (USES[o.key] || []).filter((u) => !u.roof && !u.y && k++ % SHARES === SHARE)) { const from = W.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
-              if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) }, hour(u))) wrong.push('near: ' + u.does) }
+              if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!u.own && !near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) }, hour(u))) wrong.push('near: ' + u.does) }
             const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof && k++ % SHARES === SHARE)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
+            say(wrong)"""), [])
+
+    def test_resident_lift_journey(self):
+        self.assertEqual(node("""
+            const guide = require('./guide_work'); const H = require('./homes'); const S = require('./page/stroll')
+            const h = H.of('victoria'); const lift = H.lift(h.id)
+            const work = require('./places').places('tokyo').find((q) => q.home === h.id && q.does.includes('画纸样')).spots[0]
+            const street = { ...h.step, y: 64 }
+            for (const [from, to, count] of [[street, h.bed, 1], [h.bed, work, 0], [work, street, 1]]) {
+              guide.aim({ key: 'tokyo', x: to.x, z: to.z })
+              const { out } = guide.way({ ...from, whole: true })
+              for (const pace of [1.9, 3.6]) {
+                const leg = S.ready({ key: 'tokyo', t0: 0, out: [[from.x, from.z], ...out], pace })
+                let last = from; let middle = 0
+                for (let ms = 0; ms <= S.long(leg) * 1000 / pace + 50; ms += 50) {
+                  const p = S.at(leg, ms)
+                  if (Math.abs(p.y - last.y) > 0.4 || W.apart(T, last, p) > 0.21) wrong.push('jump')
+                  if (p.y > 65 && p.y < 81) {
+                    if (W.apart(T, p, lift.foot) > 1.15) wrong.push('outside lift')
+                    middle++
+                  }
+                  last = p
+                }
+                if (Math.abs(middle * 0.05 - count * lift.secs * 16 / 18) > 0.1) wrong.push('ride time')
+                if (W.apart(T, last, to) > (to.seat ? 1.6 : 0.6) || Math.abs(last.y - to.y) > 0.75) wrong.push('arrival')
+              }
+            }
+            say(wrong)"""), [])
+
+    def test_home_hints_and_names(self):
+        self.assertEqual(node("""
+            const { Guest } = require('./guest'); const D = require('./page/doors'); const F = require('./page/tokyo_family')
+            const g = new Guest({ tell () {} }); flat(); D.fresh()
+            for (const [name, d] of Object.entries(F.DOORS)) {
+              g.pos = D.before(name, 0.43)
+              if (g.offer()[0] !== 'E  开门') wrong.push(name + ' ' + g.offer()[0])
+            }
+            for (const s of require('./seats').SEATS.tokyo.filter((s) => s.home && !s.own)) {
+              const name = F.ALL[s.home].name
+              for (const named of [null, false, true]) {
+                g.residents = named === null ? null : { get: (id) => id === s.home && { bond: { named } } }
+                g.sit(s)
+                if (g.sat.does.includes(name) !== !!named || g.sat.say.includes(name)) wrong.push(s.home)
+              }
+            }
             say(wrong)"""), [])
 
     def test_the_storeys_of_the_houses(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
         d = node("""
             const S = require('./page/storeys'); const { USES } = require('./uses'); const { SEATS } = require('./seats'); const out = []
-            for (const [h, n] of S.list.flatMap((h) => [[h, 1], [h, 2]])) {
+            require('./page/doors').set({ victoria: true })
+            for (const [h, n] of S.list.flatMap((h) => h.HIGH.slice(1).map((_, i) => [h, i + 1]))) {
               const d = h.door(n); const been = new Map([['', { ...d, yaw: 0, fall: 0 }]]); const todo = ['']
               while (todo.length) { const a = been.get(todo.shift()); for (const yaw of [0, 1, 2, 3].map((k) => k * Math.PI / 2)) { const m = { ...a, yaw }; for (let t = 0; t < 2; t++) W.step(T, m, { forward: true, free: true }, 0.034)
                 const key = Math.round(m.x / 0.12) + ',' + Math.round(m.z / 0.12); if (Math.hypot(m.x - a.x, m.z - a.z) > 0.08 && !been.has(key)) { been.set(key, m); todo.push(key) } } }
@@ -147,7 +238,7 @@ class PlaceTest(unittest.TestCase):
             say([wrong, out])""")
         self.assertEqual(d[0], [])
         self.assertEqual(d[1][0][0] + d[1][1][0], 23)
-        self.assertEqual([q[0] for q in d[1][2:]], [8, 15])
+        self.assertEqual([q[0] for q in d[1][2:]], [8, 15, 10])
         for _, inside, off in d[1]:
             self.assertTrue(inside)
             self.assertLess(off, 0.4)

@@ -67,7 +67,10 @@ function net (o) {
 const apart = (a, b) => Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])))
 
 let field = null
+let target
+
 function aim ({ key, x, z }) { // count the steps back from the place
+  target = { x, z }
   const o = Planet.get(key); const N = net(o); const to = Walk.way(o, x, z); const far = new Float32Array(N.size).fill(Infinity); const on = new Int32Array(N.size).fill(-1); const done = new Uint8Array(N.size); const R = o.r + 1
   const spots = []; const c = new Set(); for (let r = 0; r < 12; r += 0.5) { for (let i = 0; i < 24; i++) { const k = N.cell(Walk.along(to, Walk.turned(to, [Math.sin(i * Math.PI / 12), 0, Math.cos(i * Math.PI / 12)]), r / R)[0]); if (c.has(k)) continue; c.add(k); N.get(k); if (N.kind[k] > 1 && N.kind[k] < 4) spots.push([apart(N.get(k), to) * R, k]) } }
   spots.sort((a, b) => a[0] - b[0])
@@ -81,10 +84,53 @@ function aim ({ key, x, z }) { // count the steps back from the place
   }
   field = null
 }
-function way ({ x, z }) { // from where you are: the corners of the way, and how far it is in all
+// Only residents request a whole route. The public guide never gets private destinations.
+function way (from) {
+  if (!from.whole || !field || field.o.key !== 'tokyo') return streetWay(from)
+  const Homes = require('./homes'); const { tower } = require('./page/storeys')
+  const up = tower.of(from) === 1
+  // The worker receives only x,z for destinations. Match the actual activity coordinates,
+  // never a point in the street or lobby that happens to project under a higher floor.
+  const home = Homes.at(target.x, target.z)
+  const inside = home && require('./places').places('tokyo').some((p) => p.home === home && p.spots.some((s) => s.x === target.x && s.z === target.z))
+  const toFlat = inside && home === 'victoria'
+  const origin = Homes.at(from.x, from.z)
+  if (!up && !inside && (!origin || origin === 'victoria')) return streetWay(from)
+  const { route } = require('./route')
+  const ground = (start, end) => route(field.o, { ...start, y: start.y || Walk.high(Walk.at(field.o, Walk.way(field.o, start.x, start.z))) }, end)
+  const out = []
+  // The street grid is coarser than an inner door. Find the last few steps on the
+  // baked walking surface, including the place to stand up from a chair or a bed.
+  let start = from
+  if (!up && origin && origin !== 'victoria' && !Walk.free(field.o, from.x, from.z)) {
+    start = ground(Homes.of(origin).step, from).at(-1)
+    if (!start) return null
+    out.push([start.x, start.z])
+  }
+  const { foot, top, secs } = Homes.lift('victoria')
+  const point = (p) => [p.x, p.z, p.y]
+  const floor = (a, b) => Homes.path('victoria', a, b).map(([x, z]) => point(tower.at(1, tower.local({ x, z }, 1))))
+  const a = tower.cabin(0); const b = tower.cabin(1)
+  const ride = (p, q) => [point(p), [...point(q), secs, p.y, q.yaw]]
+  if (up) {
+    out.push(point(from), ...floor(from, toFlat ? target : top))
+    if (!toFlat) out.push(...ride(b, a), point(tower.door(0)))
+  }
+  if (!up || !toFlat) {
+    if (up) start = foot
+    const end = toFlat ? foot : target
+    const road = ground(start, end)
+    if (!road.length && Walk.apart(field.o, start, end) > 0.6) return null
+    out.push(...road.map(({ x, z }) => [x, z]))
+    if (toFlat) out.push(point(tower.door(0)), ...ride(a, b), point(tower.door(1)), ...floor(top, target))
+  }
+  if (!out.length) out.push([start.x, start.z])
+  return { out, long: require('./page/stroll').long({ key: 'tokyo', out: [[from.x, from.z], ...out] }) }
+}
+function streetWay ({ x, z, whole }) { // from where you are: the corners of the way, and how far it is in all; whole: exactly to its end (residents.js)
   if (!field) return null; const { o, N, far, on } = field; const R = o.r + 1; const me = Walk.way(o, x, z); let k = N.cell(me)
   if (far[k] === Infinity || !N.open(me, N.get(k))) { let least = Infinity; const from = k; for (let r = 0.5; r < 3.2 && least === Infinity; r += 0.5) for (let i = 0; i < 16; i++) { const q = N.cell(Walk.along(me, Walk.turned(me, [Math.sin(i * Math.PI / 8), 0, Math.cos(i * Math.PI / 8)]), r / R)[0]); if (q !== from && far[q] < least && (r > 2 || N.open(me, N.get(q)))) { least = far[q]; k = q } } if (least === Infinity) return null }
-  const list = [me]; const rest = []; let long = 0; let last = me; for (let i = k; i >= 0; i = on[i]) { const v = N.get(i); long += apart(last, v) * R; last = v; if (long < 45) list.push(v); else rest.push(v) }
+  const list = [me]; const rest = []; let long = 0; let last = me; for (let i = k; i >= 0; i = on[i]) { const v = N.get(i); long += apart(last, v) * R; last = v; if (long < 45 || whole) list.push(v); else rest.push(v) }
   const out = []; for (let i = 0; i < list.length - 1;) { let j = i + 1; for (let m = i + 2; m < Math.min(list.length, i + 12); m++) if (N.open(list[i], list[m])) j = m; const [a, b] = Walk.flat(o, list[j]); out.push([a, b]); i = j }
   for (let i = 4; i < rest.length + 4; i += 5) out.push(Walk.flat(o, rest[Math.min(i, rest.length - 1)])) // beyond that only roughly, for the map
   return { long, out }

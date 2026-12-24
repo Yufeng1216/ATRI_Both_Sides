@@ -18,7 +18,7 @@ const Walk = (() => {
 
   // map → ball (as seen from its middle) and back
   W.way = (o, x, z) => { const dx = x - o.mid[0]; const dz = z - o.mid[1]; const far = Math.hypot(dx, dz); const a = far / o.r; const k = far > 1e-9 ? Math.sin(a) / far : 0; return [dx * k, Math.cos(a), dz * k] }
-  W.flat = (o, v) => { const side = Math.hypot(v[0], v[2]); const a = Math.atan2(side, v[1]); const k = side > 1e-9 ? a * o.r / side : 0; return [o.mid[0] + v[0] * k, o.mid[1] + v[2] * k] }
+  W.flat = (o, v) => { const side = Math.hypot(v[0], v[2]); const a = Math.atan2(side, v[1]); if (side < 1e-9) return [o.mid[0], o.mid[1] + a * o.r]; const k = a * o.r / side; return [o.mid[0] + v[0] * k, o.mid[1] + v[2] * k] }
   W.apart = (o, a, b) => { const p = W.way(o, a.x, a.z); const q = W.way(o, b.x, b.z); return Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]))) * (o.r + 1) }
 
   W.cell = (o, v) => {
@@ -73,7 +73,7 @@ const Walk = (() => {
     let v = W.way(o, me.x, me.z); const roof = W.roof(o, me, v); const shut = roof ? (o, q, y) => roof.shut(q, y) : W.shut; const swims = me.y < SWIM + 0.4 && W.at(o, v) === 0; me.wet = swims
     const push = W.push(keys); let went = 0
     if (push) {
-      const pace = (swims ? 3 : keys.sneak ? 1.5 : keys.sprint && (Math.cos(push[0]) > 0.1 || keys.free) ? 6.4 : 4.4) * push[1]; const face = me.yaw + push[0]; const now = shut(o, v, me.y, swims); const far = pace * dt / (roof ? o.r + roof.y - 63 : o.r + 1)
+      const pace = (swims ? 3 : keys.pace ? keys.pace : keys.sneak ? 1.5 : keys.sprint && (Math.cos(push[0]) > 0.1 || keys.free) ? 6.4 : 4.4) * push[1]; const face = me.yaw + push[0]; const now = shut(o, v, me.y, swims); const far = pace * dt / (roof ? o.r + roof.y - 63 : o.r + 1)
       const go = (from, a, s) => along(from, turned(from, [-Math.sin(face + a), 0, -Math.cos(face + a)]), s); const side = me.side || 1
       for (const a of [0, 0.35, 0.7, 1.05, 1.4, 1.75].flatMap((a) => (a ? [a * side, -a * side] : [0]))) { // along what is in the way
         const [q, t] = go(v, a, far * Math.max(0.35, Math.cos(a))); const is = shut(o, q, me.y, swims); if (is && (!now || is > now || (is === now && a))) continue

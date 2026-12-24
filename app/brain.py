@@ -12,7 +12,9 @@ import time
 import requests
 
 from cli_mode import CliMode
+from her_memory import HerMemory
 from last_session import LastSession
+from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
 import vision
@@ -106,18 +108,6 @@ TRAILING = set("”」』）)♡♥❤ ")
 
 WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 
-DIARY_DIR = "data/diary"
-DIARY_RECALL = 220  # characters of her last entry she keeps in mind
-DIARY_RULES = """现在你要写今天的日记。读下面你和主人这次相处的记录，用你自己的口吻写一篇私人日记。
-- 日记是写给自己看的，不是对主人说话：不要问候主人、不要对主人喊话，用“主人”指他。
-- 第一人称“我”。日记是你卸下嘴硬的地方：当面的你爱逞强、顶嘴、不肯认输，日记里的你却很坦白，写当时嘴上没说出口的真心话——其实很在意、很开心、很不安、很想被夸，或者其实是故意找茬想让主人多理你。
-- 着重写这种反差：“当时我说了……，其实心里……”。语气比平时安静、柔软、真诚，少用感叹号和“哼”，不要再在日记里嘴硬或者吐槽主人；可以有一点点害羞的自言自语。
-- 事情发生的时间以【这次聊天】为准，不要说错是今天还是昨天。
-- 只写记录里真的发生过的事和你的感受，不要编造没有发生的事情。
-- 写你在意的一两件事和你的心情，不要逐条复述对话；150 到 300 字。
-- 不要写出密码、账号、地址、电话之类的隐私原文。
-- 只输出日记正文：不要标题、不要日期、不要动作或表情标签。"""
-
 
 MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录。读【主人最近说的话】，找出值得长期记住的**新信息或变化**。
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
@@ -127,63 +117,6 @@ MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录�
 只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
 同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记；他在小星球那个虚拟世界里去了哪、吃了什么、住在哪，也不是现实里的事，不要记。
 没有值得记的新信息时，只输出“无”。只输出这些行，不要别的文字。"""
-
-# The memory file's layout: sections, each holding "- 类别：内容" lines in this order.
-# A line in a section without a known category belongs to the section itself (written as is).
-MEMORY_SECTIONS = [
-    ("基本资料", ["名字", "身份", "生日", "住在", "家人朋友"]),
-    ("学习与项目", ["在做", "项目", "计划"]),
-    ("偏好与习惯", ["喜欢", "讨厌", "作息", "私人偏好"]),
-    ("约定与边界", ["约定", "边界"]),
-    ("近况与其他", ["近况", "其他"]),
-]
-MEMORY_CATEGORIES = [c for _, cats in MEMORY_SECTIONS for c in cats]
-_SECTION_OF = {c: name for name, cats in MEMORY_SECTIONS for c in cats}
-_SECTION_NAMES = [name for name, _ in MEMORY_SECTIONS]
-
-
-def parse_memory(text):
-    """Memory items as "类别：内容" (or "区：内容" for a line with no category), from the
-    sectioned file, the older one-heading-per-category file, or plain "- 类别：内容" lines."""
-    items, under = [], None
-    for line in text.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        head = re.match(r"^#+\s*(.+?)\s*$", line)
-        if head:
-            under = head.group(1)
-            continue
-        line = re.sub(r"^[-*•]\s*", "", line).replace(":", "：")
-        key = line.split("：", 1)[0].strip() if "：" in line else ""
-        if key in MEMORY_CATEGORIES or (key and key in _SECTION_NAMES):
-            items.append(line)
-        elif under in MEMORY_CATEGORIES or under in _SECTION_NAMES:
-            items.append(f"{under}：{line}")
-        else:
-            items.append(f"其他：{line}")
-    return items
-
-
-def format_memory(items):
-    """The sectioned file: ## 区, then its lines, categories in a fixed order."""
-    sections = {name: [] for name in _SECTION_NAMES}
-    for it in items:
-        cat, _, value = it.partition("：")
-        cat, value = cat.strip(), value.strip()
-        if cat in _SECTION_NAMES:  # a line that belongs to the section itself
-            sections[cat].append((len(MEMORY_CATEGORIES), value))
-        elif cat in _SECTION_OF:
-            sections[_SECTION_OF[cat]].append((MEMORY_CATEGORIES.index(cat), f"{cat}：{value}"))
-        else:  # a category the model made up: keep it, under 近况与其他
-            sections["近况与其他"].append((len(MEMORY_CATEGORIES), f"{cat}：{value}"))
-    blocks = []
-    for name in _SECTION_NAMES:
-        lines = [text for _, text in sorted(sections[name], key=lambda x: x[0])]
-        if lines:
-            blocks.append(f"## {name}\n\n" + "\n".join(f"- {t}" for t in lines))
-    return "\n\n".join(blocks)
-
 
 # Categories that hold one value: a new item replaces the old one instead of adding to it.
 SINGLE_VALUED = {"名字", "身份", "生日", "住在", "作息", "近况"}
@@ -545,8 +478,8 @@ class ChatEngine:
         self._put_away()
         self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
-        self.memory = self._load_memory()
-        self.last_diary = self._load_last_diary()
+        self.mind = HerMemory(self.memory_path, config.get("memory_db"))
+        self.minded = []  # what came to her mind for this answer
         self.memory_every = int(config.get("memory_every", 8))
         self.turns_since_memory = 0
         self.memory_busy = threading.Lock()
@@ -707,27 +640,10 @@ class ChatEngine:
         self.save_history()
 
     # ---------- long-term memory ----------
-    def _load_memory(self):
-        try:
-            with open(self.memory_path, "r", encoding="utf-8") as f:
-                text = f.read().strip()
-            return format_memory(parse_memory(text))  # also tidies a file written by hand
-        except OSError:
-            return ""
-
-    def _save_memory(self, text):
-        os.makedirs(os.path.dirname(self.memory_path) or ".", exist_ok=True)
-        if self.memory and text != self.memory:  # the previous version, in case an update goes wrong
-            try:
-                with open(self.memory_path + ".prev", "w", encoding="utf-8") as f:
-                    f.write(self.memory)
-            except OSError:
-                pass
-        tmp = self.memory_path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text + "\n" if text else "")
-        os.replace(tmp, self.memory_path)
-        self.memory = text
+    @property
+    def memory(self):
+        """What she knows about you, as in data/memory.md; what you change in that file counts at once."""
+        return self.mind.facts()
 
     def _transcript(self, messages):
         """Only the user's own words: facts about the user come from them, and her long
@@ -831,7 +747,7 @@ class ChatEngine:
                 print(f"Memory update would drop {old_count - new_count} of {old_count} items; ignored.")
                 return True
             if new != self.memory:
-                self._save_memory(new)
+                self.mind.save(new, answer)
             return True
         except (requests.RequestException, ValueError, KeyError, IndexError) as e:
             print(f"Memory update failed: {e}")
@@ -840,24 +756,23 @@ class ChatEngine:
             self.memory_busy.release()
 
     def remember_and_forget(self):
-        """On 退出: clear the chat, then write the diary and fold the talk into long-term
-        memory. What does not get done in time is done at the next start."""
+        """On 退出: clear the chat, then fold the talk into her memory. What does not get done in time is done at the next start."""
         self._put_away()
         return self.finish_last_session()
 
     def finish_last_session(self):
-        """Diary, memory and 心事 of sessions that are over. Blocking; True when all is done."""
+        """Memory and 心事 of sessions that are over. Blocking; True when all is done."""
         def remember(messages):
             review = threading.Thread(target=self._review, args=(messages[-40:],), daemon=True)
             review.start()
             recent = messages[-(max(self.memory_every, 8) * 2 + 4):]
             ok = not self._transcript(recent) or self.update_memory(wait=True, messages=messages)
+            ok = self.mind.live(self._dialogue(messages, 6000), messages, self.ask) and ok
             review.join(timeout=30)
             return ok
 
-        return self.last_session.finish(self.write_diary, remember)
+        return self.last_session.finish(remember)
 
-    # ---------- diary ----------
     @staticmethod
     def _dialogue(messages, limit=4000):
         """The session as she lived it: what the user said, what she said, what happened."""
@@ -874,59 +789,10 @@ class ChatEngine:
         return "\n".join(lines)[-limit:]
 
     @staticmethod
-    def _span(messages):
-        """When this session's talk took place, so the entry gets 今天/刚才/昨晚 right."""
-        times = [m["t"] for m in messages if m.get("t")]
-        if not times:
-            return ""
-        return f"\n【这次聊天】从{when_text(min(times))}到{when_text(max(times))}"
-
-    @staticmethod
     def _ended(messages):
         """When this talk ended, if that was a while ago; None = just now."""
         last = max((m["t"] for m in messages if m.get("t")), default=None)
         return last if last and time.time() - last > 3600 else None
-
-    def write_diary(self, messages):
-        """Her diary entry for this session, appended to data/diary/<date>.md. Returns the
-        text, or "" when there was too little to write about or the model failed."""
-        if sum(1 for m in messages if m["role"] == "user") < 3:
-            return ""
-        ended = self._ended(messages)
-        body = self._body([
-            {"role": "system", "content": f"{self.persona}\n\n{DIARY_RULES}"},
-            {"role": "user", "content": f"【现在】{now_text(ended)}{self._span(messages)}\n\n"
-                                        f"【这次相处的记录】\n{self._dialogue(messages)}"},
-        ], stream=False, max_tokens=600, temperature=0.8)
-        try:
-            content, _ = self._complete(body, timeout=(5, 120))
-        except (requests.RequestException, ValueError, KeyError, IndexError) as e:
-            print(f"Diary failed: {e}")
-            return ""
-        text = strip_tags(re.sub(r"<think>.*?</think>", "", content, flags=re.S)).strip()
-        if len(text) < 20:
-            return ""
-        os.makedirs(DIARY_DIR, exist_ok=True)
-        at = time.localtime(ended)  # None = now
-        path = os.path.join(DIARY_DIR, time.strftime("%Y-%m-%d", at) + ".md")
-        head = "" if os.path.exists(path) else f"# {time.strftime('%Y-%m-%d', at)}\n"
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(f"{head}\n## {time.strftime('%H:%M', at)}\n\n{text}\n")
-        self.last_diary = text
-        return text
-
-    @staticmethod
-    def _load_last_diary():
-        """Her most recent entry, so she remembers how last time felt."""
-        try:
-            names = sorted(n for n in os.listdir(DIARY_DIR) if n.endswith(".md"))
-        except OSError:
-            return ""
-        if not names:
-            return ""
-        with open(os.path.join(DIARY_DIR, names[-1]), encoding="utf-8") as f:
-            parts = re.split(r"^## .*$", f.read(), flags=re.M)
-        return parts[-1].strip() if len(parts) > 1 else ""
 
     def _maybe_update_memory(self):
         self.turns_since_memory += 1
@@ -967,20 +833,18 @@ class ChatEngine:
         return re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
 
     # ---------- prompt ----------
-    def system_prompt(self):
+    def system_prompt(self, cue=""):
         # What never changes comes first and what changes every minute comes last, so
         # Ollama can reuse the cached prompt up to the 【当前信息】 part.
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
         tools = f"\n\n{TOOL_RULES}" if self.tools else ""
-        if self.last_diary:
-            excerpt = self.last_diary[:DIARY_RECALL] + ("…" if len(self.last_diary) > DIARY_RECALL else "")
-            memory += ("\n\n【你上一篇日记的开头（你自己写的）】\n" + excerpt +
-                       "\n（不必刻意提起；聊到相关的事、或你主动找主人聊天时，可以自然地想起。）")
         info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
         if self.last_talk:
             gap = time.time() - self.last_talk
             info += f"\n主人上一次跟你说话是{when_text(self.last_talk)}（{ago_text(gap)}前）。"
         info += "\n" + TIME_RULES
+        self.minded = self.mind.recall(cue) if cue else []
+        info += self.mind.minded(self.minded)
         extra = self.context_fn() if self.context_fn else ""
         if extra:
             info += "\n" + extra
@@ -990,7 +854,7 @@ class ChatEngine:
         limit = int(self.config["history_max_messages"])
         with self.lock:
             recent = self.history[-limit:] if limit > 0 else []
-        msgs = [{"role": "system", "content": self.system_prompt()}]
+        msgs = [{"role": "system", "content": self.system_prompt(" ".join([*(m["content"] for m in recent[-2:] if m["role"] == "user"), model_prompt]))}]
         prev = None
         for m in recent:  # mark long pauses, so she knows when each part was said
             t, content = m.get("t"), m["content"]
@@ -1196,6 +1060,7 @@ class ChatEngine:
                     self.history.append({"role": "user", "content": history_entry, "t": now})
                     self.history.append({"role": "assistant", "content": reply, "t": now})
             self.save_history()
+        self.mind.said(self.minded, reply)
         on_event("done", reply)
         if reply and own:
             self._maybe_update_memory()

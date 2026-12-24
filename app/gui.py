@@ -85,11 +85,12 @@ from PyQt5.QtWidgets import (
 
 import modes
 from at_desk import AtDesk
-from brain import DIARY_DIR, ChatEngine, strip_tags
+from brain import ChatEngine, strip_tags
 import selfcheck
 from call import Call
 import hands
 from latency import Trace
+from memory_view import MemoryView
 from menus import Menus
 from phone_call import PhoneCall
 from playback import Playback
@@ -521,6 +522,7 @@ class AtriPet(QObject):
         self.browse = Browse(self, config)
         self.home = Home(self, config)  # 她的家: a Minecraft island she goes to when left alone
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner, self.home]
+        self.memory_view = MemoryView(self.engine.mind, self.thoughts)
         self.status = Status(self)  # 她现在的状态, with every turn (status.py)
         self.desk = AtDesk(self)  # what rests while she is in Home (at_desk.py)
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
@@ -829,7 +831,10 @@ class AtriPet(QObject):
 
     def _on_voice_text(self, text):
         self.playback.mic_closed_at = time.time()  # see Playback.pump
-        if text:
+        if self.home.spoken(text):  # said to somebody else in there
+            self.island.set_state("idle")
+            self._maybe_hide_island()
+        elif text:
             self.island.set_state("idle")
             self.send(text, text)
         else:
@@ -939,23 +944,7 @@ class AtriPet(QObject):
     def clear_memory(self):
         self.engine.clear_history()
         self.history.log.clear()
-        self.history.add_line("系统", "聊天记录已清空（长期记忆还在）。")
-
-    def open_memory(self):
-        path = os.path.abspath(config["memory_file"])
-        if not os.path.exists(path):
-            self.history.add_line("系统", "还没有长期记忆：多聊几句后会自动整理。")
-            self.show_history()
-            return
-        os.startfile(path)
-
-    def open_diary(self):
-        """Her diary: one file per day, written when you quit (退出)."""
-        if not os.path.isdir(DIARY_DIR) or not os.listdir(DIARY_DIR):
-            self.history.add_line("系统", "她还没写过日记：多聊几句，退出时她会写下今天的事。")
-            self.show_history()
-            return
-        os.startfile(os.path.abspath(DIARY_DIR))
+        self.history.add_line("系统", "聊天记录已清空（她的记忆还在）。")
 
     # ----- her face and moves -----
     def _animate(self, expression, actions):
@@ -1355,8 +1344,8 @@ class AtriPet(QObject):
     QUIT_WAIT = 30.0  # seconds to wait for the memory update before quitting anyway
 
     def quit(self):
-        """退出: she goes away at once; the chat is cleared at once and folded into her
-        diary and long-term memory in the background (last_session.py; what the model does not
+        """退出: she goes away at once; the chat is cleared at once and folded into
+        her memory in the background (last_session.py; what the model does not
         finish in time is done at the next start)."""
         if getattr(self, "quitting", False):
             return
@@ -1369,9 +1358,9 @@ class AtriPet(QObject):
         self.call.hang_up()
         self.phone.quit()
         self._save_state()
-        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history):
+        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history, self.memory_view):
             w.hide()
-        self.menus.tray.setToolTip("她在写日记、整理记忆，马上退出…")
+        self.menus.tray.setToolTip("她在整理记忆，马上退出…")
         done = threading.Event()
         if self.gated:  # nobody got past the start-up question: nothing to remember
             self.menus.tray.hide()
@@ -1382,7 +1371,7 @@ class AtriPet(QObject):
         def tidy():
             try:
                 ok = self.engine.remember_and_forget()
-                print("Diary and memory done." if ok else "Memory update failed; tried again at the next start.")
+                print("Memory done." if ok else "Memory update failed; tried again at the next start.")
             finally:
                 done.set()
 

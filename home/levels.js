@@ -21,7 +21,7 @@ function of (p) { // 'sky', 'live', 'bar', 'mansion1', 'mansion2', 'hotel1', 'ho
 function room (key) {
   const c = cellar(key); const y = (n) => (p) => ({ x: p.x, y: n === undefined ? p.y : n, z: p.z })
   if (c) return { local: c.local, at: (x, z) => y()(c.at([x, z])), free: c.free, door: [0, c.room.long - 0.3] }
-  const n = storey(key); if (!n) return null; const h = Storeys.mansion; return { local: (p) => h.local(p, n), at: (x, z) => y()(h.at(n, [x, z])), free: (x, z) => h.free(n, x, z), door: h.exit }
+  const tower = key === 'tower1'; const n = tower ? 1 : storey(key); if (!n) return null; const h = tower ? Storeys.tower : Storeys.mansion; return { local: (p) => h.local(p, n), at: (x, z) => y()(h.at(n, [x, z])), free: (x, z) => h.free(n, x, z), door: h.exit }
 }
 // from one spot of a floor to another: the corners of the way, in the world's numbers; the last is as near as one gets
 function way (key, from, to) {
@@ -61,4 +61,4 @@ async function go (body, turn, key, spot = null) {
 }
 // where she can stand up from a seat there: [x, y, z]
 const stand = (key, p) => { const [q] = way(key, p, p).slice(-1); return q }
-module.exports = { of, way, go, leave, stand, hers: (key) => !/^(hotel|bar)/.test(key) } // hers: whether she goes there
+module.exports = { of, way, go, leave, stand, hers: (key) => !/^(hotel|tower|bar)/.test(key) } // hers: whether she goes there

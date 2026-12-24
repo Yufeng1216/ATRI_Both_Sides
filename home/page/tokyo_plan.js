@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global Facades, Ads, Akihabara, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -31,11 +31,12 @@ const TokyoPlan = (() => {
       // round the scramble first: tall ones, shoulder to shoulder
       const first = []; if (t.round) { const [x, z, r] = t.round; for (let k = 0; k < 720; k++) { const a = PI + (k % 2 ? 1 : -1) * k * PI / 720; const own = [x + (r + HOUSE[2] + 0.5) * sin(a), z + (r + HOUSE[2] + 0.5) * cos(a), a + PI]; if (inside(...own) && !boxes.some((b) => Town.touch([...own, ...HOUSE], b, 0.05, M.R)) && first.every((h) => !Town.touch([...own, ...HOUSE], [...h, ...HOUSE], 0.04, M.R))) first.push(own) } }
       const { rows, yards } = Town.plan({ streets: streets.filter((q) => q[2]), free: [], first, size: HOUSE, boxes, ball: M.R, inside, reach: M.EDGE + 3, wide: Math.ceil(M.EDGE + 1), gap: 3.58 * BIG, half: 1.62 * BIG, square: true }); const houses = [...first, ...rows, ...yards]
-      const stand = boxes.concat(houses.map((h) => [...h, ...HOUSE])); all.push({ w, t, houses, streets, boxes })
+      const stand = boxes.concat(houses.map((h) => [...h, ...HOUSE]), Family.feet(w.key)); all.push({ w, t, houses, streets, boxes })
       for (const { name, p } of Sites.each(w.key)) add(name, i, p)
       const behind = ([x, z, a]) => { const [u, v] = [x - 3.1 * BIG * sin(a), z - 3.1 * BIG * cos(a)]; return houses.every(([p, q]) => hypot(p - u, q - v) > 2.7 * BIG) && streets.some(([l, wide]) => Town.away(u, v, l)[0] < wide + 2.4 * BIG) } // a street runs behind it: a front there as well
       const pool = [...own(w.key), ...(FINE[w.key] || []), ...COMMON[w.key]]; const looks = choose(pool, houses, (kind, k) => k >= first.length || !/^(today|shop|old)$/.test(kind))
-      houses.forEach((h, k) => add(looks[k] === 'today' && behind(h) ? 'both' : looks[k], i, [...h, k < houses.length - yards.length ? BIG : BIG * 0.96]))
+      const lived = houses.map((h) => Family.is(w.key, h)); for (const id of Family.IDS) if (Family.ALL[id].ward === w.key && !lived.includes(id)) throw new Error(`the house of ${id} has moved: tokyo_family.js`)
+      houses.forEach((h, k) => Family.gone(w.key, h) ? null : lived[k] ? add('family.' + lived[k], i, [...Family.ALL[lived[k]].at, 1]) : add(looks[k] === 'today' && behind(h) ? 'both' : looks[k], i, [...h, k < houses.length - yards.length ? BIG : BIG * 0.96])) // (some are somebody's home)
       for (const [x, z, a] of houses) stand.push([x + 3.65 * sin(a), z + 3.65 * cos(a), a, 1.5, 0.35, 1, 'd']) // nothing stands before a door
       // along the kerbs
       const mix = Street.WARDS[w.key]; let n = 0; let m = i; const kerbs = [...t.streets, ...(t.avenue ? [[t.avenue, AVENUE, 'avenue']] : [])]
@@ -95,14 +96,14 @@ const TokyoPlan = (() => {
   }
   const HIGH = { modern: 9, today: 8, both: 8, shop: 6, old: 6, house: 9, ginkgo: 0, tree: 3, bush: 0, chain: 0, cycle: 0, lamp: 0 }
   // the hall of the city stands in Shinjuku, the temple in Asakusa: both are called hall
-  const drawn = (kind) => { const [a, b] = kind.split('.'); return !b ? DRAW[kind] : a === 'street' ? Street.THINGS[b].draw : a === 'flat' ? Street.FLAT[b].draw : a === 'luxe' ? (f, i) => f.at(0, 0, 0, 0, 1 / BIG * 1.06, () => Luxe.houses[b](f, i)) : window.Blocks[a][b] }
+  const drawn = (kind) => { const [a, b] = kind.split('.'); return !b ? DRAW[kind] : a === 'street' ? Street.THINGS[b].draw : a === 'flat' ? Street.FLAT[b].draw : a === 'family' ? FamilyHomes.house(b) : a === 'luxe' ? (f, i) => f.at(0, 0, 0, 0, 1 / BIG * 1.06, () => Luxe.houses[b](f, i)) : window.Blocks[a][b] }
   P.things = () => {
     Ads.reset()
     const { things } = P.plan; const list = []; const put = (r, solid, draw, front) => list.push({ r, solid, draw: (f, random, i) => draw(f, i), front, n: 0 }); const live = (r, move, front) => list.push({ r, n: 0, move, front })
     for (const kind in things) {
       const mine = things[kind]; if (kind === 'folk' || kind === 'wheel' || kind === 'hanabi' || kind === 'timely') continue
-      const size = SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
-      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = f.ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
+      const size = /^family/.test(kind) ? [7.6, 0, 0, 0] : SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
+      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = f.ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = /^family/.test(kind) ? draw : Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
       put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, worn, mine.map(([p]) => p))
     }
     for (const run of P.plan.lines) list.push(Old.poles(run))
@@ -117,7 +118,7 @@ const TokyoPlan = (() => {
     const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(0.4, (g, random, i) => { const arm = Shapes.form((f) => Extras.arm(f)); arm.position.set(...Extras.HINGE); g.add(arm); let down = 0; return (t, dt) => { const now = Date.now(); const { v } = M.rail.at(gates[i].s); const near = Train.soon(now, v); down += Math.sign((near ? 1 : 0) - down) * Math.min(Math.abs((near ? 1 : 0) - down), dt / 1.6); arm.rotation.z = (1 - down) * 1.36 } }, gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(1.2, (g) => { const car = Shapes.form((f) => Piece.cabin(f)); g.add(car); g.userData.passes = true; return () => car.position.set(Lookout.LIFT[0], Lookout.at(Date.now()).h, Lookout.LIFT[1]) }, [Lookout.PLACE])
-    live(1, window.Doors.leaf('yours', Homes.leaf), [Sites.at('flat')])
+    live(1, window.Doors.leaf('yours', Homes.leaf), [Sites.at('flat')]); FamilyHomes.add(put, live)
     live(2.89, Train.move, row(Train.TRAINS * 2, (i) => on(i * L / (Train.TRAINS * 2))))
     // the quay of the bay
     const bay = WARDS.odaiba.squares.find((q) => q[0] === 'water'); const [, bx, bz, ba, bb] = bay; const rim = []; for (let k = 0; k < 400; k++) { const a = k * PI / 200; rim.push([bx + (ba + 0.25) * sin(a), bz + (bb + 0.25) * cos(a)]) } let far = 0; const steps = rim.map((p, k) => { const q = rim[(k + 1) % 400]; far += hypot(q[0] - p[0], q[1] - p[1]); return far }); const pieces = Math.round(far / 1.98)

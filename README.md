@@ -20,7 +20,7 @@
 - **Talk**: type or speak; she answers in her own voice, with expressions and gestures
 - **Phone calls**: call her from anywhere and send her photos
 - **Tools**: web, weather, your screen or camera, opening programs, a small game to play together
-- **Companion**: talks first, remembers what is on your mind, keeps a diary, has moods and affection
+- **Companion**: talks first, remembers what is on your mind and what you lived through together, has moods and affection
 - **Home**: she lives on six little planets; walk in to stroll, ride and visit the neighbours with her
 
 ## Quick start

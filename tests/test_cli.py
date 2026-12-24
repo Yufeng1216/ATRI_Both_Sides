@@ -107,6 +107,7 @@ class ReplyTest(unittest.TestCase):
         fake = FakeCli(script)
         with mock.patch.object(cli_backend, "make", return_value=fake):
             engine.cli = CliMode(engine.config, lambda: [], lambda: True)
+        engine.mind, engine.minded = mock.Mock(), []
         engine.first_min = 4
         engine.tools = mock.Mock()
         engine.tools.run.return_value = ("晴", [("站", "http://x")], [])

@@ -28,6 +28,9 @@ const Train = (() => {
   R.near = (now, x, z) => { const v = W.way(o, o.mid[0] + x, o.mid[1] + z); return all((k, i) => ({ train: k, car: i, ...R.at(now, k, i) })).sort((a, b) => dot(b.v, v) - dot(a.v, v))[0] }
   // where one sits, face to face: n 0 or 1
   R.seat = (now, n, train = 0) => { const [along, across, turned] = SEATS[n]; const p = R.at(now, train); const q = W.on(o, [p.x, p.z, p.yaw], [along, FLOOR + 0.27, across], turned); return { pos: { x: q.x, y: q.y, z: q.z }, yaw: q.yaw } }
+  // where the residents sit (../residents.js), car by car: the single seats a step from the inner doors; the benches are the others'
+  R.SITS = [[[-2.2, 0.62, 0], [-2.2, -0.62, PI]], [[2.2, 0.62, 0], [2.2, -0.62, PI]]]
+  R.sits = (now, train, car, n) => { const [along, across, turned] = R.SITS[car][n]; const p = R.at(now, train, car); const q = W.on(o, [p.x, p.z, p.yaw], [along, FLOOR + 0.27, across], turned); return { pos: { x: q.x, y: q.y, z: q.z }, yaw: q.yaw } }
   const beside = (s, side) => { const p = Line.at(s, side * 1.62); return { x: o.mid[0] + p.x, z: o.mid[1] + p.z } }
   R.platform = (i, along = 0) => beside(STOPS[i].s + along, STOPS[i].side)
   R.rails = (i) => beside(STOPS[i].s, 0) // what one looks at while waiting

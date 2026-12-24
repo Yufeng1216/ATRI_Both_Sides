@@ -19,14 +19,16 @@ flowchart TD
     VC --> G(("gui.py<br/>AtriPet"))
     F["features/<br/>talks first, peeks, camera,<br/>browses, plays,<br/>goes home (see below)"] -- "Floor: may she speak?" --> G
     G --- MN["menus.py"]
-    MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>see / delete her thoughts"]
+    MN -- "记忆 → 她的记忆" --> TV["memory_view.py<br/>about you, experiences, thoughts:<br/>see, correct, delete"]
+    TV --- HM["her_memory.py, memories.py<br/>data/memory.db, readable: data/memory.md"]
+    HM --- B
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "notes and brings up" --- I
     MN -- "设置 → 模式" --> MO["modes.py<br/>changes the model once she is done talking,<br/>goes back if it cannot"]
     PC -- "picked on the phone" --> MO
     B -- "switch_model" --> MO
     G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words"]
-    B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; diary and memory on the side;<br/>on failure DeepSeek for 10 minutes"]
+    B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
     CB -- "tool calls<br/>pet_mcp.py" --> B
     F -- "peeking, camera<br/>(no peeking on phone calls)" --> SC["screen.py, camera.py<br/>window text, camera"]
@@ -38,7 +40,7 @@ flowchart TD
     ST["status.py<br/>how it is with her now: where, doing what, wearing what;<br/>kept by the program, not by the model"] -- "goes right after your words" --> B
     AD["at_desk.py<br/>peeking, camera, games: only on the desktop,<br/>not while she is in Home"] --- B
     B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
-    B -- "cleared on quit, then diary and memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
+    B -- "cleared on quit, then into her memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
@@ -81,7 +83,9 @@ flowchart TD
     H --> SA["status.py<br/>how it is with her now"]
 ```
 
-Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `M` large map, `H` puts the map away, `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
+All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a pad; `page/manual.js`), for the device in your hands. The rule: a pad alone does for everything; with a resident `LB` speaks and `B` leaves.
+
+Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `H` puts the map away (with the mouse freed by `Esc`, a click on a place of the little map shows the way there, dragging turns it), `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
 
 While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. `hush.js`: while you two talk, and for a while after, she does not start by herself. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
 
@@ -114,6 +118,39 @@ flowchart LR
 
 What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the big wheel `wheel.js`, the lift `lookout.js`) has a place that depends on the time only. The world and the window work it out alike, so nobody has to tell the other.
 
+What you can take along is in `page/carry.js`: 1 an umbrella (it opens by itself in rain and snow), 2 a kick scooter; both are made to the block figure and shrink with it (`measure.js`).
+
+### The people who live here
+
+```mermaid
+flowchart LR
+    J["home/residents/*.json<br/>past, character, the day; yours to edit"] --> RS["residents.js<br/>they live by their day, walk every step, take the train when it is far"]
+    PL["places.js<br/>what can really be done, by number"] --> RS
+    RS --> RH["residents_home.js, homes.js<br/>a home of their own: things only its owner uses,<br/>a door that opens for them"]
+    RS --> ME["meetings.js<br/>two come by each other: they stop, turn, say a few words"]
+    RS --> DA["dates.js<br/>a time and place agreed with you"]
+    HE["her_meets.js<br/>when ATRI may be stopped"] --> ME
+    RS <-- "asked only when there is something to think about" --> HR["app/home_residents.py<br/>deciding, talking, meeting"]
+    HR --> RM["resident_model.py<br/>Gemini Helium low;<br/>DeepSeek for a while when it does not answer"]
+    HR --> MEM["resident_memory.py<br/>a file each: data/home/residents/"]
+    HR --> HP["happenings.py<br/>what really happened, written by the program"]
+    HP --> MEM
+    HR --> NB["home_neighbours.py<br/>ATRI's side: a talk of three,<br/>whom she remembers having met"]
+    EY["page/her_eyes.js<br/>a small picture from where their eyes are"] --> HR
+    RS --> PA["page/residents.js, resident_body.js<br/>models, bubbles, the talk box"]
+    PA --> CL["resident_cloth.js, resident_sway.js<br/>skirts and hair move as cloth does"]
+```
+
+- **Deciding**: the day in their file is the ground; weather, mood, fireworks or something just said can change their mind. The model may only pick one of the things in `places.js` that can really be done now, and they still walk there. How often is limited (`settings.json`), the use is counted in `data/home/residents/usage.json`. Without a network or a model they keep to their day and only cannot talk.
+- **Memory**: `memories.py` is one kind of memory for ATRI and every resident, each in a file of their own that nobody else reads. Only what is really over is written down (`happenings.py`), by the program; those who were there then keep their own view of it, the others can only hear of it. What comes to mind depends on the words, the person, the place and the weather, and is nothing when nothing fits. What has been put right is not used again.
+- **Getting to know you**: strangers at first, without a name. A day brings only a little; silence and short answers cost nothing.
+- **Homes**: a flat high in a tower (by lift), a trainees' dormitory, flats along an open corridor, a house shared with a father (`page/tokyo_family*.js`, `tokyo_home_*.js`).
+- **Clothes**: several outfits each; `residents_wardrobe.js` picks by season, weather, place and what they are at, never before your eyes. `dress_resident.py` and `clothes/` cut them; the models themselves stay as they are.
+- **Walking**: `page/resident_gait.js`: the knees bend, the heel lands first, steps grow with the pace.
+- **Voices**: between residents, and between them and ATRI, there are only bubbles. ATRI's voice is for you.
+- While Home is closed nothing happens. While you are on another planet they are only not drawn and live on. Their time is the computer's, whatever hour you turn the sky to.
+- The maps do not show where they live or are, and the prompts do not name anybody who has not told you their name.
+
 ### The window
 
 All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left. The others are a round disc, deep at the rim and light within, so more planets take no more memory.
@@ -141,6 +178,7 @@ flowchart LR
     GL["globe.js, globe_art.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
+    MA["manual.js<br/>the gear, the keys under the tools, the comic book of keys"] --> SR
     ME["measure.js<br/>how large you are: one number for every planet, nobody else is changed by it"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
     HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
@@ -164,7 +202,7 @@ flowchart LR
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN
     CN["tokyo_corners.js<br/>police boxes, coin parking, animal barriers, shrine seals, station lunches,<br/>what the season puts up, and street corners that change with the hour"] --> PN
-    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
+    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_family (whose home is where, and what one does there), tokyo_family_homes with tokyo_home_shibu, _vivi, _victoria, _maya (the residents' homes),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
     MP --> TR

@@ -518,6 +518,15 @@ class WorldTest(unittest.TestCase):
         self.assertLess(off[0], 1e-6)
         self.assertLess(off[1], 0.01)
 
+    def test_there_is_a_way_to_every_place_of_every_planet(self):  # from the whale's stop, as the golden dust shows it
+        far = node("""
+            const P = require('./page/planet'); const Walk = global.Walk = require('./page/walk'); const G = require('./page/globe'); const { aim, way } = require('./guide_work'); const bad = []
+            for (const o of P.LIST) { const from = Walk.open(o, { x: o.stop[0] + 1, z: o.stop[2] + 1 }); for (const m of G.MARKS[o.key]) {
+              const [x, z] = Walk.flat(o, G.spot(o, m)); aim({ key: o.key, x, z }); const r = way(from); const e = r && r.out[r.out.length - 1]; const off = e ? Walk.apart(o, { x: e[0], z: e[1] }, { x, z }) : 99
+              if (off > (m[0] === '自由女神像' ? 11 : 7)) bad.push([o.key, m[0], off]) } } // (the statue stands in the water)
+            console.log(JSON.stringify(bad))""")
+        self.assertEqual(far, [])
+
     def test_the_globe_is_as_big_as_its_planet(self):
         wide = node("const G = require('./page/globe'); const o = {}; for (const p of require('./page/planet').LIST) o[p.key] = [p.r, G.wide(p)]; console.log(JSON.stringify(o))")
         self.assertEqual(wide["prince"][1], 116)
@@ -533,7 +542,7 @@ class WorldTest(unittest.TestCase):
               if (o.key === 'tokyo' && s.at[1] > Lookout.Y - 1) { const p = { x: s.at[0], y: Lookout.Y, z: s.at[2] }; if (near(o.key, p, null) !== s) wrong.push('roof: ' + s.does); continue } // one is on the roof already (test_home_town.py)
               if (o.key === 'tokyo' && (s.at[1] > 66 || s.at[1] < 63)) continue // up in the hotel, in the tower of flats, under the streets (test_home_town.py)
               const from = Walk.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: s.at[0], z: s.at[2] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
-              const p = { x: end.x, y: Walk.high(Walk.at(o, Walk.way(o, end.x, end.z))), z: end.z }; if (!near(o.key, p, null)) wrong.push(o.key + ' ' + s.does + ' ' + Walk.apart(o, end, goal).toFixed(1))
+              const p = { x: end.x, y: Walk.high(Walk.at(o, Walk.way(o, end.x, end.z))), z: end.z }; if (s.own ? Walk.apart(o, end, goal) > 1.6 : !near(o.key, p, null)) wrong.push(o.key + ' ' + s.does + ' ' + Walk.apart(o, end, goal).toFixed(1))
               if (near(o.key, { x: goal.x, y: s.at[1], z: goal.z }, goal) === s) wrong.push('hers: ' + s.does) }
             console.log(JSON.stringify(wrong))""")
         self.assertEqual(wrong, [])

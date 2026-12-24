@@ -1,0 +1,47 @@
+// Which of the clothes in their own file (residents/<id>.json, wardrobe) a resident wears, and that in words.
+// No clock or random source. Supply a local date (YYYY-MM-DD), month 1..12,
+// hour 0..23, weather.kind or a string, and optional warmth in C or cold/warm/hot.
+// when is an editable list of occasion and temperature tags.
+'use strict'
+const profile = (who) => ({ id: who.id, list: who.wardrobe || [] })
+
+function pick (who, { hour = 12, month, date = '', weather = '', warmth, place = '', block = '' } = {}) {
+  const { id, list } = profile(who)
+  const day = date instanceof Date ? date.toISOString().slice(0, 10) : String(date).split('T')[0]
+  const m = Number(month || day.split('-')[1])
+  const has = (o, tag) => o.when?.includes(tag)
+  const first = tag => list.find(o => has(o, tag))?.id
+  const where = typeof place === 'string' ? place : [place?.name, place?.does, place?.kind].join(' ')
+  const what = typeof block === 'string' ? block : block?.name || ''
+  const home = place?.bed || place?.home === true || /^(home|bed|家|家里|在家|卧室)$/.test(where)
+  const sky = weather?.kind || weather
+  const cold = /snow|雪/i.test(sky) || [12, 1, 2].includes(m) || /cold|寒|冷/i.test(warmth) ||
+    (typeof warmth === 'number' && warmth < 13)
+  const hot = /hot|warm|热|暖/i.test(warmth) || (typeof warmth === 'number' ? warmth >= 23 : m >= 6 && m <= 9)
+  const activity = what + ' ' + where
+  const tags = []
+  if (home && (hour >= 22 || hour < 6 || /睡|就寝|起床|sleep/i.test(what))) tags.push('睡觉')
+  if (/面包店|烤炉|揉面|烘焙|bakery/i.test(where)) tags.push('烘焙')
+  if (/茶室|茶道|泡茶|点茶/.test(where)) tags.push('茶室')
+  if (!home && cold) tags.push('保暖') // at work indoors one takes the coat off
+  if (/烟花|花火|祭典|夏祭|庙会|festival|fireworks/i.test(activity)) tags.push('祭典')
+  if (block?.run || /跑|田径|run/i.test(activity)) tags.push('跑步')
+  if (/上学|上课|学校|自习|下午的课|school/i.test(what)) tags.push('上学')
+  if (/跳舞|练舞|唱片|dance/i.test(activity)) tags.push('跳舞')
+  if (block?.on === 'weekend' || /周末|weekend/i.test(what)) tags.push('周末')
+  for (const tag of tags) {
+    const match = first(tag)
+    if (match) return match
+  }
+  let hash = 0
+  for (const c of [id, day, m, hour < 12 ? 0 : hour < 18 ? 1 : 2].join('/')) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0
+  const pool = list.filter(o => has(o, '日常') || (hot && has(o, '轻装')))
+  if (hot) pool.push(...list.filter(o => has(o, '轻装')))
+  return pool[hash % pool.length]?.id || list[0]?.id || 'original'
+}
+
+function words (who, id) {
+  const item = profile(who).list.find(o => o.id === id)
+  return item ? '今天穿着' + (item.looks || item.name) : ''
+}
+module.exports = { pick, words }

@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global CameraEase, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, io */
+/* global CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -16,14 +16,14 @@ socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
 socket.on('doors', Doors.set)
-socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket)
+socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket); Residents.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
 socket.on('reply', (text) => { Stories.hush(); Talk.say(text, false) })
 socket.on('fly', Whale.start)
 socket.on('npc', Stories.said)
 socket.on('mine', (text) => { if (me.on) Talk.mine(text) })
 socket.on('talk', Talk.state)
-socket.on('look', (id) => HerEyes.look(id, her, (d) => socket.emit('seen', d)))
+socket.on('look', (id, who) => HerEyes.look(id, who ? Residents.eyes(who) : her, (d) => socket.emit('seen', d)))
 socket.on('letter', Talk.letter); socket.on('map', () => Globe.open(true))
 socket.on('picture', (rows) => { picture = rows; Props.paint(rows) })
 const head = new THREE.Vector3()
@@ -66,7 +66,7 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('wheel', (e) => { cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
 function key (e, down) {
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
-  if (Talk.typing() || (down && (Sound.key(e.code) || Dial.key(e.code))) || !me.on) return
+  if (Talk.typing() || (down && (Sound.key(e.code) || (!e.repeat && Manual.key(e.code)) || Dial.key(e.code) || (me.on && !e.repeat && Carry.key(e.code)))) || !me.on) return
   const m = MOVES[e.code]
   if (down && !e.repeat && Globe.key(e.code)) return
   if (down && !e.repeat && e.code === 'KeyE') { socket.emit('act'); return }
@@ -101,7 +101,7 @@ function before (renderer, camera) {
   Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
   Measure.fit(you)
-  her.update(dt, t); you.update(dt, t)
+  her.update(dt, t); you.update(dt, t); Carry.show(dt, you)
   over.camera = camera
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
@@ -158,6 +158,7 @@ function before (renderer, camera) {
   Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); q.set(middle.x, middle.y, middle.z, q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * (1 - Math.exp(-dt * 2.5))); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
   { const i = Planet.LIST.findIndex((o) => o.key === 'tokyo'); const q = Ink.others[i]; Ink.street.set(q.x, q.y, q.z, StreetGlow.wet.value) }
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
+  Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) o.updateMatrixWorld(true)
   if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { flying, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour) }
 

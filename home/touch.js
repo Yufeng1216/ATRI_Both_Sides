@@ -18,7 +18,7 @@ class Touch {
   // Whether you can reach her now: 'asleep', 'yes' or ''.
   can () {
     const { body, guest } = this; const you = guest.pos; const her = body.at && body.at.pos
-    if (!you || !her || guest.sat || guest.inCab || guest.wet || her.wet || body.riding || body.gliding || body.touched) return ''
+    if (!you || !her || guest.sat || guest.inCab || guest.wet || her.wet || body.riding || body.gliding || (body.touched && body.touched.kind !== 'met')) return ''
     if (body.seated ? /cab/.test(body.pose) : /swim/.test(body.pose)) return ''
     const o = Planet.of(you.x); if (Planet.of(her.x) !== o || Math.abs(you.y - her.y) > 1.2 || Walk.apart(o, you, her) > FAR) return ''
     return /sleep/.test(body.pose) ? 'asleep' : 'yes'

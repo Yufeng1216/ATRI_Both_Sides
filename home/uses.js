@@ -11,6 +11,7 @@ const Storeys = require('./page/storeys')
 const Hotel = require('./page/tokyo_hotel_up')
 const Mansion = require('./page/tokyo_mansion')
 const Cellars = require('./page/cellars')
+const Family = require('./page/tokyo_family')
 const Street = require('./page/tokyo_street')
 const Corners = require('./page/tokyo_corners')
 const Season = require('./page/season')
@@ -40,7 +41,7 @@ const SIT = { bench: [-0.1, 0.47, 0.06], toolbox: [-0.4, 0.55, -0.04] } // where
 const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; const s = SIT[key]; const c = Math.cos(yaw); const n = Math.sin(yaw); const seat = s && { x: x + s[0] * c + s[2] * n, y: 64 + s[1], z: z - s[0] * n + s[2] * c, to: [n, c] }; return { ...u, ...(seat ? { seat } : {}), does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
 const USES = {
   tokyo: [
-    ...houses, ...Mascots, ...pavement, ...campus, ...upstairs, ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
+    ...houses, ...Mascots, ...pavement, ...campus, ...upstairs, ...Family.uses(), ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
     act('按按铃', '在涩谷的城堡酒店大厅', of(tokyo, Sites.at('hotel'), -2.3, 1.9), 1.3, 'pick', '', 4, ['叮——。没有人出来，墙上的房间照片亮着。', '“空房有三间，请随意参观。”声音是从喇叭里传来的。']),
     act('挑个房间', '在涩谷城堡酒店的大堂按选房面板', of(tokyo, Wards.hotel, -1.82, 2.136), 1.4, 'paint', '', 6, ['101看星星，睡衣就是入场券。', '按了102，图上那张粉贝壳居然是床。', '103有座富士山，行李不用背上去。']),
     act('看星星', '在涩谷城堡酒店101房用望远镜找星星', of(tokyo, Wards.hotel, -1.62, -2.4), 1.2, 'peer', '', 7, ['对准了最亮的那颗，看清了墙漆的纹路。', '六颗星连起来，像把歪歪的小勺。', '镜头往下一低，袖口又送来三颗。']),
@@ -136,7 +137,7 @@ for (const u of USES.home) u.at = [u.at[0] - Planet.get('home').mid[0], u.at[1] 
 // The nearest of them within reach, as [how far, which], or null.
 function near (o, p, hour = Clock.hour()) { // y: high up in Tokyo only what is there
   let best = null; const high = o.key === 'tokyo' ? p.y : 64
-  for (const u of USES[o.key] || []) if ((!u.when || u.when(hour)) && Math.abs(high - (u.y || (u.roof ? Lookout.Y : 64))) < 1.7) { const d = Walk.apart(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); if (d < u.from && (!best || d < best[0])) best = [d, u] }
+  for (const u of USES[o.key] || []) if (!u.own && (!u.when || u.when(hour)) && Math.abs(high - (u.y || (u.roof ? Lookout.Y : 64))) < 1.7) { const d = Walk.apart(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); if (d < u.from && (!best || d < best[0])) best = [d, u] }
   return best
 }
 module.exports = { USES, near }

@@ -25,6 +25,9 @@ void main() {`)
     const soft = THREE.ShaderLib.phong; const end = '#include <aomap_fragment>'
     soft.fragmentShader = soft.fragmentShader.replace(end, `#if defined( DOLL ) && NUM_DIR_LIGHTS > 0
 	float tone = smoothstep(.02, .2, dot(normal, normalize(vec3(-.42, .72, .56)))); vec3 full = mix(vec3(1.), pow(clamp(directionalLights[0].color / .51, 0., 1.), vec3(.42)), .18) * 1.07; tone = .3 + .7 * tone;
+	#ifdef MILD
+	tone = .55 + .45 * tone;
+	#endif
 	#ifdef FACE
 	tone = 1.;
 	#endif

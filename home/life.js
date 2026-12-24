@@ -1,6 +1,6 @@
 // What she can do on her planet. Which of these she does, and when, is up to the model
 // (app/home_plan.py has the list it chooses from); `more` is what the model made for it: a
-// letter, a line for the diary, a picture, an outfit. Each returns a line saying what really
+// letter, a picture, an outfit. Each returns a line saying what really
 // came of it. `this` is her body (body.js).
 const { Vec3 } = require('vec3')
 const { PLACES, SEA } = require('./island')
@@ -36,7 +36,7 @@ const DO = {
     return `换上了${OUTFITS[now]}，对着镜子转了一圈`
   },
   async piano (turn) { await this.seat(turn, [9, 64, -5], [10.6, 64.3, -4.9], -PI / 2, 'sit+piano'); await this.wait(turn, 45); return '弹了一首钢琴曲' },
-  async diary (turn) { await this.seat(turn, [8, 64, -6], [8.35, 64.3, -6.8], 0, 'sit+write', 'pen'); await this.wait(turn, 32); return '趴在书桌上写了日记' },
+  async desk (turn) { await this.seat(turn, [8, 64, -6], [8.35, 64.3, -6.8], 0, 'sit+write', 'pen'); await this.wait(turn, 32); return '趴在书桌上写写画画了一会儿' },
   async read (turn) { await this.go(turn, [9, 64, -7], 1); await this.wait(turn, 1.5); await this.seat(turn, [8, 64, -6], [6.9, 64.45, -6.1], -PI / 2, 'sit+read', 'book'); await this.wait(turn, 50); return '从书架上拿了本书，坐在床边看了一会儿' },
   async tidy (turn) {
     await this.stand(turn, [7, 64, -6], [6, 64.6, -7], 'pick'); await this.wait(turn, 7)
@@ -222,6 +222,16 @@ const DO = {
     if (o === this.planet()) return `已经在${o.name}了`
     await this.ride(turn, o, together); return `坐大肥鱼巴士到了${o.name}`
   },
+  async neighbor (turn) { // to one of the people who live here, whoever is closest and has a moment; what they say to each other: meetings.js
+    const all = this.residents; const o = this.planet(); const m = all && all.meets; const near = () => (m && all.all || []).filter((p) => p.key === o.key && all.free(p) && Date.now() - (m.last.get(p.id) || 0) > 9e5).map((p) => [Walk.apart(o, this.at.pos, all.where(p)), p]).sort((a, b) => a[0] - b[0])
+    const some = near()[0]; if (!some) { await this.wait(turn, 8); return '在街上转了转，没有碰到能说话的人' }
+    const p = some[1]; for (let tries = 0; tries < 4; tries++) {
+      await this.walk(turn, { ...all.where(p) }, 1.5); await this.emptyHand(); let came; const over = new Promise((resolve) => { came = resolve })
+      if (m.start(p.id, 'atri', Date.now(), came)) { const r = await over; this.check(turn); return !r ? '在街上走了走，和人点了点头' : { 点头: '在街上和一位住在这里的人点了点头' }[r.how] || '在街上和一位住在这里的人说了会儿话' }
+      if (!all.free(p)) break
+    }
+    return '想找人说话，没有赶上'
+  },
   async greet (turn) {
     const you = this.master(); if (!you) return '四处看了看'
     if (of(you.x) !== this.planet()) await this.ride(turn, of(you.x))
@@ -255,10 +265,12 @@ for (const [key, npc] of Object.entries(NPCS)) {
   }
 }
 
-const HOME = 'comb dress piano diary read tidy sleep letter water flowers laundry swing paint tea picnic rabbits cat stars lighthouse fish sail swim shells castle sunbathe bottle sea busstop kite'.split(' ')
+const TOWN = ['neighbor']
+const HOME = 'comb dress piano desk read tidy sleep letter water flowers laundry swing paint tea picnic rabbits cat stars lighthouse fish sail swim shells castle sunbathe bottle sea busstop kite'.split(' ')
 const WHERE = { rose: 'prince', volcano: 'prince', sunset: 'prince', jellyfish: 'sponge', burger: 'sponge', suns: 'wars', saber: 'wars', tabby: 'tokyo', train: 'tokyo', taiyaki: 'tokyo', crossing: 'tokyo', gacha: 'tokyo', hanami: 'tokyo', panda: 'bamboo', teahouse: 'bamboo', noodles: 'bamboo', temple: 'bamboo' }
 Object.assign(WHERE, Trips.WHERE)
 for (const w of HOME) WHERE[w] = 'home'
+for (const w of TOWN) WHERE[w] = 'tokyo'
 for (const [key, npc] of Object.entries(NPCS)) WHERE[`meet_${key}`] = npc.planet
 
 module.exports = { DO, WHERE, ACTIVITIES: Object.keys(DO), OUTFITS }

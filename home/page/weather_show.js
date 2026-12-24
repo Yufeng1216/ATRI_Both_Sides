@@ -116,10 +116,10 @@ ${body}
     })
   }
   function hold (who, falls, dt) {
-    const up = falls && who.placed && who.group.visible && !who.pose && !who.item && !who.riding && !who.swing && !S.dry(spot.setFromMatrixPosition(who.group.matrixWorld).add(step.copy(spot).sub(heart).normalize()))
+    const up = (who.wants === undefined ? falls : who.wants) && !/scoot/.test(who.pose || '') && who.placed && who.group.visible && !who.pose && !who.item && !who.riding && !who.swing && !(!who.wants && S.dry(spot.setFromMatrixPosition(who.group.matrixWorld).add(step.copy(spot).sub(heart).normalize())))
     who.brolly = max(0, min(1, (who.brolly || 0) + (up ? dt : -dt) * 3)); if (!who.umbrella) { if (!up) return; who.umbrella = umbrella(who.tall ? 0x5fa8e0 : 0x2b3040); who.group.add(who.umbrella) }
     const u = who.umbrella; u.visible = who.brolly > 0.02; if (!u.visible) return; who.rarm.rotation.set(who.rarm.rotation.x * (1 - who.brolly) + 0.62 * who.brolly, 0, who.rarm.rotation.z * (1 - who.brolly)); who.relbow.rotation.x += (1.25 - who.relbow.rotation.x) * who.brolly
-    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); u.rotation.set(-0.1, 0, hand.x > 0 ? 0.1 : -0.1); const s = who.brolly; u.scale.set(0.12 + 0.88 * s, 1, 0.12 + 0.88 * s)
+    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); const s = who.brolly; const big = who.tall ? 1 : 1.42; u.rotation.set(who.tall ? -0.1 : 0.13, 0, hand.x > 0 ? 0.1 : -0.1); u.scale.set((0.12 + 0.88 * s) * big, who.tall ? 1 : 1.75, (0.12 + 0.88 * s) * big) // (yours goes over the afro)
   }
   return S
 })()

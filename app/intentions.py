@@ -119,7 +119,7 @@ class Intentions:
             return list(self.items)
 
     def remove(self, items):
-        """Take these off the list (you deleted them in 她的心事)."""
+        """Take these off the list (you deleted them in 她的记忆)."""
         with self.lock:
             kept = [i for i in self.items if not any(i is x for x in items)]
             if len(kept) != len(self.items):

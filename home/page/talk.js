@@ -3,7 +3,7 @@
 'use strict'
 const Talk = (() => {
   const $ = (id) => document.getElementById(id)
-  const T = { emit: () => {}, typing: () => document.activeElement === $('words'), calling: false }
+  const T = { emit: () => {}, typing: () => document.activeElement === $('words') || window.Residents.typing(), calling: false }
   let hush = 0; let mine = 0
   T.say = (text, thought = false) => {
     const b = $('bubble'); const s = String(text || '')
@@ -14,13 +14,14 @@ const Talk = (() => {
     const b = $('mine'); b.textContent = text; b.style.opacity = text ? 1 : 0; clearTimeout(mine); mine = setTimeout(() => { b.style.opacity = 0 }, 3500 + text.length * 160)
   }
   T.speaking = () => { const b = $('bubble'); return b.style.opacity === '1' && !b.classList.contains('thought') && b.textContent !== '…' }
-  T.state = ({ mic, call }) => { $('mic').classList.toggle('on', !!mic); $('call').classList.toggle('on', !!call); T.calling = !!call; T.listening = !!(mic || call); $('talk').classList.toggle('hot', !!(mic || call)) }
+  T.state = ({ mic, call }) => { $('mic').classList.toggle('on', !!mic); $('call').classList.toggle('on', !!call); T.calling = !!call; T.listening = !!(mic || call); $('talk').classList.toggle('hot', !!(mic || call)); Residents.listening(!!mic) }
   T.letter = (text) => { $('letter').textContent = text; $('letter').style.display = text ? 'block' : 'none' }
   T.key = (e) => { // true: the key was for talking
     if (!document.body.classList.contains('you')) return false
     if (T.typing()) { if (e.code === 'Escape') { $('words').blur(); e.preventDefault() } return true }
-    if ($('letter').style.display === 'block' && /Escape|KeyE|Enter/.test(e.code)) { T.letter(''); return true }
+    if ($('letter').style.display === 'block' && /Escape|KeyE|KeyF|Enter/.test(e.code)) { T.letter(''); return true }
     if (e.ctrlKey || e.altKey || e.repeat) return false
+    if (Residents.key(e.code)) return true
     if (e.code === 'Enter' || e.code === 'KeyT') { if (document.pointerLockElement) document.exitPointerLock(); $('words').focus(); e.preventDefault(); return true }
     if (e.code === 'KeyV') { T.emit('voice'); return true }
     if (e.code === 'KeyC') { T.emit('call'); return true }

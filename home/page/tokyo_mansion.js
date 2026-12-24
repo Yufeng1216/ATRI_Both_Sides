@@ -55,13 +55,13 @@ const Mansion = (() => {
   function pendant (f, x, top, z, long, r = 0.11) { small(f, () => f.rod(0.008, 0.008, long, STEEL, x, top - long / 2, z)); f.rod(r * 0.35, r, r * 0.9, SLATE, x, top - long - r * 0.4, z); f.as('glow', () => f.ball(r * 0.55, WARM, x, top - long - r * 0.85, z)) }
   const label = (f, t, x, y, z, w, h, fg = '#f4f7fa', bg = null, more = {}) => f.sign({ t, at: [x, y, z], w, h, bg, fg, dim: true, ...more })
 
-  function lift (f, n, y) { // a closed cabin in brushed steel; its doors look into the room, to +x
-    f.at(LIFT.x, y, LIFT.z, () => room(f, () => {
+  function lift (f, n, y, shaft = LIFT, floor = [1, 20, 35][n]) { // a closed cabin in brushed steel; its doors look into the room, to +x
+    f.at(shaft.x, y, shaft.z, () => room(f, () => {
       f.box(0.05, TALL, 1.0, SLATE, -0.47, TALL / 2, 0); for (const s of pm) f.box(0.94, TALL, 0.05, SLATE, 0, TALL / 2, s * 0.49).box(0.06, TALL, 0.18, STONE, 0.47, TALL / 2, s * 0.41); f.box(0.06, TALL - 2.05, 0.64, STONE, 0.47, (TALL + 2.05) / 2, 0)
       f.box(0.88, 0.02, 0.94, 0x59616e, 0, 0.012, 0).box(0.88, 0.03, 0.94, LINEN, 0, 2.3, 0); lit(f, 0.6, 0.02, 0.6, COOL, 0, 2.28, 0)
       for (const [a, w] of [[0, 0.88], [Q, 0.94], [2 * Q, 0.88]]) f.at(0, 0, 0, a, () => { f.box(w, 1.3, 0.012, [0xb9c6d2, 0xf0f6fa], 0, 1.55, -0.435).box(w, 0.8, 0.014, WALNUT, 0, 0.42, -0.435); f.box(w - 0.1, 0.03, 0.03, STEEL, 0, 0.88, -0.41) })
       for (const s of pm) { f.box(0.024, 2.04, 0.315, [0x8e9cab, 0xdfe7ee], 0.455, 1.02, s * 0.159); small(f, () => f.box(0.03, 1.9, 0.006, STEEL, 0.457, 1.02, s * 0.02)) }
-      f.at(0.505, 0, 0, Q, () => { f.box(0.76, 0.05, 0.03, BRASS, 0, 2.08, 0); for (const s of pm) f.box(0.05, 2.08, 0.03, BRASS, s * 0.355, 1.04, 0); f.box(0.09, 0.2, 0.02, STEEL, 0.46, 1.1, -0.01); lit(f, 0.035, 0.035, 0.02, WARM, 0.46, 1.13, 0.004); label(f, ['1', '20', '35'][n] + 'F', 0, 2.2, 0.0, 0.4, 0.17, '#ffe3b0', '#1e2634') })
+      f.at(0.505, 0, 0, Q, () => { f.box(0.76, 0.05, 0.03, BRASS, 0, 2.08, 0); for (const s of pm) f.box(0.05, 2.08, 0.03, BRASS, s * 0.355, 1.04, 0); f.box(0.09, 0.2, 0.02, STEEL, 0.46, 1.1, -0.01); lit(f, 0.035, 0.035, 0.02, WARM, 0.46, 1.13, 0.004); label(f, floor + 'F', 0, 2.2, 0.0, 0.4, 0.17, '#ffe3b0', '#1e2634') })
     }))
   }
 
@@ -185,6 +185,6 @@ const Mansion = (() => {
     for (const s of pm) for (const t of pm) { f.box(0.07, 0.3, 0.07, SLATE, s * 3.1, top + 1.6, t * 2.76); lit(f, 0.13, 0.13, 0.13, 0xff4a3c, s * 3.1, top + 1.8, t * 2.76) }
     lobby(f); lounge(f); flat(f); f.deep = was
   }
-  return { HIGH, IN, SOLID, LIFT, NAMES, SEATS, USES, build, STEP }
+  return { HIGH, IN, SOLID, LIFT, NAMES, SEATS, USES, build, STEP, lift }
 })()
 if (typeof module !== 'undefined') module.exports = Mansion; else window.Mansion = Mansion

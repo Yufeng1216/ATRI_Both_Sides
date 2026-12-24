@@ -32,7 +32,7 @@ class Body {
     this.what = ''     // the outing going on (life.js)
     this.item = ''     // what the window shows in her hand ('' = what she really holds)
     this.at = null     // where she is: { pos: { x, y, z }, yaw, pitch }
-    this.touched = null // you pat or hug her: { kind, until } (touch.js)
+    this.touched = null // you pat or hug her: { kind, until } (touch.js); or she has stopped for somebody (her_meets.js)
     this.hugs = () => false // she hugs you (main.js)
     this.lifting = null // under way in the lift over Shibuya (roof.js)
     this.seated = false // on a chair and the like; walks: on her way
@@ -74,9 +74,9 @@ class Body {
       yaw = Math.atan2(-(you.x - pos.x), -(you.z - pos.z)); pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(you.y - pos.y, Math.hypot(you.x - pos.x, you.z - pos.z))))
     }
     const t = this.touched; if (t && Date.now() > t.until) this.touched = null
-    const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|lift|rail|wheel)/.test(p)); const pose = t ? [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
+    const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
     this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : this.outfit,
-      item: this.item || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
+      item: this.item || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
   }
 
   // The door she came through she shuts behind her, unless you are coming too.

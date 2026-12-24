@@ -1,0 +1,132 @@
+// What the people who live in Tokyo and Kyoto look like (residents.js): models from outside, made small by ../pack_resident.py
+// into residents/<name>.bin and .webp. They stand, walk, sit and hold things with the same joints as she and you do
+// (people.js); here those are handed on to the bones of the model.
+/* global THREE, Shapes */
+'use strict'
+window.ResidentBody = (() => {
+  const SIZE = 1.12 // of the models' own metres: as tall as the drawn people beside them
+  const KINDS = { pos: Uint16Array, nor: Int8Array, uv: Uint16Array, bone: Uint8Array, much: Uint8Array }
+  const files = new Map()
+  const load = (name) => fetch(`residents/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then(async (raw) => {
+    const long = new DataView(raw).getUint32(0, true); const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))); const from = 4 + long; const get = (Kind, [at, n]) => new Kind(raw, from + at, n); const k = head.span / 65535 * SIZE
+    const map = await new THREE.TextureLoader().loadAsync(`residents/${name}.webp`); map.encoding = THREE.sRGBEncoding; map.flipY = false; map.anisotropy = 8
+    const parts = head.parts.map((p) => {
+      const g = new THREE.BufferGeometry(); const raw3 = get(KINDS.pos, p.pos); const pos = new Float32Array(raw3.length); for (let i = 0; i < pos.length; i++) pos[i] = raw3[i] * k + head.low[i % 3] * SIZE
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(get(KINDS.nor, p.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(get(KINDS.uv, p.uv), 2, true))
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(get(head.keep ? Uint16Array : KINDS.bone, p.bone), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(get(KINDS.much, p.much), 4, true))
+      const Index = p.wide === 2 ? Uint16Array : Uint32Array; g.setIndex(new THREE.BufferAttribute(get(Index, p.tri), 1))
+      const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''
+      const moods = Object.fromEntries(Object.entries(p.moods).map(([mood, [at, by]]) => [mood, [get(Index, at), get(Float32Array, by)]])); return { g, m, moods, still: Object.keys(moods).length ? pos.slice() : null }
+    })
+    if (head.keep) return { parts, keep: head.keep, cloth: head.cloth }
+    return { bones: head.bones.map(([name, up, at, human]) => ({ name, up, at: at.map((v) => v * SIZE), human })), parts, sway: head.sway, balls: head.balls, cloth: head.cloth, tall: head.tall * SIZE }
+  })
+  function acquire (key) {
+    if (!files.has(key)) files.set(key, { users: 0, ready: load(key) })
+    const slot = files.get(key)
+    slot.users++
+    return slot.ready
+  }
+  function release (key) {
+    const slot = files.get(key)
+    if (--slot.users) return
+    files.delete(key)
+    slot.ready.then(({ parts }) => {
+      parts[0].m.map.dispose()
+      for (const { g, m } of parts) { g.dispose(); m.dispose() }
+    }, () => {})
+  }
+
+  const DOWN = 1.42 // from arms held out, as the models come, to arms hanging
+  const q = new THREE.Quaternion(); const e = new THREE.Quaternion(); const drop = {}; const lift = {}
+  for (const [side, k] of [['r', -1], ['l', 1]]) { drop[side] = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), k * DOWN); lift[side] = drop[side].clone().conjugate() }
+
+  // The joints people.js turns are there at once; the picture comes when it has been read.
+  function wear (who, name, outfit = 'original') {
+    if (name === 'maya') name = 'b'
+    const keys = [name]
+    if (outfit && outfit !== 'original') keys.push(name + '.' + outfit)
+    const pending = Promise.all(keys.map(acquire))
+    if (who.undress) who.undress()
+    const added = []
+    const joint = (on, x = 0, y = 0) => { const j = new THREE.Group(); j.position.set(x, y, 0); on.add(j); added.push(j); return j }
+    who.hip = 0.9 * SIZE; who.body = joint(who.root); who.head = joint(who.body); for (const n of ['r', 'l']) { who[n + 'arm'] = joint(who.body); who[n + 'elbow'] = joint(who[n + 'arm']); who[n + 'leg'] = joint(who.root); who[n + 'knee'] = joint(who[n + 'leg']) }
+    const shade = Shapes.form((f) => f.shade(0.36)); who.group.add(shade); who.here = false
+    let closed = false
+    let skeleton
+    who.outfit = outfit
+    who.wear = (id) => wear(who, name, id)
+    const clear = who.undress = () => {
+      if (closed) return
+      closed = true
+      for (const { g, p, m } of who.meshes || []) {
+        if (g !== p.g) g.dispose()
+        // Shapes.carry clones materials for the resident's planet transform.
+        if (m.material !== p.m) m.material.dispose()
+      }
+      shade.traverse(c => {
+        if (c.geometry) c.geometry.dispose()
+        if (c.material?.defines?.CARRIED !== undefined) c.material.dispose()
+      })
+      if (skeleton) skeleton.dispose()
+      skeleton = null
+      for (const j of [...added, shade, who.hand]) if (j.parent) j.parent.remove(j)
+      added.length = 0
+      keys.forEach(release)
+      who.here = false
+      who.meshes = who.cloth = who.bones = who.sway = who.face = null
+    }
+    const ready = pending.then(([base, dress]) => {
+      if (closed || who.gone) return clear()
+      const file = dress ? { ...base, cloth: dress.cloth, parts: [...base.parts, ...dress.parts] } : base
+      const bone = {}; const all = file.bones.map(({ name, up, at, human }) => { const j = new THREE.Bone(); j.name = name; j.at = at; if (human) bone[human] = j; return j })
+      const inverse = all.map((j) => new THREE.Matrix4().makeTranslation(-j.at[0], -j.at[1], -j.at[2]))
+      file.bones.forEach(({ up, at }, i) => { const on = all[up]; all[i].position.set(...at.map((v, k) => v - (on ? on.at[k] : 0))); if (on) on.add(all[i]) })
+      for (const [side, k] of [['right', -1], ['left', 1]]) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const [part, much] of [['Proximal', 0.34], ['Intermediate', 0.42], ['Distal', 0.3]]) { const j = bone[side + f + part]; if (j) j.rotation.z = k * much } // a hand at rest
+      const hips = bone.hips; who.hip = hips.at[1]; all.forEach((j, i) => { if (file.bones[i].up < 0) who.root.add(j) }); const cloth = file.cloth && window.ResidentCloth(who, bone, file.cloth, SIZE); const bones = new THREE.Skeleton(cloth ? [...all, ...cloth.bones] : all, cloth ? [...inverse, ...cloth.inverse] : inverse)
+      skeleton = bones
+      added.push(...all.filter((j) => j.parent === who.root), ...(cloth ? cloth.bones : []))
+      const meshes = file.parts.map((p, i) => {
+        const filter = dress && i === 1
+        const g = p.still || filter ? p.g.clone() : p.g
+        if (filter) {
+          const indices = p.g.index.array
+          g.setIndex(dress.keep.flatMap(([start, count]) => Array.from(indices.subarray(start, start + count))))
+        }
+        const m = new THREE.SkinnedMesh(g, p.m); m.frustumCulled = false; who.root.add(m); m.bind(bones, new THREE.Matrix4()); return { m, p, g }
+      })
+      added.push(...meshes.map(({ m }) => m))
+      const hand = who.hand; const k = SIZE / 1; hand.position.set(0.075 * k, -0.02, 0); hand.quaternion.copy(lift.r); hand.scale.setScalar(0.72); bone.rightHand.add(hand)
+      who.tallness = file.tall; who.rest = hips.position.clone(); let mood = ''
+      who.face = (now) => { // what the face does: only when it changes are its points moved
+        if (now === mood) return; mood = now
+        for (const { p, g } of meshes) { if (!p.still) continue; const a = g.attributes.position; a.array.set(p.still); if (p.moods[now]) { const [at, by] = p.moods[now]; for (let i = 0; i < at.length; i++) for (let c = 0; c < 3; c++) a.array[at[i] * 3 + c] += by[i * 3 + c] * SIZE } a.needsUpdate = true }
+      }
+      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.here = true; Shapes.carry(who.group)
+    }).catch((err) => {
+      if (closed) return
+      console.warn('resident', keys, String(err))
+      clear()
+      if (keys.length > 1 && !who.gone) return wear(who, name)
+    })
+    who.finish = (t) => { // after people.js has set the pose
+      shade.visible = !/sit|floor|sleep/.test(who.pose); if (!who.here) return; who.head.rotation.y += who.glance || 0
+      const b = who.bones; const set = (j, from) => j.quaternion.setFromEuler(from.rotation); const sits = /sit|floor/.test(who.pose)
+      set(b.head, who.head); b.head.quaternion.slerp(q.identity(), 0.35); b.neck.quaternion.setFromEuler(who.head.rotation).slerp(q.identity(), 0.65) // the neck does its part
+      for (const [n, side] of [['r', 'right'], ['l', 'left']]) {
+        b[side + 'UpperArm'].quaternion.setFromEuler(who[n + 'arm'].rotation).multiply(drop[n])
+        b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n])
+        set(b[side + 'UpperLeg'], who[n + 'leg']); set(b[side + 'LowerLeg'], who[n + 'knee']); b[side + 'Foot'].rotation.x = sits ? 0.1 : -0.35 * Math.min(0, who[n + 'leg'].rotation.x) * who.speed
+      }
+      b.hips.position.y = who.rest.y - (sits ? 0 : 0.03 * who.speed * Math.abs(Math.sin(who.walk))); b.spine.rotation.set(sits ? 0 : -0.05 * who.speed, 0.1 * who.speed * Math.sin(who.walk), 0); b.chest.rotation.x = 0.012 * Math.sin(t * 1.7 + who.seed)
+      b.hips.rotation.set(0, 0, 0); const steps = window.ResidentGait(who, b, t) // walking: people.js's plain swings give way
+      if (steps && !who.item) for (const [n, side, k] of [['r', 'right', 1], ['l', 'left', -1]]) { b[side + 'UpperArm'].quaternion.setFromEuler(who[n + 'arm'].rotation.set(-0.3 * k * steps.s * (1 + steps.run) + 0.04, 0, 0.05 * k)).multiply(drop[n]); who[n + 'elbow'].rotation.x = 0.24 - 0.14 * k * steps.s + 1.1 * steps.run; b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n]) }
+      const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0.2; who.face(/sleep/.test(who.pose) || (t + who.seed) % 4.7 < 0.13 ? 'shut' : talks ? 'talk' : /wave|dance|tea|hug/.test(who.pose) || who.glad ? 'glad' : '')
+      who.sway(t); if (who.cloth) who.cloth.tick(t, sits)
+    }
+    who.seed = [...name].reduce((n, c) => n * 7 % 97 + c.charCodeAt(0), 0) % 40 / 10
+    who.close = () => { who.gone = true; clear() }
+    return ready
+  }
+  return { wear, SIZE, read: load, WARDROBE: true }
+})()

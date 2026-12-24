@@ -49,14 +49,15 @@ class View {
     if (this.playing) s.emit('play', true)
     if (this.picture) s.emit('picture', this.picture)
     if (this.talking) s.emit('talk', this.talking)
-    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock', 'guide']) s.on(kind, (d) => this.onPage(kind, d, s.id))
+    if (this.residents && this.residents()) s.emit('residents', this.residents())
+    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock', 'guide', 'resident_said', 'resident_bye']) s.on(kind, (d) => this.onPage(kind, d, s.id))
     s.on('disconnect', () => { this.pages.delete(s); this.onCount(this.pages.size) })
   }
 
   tell (event, data) {
     for (const s of this.pages) s.emit(event, data)
   }
-  look (id) { for (const s of this.pages) { s.emit('look', id); return } } // one window is enough
+  look (id, who = '') { for (const s of this.pages) { s.emit('look', id, who); return } } // one window is enough
   setHour (h) { this.hour = h; this.tell('hour', h) }
   play (on) { this.playing = on; this.tell('play', on) }
 

@@ -1,11 +1,10 @@
-"""A finished session: cleared at once, its diary and memory written now or at the next start."""
+"""A finished session: cleared at once, remembered now or at the next start."""
 import json
 import os
 import sys
 import tempfile
 import time
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
@@ -17,9 +16,6 @@ class LastSessionTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.dir = folder.name
-        patch = mock.patch.object(brain, "DIARY_DIR", os.path.join(self.dir, "diary"))
-        patch.start()
-        self.addCleanup(patch.stop)
         self.pending = os.path.join(self.dir, "last_session.json")
 
     def path(self, name):
@@ -39,7 +35,8 @@ class LastSessionTest(unittest.TestCase):
             self.asked.append(text)
             if not works:
                 raise brain.requests.ConnectionError("down")
-            return ("今天和主人聊了很多有意思的事情，还说到了海边的螃蟹，真开心。" if "相处的记录" in text else "- 喜欢：猫"), []
+            return ('{"lived": [{"what": "我和主人聊了一晚上的猫", "feeling": "其实很开心", "weight": 2}]}'
+                    if "这段时间的记录" in text else "- 喜欢：猫"), []
         engine._complete = complete
         return engine
 
@@ -54,9 +51,9 @@ class LastSessionTest(unittest.TestCase):
         with open(self.path("history.json"), encoding="utf-8") as f:
             return json.load(f)
 
-    def diaries(self):
-        folder = self.path("diary")
-        return os.listdir(folder) if os.path.isdir(folder) else []
+    def left_by_the_old_version(self, **marks):
+        with open(self.pending, "w", encoding="utf-8") as f:
+            json.dump([{"messages": [{"role": "user", "content": "我喜欢猫", "t": time.time()}] * 3, **marks}], f)
 
     def test_what_she_did_by_herself_is_in_the_history(self):
         engine = self.engine()
@@ -76,7 +73,8 @@ class LastSessionTest(unittest.TestCase):
         self.assertEqual(self.saved_history(), [])
         self.assertTrue(engine.finish_last_session())
         self.assertIn("猫", engine.memory)
-        self.assertEqual(self.diaries(), [time.strftime("%Y-%m-%d", time.localtime(t)) + ".md"])  # that day's
+        lived = engine.mind.experiences()
+        self.assertEqual([(m["at"], m["feeling"]) for m in lived], [(t, "其实很开心")])  # when it was
         self.assertFalse(os.path.exists(self.pending))
 
     def test_model_down_on_quit_is_finished_next_time(self):
@@ -88,8 +86,17 @@ class LastSessionTest(unittest.TestCase):
         again = self.engine()
         self.assertTrue(again.finish_last_session())
         self.assertIn("猫", again.memory)
-        self.assertEqual(len(self.diaries()), 1)
+        self.assertEqual(len(again.mind.experiences()), 1)
         self.assertFalse(os.path.exists(self.pending))
+
+    def test_file_of_the_version_with_a_diary(self):
+        for marks in ({"diary": True}, {"diary": False}):
+            self.left_by_the_old_version(**marks)
+            engine = self.engine()
+            self.assertTrue(engine.finish_last_session())
+            self.assertIn("猫", engine.memory)
+            self.assertFalse(os.path.exists(self.pending))
+        self.assertFalse(os.path.exists(self.path("diary")))
 
     def test_what_you_say_meanwhile_is_kept(self):
         self.talk(10)

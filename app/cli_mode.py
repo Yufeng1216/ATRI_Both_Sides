@@ -1,5 +1,5 @@
 """A mode with `cli:` in config.yaml: everything she says and does with a model goes through a
-subscription CLI (cli_backend.py) — chat, calls, touches, what she starts herself, diary, memory.
+subscription CLI (cli_backend.py) — chat, calls, touches, what she starts herself, memory.
 
 brain.py keeps one CliMode and asks it first. It answers, or says it cannot; then brain.py
 goes on with the mode's ordinary model, and the CLI is left alone for a while. Without a
@@ -48,7 +48,7 @@ class CliMode:
             self.rest_until = time.time() + REST
 
     def complete(self, messages):
-        """A task without tools (memory, diary, 心事, a picture): the answer, or None if it failed."""
+        """A task without tools (memory, 心事, a picture): the answer, or None if it failed."""
         try:
             answer = "".join(piece or "\n" for piece in self.side.stream(
                 *cli_backend.split_prompt(messages), lambda name, args: ("现在不能用工具。", []), lambda: True))

@@ -19,14 +19,16 @@ flowchart TD
     VC --> G(("gui.py<br/>AtriPet"))
     F["features/<br/>主动聊天、窥屏、摄像头、<br/>逛网页、玩游戏、<br/>回自己的家（见下）"] -- "Floor：现在能开口吗" --> G
     G --- MN["menus.py"]
-    MN -- "记忆 → 她的心事" --> TV["thoughts_view.py<br/>查看、删除心事"]
+    MN -- "记忆 → 她的记忆" --> TV["memory_view.py<br/>关于你、经历、约定和心事：<br/>查看、改正、删除"]
+    TV --- HM["her_memory.py、memories.py<br/>data/memory.db，可读的一份：data/memory.md"]
+    HM --- B
     TV --- I["intentions.py<br/>data/intentions.json"]
     F -- "记下、到时提起" --- I
     MN -- "设置 → 模式" --> MO["modes.py<br/>换模型：等她说完再换，<br/>换不了就退回"]
     PC -- "手机上选" --> MO
     B -- "switch_model" --> MO
     G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话"]
-    B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，日记、记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
+    B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
     CB -- "要用工具<br/>pet_mcp.py" --> B
     F -- "窥屏、偷看<br/>（打电话时不窥屏）" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
@@ -38,7 +40,7 @@ flowchart TD
     ST["status.py<br/>她现在的状态：在哪、在干什么、穿什么；<br/>程序记，不用模型写"] -- "跟在你的话后面" --> B
     AD["at_desk.py<br/>窥屏、摄像头、玩游戏这些只在桌面上有，<br/>回了 Home 就没有"] --- B
     B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
-    B -- "退出时先清空，再写日记、记忆；<br/>没写完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
+    B -- "退出时先清空，再整理记忆；<br/>没做完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
@@ -81,7 +83,9 @@ flowchart TD
     H --> SA["status.py<br/>她现在的状态"]
 ```
 
-按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`M` 大地图、`H` 收起地图、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
+按键都写在 Home 右上角齿轮里的手册上（`/` 或手柄 `Menu`，`page/manual.js`），按当前用的设备显示。原则：只用手柄就能完成所有操作；和居民聊天时 `LB` 直接说话，`B` 离开。
+
+按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`H` 收起地图（按 `Esc` 放出鼠标后，点小地图上的地点就给你带路，拖动可以转到背面）、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
 
 你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。`hush.js`：你们说话时和说完后的一阵子她不自己开口，你安静久了才恢复。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
 
@@ -114,6 +118,39 @@ flowchart LR
 
 按钟点走的东西（橘猫巴士 `tabby.js`、东京的火车 `train.js`、台场摩天轮 `wheel.js`、天台的电梯 `lookout.js`）位置只由时间决定，世界和窗口各算各的，结果一样，所以不用互相通知。
 
+你自己能带的东西在 `page/carry.js`：1 是伞（下雨下雪会自动撑开），2 是滑板车；尺寸按方块人的身材做，跟着 `measure.js` 一起缩放。
+
+### 住在这里的人
+
+```mermaid
+flowchart LR
+    J["home/residents/*.json<br/>身世、性格、一天的安排，可以改"] --> RS["residents.js<br/>按日程过日子，一步一步走，远了坐电车"]
+    PL["places.js<br/>真的能做的事，编好号"] --> RS
+    RS --> RH["residents_home.js、homes.js<br/>自己的家：只有主人能用的东西，<br/>人来了门才开"]
+    RS --> ME["meetings.js<br/>路上遇见：停下、转身、说几句"]
+    RS --> DA["dates.js<br/>和你约好的时间地点"]
+    HE["her_meets.js<br/>ATRI 什么时候能被叫住"] --> ME
+    RS <-- "要想一想的时候才问" --> HR["app/home_residents.py<br/>决定、聊天、相遇"]
+    HR --> RM["resident_model.py<br/>Gemini Helium low；<br/>没回答就先用 DeepSeek"]
+    HR --> MEM["resident_memory.py<br/>每人一个文件：data/home/residents/"]
+    HR --> HP["happenings.py<br/>真的发生过的事，由程序记"]
+    HP --> MEM
+    HR --> NB["home_neighbours.py<br/>ATRI 那一边：三个人聊天、<br/>她记得遇见过谁"]
+    EY["page/her_eyes.js<br/>从他们眼睛的位置画一张小图"] --> HR
+    RS --> PA["page/residents.js、resident_body.js<br/>模型、气泡、聊天框"]
+    PA --> CL["resident_cloth.js、resident_sway.js<br/>裙子和头发按布料的规律动"]
+```
+
+- **决定**：日程是底子，天气、心情、烟花、刚聊过的话会让他们改主意。模型只能从 `places.js` 里现在真的能做的事里挑一件，挑完照样一步一步走过去。次数有上限（`settings.json`），用量记在 `data/home/residents/usage.json`。没有网络或模型时按日程过，只是不能聊天。
+- **记忆**：`memories.py` 是 ATRI 和每个居民共用的一种记忆，各有各的文件，互相看不见。一件事只有真的发生完才由程序记进 `happenings.py`，在场的人再各自记住自己的那一份；不在场的人只能听说。想起什么看当时的话、人、地点和天气，没有合适的就什么也不想起。改正过的旧说法不再用。
+- **熟起来**：一开始是陌生人，不知道名字。一天只能近一点点，沉默和话少不扣分。
+- **住处**：塔楼高层（坐电梯）、研修生宿舍、开放走廊的公寓、和爸爸同住的一户建，各不一样（`page/tokyo_family*.js`、`tokyo_home_*.js`）。
+- **衣服**：每人几套，`residents_wardrobe.js` 按季节、天气、地点和当时在做的事挑，不当着你的面换。衣服由 `dress_resident.py` 和 `clothes/` 裁出来，原来的模型不动。
+- **走路**：`page/resident_gait.js`，屈膝、脚跟先着地，步子随快慢变长。
+- **声音**：居民和居民、居民和 ATRI 之间只有气泡。ATRI 的声音只对你。
+- Home 关着时什么也不发生；你在别的星球上时只是不画他们，他们照常过。时间跟电脑走，和你把天空调到几点无关。
+- 地图不标他们住哪、在哪；没告诉过你名字的人，提示里也不写名字。
+
 ### 窗口
 
 窗口里看到的东西都是 `home/page/` 画的，世界里只有地面和看不见的障碍。星球是按需要搭的（`worlds.js`）：只有她、你或大肥鱼巴士在的那几颗真的在，人走了几秒后就拆掉，别的只是一个外深内浅的圆，所以星球再多也不多占内存。
@@ -141,6 +178,7 @@ flowchart LR
     GL["globe.js、globe_art.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
+    MA["manual.js<br/>齿轮、小工具下的按键提示、漫画手册"] --> SR
     ME["measure.js<br/>你有多大：一个数，所有星球通用，不影响别人"] --> PE
     TA["talk.js<br/>输入框、字幕"] --> HJ
     HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]
@@ -164,7 +202,7 @@ flowchart LR
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
     CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
-    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_family（谁的家在哪、能做什么）、tokyo_family_homes 和 tokyo_home_shibu、_vivi、_victoria、_maya（四位居民的家）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
     MP --> TR

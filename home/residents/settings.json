@@ -1,0 +1,10 @@
+{
+  "enabled": true,
+  "model": "gemini-helium-low",
+  "effort": "low",
+  "decisions_per_hour": 24,
+  "think_every_minutes": 12,
+  "talk_replies_per_hour": 120,
+  "think_every_minutes_alone": 40,
+  "meetings_per_hour": 6
+}

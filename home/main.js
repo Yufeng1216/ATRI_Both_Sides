@@ -3,8 +3,10 @@
 //   in:  {"cmd":"do","what":"paint","say":"...","then":"...","asked":true,"more":{...}} (she says one, and the other a little later)  {"cmd":"stop"}  {"cmd":"hour","hour":18.5}
 //        {"cmd":"have","outfit":"sundress","picture":[12 rows],"letters":["..."]} (what she has from before)
 //        {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you  {"cmd":"mine","text":"..."} what you said
-//        {"cmd":"look","id":1} (a picture of what she sees; answered by "seen")  {"cmd":"remark","text":"..."} to herself, about that
+//        {"cmd":"look","id":1} (a picture of what she sees, or "who", one of the residents; answered by "seen")  {"cmd":"remark","text":"..."} to herself, about that
 //        {"cmd":"talk","mic":true,"call":false}  {"cmd":"listen"}  {"cmd":"enter"}  {"cmd":"leave"}
+//        {"cmd":"resident_answer","id":"vivi","kind":"decide|open|talk",...}  {"cmd":"resident_bonds","all":{"vivi":{"stage":1,"named":true}}} (residents.js)
+//        {"cmd":"resident_scene","n":"met ...","how":"聊天","lines":[["vivi","..."]]} (meetings.js)  {"cmd":"resident_dates","id":"vivi","all":[{"n":3,"place":12,"due":ms}]} (dates.js)
 //        {"cmd":"quit"} (also when the input closes)
 //   out: {"event":"page","url":"..."} (the window can open)  {"event":"ready","can":[...],"where":{...}}
 //          {"event":"done","what":"fish","ok":true,"text":"..."}
@@ -13,6 +15,8 @@
 //        {"event":"you","planet":"tokyo","near":true} (where you are, whether she is close)  {"event":"touch","kind":"pat","asleep":false} (you pat her head or hug her)  {"event":"heard","who":"小王子","text":"..."}
 //        {"event":"her","planet":"tokyo","ride":"home","walks":false,"place":"雷门旁边","who":["铜豆"]} (where she is; ride: in the air, to there)
 //        {"event":"seen","id":1,"picture":"base64 jpeg","names":[["八公",3]]}
+//        {"event":"residents","who":[...],"places":[...]}  {"event":"resident_ask","id":"vivi","kind":"decide|open|talk|part",...}  {"event":"resident_met","id":"vivi"}
+//        {"event":"resident_did",...}  {"event":"resident_saw",...}  {"event":"resident_meet","who":["vivi","atri"],...}  {"event":"resident_met_done",...}  {"event":"resident_date","kept":true}
 //        {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
 const path = require('path')
 const readline = require('readline')
@@ -31,6 +35,9 @@ const { Touch } = require('./touch')
 const Levels = require('./levels')
 const { Hush } = require('./hush')
 const { Guide } = require('./guide')
+const { Residents } = require('./residents')
+const { met } = require('./her_meets')
+const { places } = require('./places')
 const Clock = require('./world_clock')
 const Weather = require('./page/weather')
 const Planet = require('./page/planet')
@@ -51,7 +58,9 @@ guest.her = () => body.place()
 body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
 const guide = new Guide(view, guest)
-guest.close = () => touch.hint(); guest.onTouch = (kind) => touch.start(kind); body.hugs = () => touch.start('hug', true)
+const residents = new Residents(view, guest, say, met(body, view, hush))
+body.residents = residents
+guest.close = () => touch.hint(); guest.onTouch = (kind) => { if (touch.start(kind)) residents.saw(kind) }; body.hugs = () => touch.start('hug', true)
 const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
 let waits = null
 guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the whale; when it is out with somebody, it comes as soon as it is free
@@ -75,7 +84,7 @@ async function quit (code = 0) {
   if (quitting) return
   quitting = true
   setTimeout(() => process.exit(code), 15000).unref()
-  try { body.stop(); guide.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
+  try { body.stop(); guide.close(); residents.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
   await server.stop()
   process.exit(code)
 }
@@ -111,7 +120,8 @@ async function command (c) {
   else if (c.cmd === 'mine') hush.talk(), view.tell('mine', String(c.text).slice(0, 300))
   else if (c.cmd === 'reply') { hush.talk(); body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
   else if (c.cmd === 'have') have(c, true)
-  else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) mutter(c.text) }
+  else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id, c.who); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) mutter(c.text) }
+  else if (c.cmd === 'resident_spoken') { if (residents.talking) { if (c.text) view.tell('resident_heard', { text: String(c.text).slice(0, 300) }); else view.tell('hint', '没听清') } } else if (c.cmd === 'resident_answer') { if (c.kind === 'decide') residents.decided(c); else residents.answer(c) } else if (c.cmd === 'resident_bonds') residents.bonds(c.all || {}); else if (c.cmd === 'resident_scene') residents.meets.scene(c); else if (c.cmd === 'resident_dates') residents.dates.set(c)
   else if (c.cmd === 'stop') body.stop()
   else if (c.cmd === 'hour') setHour(Clock.hour(c.hour)) // the real one, as the desktop has it
   else if (c.cmd === 'enter') { guest.enter(); if (c.along) body.arrive(guest.pos); say({ event: 'entered' }) } else if (c.cmd === 'leave') { guide.pick(null); guest.leave() }
@@ -124,7 +134,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && d.text === 'resident' ? 'resident' : '' }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)
@@ -134,7 +144,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE })
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 

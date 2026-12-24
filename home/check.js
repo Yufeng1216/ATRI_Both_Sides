@@ -27,7 +27,7 @@ async function places () { // where each outing sends her, without walking there
   for (const what of Object.keys(DO)) {
     if (WHERE[what] === 'home' || !WHERE[what]) continue
     const note = (turn, p) => { all.push([what, Array.isArray(p) ? p : [p.x, p.y, p.z]]) }; const nothing = async () => {}; const enough = {}; let waits = 0; const wait = async () => { if (++waits > 200) throw enough } // it stands waiting for a bus: that is where it goes
-    const her = new Proxy({ wait, check () { throw enough }, onto () { throw enough }, planet: () => get(WHERE[what]), walk: (turn, p) => { all.push([what, [p.x - 0.5, 64, p.z - 0.5], 1.7]) }, go: note, settle: note, stand: note, seat: note, name: 'ATRI', item: '', pose: '', at: { pos: {}, yaw: 0 }, bot: { lookAt: nothing }, server: { run () {} }, view: { tell () {} }, master: () => null }, { get: (o, k) => (k in o ? o[k] : nothing) })
+    const her = new Proxy({ residents: { all: [], meets: { last: new Map() } }, wait, check () { throw enough }, onto () { throw enough }, planet: () => get(WHERE[what]), walk: (turn, p) => { all.push([what, [p.x - 0.5, 64, p.z - 0.5], 1.7]) }, go: note, settle: note, stand: note, seat: note, name: 'ATRI', item: '', pose: '', at: { pos: {}, yaw: 0 }, bot: { lookAt: nothing }, server: { run () {} }, view: { tell () {} }, master: () => null }, { get: (o, k) => (k in o ? o[k] : nothing) })
     try { await DO[what].call(her, 0, {}) } catch (e) { if (e !== enough) throw e }
   }
   return all

@@ -1,7 +1,7 @@
 """她的家: left alone for much longer than it takes her to chat, peek or play, she turns into
 a small icon and goes home: the little planets you made for her in a real Minecraft world on this
 computer, where she lives by herself. The model chosen for her decides each thing she does there and
-writes her diary and letters. A window shows her; while you are in there too, you can talk to her by
+writes her letters. A window shows her; while you are in there too, you can talk to her by
 keyboard or voice exactly as on the desktop (the same her, the same conversation), wherever on the
 planets you two are, together or each on another one. The others who live there never hear that; what they say is heard only close by.
 
@@ -22,8 +22,10 @@ from PyQt5.QtWidgets import QApplication
 import home_company
 import home_eyes
 import home_life
+import home_neighbours
 import home_pace
 import home_plan
+import home_residents
 import home_world
 from brain import now_text
 from home_icon import HomeIcon
@@ -78,6 +80,8 @@ class Home(Behavior):
         self.after = max(1.0, float(config.get("home_after_minutes", 45))) * 60
         self.world = home_world.World()
         self.window = home_world.Window()
+        self.residents = home_residents.Residents(config, self.world, home_world.DATA, look=lambda who: self.eyes.look(who))
+        self.neighbours = home_neighbours.Neighbours(self)
         self.icon = None
         self.at_home = False
         self.visiting = False     # you are in there too
@@ -100,6 +104,7 @@ class Home(Behavior):
         self.wished = False       # ... on something you asked for
         self.along = self.beside = False  # you two set out together, from the desktop
         self.talk_at = 0.0        # when you last said something to her there
+        self.to_resident = False
         self.shown = {}           # what the window's voice buttons show
         self.words, self.words_due = "", False
         self.next_at = 0.0
@@ -168,6 +173,9 @@ class Home(Behavior):
 
     def tick(self):
         now, quiet = time.time(), self.quiet()
+        if self.world.ready:
+            self.neighbours.tick()
+            self.residents.now_and_then()
         if self.at_home:
             self._live(now)
             return
@@ -301,6 +309,7 @@ class Home(Behavior):
         if self.icon:
             self.icon.hide()
         self.world.quit()
+        self.residents.close()
 
     # ----- living there -----
     def _live(self, now):
@@ -457,6 +466,14 @@ class Home(Behavior):
         self.words_due = False
         self.world.send("reply", text=self.words)
 
+    def spoken(self, text):
+        """What the microphone heard: True if it was for a resident (home/residents.js), not for her."""
+        if not (self.to_resident and self.visiting):
+            return False
+        self.to_resident = False
+        self.world.send("resident_spoken", text=text)
+        return True
+
     def _show_talk(self, listening=None):
         now = {"mic": self.host.ears.listening if listening is None else listening, "call": bool(self.host.on_call())}
         if now != self.shown:
@@ -472,6 +489,7 @@ class Home(Behavior):
     def _on_talk(self, kind, text):
         h = self.host
         self._converse()
+        self.to_resident = kind == "voice" and text == "resident"  # who is meant: her, or the one you are talking with there
         if kind == "chat":
             h.send(text, text)
         elif kind == "call":
@@ -534,6 +552,8 @@ class Home(Behavior):
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
                 self.did.append(msg["text"])
                 self.host.engine.lived(re.sub(r"^坐大肥鱼巴士去了[^，]*，", "", msg["text"]))
+        elif kind.startswith("resident"):
+            self.residents.heard(msg)
         elif kind == "seen":
             self.eyes.heard(msg)
         elif kind in ("chat", "voice", "call") and self.visiting:

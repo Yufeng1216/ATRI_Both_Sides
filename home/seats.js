@@ -9,6 +9,7 @@ const Sites = require('./page/tokyo_sites')
 const Hotel = require('./page/tokyo_hotel_up')
 const Mansion = require('./page/tokyo_mansion')
 const Cellars = require('./page/cellars')
+const Family = require('./page/tokyo_family')
 // in the shops: what one does on most of their seats, instead of only sitting there (page/tokyo_inside.js)
 const SHOPS = {
   ramen: ['坐下吃拉面', '坐在吧台前吃拉面', 'sit+tea', 'noodles'], cats: ['坐下陪猫', '坐在沙发上陪猫', 'sit'], records: ['坐下试听', '坐在试听角听唱片', 'sit'],
@@ -69,6 +70,7 @@ const SEATS = {
     ...Hotel.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], yaw, { say, does, pose, ...(pose === 'sleep' ? { look: yaw } : {}) }) }),
     // the tower of flats at the bay, and what lies under the streets
     ...Mansion.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose, item }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('mansion'), [x, y - 0.16, z], yaw, { say, does, pose, ...(item ? { item } : {}), ...(pose === 'sleep' ? { look: yaw } : {}) }) }), ...Cellars.seats(),
+    ...Family.seats(), // in the homes of those who live here
     // the benches under the ginkgo trees of the university
     ...[0, 1, 2].flatMap((i) => [-0.35, 0.35].map((x) => inside('tokyo', Sites.at('campusbench', i), [x, 0.44, 0.02], Math.PI, { say: '坐在银杏树下', does: '坐在东大银杏道的长椅上', pose: 'sit' }))),
     ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).seats, ...require('./page/tokyo_park').seats(), // by the river for the fireworks, and in the open house of Ginza
@@ -85,11 +87,11 @@ const SEATS = {
 for (const key of Object.keys(Shelters.AT)) for (const q of Shelters.SIT(key)) SEATS[key].push({ say: '坐下等车', does: '坐在大肥鱼巴士的候车亭里', pose: 'sit', at: q.at, yaw: q.yaw, look: q.look, ...(key === 'wars' ? { tilt: 0.14 } : {}) }) // (tilt: under the edge of the tent)
 for (const [key, list] of Object.entries(SEATS)) if (key !== 'home') { const [x, z] = Planet.get(key).mid; for (const s of list) s.at = [s.at[0] + x, s.at[1], s.at[2] + z] }
 
-// The free seat closest to you, or null. other: where she is; her seat is hers.
+// The free seat closest to you, or null. other: where she is; her seat is hers. (`own`: only for those who live there)
 function near (key, p, other) {
   const o = Planet.get(key); let best = null; let least = REACH
   for (const s of SEATS[key] || []) {
-    const [x, y, z] = s.at; const far = Walk.apart(o, p, { x, z }); if (far >= least || Math.abs(y - p.y) > 2) continue
+    if (s.own) continue; const [x, y, z] = s.at; const far = Walk.apart(o, p, { x, z }); if (far >= least || Math.abs(y - p.y) > 2) continue
     if (other && Walk.apart(o, other, { x, z }) < 0.75) continue
     best = s; least = far
   }

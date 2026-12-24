@@ -4,7 +4,7 @@ import json
 import os
 import time
 
-NAMES = {"diary": "日记", "letter": "给主人的信", "bottle": "漂流瓶"}
+NAMES = {"letter": "给主人的信", "bottle": "漂流瓶"}
 
 
 class Life:

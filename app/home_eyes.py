@@ -33,12 +33,13 @@ class Eyes:
             got[1] = msg
             got[0].set()
 
-    def look(self):
-        """{"picture": base64 JPEG, "names": [[name, blocks]]}, or {}. Waits: not for the window's own thread."""
+    def look(self, who=""):
+        """{"picture": base64 JPEG, "names": [[name, blocks]]}, or {}. Waits: not for the window's own thread.
+        who: one of the residents instead of her."""
         n = next(self.ids)
         got = self.waiting[n] = [threading.Event(), {}]
         try:
-            self.home.world.send("look", id=n)
+            self.home.world.send("look", id=n, **({"who": who} if who else {}))
             got[0].wait(WAIT)
             return got[1]
         finally:

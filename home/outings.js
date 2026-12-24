@@ -11,8 +11,8 @@ const { SEATS } = require('./seats')
 const { USES } = require('./uses')
 
 const PI = Math.PI; const pick = (list) => list[Math.floor(Math.random() * list.length)]
-const seats = (key, say) => SEATS[key].filter((s) => s.say === say)
-const uses = (key, say) => USES[key].filter((u) => u.say === say)
+const seats = (key, say) => SEATS[key].filter((s) => s.say === say && !s.home) // (not in other people's homes)
+const uses = (key, say) => USES[key].filter((u) => u.say === say && !u.home)
 
 // sit: on any free one of these seats
 const sit = (key, say, secs, told, pose = '') => [key, async function (turn) {
