@@ -16,6 +16,7 @@ from shares import shares  # noqa: E402
 START = """
 const W = require('./page/walk'); const P = require('./page/planet'); const Sites = require('./page/tokyo_sites'); const T = P.get('tokyo'); const wrong = []
 const say = (x) => { process.stdout.write(JSON.stringify(x), () => process.exit(0)) }; const flat = () => { for (const o of P.LIST) W.data[o.key] = new Uint8Array(W.size(o)).fill(W.level(64)) }
+const hour = (u) => { let h = 0; while (u.when && h < 24 && !u.when(h)) h += 0.5; return h } // when that can be done
 const apart = (v, w) => Math.acos(Math.max(-1, Math.min(1, v[0] * w[0] + v[1] * w[1] + v[2] * w[2]))) * (T.r + 1)
 """
 
@@ -128,7 +129,7 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(node_shares("""
             let k = 0; const { USES, near } = require('./uses'); const { route } = require('./route'); require('./bake').load('ground.bin')
             for (const o of P.LIST) for (const u of (USES[o.key] || []).filter((u) => !u.roof && !u.y && k++ % SHARES === SHARE)) { const from = W.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
-              if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) })) wrong.push('near: ' + u.does) }
+              if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) }, hour(u))) wrong.push('near: ' + u.does) }
             const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof && k++ % SHARES === SHARE)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
             say(wrong)"""), [])
 
@@ -158,7 +159,7 @@ class PlaceTest(unittest.TestCase):
             for (const c of C.list) {
               const d = c.door(); const me = { x: d.x, y: 64, z: d.z, yaw: 0, fall: 0 }; if (!W.free(T, d.x, d.z)) wrong.push(c.key + ': the door is blocked')
               for (const to of [c.stair(-2.4), c.at([0, c.room.long - 0.8])]) if (!go(me, to)) wrong.push(c.key + ': no way down'); if (Math.abs(me.y - 64 - c.floor) > 0.4 || L.of(me) !== c.key) wrong.push(c.key + ': not down at ' + me.y)
-              for (const u of c.room.USES) { for (const p of L.way(c.key, me, c.at(u.at))) go(me, p); const n = near(T, me); if (!n || n[1].say !== u.say) wrong.push(u.does) }
+              for (const u of c.room.USES) { for (const p of L.way(c.key, me, c.at(u.at))) go(me, p); const n = near(T, me, hour(u)); if (!n || n[1].say !== u.say) wrong.push(u.does) }
               for (const s of SEATS.tokyo.filter((s) => s.at[1] < 63)) { const p = { x: s.at[0], y: s.at[1], z: s.at[2] }; if (L.of(p) === c.key && W.apart(T, L.stand(c.key, p), p) > 1.2) wrong.push(s.does) }
               for (const p of [...L.way(c.key, me, c.at([0, c.room.long - 0.3])), c.stair(-2.4), c.stair(1.2), d]) go(me, p); if (Math.abs(me.y - 64) > 0.1 || L.of(me)) wrong.push(c.key + ': not up again') }
             const bar = C.list.find((c) => c.key === 'bar'); if (L.of(require('./private').beside(bar.at([0, 0])))) wrong.push('she follows into the bar'); say(wrong)"""), [])
@@ -184,6 +185,21 @@ class PlaceTest(unittest.TestCase):
             const up = W.on(T, L.PLACE, [0, L.HIGH, 0]); say([wrong, nearby({ x: up.x, y: L.Y, z: up.z }).place])""")
         self.assertEqual(d[0], [])
         self.assertIn("SHIBUYA SKY", d[1])
+
+    def test_the_hour_you_turned(self):  # the world's own; it goes on from there and comes back; shops go by it
+        d = node("""
+            const C = require('./world_clock'); const { USES, near } = require('./uses'); const near0 = (a, b) => Math.abs(a - b) < 0.02 || Math.abs(a - b) > 23.98; const out = [near0(C.hour(), C.real())]
+            C.set(20); out.push(near0(C.hour(), 20), near0(C.hour(C.real() + 1), 21)); const u = USES.tokyo.find((q) => q.say === '吃碗关东煮'); const p = { x: T.mid[0] + u.at[0], y: 64, z: T.mid[1] + u.at[1] }; out.push(near(T, p)[1].say === u.say)
+            C.set(6); out.push(near(T, p)[1].say !== u.say); for (const bad of [null, 'x', NaN]) { C.set(3); C.set(bad); out.push(C.shift === 0) }
+            const K = require('./page/tokyo_corners'); for (let h = 0; h < 24; h += 0.25) out.push(!!K.at(h)); say(out)""")
+        self.assertTrue(all(d), d)
+
+    def test_weather_and_seasons(self):  # the same for everybody who asks, some of each in a year, snow on Christmas Eve
+        d = node("""
+            const A = require('./page/weather'); const S = require('./page/season'); const seen = {}; const at = (m, d, h = 12) => new Date(2027, m - 1, d, h)
+            for (let t = +at(1, 1); t < +at(12, 31); t += 3 * 36e5) { const w = A.at(t); seen[w.kind] = (seen[w.kind] || 0) + 1; if (JSON.stringify(w) !== JSON.stringify(A.at(t))) wrong.push(t); if (w.kind === 'snow' && [5, 6, 7, 8, 9].includes(new Date(t).getMonth() + 1)) wrong.push('snow in summer'); if (!A.told(w)) wrong.push('no word') }
+            say([wrong, Object.keys(seen).sort(), A.at(+at(12, 24, 20)).kind, [[4, 1], [7, 20], [11, 20], [12, 23]].map(([m, k]) => [S.of(at(m, k)), S.lights(at(m, k)), S.feast(at(m, k))])])""")
+        self.assertEqual(d, [[], ["clear", "cloud", "rain", "snow"], "snow", [["sakura", False, "sakura"], ["summer", False, "matsuri"], ["autumn", True, "autumn"], ["winter", True, "christmas"]]])
 
     def test_her_outings_have_a_name(self):
         d = node("const O = require('./outings'); say([Object.keys(O.DO), O.WHERE])")

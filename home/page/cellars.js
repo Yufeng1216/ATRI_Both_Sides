@@ -1,10 +1,10 @@
 // The rooms under Tokyo's streets: a stair goes down from a narrow house to a room twice as large as that house, dug out behind it.
 // Where they are, how one walks down and about there (walk.js asks), and the hole in the ground over the stair (ground.js).
-// What is in them: tokyo_livehouse.js, tokyo_cellarbar.js. Used by the window and by node.
+// What is in them: tokyo_livehouse.js, tokyo_cellarbar.js, tokyo_foodhall.js. Used by the window and by node.
 'use strict'
 const Cellars = (() => {
   const node = typeof module !== 'undefined'; const Walk = node ? require('./walk') : window.Walk; const Planet = node ? require('./planet') : window.Planet; const Sites = node ? require('./tokyo_sites') : window.Sites
-  const ROOMS = [node ? require('./tokyo_livehouse') : window.LiveHouse, node ? require('./tokyo_cellarbar') : window.CellarBar]
+  const ROOMS = [node ? require('./tokyo_livehouse') : window.LiveHouse, node ? require('./tokyo_cellarbar') : window.CellarBar, node ? require('./tokyo_foodhall') : window.FoodHall]
   const ME = 0.21; const { abs, hypot, max, min } = Math; const o = () => Planet.get('tokyo'); const R = () => o().r + 1
   // the stair, in the measure of the house over it: half its width, where it begins (in front) and ends, how deep it goes; HOLE: how far back it is open to above
   const STAIR = { half: 0.95, top: 1.3, foot: -2.6, deep: 3.1, HOLE: -1.75, STEPS: 16 }

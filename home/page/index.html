@@ -30,6 +30,10 @@
   #sound:hover, #sound.hot { opacity: 1; } #sound svg { width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
   #sound input { width: 0; opacity: 0; margin: 0; height: 3px; appearance: none; border-radius: 2px; background: #17132a55; transition: width .3s, opacity .3s; cursor: pointer; } #sound:hover input, #sound.hot input { width: 96px; opacity: 1; }
   #sound input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid #17132a; } #sound .off { display: none; } #sound.quiet .off { display: block; }
+  #dial { position: fixed; right: 16px; top: 50px; display: flex; align-items: center; gap: 6px; opacity: .35; transition: opacity .3s; color: #17132a; filter: drop-shadow(0 0 1.5px #fff); }
+  #dial:hover, #dial.hot { opacity: 1; } #dial svg { width: 20px; height: 20px; padding: 6px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; cursor: pointer; }
+  #dial input { width: 0; opacity: 0; margin: 0; height: 3px; appearance: none; border-radius: 2px; background: #17132a55; transition: width .3s, opacity .3s; cursor: pointer; } #dial:hover input, #dial.hot input { width: 96px; opacity: 1; }
+  #dial input::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid #17132a; } #dial b { font-weight: 400; font-size: 17px; opacity: 0; transition: opacity .3s; text-shadow: 0 0 3px #fff, 0 0 3px #fff; } #dial:hover b, #dial.hot b { opacity: 1; } #dial.turned { opacity: .8; } #dial .moon, #dial.night .sun { display: none; } #dial.night .moon { display: block; }
   #globe { position: fixed; left: 30px; top: 24px; width: 116px; height: 116px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none; background: radial-gradient(circle at 34% 28%, #ffffffd0 0 5%, #c4ebffa8 18%, #7dcdfca0 55%, #45aef0b8 100%); box-shadow: 0 0 0 1.5px #17132a; }
   #globe > div { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
   #globe svg, #globe img, #globe i { position: absolute; transform: translate(-50%, -50%); }
@@ -60,7 +64,7 @@
   <button type="button" id="mic" title="说一句（V）"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
   <button type="button" id="call" title="语音聊天（C）"><svg viewBox="0 0 24 24"><path d="M6 3.5h3l1.6 4.2-2 1.6a12 12 0 0 0 6 6l1.6-2 4.3 1.6v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 5.700a2 2 0 0 1 2-2.200z"/></svg></button>
 </form>
-<label id="sound" title="背景声（- 小一点，= 大一点，N 静音）"><input type="range" min="0" max="100" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/><path class="off" d="M3 3l18 18"/></svg></label>
+<label id="sound" title="背景声（- 小一点，= 大一点，N 静音）"><input type="range" min="0" max="100" tabindex="-1"><svg viewBox="0 0 24 24"><path d="M9 17.500V5.500l10-2v12"/><circle cx="6.500" cy="17.500" r="2.500"/><circle cx="16.500" cy="15.500" r="2.500"/><path class="off" d="M3 3l18 18"/></svg></label><label id="dial" title="世界里的时间（[ 早一点，] 晚一点，点一下回到现在）"><b></b><input type="range" min="0" max="23.99" step="0.01" tabindex="-1"><svg viewBox="0 0 24 24"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"/></g><path class="moon" d="M19 14.500A7.500 7.500 0 0 1 9.500 5a7.500 7.500 0 1 0 9.500 9.500z"/></svg></label>
 <div id="cover"></div>
 <script src="planet.js"></script>
 <script src="solids.js"></script>
@@ -68,14 +72,14 @@
 <script src="ink.js"></script>
 <script>Planet.install(THREE); Ink.install()</script>
 <script src="/socket.io/socket.io.min.js"></script>
-<script src="tokyo_glow.js"></script><script src="tokyo_depths.js"></script><script src="shapes.js"></script>
+<script src="weather.js"></script><script src="tokyo_glow.js"></script><script src="tokyo_depths.js"></script><script src="shapes.js"></script>
 <script src="signs.js"></script><script src="crafts.js"></script>
 <script src="people.js"></script>
 <script src="doll.js"></script>
 <script src="doll_her.js"></script><script src="doll_seasons.js"></script>
 <script src="blocky.js"></script>
 <script src="land.js"></script>
-<script src="walk.js"></script><script src="tokyo_map.js"></script><script src="town.js"></script><script src="tokyo_rooms.js"></script><script src="tokyo_inside.js"></script><script src="tokyo_sites.js"></script><script src="doors.js"></script>
+<script src="walk.js"></script><script src="tokyo_map.js"></script><script src="town.js"></script><script src="season.js"></script><script src="tokyo_rooms.js"></script><script src="tokyo_inside.js"></script><script src="tokyo_sites.js"></script><script src="doors.js"></script>
 <script src="ground.js"></script>
 <script src="home_house.js"></script>
 <script src="garden.js"></script>
@@ -85,13 +89,13 @@
 <script src="prince.js"></script>
 <script src="spots.js"></script><script src="boatcar.js"></script><script src="bikini_city.js"></script><script src="sponge.js"></script>
 <script src="wars.js"></script>
-<script src="tabby.js"></script><script src="train.js"></script><script src="wheel.js"></script><script src="lookout.js"></script><script src="tokyo_hotel_up.js"></script><script src="tokyo_mansion.js"></script><script src="storeys.js"></script><script src="tokyo_cellarway.js"></script><script src="tokyo_livehouse.js"></script><script src="tokyo_cellarbar.js"></script><script src="cellars.js"></script><script src="tokyo_hanabi_time.js"></script><script src="tokyo_park.js"></script>
+<script src="tabby.js"></script><script src="train.js"></script><script src="wheel.js"></script><script src="lookout.js"></script><script src="tokyo_hotel_up.js"></script><script src="tokyo_mansion.js"></script><script src="storeys.js"></script><script src="tokyo_cellarway.js"></script><script src="tokyo_livehouse.js"></script><script src="tokyo_cellarbar.js"></script><script src="tokyo_foodhall.js"></script><script src="cellars.js"></script><script src="tokyo_hanabi_time.js"></script><script src="tokyo_park.js"></script>
 <script src="tokyo.js"></script>
 <script src="tokyo_people.js"></script><script src="tokyo_tone.js"></script><script src="tokyo_trim.js"></script><script src="tokyo_uppers.js"></script>
 <script src="tokyo_ads.js"></script><script src="tokyo_street.js"></script><script src="tokyo_blocks_fine.js"></script><script src="tokyo_blocks_busy.js"></script><script src="tokyo_blocks_calm.js"></script><script src="tokyo_facades.js"></script><script src="tokyo_sights.js"></script>
 <script src="tokyo_icons.js"></script><script src="tokyo_homes.js"></script><script src="tokyo_extra.js"></script><script src="tokyo_old.js"></script><script src="tokyo_rail.js"></script><script src="akihabara.js"></script><script src="tokyo_ground.js"></script><script src="tokyo_modern.js"></script><script src="tokyo_hotel.js"></script><script src="tokyo_sky.js"></script><script src="tokyo_halls.js"></script><script src="tokyo_bigrooms.js"></script><script src="tokyo_palaces.js"></script>
 <script src="tokyo_shops_play.js"></script><script src="tokyo_shops_food.js"></script><script src="tokyo_shops_town.js"></script><script src="tokyo_tanuki.js"></script><script src="tokyo_todai.js"></script><script src="tokyo_boards.js"></script><script src="tokyo_blend.js"></script><script src="tokyo_dress.js"></script><script src="tokyo_flank.js"></script><script src="tokyo_luxe.js"></script><script src="tokyo_hanabi.js"></script>
-<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_plan.js"></script>
+<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_corners.js"></script><script src="tokyo_plan.js"></script>
 <script src="bamboo.js"></script>
 <script src="noodles.js"></script><script src="bamboo_shops.js"></script><script src="bamboo_yard.js"></script><script src="bamboo_town.js"></script>
 <script src="prince_far.js"></script>
@@ -113,6 +117,7 @@
 <script src="talk.js"></script><script src="sound.js"></script><script src="instruments.js"></script><script src="songs.js"></script><script src="music.js"></script><script src="station.js"></script><script src="her_eyes.js"></script>
 <script src="steer.js"></script>
 <script src="globe.js"></script>
+<script src="weather_show.js"></script><script src="street_sound.js"></script><script src="dial.js"></script>
 <script src="home.js"></script>
 </body>
 </html>

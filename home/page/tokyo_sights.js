@@ -379,9 +379,10 @@ const Sights = (() => {
   }
   // a cherry tree in full bloom
   function cherry (f, i) {
+    const bloom = Season.leaves('cherry')
     const h = 2.3 + (i % 3) * 0.3; shadow(f, 1.5); f.tube([[0, -0.1, 0], [0.1 * (i % 2 ? 1 : -1), h * 0.5, 0.05], [0, h, 0]], 0.24, [0x4a3234, 0x7a5450], 0.15); row(5, (j, m, a) => f.tube([[0, h * 0.72, 0], [0.6 * sin(a), h + 0.1, 0.6 * cos(a)], [1.3 * sin(a), h + 0.5 + 0.12 * (j % 2), 1.3 * cos(a)]], 0.1, [0x4a3234, 0x7a5450], 0.03))
-    row(11, (j, m, a) => { const r = j < 7 ? 1.25 : 0.55; const b = j < 7 ? j * PI * 2 / 7 : j * PI / 2; f.rock(0.72, 0.52, 0.72, blossom, r * sin(b), h + (j < 7 ? 0.5 + 0.2 * (j % 2) : 1.15), r * cos(b), { fine: 2, rough: 0.3, seed: i * 7 + j }) }); f.rock(0.8, 0.5, 0.8, blossom, 0, h + 1.5, 0, { fine: 2, rough: 0.3, seed: i })
-    for (let j = 0; j < 22; j++) { const a = j * 2.4; const r = 0.5 + 1.5 * ((j * 7 % 11) / 11); f.box(0.09, 0.015, 0.06, 0xffc4d4, r * sin(a), 0.03, r * cos(a), 0, j) }
+    if (!bloom) return Shitamachi.bare(f, i, h, 0xffc4dc); const blossom = bloom; row(11, (j, m, a) => { const r = j < 7 ? 1.25 : 0.55; const b = j < 7 ? j * PI * 2 / 7 : j * PI / 2; f.rock(0.72, 0.52, 0.72, blossom, r * sin(b), h + (j < 7 ? 0.5 + 0.2 * (j % 2) : 1.15), r * cos(b), { fine: 2, rough: 0.3, seed: i * 7 + j }) }); f.rock(0.8, 0.5, 0.8, blossom, 0, h + 1.5, 0, { fine: 2, rough: 0.3, seed: i })
+    for (let j = 0; j < 22; j++) { const a = j * 2.4; const r = 0.5 + 1.5 * ((j * 7 % 11) / 11); f.box(0.09, 0.015, 0.06, blossom[1], r * sin(a), 0.03, r * cos(a), 0, j) }
   }
   function picnic (f, i) { // a blue sheet under the blossoms (who sits on it: tokyo_people.js)
     f.box(1.9, 0.03, 1.5, [0x3a8fd0, verm][i % 2], 0, 0.03, 0); row(3, (j, a) => { f.box(0.34, 0.12, 0.26, dark, a * 0.55, 0.1, 0.1); row(4, (m, b) => oval(f, [0xffffff, 0xe8503a, 0x9cc76a, sun][m], a * 0.55 + b * 0.075, 0.17, 0.1, 0.04)) }); pin(f, 0.06, 0.26, copper, 0.3, 0.16, -0.35)

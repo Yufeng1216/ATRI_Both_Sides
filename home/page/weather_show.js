@@ -1,0 +1,97 @@
+// What the weather (weather.js) and the season (season.js) do to Tokyo in the window: rain and snow round the camera, petals and ginkgo
+// leaves on the wind, wet streets (tokyo_glow.js, ground.js; what they throw back: ink.js), snow on whatever lies open to the sky,
+// umbrellas. Nothing falls under a roof: once the city stands, the graphics card draws it once from above, and how high the topmost
+// thing is over every spot is kept as a picture wound round the ball (roofs).
+/* global Crowd, THREE, Planet, Season, Shapes, Sky, StreetGlow, Weather, Worlds */
+'use strict'
+const WeatherShow = (() => {
+  const S = { now: Weather.at(), level: 0, hour: 12 } // level: of the camera, over the ground
+  const W = 2048; const H = 1024; const LOW = -5; const TALL = 65; const { PI, max, min, exp, asin, atan2, floor } = Math
+  const tokyo = Planet.get('tokyo'); const heart = new THREE.Vector3(...tokyo.space); let roofs = null; let target = null
+
+  // ----- the city from above -----
+  const above = () => new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { turn: { value: 0 }, back: { value: 1 }, heart: StreetGlow.heart }, defines: { STRAIGHT: '' },
+    vertexShader: `uniform float turn, back; uniform vec4 heart; varying vec3 way; varying float high;
+void main() { vec3 p = position - heart.xyz; float l = length(p); way = p / l; high = (l - heart.w - (${LOW}.)) / ${TALL}.;
+  gl_Position = vec4((atan(way.z * back, way.x * back) * .15915494 + turn) * 2., asin(clamp(way.y, -1., 1.)) * .63661977, 1. - 2. * clamp(high, 0., 1.), 1.); }`,
+    fragmentShader: `varying vec3 way; varying float high;
+void main() { vec3 v = normalize(way); vec2 at = vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5) - gl_FragCoord.xy / vec2(${W}., ${H}.); at.x = fract(at.x + .5) - .5; if (abs(at.x) * max(.02, sqrt(1. - v.y * v.y)) > .003 || abs(at.y) > .004) discard; // a corner beyond the seam
+  float h = clamp(high, 0., .9999) * 255.; gl_FragColor = vec4(floor(h) / 255., fract(h), 0., 1.); }` })
+  function survey (renderer, draw) {
+    if (target || !Worlds.scene('tokyo')) return
+    target = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping }); const mat = above(); const all = new THREE.Scene(); all.onBeforeRender = () => {}; const eye = new THREE.Camera()
+    for (const m of Worlds.scene('tokyo').root.children) if (/^(body|room|pane|glass)$/.test(m.userData.what || '')) { const q = new THREE.Mesh(m.geometry, mat); q.frustumCulled = false; q.matrixAutoUpdate = false; all.add(q) }
+    const clear = new THREE.Color(); renderer.getClearColor(clear); const a = renderer.getClearAlpha(); const auto = renderer.autoClear; renderer.setClearColor(0, 1); renderer.setRenderTarget(target); renderer.autoClear = false; renderer.clear()
+    for (const [turn, back] of [[0, 1], [0.5, -1], [-0.5, -1]]) { mat.uniforms.turn.value = turn; mat.uniforms.back.value = back; draw(all, eye) } // three times, so that nothing is cut in two where the picture's ends meet
+    const read = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, read); renderer.setRenderTarget(null); renderer.autoClear = auto; renderer.setClearColor(clear, a); mat.dispose()
+    roofs = new Uint8Array(W * H); for (let i = 0; i < roofs.length; i++) roofs[i] = read[i * 4]; StreetGlow.roofs.value = target.texture; S.surveyed = true
+  }
+  const v = new THREE.Vector3()
+  // [how high p (a spot of the bent world) is over the ground, how high what is over it reaches]
+  S.over = (p) => { v.copy(p).sub(heart); const l = v.length(); v.divideScalar(l); const x = floor((atan2(v.z, v.x) / (2 * PI) + 0.5) * W) % W; const y = min(H - 1, floor((asin(max(-1, min(1, v.y))) / PI + 0.5) * H)); return [l - tokyo.r - 1, roofs ? roofs[y * W + x] / 255 * TALL + LOW + 0.13 : 99] }
+  S.dry = (p) => { const [h, roof] = S.over(p); return h < roof - 0.35 } // whether something is over it
+  S.after = (renderer, draw) => survey(renderer, draw)
+
+  // ----- what falls -----
+  const BOX = [26, 15, 26]; let rain = null; let flakes = null; const shift = new THREE.Vector3(); let was = null
+  const FALL = (body) => `attribute vec3 seed; attribute vec2 corner; uniform vec3 shift; uniform vec3 eye; uniform mat3 frame; uniform float t, much, light; varying vec2 q; varying float a; uniform vec4 heart; uniform sampler2D roofs;
+float roofOver(vec3 v) { vec2 r = texture2D(roofs, vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5)).rg; return (r.x + r.y / 255.) * ${TALL}. + (${LOW}.); }
+void main() { const vec3 box = vec3(${BOX.map((n) => n.toFixed(1)).join()}); q = corner; a = step(fract(seed.x * 7.31 + seed.z * 3.7), much);
+${body}
+  vec3 at = eye + frame * p; vec3 out1 = at - heart.xyz; float l = length(out1); float roof = roofOver(out1 / l); float high = l - heart.w; if (high < roof - .1 || high < 0. || a <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  a *= smoothstep(13., 9., length(p.xz)) * smoothstep(.5, 1.4, length(p)); vec3 to = -normalize(p); PLACE }`
+  function falling (n, body, place, fragment, uniforms) {
+    const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n; const c = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; g.setAttribute('position', new THREE.Float32BufferAttribute(c.flatMap(([x, y]) => [x, y, 0]), 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(c.flat(), 2))
+    const random = Shapes.random(5); g.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(n * 3).map(() => random()), 3))
+    const U = { shift: { value: shift }, eye: { value: new THREE.Vector3() }, frame: { value: new THREE.Matrix3() }, t: { value: 0 }, much: { value: 0 }, light: { value: 1 }, heart: StreetGlow.heart, roofs: StreetGlow.roofs, ...uniforms }
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: FALL(body).replace('PLACE', place), fragmentShader: 'varying vec2 q; varying float a; uniform float light;\n' + fragment, side: THREE.DoubleSide, transparent: true, depthWrite: false, defines: { STRAIGHT: '' }, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })) // the press reads what a thing is from the alpha under it
+    m.frustumCulled = false; m.renderOrder = 8; m.visible = false; m.U = U; return m
+  }
+  function build (scene) {
+    rain = falling(5200, '  vec3 p = mod(seed * box - shift - vec3(t * .9, t * (12. + 3. * seed.x), 0.), box) - box * .5; p.y += 2.;', 'vec3 fall = normalize(vec3(.07, 1., 0.)); vec3 wide = normalize(cross(fall, to)); gl_Position = projectionMatrix * viewMatrix * vec4(eye + frame * (p + wide * corner.x * .0045 * (1. + .12 * length(p)) + fall * corner.y * .23), 1.);',
+      'void main() { gl_FragColor = vec4(mix(vec3(.66, .76, .96), vec3(.9, .95, 1.), light), a * .5 * (1. - q.x * q.x) * (1. - abs(q.y))); }')
+    // snow, or what the trees let go: size, how it is stretched, two colours, how fast it sinks and sways
+    flakes = falling(8000, '  float s = seed.y * 6.283 + t * (.5 + seed.x); vec3 p = mod(seed * box - shift - vec3(t * wind, t * sink * (.7 + .6 * seed.z), t * .15), box) - box * .5; p.y += 2.; p.x += sin(s) * sway; p.z += cos(s * .8) * sway; tint = mix(one, two, fract(seed.x * 13.));',
+      'vec3 r = normalize(cross(vec3(0., 1., 0.), to)); vec3 u = cross(to, r); float w = spin > 0. ? t * spin * (1. + seed.y) + seed.x * 6. : 0.; vec2 c = corner * size * (.55 + .9 * fract(seed.z * 9.)); c.y *= spin > 0. ? .25 + .75 * abs(cos(w * 1.7)) : 1.; c = mat2(cos(w), sin(w), -sin(w), cos(w)) * c; gl_Position = projectionMatrix * viewMatrix * vec4(eye + frame * (p + r * c.x + u * c.y), 1.);',
+      'varying vec3 tint; uniform float spin; void main() { float d = spin > 0. ? length(vec2(q.x, q.y * 1.7 + .35 * q.x * q.x)) : length(q); if (d > 1.) discard; gl_FragColor = vec4(tint * mix(.62, 1., light), a * (spin > 0. ? .95 : 1. - d * d * .55)); }',
+      { one: { value: new THREE.Color(1, 1, 1) }, two: { value: new THREE.Color(0.9, 0.95, 1) }, size: { value: 0.03 }, sink: { value: 1.1 }, sway: { value: 0.3 }, spin: { value: 0 }, wind: { value: 0.35 } })
+    flakes.material.vertexShader = 'uniform vec3 one, two; uniform float size, sink, sway, spin, wind; varying vec3 tint;\n' + flakes.material.vertexShader
+    scene.add(rain, flakes)
+  }
+  const LEAF = { sakura: { one: 0xffd3df, two: 0xffb3c8, size: 0.038, sink: 0.62, sway: 0.5, spin: 1.3, wind: 0.6, much: 0.12 }, autumn: { one: 0xffcf3a, two: 0xe88a2a, size: 0.05, sink: 0.8, sway: 0.5, spin: 1.6, wind: 0.5, much: 0.04 } }; const SNOW = { one: 0xffffff, two: 0xe4eefc, size: 0.036, sink: 1.15, sway: 0.28, spin: 0, wind: 0.35 }
+  let kind = null; const turn = new THREE.Matrix4(); const undo = new THREE.Quaternion(); const step = new THREE.Vector3()
+
+  // here: on which planet; flying: on the whale; people: who may put up an umbrella
+  S.tick = (scene, t, dt, here, flying, camera, people) => {
+    if (!rain) build(scene)
+    const on = here === 'tokyo' && !flying; const w = S.now = Weather.at(); const k = 1 - exp(-dt * 1.2); const ease = (u, to) => { u.value += ((on ? to : 0) - u.value) * k }
+    ease(StreetGlow.wet, S.surveyed ? w.wet : 0); ease(StreetGlow.snow, S.surveyed ? w.white : 0); StreetGlow.time.value = t % 1000; StreetGlow.fall.value = on && w.kind === 'rain' ? w.fall : 0
+    S.cover = (S.cover || 0) + ((here === 'tokyo' ? w.cloud : 0) - (S.cover || 0)) * k
+    if (Season.now in LEAF ? kind !== (w.kind === 'snow') : kind === null) { kind = w.kind === 'snow' || !(Season.now in LEAF); const q = kind ? SNOW : LEAF[Season.now]; for (const n in q) if (flakes.U[n] && n !== 'much') { if (n === 'one' || n === 'two') flakes.U[n].value.set(q[n]).convertSRGBToLinear(); else flakes.U[n].value = q[n] } }
+    const eye = camera.position; const frame = Sky.dome.quaternion; if (was) shift.add(step.copy(eye).sub(was).applyQuaternion(undo.copy(frame).invert())); if (!was || step.length() > 8) shift.set(0, 0, 0); was = (was || new THREE.Vector3()).copy(eye)
+    for (const [m, much] of [[rain, w.kind === 'rain' ? w.fall : 0], [flakes, w.kind === 'snow' ? w.fall : (LEAF[Season.now] || { much: 0 }).much * (w.kind === 'rain' ? 0 : 1)]]) { const { U } = m; U.much.value = on && S.surveyed ? much : 0; m.visible = U.much.value > 0.01; U.eye.value.copy(eye); U.frame.value.setFromMatrix4(turn.makeRotationFromQuaternion(frame)); U.t.value = t % 3600; U.light.value = 1 - Sky.night * 0.75 }
+    Crowd.brolly.value = on ? Math.min(1, w.fall * (w.kind === 'snow' ? 0.8 : 1.5)) : 0
+    const [high, roof] = S.over(eye); S.level = high; S.under = high < roof - 0.35
+    for (const who of people) hold(who, on && w.fall > 0.12, dt)
+  }
+
+  // ----- an umbrella of clear vinyl, as every Japanese doorway has a dozen of -----
+  const hand = new THREE.Vector3(); const spot = new THREE.Vector3()
+  function umbrella (rim) {
+    return Shapes.form((f) => {
+      f.rod(0.008, 0.008, 0.86, 0xf4f7fa, 0, 0.4, 0); f.tube([[0, -0.03, 0], [0, -0.1, 0], [0.035, -0.135, 0], [0.07, -0.1, 0]], 0.012, rim); f.rod(0.004, 0.009, 0.05, rim, 0, 0.86, 0)
+      const N = 8; const R = 0.56; const at = (k, u) => { const a = k * 2 * PI / N; const r = R * Math.sin(u * 1.35) / Math.sin(1.35); return [r * Math.cos(a), 0.83 - 0.27 * u * u, r * Math.sin(a)] }
+      const p = []; for (let k = 0; k < N; k++) for (let j = 0; j < 5; j++) { const [a, b, c, d] = [at(k, j / 5), at(k + 1, j / 5), at(k + 1, (j + 1) / 5), at(k, (j + 1) / 5)]; p.push(...a, ...b, ...c, ...a, ...c, ...d) }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); f.as('glass', () => f.add(g, 0xeaf4ff, 0, 0, 0))
+      for (let k = 0; k < N; k++) { f.as('small', () => f.tube([0, 0.33, 0.66, 1].map((u) => at(k, u)), 0.004, 0xf4f7fa)); const [a, b] = [at(k, 1), at(k + 1, 1)]; f.as('small', () => f.tube([a, b], 0.007, rim)) }
+    })
+  }
+  function hold (who, falls, dt) {
+    const up = falls && who.placed && who.group.visible && !who.pose && !who.item && !who.riding && !who.swing && !S.dry(spot.setFromMatrixPosition(who.group.matrixWorld).add(step.copy(spot).sub(heart).normalize()))
+    who.brolly = max(0, min(1, (who.brolly || 0) + (up ? dt : -dt) * 3)); if (!who.umbrella) { if (!up) return; who.umbrella = umbrella(who.tall ? 0x5fa8e0 : 0x2b3040); who.group.add(who.umbrella) }
+    const u = who.umbrella; u.visible = who.brolly > 0.02; if (!u.visible) return; who.rarm.rotation.set(who.rarm.rotation.x * (1 - who.brolly) + 0.62 * who.brolly, 0, who.rarm.rotation.z * (1 - who.brolly)); who.relbow.rotation.x += (1.25 - who.relbow.rotation.x) * who.brolly
+    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); u.rotation.set(-0.1, 0, hand.x > 0 ? 0.1 : -0.1); const s = who.brolly; u.scale.set(0.12 + 0.88 * s, 1, 0.12 + 0.88 * s)
+  }
+  return S
+})()
+window.WeatherShow = WeatherShow

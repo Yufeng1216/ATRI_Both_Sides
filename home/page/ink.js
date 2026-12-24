@@ -35,6 +35,7 @@ void main() {`)
 
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
+uniform vec4 street; // the planet whose streets are wet, as the camera sees its middle; w: how wet
 #define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
 varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much. others: the planets as the camera sees them, w: how far each is only a shape
 float w(vec2 p) { return max(0., 1. / near - texture2D(deep, p).x * (1. / near - 1. / far)); } // 1 / distance: straight along any flat face
@@ -65,13 +66,29 @@ vec3 press(vec2 at) {
   float haze = w0 > SKY ? air.w * smoothstep(15., 78., 1. / w0) * (1. - smoothstep(140., 300., 1. / w0)) * (1. - body) : 0.; k = mix(k, air.rgb, haze); // further off everything is paler and quieter, its lines as well; no blur, which would smear them
   vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
 }
+// What a wet street throws back: from that spot on along the mirrored look, until it runs into something in the picture. rgb, how much.
+vec4 glance(vec2 at) {
+  float shine = (texture2D(picture, at).a - .27) / .06; float w0 = w(at); if (street.w < .02 || shine < .04 || shine > 1.1 || w0 < .012) return vec4(0.);
+  float z = 1. / w0; vec3 p = vec3((at * 2. - 1.) * wide * z, -z); vec3 up = normalize(p - street.xyz); vec3 look = normalize(p); float steep = -dot(look, up); if (steep < 0.) return vec4(0.);
+  vec3 d = reflect(look, up); float far1 = .12 + z * .02; float t = far1; float was = 0.;
+  for (int i = 0; i < 26; i++) {
+    vec3 q = p + d * t; if (q.z > -near) break; vec2 to = q.xy / -q.z / wide * .5 + .5; if (to.x < .001 || to.x > .999 || to.y < .001 || to.y > .999) break;
+    float gap = -q.z - 1. / max(w(to), 1e-5); if (gap > 0. && gap < .5 + (t - was) * 1.6) {
+      float a = was, b = t; for (int j = 0; j < 4; j++) { float m = (a + b) * .5; vec3 h = p + d * m; vec2 e = h.xy / -h.z / wide * .5 + .5; if (-h.z > 1. / max(w(e), 1e-5)) { b = m; to = e; } else a = m; }
+      vec3 k = vec3(0.); float long1 = .004 + .012 * min(1., t / 8.); for (int j = -2; j < 3; j++) k += texture2D(picture, to + vec2(0., float(j) * long1)).rgb; k *= .2;
+      return vec4(k * 1.08, clamp(shine * street.w * mix(.88, .3, smoothstep(.12, .75, steep)) * (1. - smoothstep(18., 34., t)) * smoothstep(0., .04, min(min(to.x, 1. - to.x), 1. - to.y)), 0., 1.));
+    }
+    was = t; t *= 1.26;
+  }
+  return vec4(0.);
+}
 void main() { // four looks at every spot, for smooth lines
-  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.);
+  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a);
 }`
   I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1)
-  let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
+  I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
+    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }

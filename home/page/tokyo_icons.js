@@ -153,7 +153,10 @@ const Icons = (() => {
 
   // ----- the road signs over the avenue -----
   function lamp (f, i, name) { f.rod(0.05, 0.08, 4.1, tile, 0, 2, 0).rod(0.14, 0.16, 0.3, tile, 0, 0.12, 0); for (const s of pm) { wire(f, [[0, 3.9, 0], [s * 0.25, 4.2, 0], [s * 0.55, 4.1, 0]], 0.03, tile, 4); glow(f, () => f.egg(0.15, 0.17, 0.15, bulb, s * 0.55, 3.95, 0)) } f.box(0.5, 0.05, 0.03, tile, 0.28, 3.45, 0); for (const q of [0, 1]) f.sign({ t: name, down: true, at: [0.3, 2.92, q ? -0.012 : 0.012], ry: q * PI, w: 0.4, h: 1.0, bg: ['#e0508a', '#2f8a5a', '#1f3f86', '#e8702a'][i % 4], fg: W, dim: true, dots: 120 }) }
-  function ginkgo (f, i) { shadow(f, 0.7); f.rod(0.1, 0.15, 2.5, beam, 0, 1.25, 0); f.box(0.9, 0.04, 0.9, stone, 0, 0.02, 0); f.cone(0.95, 2.6, [0x7aa83a, 0xe0d45a], 0, 3.7, 0); f.rock(0.95, 0.9, 0.95, [0x8ab03a, 0xf0d850], 0, 2.95, 0, { fine: 1, seed: i }); f.rock(0.7, 0.8, 0.7, [0x9ab83a, 0xf8e464], 0.1, 3.8, 0, { fine: 1, seed: i + 2 }) }
+  function ginkgo (f, i) {
+    shadow(f, 0.7); f.box(0.9, 0.04, 0.9, stone, 0, 0.02, 0); const leaf = Season.leaves('ginkgo'); if (!leaf) { f.rod(0.1, 0.15, 2.5, beam, 0, 1.25, 0); return Shitamachi.bare(f, i, 2.4) }
+    const [a, b] = leaf; f.rod(0.1, 0.15, 2.5, beam, 0, 1.25, 0); f.cone(0.95, 2.6, leaf, 0, 3.7, 0); f.rock(0.95, 0.9, 0.95, [a + 0x080800, b], 0, 2.95, 0, { fine: 1, seed: i }); f.rock(0.7, 0.8, 0.7, [a + 0x101000, b], 0.1, 3.8, 0, { fine: 1, seed: i + 2 }); if (Season.now === 'autumn') row(14, (j) => f.box(0.07, 0.012, 0.05, b, 0.8 * sin(j * 2.4) * (0.4 + j % 4 * 0.2), 0.045, 0.8 * cos(j * 2.4) * (0.4 + j % 4 * 0.2), 0, j)); Shitamachi.lights(f, i, 0.95, 2.5, 4.9)
+  }
   return { hall, screens, alley, zoo, market, owl, nobori, clock, brand, parasol, hills, spider, stand, wheel, shrine, lane, lamp, ginkgo, panda, grid, round }
 })()
 if (typeof window !== 'undefined') window.Icons = Icons

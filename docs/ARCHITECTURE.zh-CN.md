@@ -133,7 +133,7 @@ flowchart LR
     HM --> WO["worlds.js<br/>哪颗星球现在真的在"]
     ST --> WO
     WO --> HJ["home.js<br/>镜头、输入"]
-    SK["sky.js、heavens.js、skyline.js<br/>天空、云和东京远处的灰色楼群，按电脑时间过清晨、白天、黄昏、夜晚"] --> HJ
+    SK["sky.js、heavens.js、skyline.js<br/>天空、云和东京远处的灰色楼群，过清晨、白天、黄昏、夜晚；钟点来自 world_clock.js"] --> HJ
     DL["doll.js、doll_her.js、doll_seasons.js<br/>她：3D 人偶和四季衣服"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
@@ -159,7 +159,8 @@ flowchart LR
     LX["tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
     HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，19 点到 23 点"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
-    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse 和 tokyo_cellarbar（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
     MP --> TR
@@ -170,9 +171,15 @@ flowchart LR
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
 
+### 时间、天气、季节
+
+世界里的钟点默认跟电脑走。右上角的小太阳（`dial.js`，或 [ ] 键）可以拨动它，点一下或按 \ 回到现在；偏移只存在 `world_clock.js` 里，影响天色、灯光、店铺、花火和音乐。她的作息和她知道的时间都来自桌面端，始终是现实时间，拨了多少只会作为“看上去如此”告诉她。
+
+东京有天气：`weather.js` 每三小时算一段（窗口和 node 算出来一样），`weather_show.js` 下雨下雪、撑伞、留出屋檐下的干地，`ink.js` 画湿路面的倒影。`season.js` 按日期决定樱花、银杏、冬灯和广场上摆什么。
+
 ### 声音
 
-`sound.js` 是总开关和音量（N 静音，− / = 或角落的滑条调音量），她说话、你按着麦克风时自动变轻。`songs.js` 是曲谱：每颗星球早、中、晚各一首（B-612 只有一首）；每颗星球有自己的乐器、音阶和节奏，乐器在 `instruments.js`，全部用波形合成，不用下载；`music.js` 负责演奏。火车报站的语音在 `voice/`，来源写在 `voice/CREDITS.md`。
+`street_sound.js` 是东京街上的声音（过街提示音、弹珠店、便利店门铃、乌鸦、钟、道口、雨），全部现算，走近才听得见。`sound.js` 是总开关和音量（N 静音，− / = 或角落的滑条调音量），她说话、你按着麦克风时自动变轻。`songs.js` 是曲谱：每颗星球早、中、晚各一首（B-612 只有一首）；每颗星球有自己的乐器、音阶和节奏，乐器在 `instruments.js`，全部用波形合成，不用下载；`music.js` 负责演奏。火车报站的语音在 `voice/`，来源写在 `voice/CREDITS.md`。
 
 ### 改了星球以后
 

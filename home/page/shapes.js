@@ -247,7 +247,7 @@ const Shapes = (() => {
         for (const g of lists[kind]) { const v = this.up(g); let best = 0; let most = -2; parts.forEach((p, i) => { const d = p.dot(v); if (d > most) { most = d; best = i } }); some[best].push(g) }
         for (const all of some) {
           if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
-          const m = new THREE.Mesh(join(all), LAID[kind]); if (kind === 'glass') m.renderOrder = 6; this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null })
+          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null })
         }
         lists[kind] = left
       }

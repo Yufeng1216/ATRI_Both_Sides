@@ -10,6 +10,8 @@ TOGETHER = re.compile(r"一起|我们|咱|陪我|带我|跟我|带上我|载我"
 
 class Company:
     def __init__(self):
+        self.sky = None  # the hour you turned the world to, for its looks only; None: the real one (home/world_clock.js)
+        self.weather = ""  # over Tokyo (home/page/weather.js)
         self.leave()
 
     def enter(self):
@@ -22,6 +24,14 @@ class Company:
     def moved(self, planet, near, does=""):
         """does: what you are at, if anything: "坐在栈桥尽头看海" (home/seats.js)."""
         self.planet, self.near, self.does = planet, bool(near), does
+
+    def daylight(self):
+        """Why it may look like another hour in there; her own time is the real one."""
+        return "" if self.sky is None else f"主人把这个世界的天色拨到了{self.sky}点左右，只是看上去这样，现实时间没有变，你的作息照现实时间来。"
+
+    def air(self, planet):
+        """The weather where she is; only Tokyo has one."""
+        return f"东京这会儿{self.weather}。" if self.weather and planet == "tokyo" else ""
 
     def together(self):
         """Your last words asked her to go with you, not only to go."""

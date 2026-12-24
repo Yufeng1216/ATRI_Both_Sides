@@ -12,6 +12,8 @@ const StreetGlow = (() => {
     ginza: [0.62, 0.52, [GOLD, WHITE]], roppongi: [0.6, 0.48, [WHITE, GOLD]], asakusa: [0.6, 0.46, [GOLD, WARM]], ueno: [0.58, 0.4, [GOLD, WHITE]], odaiba: [0.58, 0.36, [WHITE, CYAN]], ryogoku: [0.55, 0.3, [GOLD, WARM]], beika: [0.52, 0.24, [WARM, WHITE]]
   }
   const map = new THREE.DataTexture(new Uint8Array(WIDE * TALL * 4), WIDE, TALL, THREE.RGBAFormat); map.wrapS = THREE.RepeatWrapping; map.magFilter = map.minFilter = THREE.LinearFilter
+  const roofs = { value: new THREE.DataTexture(new Uint8Array([255, 255, 0, 255]), 1, 1, THREE.RGBAFormat) }; const wet = { value: 0 }; const snow = { value: 0 }; const fall = { value: 0 }; const time = { value: 0 } // the weather's (weather_show.js): how high what stands over each spot is, how wet, how white, how hard it rains
+  roofs.value.needsUpdate = true
   const heart = { value: new THREE.Vector4(0, 0, 0, 1e6) } // the middle of the ball, and how far from it the ground is
 
   function fill (things) {
@@ -44,17 +46,26 @@ const StreetGlow = (() => {
   const GLSL = `
 uniform sampler2D glowMap;
 vec3 streetGlow(vec3 v) { return texture2D(glowMap, vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5)).rgb; }
+uniform sampler2D roofs; uniform float snow, wet, fall, clock;
+// how far a spot, so high, lies open to the sky: 0 under a roof, soft at its edge
+float openSky(vec3 v, float high) { const vec2 size = vec2(2048., 1024.); vec2 at = vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5) * size - .5; vec2 f = fract(at); vec2 i = floor(at) + .5; f = f * f * (3. - 2. * f); vec4 k;
+  for (int n = 0; n < 4; n++) { vec2 r = texture2D(roofs, (i + vec2(n == 1 || n == 3 ? 1. : 0., n > 1 ? 1. : 0.)) / size).rg; float o = step((r.x + r.y / 255.) * 65. - 5., high); if (n == 0) k.x = o; else if (n == 1) k.y = o; else if (n == 2) k.z = o; else k.w = o; }
+  return mix(mix(k.x, k.y, f.x), mix(k.z, k.w, f.x), f.y); }
+float lumps(vec3 p) { return .5 + .25 * sin(p.x * 2.3 + 1.7 * sin(p.z * 1.9)) + .25 * sin(p.z * 2.9 + p.y * 2.1 + 1.3 * sin(p.x * 3.1)); }
 `
+  const UNIFORMS = () => ({ glowMap: { value: map }, roofs, snow, wet, fall, clock: time })
   // a material of things laid on the ball already: lit from the street up to the second storey, and a little above
   function lit (m, night) {
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { night, glowMap: { value: map }, heart })
-      s.vertexShader = 'uniform vec4 heart; varying vec3 fromHeart;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfromHeart = position - heart.xyz;')
-      s.fragmentShader = `uniform float night; uniform vec4 heart; varying vec3 fromHeart;${GLSL}` + s.fragmentShader.replace('#include <emissivemap_fragment>', `
-  float high = length(fromHeart) - heart.w; if (night > .01 && high < 14.) totalEmissiveRadiance += vColor * streetGlow(normalize(fromHeart)) * night * (.62 * exp(-max(high - 1.5, 0.) * .3));`)
+      Object.assign(s.uniforms, { night, heart }, UNIFORMS())
+      s.vertexShader = 'uniform vec4 heart; varying vec3 fromHeart; varying float upward;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfromHeart = position - heart.xyz; upward = normal.y;')
+      s.fragmentShader = `uniform float night; uniform vec4 heart; varying vec3 fromHeart; varying float upward;${GLSL}` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 paint = vColor; float high = length(fromHeart) - heart.w; if (snow + wet > .01) { float open = openSky(normalize(fromHeart), high + .4); // snow lies on what looks up at the sky; rain makes it darker
+    float white = open * smoothstep(.3, .62, upward) * smoothstep(0., .35, snow * 1.3 - .3 * lumps(fromHeart)); if (!gl_FrontFacing && upward > .9) white *= .0; paint = mix(paint * (1. - .22 * wet * open * smoothstep(-.2, .6, upward)), vec3(.86, .92, .99), white); diffuseColor.rgb = paint; }`).replace('#include <emissivemap_fragment>', `
+  if (night > .01 && high < 14.) totalEmissiveRadiance += paint * streetGlow(normalize(fromHeart)) * night * (.62 * exp(-max(high - 1.5, 0.) * .3));`)
     }
     m.customProgramCacheKey = () => 'streetglow'
   }
-  return { fill, lit, GLSL, map, heart }
+  return { fill, lit, GLSL, UNIFORMS, map, heart, roofs, wet, snow, fall, time }
 })()
 window.StreetGlow = StreetGlow

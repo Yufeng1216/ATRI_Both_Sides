@@ -37,9 +37,9 @@ const HanabiTime = (() => {
     for (const p of places.sheet) seat(p,[-.38,.045,.89],'躺看烟花','躺在蓝色野餐布上看烟花','sleep')
     return { places, uses, seats }
   }
-  const local = new Date(0)
+  const local = new Date(0), T = { shift: 0 }
   let minute, offset
-  function at (ms = Date.now()) {
+  function at (ms = Date.now() + T.shift) { // shift: the world's hour may have been turned (dial.js)
     const m = Math.floor(ms / 60000)
     if (m !== minute) { minute = m; local.setTime(ms); offset = local.getTimezoneOffset() }
     const t = (ms / 1000 - offset * 60) % 86400 - 68400
@@ -64,7 +64,7 @@ const HanabiTime = (() => {
     if (key==='steps' && Math.abs(x)<=1.6 && Math.abs(z)<1.48) return .96-.24*Math.floor((z+1.48)/.74)
     return null
   }
-  return { site, layout, at, show, finale, arch, floor }
+  return Object.assign(T, { site, layout, at, show, finale, arch, floor })
 })()
 if (typeof module !== 'undefined') module.exports = HanabiTime
 else window.HanabiTime = HanabiTime

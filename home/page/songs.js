@@ -108,6 +108,12 @@ const Songs = (() => {
         tune: ['r:1 d5:.5 f5:.5 a5:1.5 g5:.5 | e5:1 d5:.5 c5:.5 e5:2 | r:1 c5:.5 e5:.5 g5:1 e5:1 | f5:3 r:1 | r:.5 bb5:1 a5:.5 f5:.5 d5:1.5 | g5:1.5 e5:.5 c5:2 | r:1 e5:.5 g5:.5 b5:1 c6:1 | a5:1.5 f#5:.5 d5:2 | d6:1.5 c6:.5 a5:1 f5:1 | db6:1 bb5:.5 g5:.5 f5:2 | e5:.5 g5:.5 c6:1.5 a5:1.5 | f5:1 a5:.5 d5:2.5 | r:1 bb4:.5 d5:.5 f5:1 a5:1 | g5:1 e5:.5 d5:.5 bb4:2 | a4:1 c5:1 g5:1 e5:1 | f5:3 r:1',
           'f5:2 d5:2 | e5:3 r:1 | c5:2 a4:2 | r:2 f5:1 a5:1 | bb5:2 f5:2 | e5:2 r:2 | g5:2 c6:2 | f#5:3 r:1 | a5:2 d6:2 | db6:2 bb5:2 | c6:4 | r:2 a5:1 f5:1 | d5:2 f5:2 | e5:2 bb4:2 | d5:2 g5:2 | f5:4'],
         lead: ['sax', 0.4, 'vibes'], back: [['piano', 0.22, (c, i) => (i % 2 ? [[0.62, 0.5], [2, 1.4]] : [[0, 0.6], [1.62, 1.6]]).flatMap(([b, l]) => c.slice(1).map((n) => [b, n, l]))], ['bass', 0.44, (c, i) => { const n = low(c[0], 46); return [[0, n, 0.9], [1, n + 7, 0.9], [2, n + (i % 2 ? 10 : 12), 0.9], [3, n + (i % 4 === 3 ? 6 : 9), 0.9]] }], ['shush', 0.34, beats(0, 1, 1.62, 2, 3, 3.62)], ['hat', 0.16, beats(1, 3)]] },
+      // the food hall under Ginza: a waltz for harp and glass, soft enough to hear a ribbon being tied (tokyo_foodhall.js)
+      food: { bpm: 92, beats: 3, wet: 0.5, loud: 0.42,
+        chords: 'c3.e3.g3.b3 a2.e3.g3.c4 d3.f3.a3.c4 g2.d3.f3.b3 e3.g3.b3.d4 a2.e3.g3.c4 d3.f#3.a3.c4 g2.d3.f3.a3 f3.a3.c4.e4 e3.g3.b3.d4 d3.f3.a3.c4 c3.e3.g3.b3 f3.a3.c4.e4 b2.d3.f3.a3 g2.d3.f3.b3 c3.e3.g3.b3',
+        tune: ['g5:2 e5:1 | c6:2 b5:1 | a5:1 f5:1 a5:1 | g5:3 | b5:2 g5:1 | e6:2 d6:1 | c6:1 a5:1 f#5:1 | a5:3 | c6:2 a5:1 | b5:2 g5:1 | a5:1 g5:1 f5:1 | e5:3 | a5:2 c6:1 | d6:2 b5:1 | b5:1 a5:1 d5:1 | c5:3',
+          'e5:3 | r:1 g5:1 c6:1 | f5:3 | r:1 b5:1 d6:1 | g5:3 | r:1 c6:1 e6:1 | d6:2 c6:1 | b5:3 | a5:3 | r:1 g5:1 b5:1 | f5:2 a5:1 | g5:3 | r:1 f5:1 a5:1 | f5:2 d5:1 | g5:2 f5:1 | e5:3'],
+        lead: ['bell', 0.3, 'vibes'], back: [['piano', 0.2, (c) => [[0, c[0], 2.6], [1, c[2], 0.8], [1, c[3], 0.8], [2, c[1] + 12, 0.8]]], ['strings', 0.16, (c) => [[0, c[1] + 12, 2.9], [0, c[3], 2.9]]]] },
       // the last train is gone and nobody minds: city pop out of every bar, the way it was in 1980
       pm: { bpm: 108, beats: 4, wet: 0.26, loud: 0.5,
         chords: 'a2.g3.b3.c4.e4 b2.a3.d4.f#4 c3.g3.b3.e4 d3.f#3.c4.e4 a2.g3.b3.c4.e4 b2.a3.d4.f#4 e3.g3.d4.f#4 e3.g3.d4.f#4 c3.g3.b3.e4 b2.a3.d4.f#4 a2.g3.c4.e4 d3.g3.c4.e4 c3.g3.b3.d4 b2.a3.d#4.f#4 e3.g3.d4.f#4 d3.f3.c4.e4 c3.g3.b3.d4 b2.a3.d#4.f#4 e3.g3.d4.f#4 e3.g#3.d4.f#4 a2.g3.b3.e4 d3.f#3.c4.e4 g2.f#3.b3.d4 b2.a3.d#4.f#4',

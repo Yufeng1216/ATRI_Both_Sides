@@ -17,7 +17,7 @@ const Doors = require('./page/doors')
 class View {
   constructor (port) {
     this.port = port
-    this.hour = 12
+    this.hour = 12; this.shift = 0
     this.pages = new Set()
     this.ready = false // she is there
     this.onPage = () => {} // (event, data, which page) from the page
@@ -45,11 +45,11 @@ class View {
 
   _page (s) {
     this.pages.add(s); this.onCount(this.pages.size)
-    s.emit('hour', this.hour); s.emit('doors', Doors.open)
+    s.emit('hour', this.hour); s.emit('shift', this.shift); s.emit('doors', Doors.open)
     if (this.playing) s.emit('play', true)
     if (this.picture) s.emit('picture', this.picture)
     if (this.talking) s.emit('talk', this.talking)
-    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen']) s.on(kind, (d) => this.onPage(kind, d, s.id))
+    for (const kind of ['me', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock']) s.on(kind, (d) => this.onPage(kind, d, s.id))
     s.on('disconnect', () => { this.pages.delete(s); this.onCount(this.pages.size) })
   }
 

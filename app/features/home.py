@@ -149,7 +149,7 @@ class Home(Behavior):
         return [("位置", place + (f"，{time.strftime('%H:%M', time.localtime(self.there_at))} 到的" if self.there_at and not self.ride else "")),
                 ("正在做", doing + (f"（{time.strftime('%H:%M', time.localtime(since))} 开始）" if since else "")),
                 ("穿着", home_plan.OUTFITS.get(self.life.outfit, "")), ("主人", self.you.words(self.planet)),
-                ("刚做过", "；".join(self.did[-3:]))]
+                *[(k, v) for k, v in (("天气", self.you.air(self.planet)), ("天色", self.you.daylight())) if v], ("刚做过", "；".join(self.did[-3:]))]
 
     # ----- when -----
     def quiet(self):
@@ -344,7 +344,7 @@ class Home(Behavior):
         engine, life, stay = self.host.engine, self.life, self.stay
         can, recent, did = list(self.world.can), list(self.recent), self.did[-8:]
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
-        you = self.you.words(planet)
+        you = self.you.words(planet) + self.you.air(planet) + self.you.daylight()
         where = dict(self.world.where)
         awake = home_pace.awake(self.visiting, time.time() - max(self.talk_at, self.asked_at))
         if awake:
@@ -493,7 +493,7 @@ class Home(Behavior):
             if self.at_home:
                 self._open(quietly=not self.visiting)
         elif kind == "ready":
-            self.hour_at, self.planet, self.ride = 0.0, "home", ""
+            self.hour_at, self.planet, self.ride, self.you.sky = 0.0, "home", "", None
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
             if self.at_home and self.visiting:
                 self.world.send("enter")
@@ -533,6 +533,10 @@ class Home(Behavior):
             if self.you.planet and msg["planet"] != self.you.planet:
                 self.host.engine.lived(f"主人去了{home_plan.NAMES.get(msg['planet'], '')}")
             self.you.moved(msg["planet"], msg["near"], msg.get("does", ""))
+        elif kind == "sky":
+            self.you.sky = msg.get("hour")
+        elif kind == "weather":
+            self.you.weather = msg.get("told", "")
         elif kind == "touch" and self.at_home:
             self._touched(msg["kind"], bool(msg.get("asleep")))
         elif kind == "heard" and self.at_home:

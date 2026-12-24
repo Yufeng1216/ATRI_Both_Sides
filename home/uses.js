@@ -12,6 +12,9 @@ const Hotel = require('./page/tokyo_hotel_up')
 const Mansion = require('./page/tokyo_mansion')
 const Cellars = require('./page/cellars')
 const Street = require('./page/tokyo_street')
+const Corners = require('./page/tokyo_corners')
+const Season = require('./page/season')
+const Clock = require('./world_clock') // some are there only at their hours
 
 const tokyo = Planet.get('tokyo'); const bamboo = Planet.get('bamboo'); const sponge = Planet.get('sponge'); const ward = (key, x, z) => Sites.spot(key, x, z).slice(0, 2)
 // a spot in the measure of a thing that stands at [x, z, turned] (Walk.on)
@@ -122,12 +125,14 @@ const USES = {
   ]
 }
 
+USES.tokyo.push(...Corners.uses(Sites, Season, (place, x, z) => of(tokyo, place, x, z))) // the small corners, and what the hour brings to them
+
 for (const u of USES.home) u.at = [u.at[0] - Planet.get('home').mid[0], u.at[1] - Planet.get('home').mid[1]] // (her home's middle is not at the world's own 0, 0)
 
 // The nearest of them within reach, as [how far, which], or null.
-function near (o, p) { // y: high up in Tokyo only what is there
+function near (o, p, hour = Clock.hour()) { // y: high up in Tokyo only what is there
   let best = null; const high = o.key === 'tokyo' ? p.y : 64
-  for (const u of USES[o.key] || []) if (Math.abs(high - (u.y || (u.roof ? Lookout.Y : 64))) < 1.7) { const d = Walk.apart(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); if (d < u.from && (!best || d < best[0])) best = [d, u] }
+  for (const u of USES[o.key] || []) if ((!u.when || u.when(hour)) && Math.abs(high - (u.y || (u.roof ? Lookout.Y : 64))) < 1.7) { const d = Walk.apart(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); if (d < u.from && (!best || d < best[0])) best = [d, u] }
   return best
 }
 module.exports = { USES, near }

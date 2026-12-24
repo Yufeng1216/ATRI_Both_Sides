@@ -6,6 +6,8 @@ const Crowd = (() => {
   const { kinds, tones } = Figures
   const ordinary = new Set('student office lady pupil station painter keeper otaku gamer secretary skater tourist engineer surfer runner gent postman carpenter papergirl florist nurse fireman police crossing shopper courier builder bookseller fishmonger icecream'.split(' '))
   const player = { value: null }
+  const brolly = { value: 0 } // how hard it rains or snows (weather_show.js): the more, the more umbrellas
+  const VINYL = [0x2b3350,0x5d6f86,0x8fa9bd,0x7a3340,0x23262e,0xb8c6cf,0x4a6a5c]
   const clamp = x => min(1,max(0,x))
   const smooth = x => (x = clamp(x), x*x*(3-2*x))
   const busy = key => /^(shibuya|shinjuku|akihabara|ikebukuro)$/.test(key)
@@ -14,7 +16,7 @@ const Crowd = (() => {
   attribute vec3 base, upAxis, front, accent;
   attribute vec4 stepData;
   attribute float joint, job;
-  uniform float night, clockTime;
+  uniform float night, clockTime, brolly;
   uniform vec3 player;
   uniform mat4 room;
   varying vec3 tint;
@@ -63,6 +65,12 @@ const Crowd = (() => {
       p.yz=rot(lean)*(p.yz-vec2(.91,0.))+vec2(.91,0.);
       p.x+=.027*sway;
     }
+    float up1=1.;
+    if(j==10.){ // an umbrella: up when it rains, else rolled up in the hand of whoever always has one
+      up1=job>=8. ? smoothstep(fract(job),fract(job)+.12,brolly) : smoothstep(0.,.2,brolly);
+      vec3 rolled=job>=8. ? vec3(.17,1.2,.29) : vec3(.17+(p.x-.17)*.09,1.16-(p.y-1.1)*.8,.29+(p.z-.29)*.09);
+      p=mix(rolled,p,up1);
+    }
     ground=j==9. ? p.xz/vec2(.36,.26) : vec2(0.);
     if(j<8.) p.y+=bob;
     mat3 axes=mat3(cross(upAxis,front),upAxis,front);
@@ -71,11 +79,12 @@ const Crowd = (() => {
     vec3 eye=cameraPosition-origin;
     vec3 up=mat3(room)*upAxis;
     float nearEye=length(eye-up*clamp(dot(eye,up),0.,1.9));
-    visibility=stepData.w*smoothstep(.43,1.31,min(nearEye,length(player-origin)));
+    visibility=stepData.w*(j==10. && job>=8. ? up1 : 1.)*smoothstep(.43,1.31,min(nearEye,length(player-origin)));
     vec3 n=normalize(mat3(room)*axes*normal);
     float rim=1.-smoothstep(.04,.38,abs(dot(n,normalize(cameraPosition-world))));
         // one flat tone, a shade deeper for hair, shoes and bags, and a little lighter towards the feet, as if there were mist
     tint=accent*(.74+.26*color.r)*(1.12-.12*smoothstep(0.,1.1,p.y))*(1.-.62*night)+rim*night*vec3(.03,.055,.09);
+    if(j==10. && color.r>.5) tint=vec3(.045,.055,.095)*(1.-.4*night); // the stick, and the sleeve that holds it
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`
   const fragmentShader = `
@@ -176,13 +185,14 @@ const Crowd = (() => {
   function batch (list,indoor) {
     const root = new THREE.Group(), room = new THREE.Matrix4(), groups = new Map()
     if (!player.value) player.value = new THREE.Vector3(1e5,0,0)
-    const uniforms = {night:Shapes.night,clockTime:{value:0},room:{value:room},player}
+    const uniforms = {night:Shapes.night,clockTime:{value:0},brolly,room:{value:room},player}
     const mat = new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms,vertexColors:true,side:THREE.DoubleSide,defines:indoor ? {CARRIED:''} : {STRAIGHT:''}})
     const o = Planet.get('tokyo'), r = o.r+1
     list.forEach((p,j) => {
       const k = p.figure || (kinds.includes(p.kind) ? p.kind : p.kind === 'eat' ? 'pack' : ['suit','office','pack','long','hood'][j%5])
       if (!groups.has(k)) groups.set(k,[])
       groups.get(k).push({...p,j})
+      if (!indoor && p.kind !== 'rain' && j%7) { if (!groups.has('brolly')) groups.set('brolly',[]); groups.get('brolly').push({...p,j}) }
     })
     const batches = []
     for (const [k,people] of groups) {
@@ -198,9 +208,9 @@ const Crowd = (() => {
       const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), step = attr('stepData',4)
       const accent = attr('accent',3,false), job = attr('job',1,false)
       people.forEach((p,j) => {
-        const c = new THREE.Color(tones[(p.j*17+3)%tones.length]).convertSRGBToLinear()
+        const c = new THREE.Color(k === 'brolly' ? VINYL[p.j*5%VINYL.length] : tones[(p.j*17+3)%tones.length]).convertSRGBToLinear()
         accent.setXYZ(j,c.r,c.g,c.b)
-        job.setX(j,({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
+        job.setX(j,k === 'brolly' ? 8+p.j*.618%1*.8 : ({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
         if (indoor) {
           const q = p.path || []
           p.route = [[p.x,p.z],...q,[p.x,p.z]]
@@ -268,7 +278,7 @@ const Crowd = (() => {
     if (pos) Planet.bend(player.value.copy(pos))
     else player.value.set(1e5,0,0)
   }
-  return { kinds, ordinary, paths, cast, walkers, outdoors, indoors, follow }
+  return { brolly, kinds, ordinary, paths, cast, walkers, outdoors, indoors, follow }
 })()
 if (typeof module !== 'undefined') module.exports = Crowd
 else window.Crowd = Crowd

@@ -133,7 +133,7 @@ flowchart LR
     HM --> WO["worlds.js<br/>which planets are really there"]
     ST --> WO
     WO --> HJ["home.js<br/>camera, input"]
-    SK["sky.js, heavens.js, skyline.js<br/>sky, clouds and the grey city beyond Tokyo: dawn, day, dusk and night by the computer's clock"] --> HJ
+    SK["sky.js, heavens.js, skyline.js<br/>sky, clouds and the grey city beyond Tokyo: dawn, day, dusk and night by the hour of world_clock.js"] --> HJ
     DL["doll.js, doll_her.js, doll_seasons.js<br/>her: a 3D doll and clothes for four seasons"] --> PE["people.js<br/>stand, walk, sit, hold things, hug"] --> HJ
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
@@ -159,7 +159,8 @@ flowchart LR
     LX["tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
     HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, 19:00 to 23:00"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
-    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_mansion (tower of flats), tokyo_livehouse and tokyo_cellarbar (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
+    CN["tokyo_corners.js<br/>police boxes, coin parking, animal barriers, shrine seals, station lunches,<br/>what the season puts up, and street corners that change with the hour"] --> PN
+    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
     MP --> TR
@@ -170,9 +171,15 @@ By night `tokyo_glow.js` works out how much light falls where (street lamps, sho
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
 
+### Hour, weather, season
+
+The world's hour is the computer's own unless you turn it with the little sun in the top right corner (`dial.js`, or the [ ] keys); a click or \ brings the real one back. The shift lives in `world_clock.js` only and moves light, shops, fireworks and music. What she does and what she knows of the time come from the desktop and stay real; she is only told that it looks like another hour.
+
+Tokyo has weather: `weather.js` works out three hours at a time, alike in the window and in node; `weather_show.js` lets it rain and snow, opens umbrellas and keeps the ground under eaves dry; `ink.js` draws the reflections of wet streets. `season.js` decides by the date about cherries, ginkgo, winter lights and what stands in the squares.
+
 ### Sound
 
-`sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
+`street_sound.js` has the sounds of Tokyo's streets (crossings, pachinko, shop doors, crows, the bell, level crossings, rain), all reckoned out and heard only close by. `sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
 
 ### After changing a planet
 

@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, io */
+/* global Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -16,7 +16,7 @@ socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
 socket.on('doors', Doors.set)
-socket.on('hour', (h) => { hour = h })
+socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
 socket.on('reply', (text) => { Stories.hush(); Talk.say(text, false) })
 socket.on('fly', Whale.start)
@@ -64,7 +64,7 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('wheel', (e) => { cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))); cam.touched = performance.now() }, { passive: true })
 function key (e, down) {
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
-  if (Talk.typing() || (down && Sound.key(e.code)) || !me.on) return
+  if (Talk.typing() || (down && (Sound.key(e.code) || Dial.key(e.code))) || !me.on) return
   const m = MOVES[e.code]
   if (down && !e.repeat && e.code === 'KeyM') { Globe.key(); return }
   if (down && !e.repeat && e.code === 'KeyE') { socket.emit('act'); return }
@@ -101,7 +101,7 @@ function before (renderer, camera) {
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
   }
-  Tabby.hold(her); me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere) })
+  Tabby.hold(her); me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); WeatherShow.after(renderer, draw) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
   for (const o of scene.children) { if (o.isAmbientLight) { o.intensity = Sky.light * 0.66; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
   for (const l of lamps) l.intensity = Sky.night * 1.25
@@ -131,11 +131,12 @@ function before (renderer, camera) {
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) // a wide window must not pull things at its sides apart
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-  Sky.tick(t, dt, hour, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
+  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); Sky.tick(t, dt, hour, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); q.set(middle.x, middle.y, middle.z, q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * (1 - Math.exp(-dt * 2.5))); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
-  if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
+  { const i = Planet.LIST.findIndex((o) => o.key === 'tokyo'); const q = Ink.others[i]; Ink.street.set(q.x, q.y, q.z, StreetGlow.wet.value) }
+  if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   for (const o of scene.children) o.updateMatrixWorld(true)
-  if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her) }
+  if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1))

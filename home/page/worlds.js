@@ -14,6 +14,7 @@ const Worlds = (() => {
     for (const o of Planet.LIST) { const m = shapes[o.key] = new THREE.Mesh(ball, plain); m.position.set(...o.space); m.scale.setScalar(o.r + 1); root.add(m); m.updateMatrixWorld(true) }
   }
   W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true) } // before a picture from elsewhere on it
+  W.scene = (key) => W.ready(key) ? there[key].s : null
   W.ready = (key) => !!there[key] && there[key].done
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {

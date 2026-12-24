@@ -347,6 +347,17 @@ class HomeTest(unittest.TestCase):
         self.home._on_world({"event": "you", "planet": "home", "near": True, "does": "坐在栈桥尽头看海"})
         self.assertIn("就在你身边，正坐在栈桥尽头看海", dict(self.home.status())["主人"])
 
+    def test_the_hour_you_turn_is_not_hers(self):  # she is told it only looks so, and what the weather is where she is
+        self.home.go(visit=True)
+        self.home._on_world({"event": "sky", "hour": 22})
+        self.home._on_world({"event": "weather", "told": "下着大雪"})
+        self.assertIn("现实时间没有变", dict(self.home.status())["天色"])
+        self.assertNotIn("天气", dict(self.home.status()))
+        self.home.planet = "tokyo"
+        self.assertIn("下着大雪", dict(self.home.status())["天气"])
+        self.home._on_world({"event": "sky", "hour": None})
+        self.assertNotIn("天色", dict(self.home.status()))
+
     def test_what_she_did_goes_into_the_chat(self):
         self.home.go()
         self.home.doing = ("gacha", time.time(), {})

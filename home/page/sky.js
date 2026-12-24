@@ -1,7 +1,7 @@
 // What is round the little planets: the pink sky and its hours, clouds that drift about each,
 // and the seas that wrap them. A planet nobody has been to yet has no blocks in the window: its
 // sea then paints the land too, so that it can be seen in the sky from the others.
-/* global THREE, Planet, Walk */
+/* global THREE, Planet, Walk, WeatherShow */
 'use strict'
 const Sky = (() => {
   // hour: overhead, middle, low, underneath, how light it is
@@ -149,11 +149,12 @@ const Sky = (() => {
     S.glow = (from === 'dawn' || from === 'dusk' ? 1 - far : 0) + (to === 'dawn' || to === 'dusk' ? far : 0)
     const dim = (0.32 + 0.68 * Math.min(1, Math.max(0, (l - 0.36) / 0.5))) * (1 - 0.25 * S.glow)
     for (const key in SKIES) { const q = SKIES[key]; if (mix[key] < 0.003) continue; out += mix[key] * (q.stars || 0); tints.forEach((col, i) => col.lerp(c((q[from] || q.day)[i]).lerp(c((q[to] || q.day)[i]), far), mix[key])) }
+    const grey = (window.WeatherShow && WeatherShow.cover) || 0; if (grey > 0.01) for (const [i, col] of tints.entries()) { const v = (col.r * 0.35 + col.g * 0.5 + col.b * 0.15) * (i === 2 ? 0.96 : 1.02); col.lerp(new THREE.Color(v * 0.93, v * 0.98, v * 1.08), grey * 0.82) } // clouds from edge to edge
     const u = S.dome.material.uniforms; u.a.value = tints[0]; u.b.value = tints[1]; u.d.value = tints[2]; u.e.value = tints[3]
     S.air = S.air || new THREE.Color(); S.air.copy(tints[2]).lerp(tints[1], 0.5)
-    S.light = l; S.night = Math.max(0, Math.min(1, (0.85 - l) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)
+    S.light = l * (1 - 0.2 * grey); S.night = Math.max(0, Math.min(1, (0.85 - S.light) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)
     S.white.color.copy(c(0xffffff)).lerp(tints[1], S.night * (0.6 + 0.22 * (mix.tokyo || 0)))
-    const starry = Math.max(S.night, out); stars.material.opacity = starry; stars.visible = starry > 0.02
+    const starry = Math.max(S.night, out) * (1 - grey); stars.material.opacity = starry; stars.visible = starry > 0.02
     for (const key in SKIES) much[key] = mix[key]; window.Heavens.tick(t, much, sky, eye, dim, tints[1])
     time.value = window.Ground.home.t.value = t % 1000; S.dome.quaternion.copy(sky); S.dome.position.copy(eye); stars.quaternion.copy(sky); stars.position.copy(eye); for (const p of clouds) { p.visible = here === p.userData.key; if (p.visible) p.rotation.y += dt * 0.012; upright(p, eye) }
   }

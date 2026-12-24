@@ -101,14 +101,18 @@ vec3 back(vec2 q){ // black rock with lava in its cracks, ash, and a lake of it
 
   const VERTEX = 'varying vec3 vP; varying vec3 vN; varying vec3 vE; void main(){ vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vE = -m.xyz; gl_Position = projectionMatrix * m; }'
   function build (scene, o, U) { // U: { t, light }
-    const glow = o.key === 'tokyo' && window.StreetGlow; if (glow) U.glowMap = { value: glow.map } // its street lamps (tokyo_glow.js)
+    const glow = o.key === 'tokyo' && window.StreetGlow; if (glow) Object.assign(U, glow.UNIFORMS()) // its street lamps, and the weather over it (tokyo_glow.js)
     const holes = o.key === 'tokyo' && window.Cellars ? window.Cellars.holes() : []; const vec = (a) => `vec3(${a.map((q) => q.toFixed(6)).join()})` // where a stair goes down
     const m = new THREE.Mesh(new THREE.SphereGeometry(o.r + 1.008, 128, 96), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: `${TOOLS}${glow ? glow.GLSL : ''}${LAND[o.key] || Stories.WORLDS[o.key][0]().LAND}
 void main(){
 ${holes.map((h) => `  { vec3 w = normalize(vP); float d = dot(w, ${vec(h.up)}); if (d > .99 && abs(dot(w, ${vec(h.right)})) / d < ${(h.size[0] / (o.r + 1)).toFixed(6)} && abs(dot(w, ${vec(h.front)})) / d < ${(h.size[1] / (o.r + 1)).toFixed(6)}) discard; }\n`).join('')}  vec3 n = normalize(vP); float a = acos(clamp(n.y, -1., 1.)); vec2 p = length(n.xz) > 1e-5 ? normalize(n.xz) * a * ${o.r.toFixed(1)} : vec2(0.);
   vec2 q = length(n.xz) > 1e-5 ? normalize(n.xz) * (3.14159 - a) * ${o.r.toFixed(1)} : vec2(0.); float edge = a + (noise(n.xz * 5. + n.y * 3.) + noise(n.xz * 11.) * .5 - .75) * .34; // where the far side begins
   vec3 k = edge < 1.74 ? ground(p) : back(q); if (abs(edge - 1.74) < .06) k = mix(ground(p), back(q), smoothstep(1.68, 1.8, edge)); float rim = pow(1. - clamp(dot(normalize(vN), normalize(vE)), 0., 1.), 3.2); k = mix(k, vec3(1., .95, .92), rim * .3);
-  gl_FragColor = vec4(k * mix(vec3(${o.key === 'tokyo' ? '.22, .28, .42' : '.46, .47, .72'}), vec3(1.), light)${glow ? ' + k * streetGlow(n) * (1. - light)' : ''}, .3);
+  float mirror = 0.; ${glow ? `if (snow + wet > .01) { // under the open sky it gets wet, with puddles, or white; less white where people and wheels go
+    float open = openSky(n, .5); float low = smoothstep(.42, .7, fbm(p * .55 + 40.)); float dark = 1. - smoothstep(.3, .62, dot(k, vec3(.35, .5, .15)));
+    if (wet > .01) { mirror = open * wet * mix(mix(.34, .5, dark), 1., low * smoothstep(.2, .9, wet)); k *= 1. - open * wet * mix(.3, .46, low); if (fall > .02) { vec2 u = p * 2.6; vec2 i = floor(u); float born = hash(i); float age = fract(clock * 1.4 + born * 7.); vec2 o = .25 + .5 * hash2(i + floor(clock * 1.4 + born * 7.)); float ring = abs(length(u - i - o) - age * .24); k += open * step(born, fall) * (1. - smoothstep(.0, .035, ring)) * (1. - age) * .3; } }
+    if (snow > .01) { float white = open * smoothstep(0., .4, snow * mix(1.35, .78, dark) - .42 * fbm(p * .9 + 11.) - .12 * noise(p * 6.)); k = mix(k, vec3(.84, .9, .98) * (.93 + .09 * noise(p * 3.)), white * mix(1., .8, dark)); mirror *= 1. - white; } }
+  ` : ''}gl_FragColor = vec4(k * mix(vec3(${o.key === 'tokyo' ? '.22, .28, .42' : '.46, .47, .72'}), vec3(1.), light)${glow ? ' + k * streetGlow(n) * (1. - light)' : ''}, .27 + .06 * mirror); // the last: how much of a mirror it is (ink.js)
 }` }))
     m.position.set(...o.space); scene.add(m); return m
   }

@@ -29,6 +29,8 @@ const { Bus } = require('./bus')
 const { nearby } = require('./nearby')
 const { Touch } = require('./touch')
 const Levels = require('./levels')
+const Clock = require('./world_clock')
+const Weather = require('./page/weather')
 const Planet = require('./page/planet')
 require('./bake').load(path.join(__dirname, 'ground.bin'))
 require('./page/doors').set({ hers: false, yours: false })
@@ -53,12 +55,13 @@ guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the wha
   const along = apart() < 12 && (/follow|greet/.test(body.what) || Math.random() < 0.35) // walking with you she gets on too; else it is as she likes
   say({ event: 'ride', to: o.key, along }); if (!along) bus.fly(from, o, { you: true }, () => guest.taken(o))
 }
-let near = ''; let hers = ''
+let near = ''; let hers = ''; let air = ''
 setInterval(() => { // where you are and where she is, whenever that changes
-  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
+  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', food: '在银座的地下食品街里逛', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
   const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, ...(body.riding ? {} : nearby(body.place())) }) : ''
   if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at
+  const over = Weather.told(Weather.at(Date.now())); if (over !== air) say({ event: 'weather', told: over }); air = over // over Tokyo, the same the window shows
 }, 1000).unref()
 guest.onHeard = (who, text) => say({ event: 'heard', who, text })
 let quitting = false
@@ -72,10 +75,16 @@ async function quit (code = 0) {
   process.exit(code)
 }
 
+let night = null; let sky = null
 function setHour (h) {
   if (!Number.isFinite(h)) return
   view.setHour(h)
-  server.run(`time set ${Math.floor((h + 18) % 24 * 1000)}`)
+  clearTimeout(night); night = setTimeout(() => { if (view.ready) server.run(`time set ${Math.floor((h + 18) % 24 * 1000)}`) }, 300); night.unref()
+}
+// you turned the hour of the world (page/dial.js): she is told how the sky looks, her own time stays the real one
+function turn (h) {
+  Clock.set(h); view.shift = Clock.shift; view.tell('shift', Clock.shift); setHour(Clock.hour())
+  clearTimeout(sky); sky = setTimeout(() => say({ event: 'sky', hour: Clock.shift ? Math.floor(Clock.hour()) : null }), 1500); sky.unref()
 }
 
 function have ({ outfit, picture, letters }, show) {
@@ -98,7 +107,7 @@ async function command (c) {
   else if (c.cmd === 'have') have(c, true)
   else if (c.cmd === 'look') { if (view.pages.size) view.look(c.id); else say({ event: 'seen', id: c.id }) } else if (c.cmd === 'remark') { if (body.what) view.tell('say', String(c.text).slice(0, 80)) }
   else if (c.cmd === 'stop') body.stop()
-  else if (c.cmd === 'hour') setHour(c.hour)
+  else if (c.cmd === 'hour') setHour(Clock.hour(c.hour)) // the real one, as the desktop has it
   else if (c.cmd === 'enter') { guest.enter(); say({ event: 'entered' }) } else if (c.cmd === 'leave') guest.leave()
   else if (c.cmd === 'quit') quit()
 }
@@ -109,7 +118,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { body.listen(); say({ event: 'chat', text }) } } else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'voice' || kind === 'call') { body.listen(); say({ event: kind }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)

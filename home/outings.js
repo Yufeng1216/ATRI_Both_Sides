@@ -40,6 +40,8 @@ const TRIPS = {
   // under the street, and high over the bay
   liveshow: upUse('live', '挥荧光棒', 44, '在秋叶原的地下小剧场挥着荧光棒看了演出'), skypiano: upSit('mansion1', '20楼会所弹钢琴', 40, '在台场塔楼公寓20楼的会所弹了钢琴'), bayview: upUse('mansion2', '看望远镜', 26, '在主人的塔楼公寓用望远镜看了夜景'),
   treasure: use('tokyo', '淘宝', 26, '在新宿的深夜大卖场淘了半天宝'), ginkgo: use('tokyo', '捡银杏叶', 18, '在东大的银杏道上捡了一把银杏叶'),
+  // the small corners (page/tokyo_corners.js) and the food hall under Ginza
+  ekiben: use('tokyo', '买铁路便当', 20, '在车站的小卖部买了一盒铁路便当'), stamps: use('tokyo', '盖车站纪念章', 18, '在车站盖了一枚纪念章'), goshuin: use('tokyo', '求御朱印', 24, '在神社求了一枚御朱印'), wishcard: use('tokyo', '写心愿卡', 24, '在广场的应季布置前写了一张心愿卡挂上去'), foodhall: upUse('food', '试吃和果子', 26, '在银座的地下食品街试吃了和果子'),
   // in your flat in Tokyo
   visit: sit('tokyo', '坐进暖桌', 40, '去主人在东京的公寓，坐进暖桌剥橘子吃'),
   games: sit('tokyo', '坐进暖桌打游戏', 40, '在主人公寓的暖桌里打了会儿游戏'),

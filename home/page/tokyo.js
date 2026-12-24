@@ -1,4 +1,4 @@
-/* global Ads, Sites, THREE, Shapes, Tabby, TokyoGround */
+/* global Ads, Season, Sites, THREE, Shapes, Tabby, TokyoGround */
 // Tokyo: joinery and hardware of its wooden quarters (Shitamachi, for all the tokyo_*.js), a shop, what moves by itself.
 // Where things are: tokyo_map.js, tokyo_sites.js, tokyo_plan.js; what one walks on: tokyo_ground.js.
 'use strict'
@@ -7,7 +7,7 @@ const Shitamachi = (() => {
   const { sin, cos, PI } = Math, H = PI / 2, pm = [-1, 1]
   const row = (n, fn) => Array.from({ length: n }, (_, i) => fn(i, i - (n - 1) / 2, i * PI * 2 / n))
   const oak = 0x985e41, beam = 0x573734, dark = 0x302f39, tile = 0x46576b, edge = 0x718799, plaster = 0xffe8bc, copper = 0x4da39a
-  const verm = 0xe84a32, sun = 0xffbb48, bulb = [0xffb446, 0xfff5c2], leaves = [0x286855, 0x96be58], pane = [0x385064, 0x95c6c3]
+  const verm = 0xe84a32, sun = 0xffbb48, bulb = [0xffb446, 0xfff5c2], LEAVES = [0x286855, 0x96be58], leaves = LEAVES, pane = [0x385064, 0x95c6c3]
   const shadow = (f, w, d = w) => f.at(0, 0, 0, 0, [w, 1, d], () => f.shade(.96))
   const cut = (f, path, d, c, x, y, z, a = 0) => f.plate(path, d, c, x, y, z, 0, a, 0, 0)
   // Low-sided turned parts and drawn cable
@@ -90,8 +90,19 @@ const Shitamachi = (() => {
     }
   }
   // Street trees
+  // In winter the main streets hang lights in their trees: champagne where it is grand, blue by the scramble (season.js: lit)
+  const LAMPS = { harajuku: [0xffd9a0, 0xfff3d2], ginza: [0xffd9a0, 0xfff3d2], roppongi: [0xcfe4ff, 0xffffff], shibuya: [0x4a86ff, 0xa8ccff], shinjuku: [0xffd9a0, 0xfff3d2], odaiba: [0xffc4dc, 0xffffff], ueno: [0xffb8d4, 0xffe6f0], asakusa: [0xffc890, 0xfff0d0], ikebukuro: [0xffd9a0, 0xfff3d2], akihabara: [0x8fb8ff, 0xffffff], ryogoku: [0xffc890, 0xfff0d0], beika: [0xffd9a0, 0xfff3d2] }
+  const lights = (f, i, r, low, high) => { const c = Season.lit && LAMPS[f.ward]; if (c) f.as('glow', () => { for (let k = 0; k < 44; k++) { const u = (k + .5) / 44; const a = k * 2.4 + i; const w = r * (1.02 - .55 * u); f.box(.045, .045, .045, c[k % 2], w * cos(a), low + u * (high - low), w * sin(a), a, a) } }) }
+  // a tree without its leaves, h high to where it forks; its boughs wound with lights in winter
+  function bare (f, i, h, tint = 0) {
+    const bark = [0x4a3a38, 0x7e6a60]; const c = Season.lit && (tint ? [tint, 0xffffff] : LAMPS[f.ward]); const tips = []
+    row(6, (j, m, a) => { const w = a + i; const p = [[0, h * .7, 0], [.5 * cos(w), h + .25, .5 * sin(w)], [(1 + .15 * (j % 2)) * cos(w), h + .95 + .2 * (j % 3), (1 + .15 * (j % 2)) * sin(w)]]; f.tube(p, .075, bark, .02); tips.push(p); for (const s of pm) f.tube([p[1], [.85 * cos(w + s * .45), h + .75, .85 * sin(w + s * .45)], [1.1 * cos(w + s * .7), h + 1.2 + .1 * j, 1.1 * sin(w + s * .7)]], .035, bark, .012) })
+    f.tube([[0, h * .7, 0], [.06, h + .8, .04], [-.05, h + 1.7, 0]], .08, bark, .02)
+    if (c) f.as('glow', () => { for (const [a, b, d] of tips) for (let k = 0; k < 8; k++) { const u = k / 7; const q = u < .5 ? [a, b, u * 2] : [b, d, u * 2 - 1]; f.box(.045, .045, .045, c[k % 2], ...[0, 1, 2].map(n => q[0][n] + (q[1][n] - q[0][n]) * q[2] + (n === 1 ? .06 : .05 * sin(k * 4)))) } for (let k = 0; k < 16; k++) f.box(.045, .045, .045, c[k % 2], .17 * cos(k * 1.1), .3 + k * h * .045, .17 * sin(k * 1.1)) })
+    return f
+  }
   function tree (f, i, willow = false) {
-    const h = 3 + i % 3 * .4
+    const h = 3 + i % 3 * .4; const leaves = willow ? LEAVES : Season.leaves('wood') || LEAVES; lights(f, i, 1.9, h - .5, h + 2)
     shadow(f, 1.2)
     f.rod(.16, .3, h + .3, beam, 0, h / 2, 0)
     row(5, (j, m, a) => f.rock(1.33, 1.15, 1.32, leaves, cos(a), h + .18 * m, sin(a), { fine: 1, seed: i + j }))
@@ -145,7 +156,7 @@ const Shitamachi = (() => {
     f.box(.17, .18, .14, c, x, h - .13, z + .075).box(.09, .09, .17, c, x, .2, z + .12)
     for (let y = 1; y < h - .5; y += 1.55) f.box(.15, .05, .12, dark, x, y, z + .06)
   }
-  return { sin, cos, PI, H, pm, row, oak, beam, dark, tile, edge, plaster, copper, verm, sun, bulb, leaves, pane,
+  return { bare, lights, sin, cos, PI, H, pm, row, oak, beam, dark, tile, edge, plaster, copper, verm, sun, bulb, leaves, pane,
     slab, rim, quad, tone, casement, balustrade, cooler, downpipe, shadow, cut, roof, sash, frame, tree, pin, oval, wire, lantern, noren, pot, crate, bike }
 })()
 
