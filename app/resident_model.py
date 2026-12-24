@@ -1,5 +1,5 @@
 """What the residents think with: Gemini Helium, low effort, through the agy program you are signed in to (agy_acp.py), whatever
-ATRI herself runs on. It sees pictures. When it does not answer, the DeepSeek model of `modes: cloud` takes over for a
+ATRI herself runs on. It sees pictures, and says in a few words what was on them (resident_sight.py). When it does not answer, the DeepSeek model of `modes: cloud` takes over for a
 while, without pictures; without that either they keep to their day.
 
     m.open("vivi", system); m.say("vivi", "text", [jpeg]); m.shut("vivi")     a conversation, remembered till it is shut
@@ -12,6 +12,7 @@ import time
 
 import requests
 
+import resident_sight
 from agy_acp import Agy
 from brain import cloud_api_key
 from cli_backend import CliError, find
@@ -67,7 +68,7 @@ class Model:
         agy = self.helium()
         if agy:
             try:
-                answer, usage = agy.once(system, text, images)
+                answer, usage = agy.once(system + (resident_sight.IN_JSON if images else ""), text, images)
                 self.count(kind, usage, len(images))
                 if answer:
                     return answer
@@ -92,7 +93,7 @@ class Model:
         answer, agy = "", self.helium() if talk[2] else None
         if agy:
             try:
-                answer, usage = agy.say(key, text, images)
+                answer, usage = agy.say(key, text + (resident_sight.IN_TALK if images else ""), images)
                 self.count("talk", usage, len(images))
             except (CliError, OSError) as e:
                 self.failed(e)

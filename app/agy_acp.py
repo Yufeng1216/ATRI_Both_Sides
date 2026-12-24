@@ -163,7 +163,7 @@ class Agy:
         try:
             return self.say(key, text, images)
         finally:
-            threading.Thread(target=self.end, args=(key,), daemon=True).start()
+            threading.Thread(target=self.end, args=(key,)).start()  # not a daemon: quitting waits for the tidying
 
     def end(self, key):
         """The conversation is over."""
@@ -178,7 +178,8 @@ class Agy:
         self._forget(s.id)
 
     def _forget(self, *ids, now=False):
-        """agy keeps every conversation: ours are thrown away, a dozen at a time; after a crash the next time."""
+        """agy keeps every conversation. The words and pictures of ours go at once, the rest a dozen at a time; after a crash the next time."""
+        cli_backend.forget_folders(ids)
         path = os.path.join(self.dir, "old.txt")
         with self.tidying:
             try:
@@ -189,8 +190,7 @@ class Agy:
             old += ids
             if old and (now or len(old) >= self.keep):
                 try:
-                    subprocess.run([cli_backend.find("agy"), "conversations", "clean", "--yes", *old], capture_output=True, timeout=30,
-                                   creationflags=subprocess.CREATE_NO_WINDOW)
+                    cli_backend.forget_agy(cli_backend.find("agy"), old)
                     old = []
                 except (OSError, subprocess.SubprocessError) as e:
                     print(f"[agy] {e}")

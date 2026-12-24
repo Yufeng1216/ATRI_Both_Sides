@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +17,9 @@ sys.path[:0] = [os.path.join(ROOT, "app")]
 from PyQt5.QtCore import QCoreApplication  # noqa: E402
 
 import home_residents  # noqa: E402
+import resident_model  # noqa: E402
+import resident_sight  # noqa: E402
+from cli_backend import CliError  # noqa: E402
 
 app = QCoreApplication.instance() or QCoreApplication([])
 WHO = {"id": "vivi", "name": "薇薇", "nick": "薇薇", "age": 19, "about": "甜点学徒。", "character": "爱撒娇。", "likes": "草莓。", "speech": "软软的。", "home": {"city": "tokyo"}, "looks": "穿绿围裙的女孩",
@@ -71,6 +75,28 @@ class MindTest(unittest.TestCase):
         self.assertEqual(self.m.comes_to_mind("你给妈妈做过蛋糕吗"), [])
         self.m.note("points", 60)
         self.assertIn("垃圾桶", self.m.comes_to_mind("你给妈妈做过蛋糕吗")[0]["text"])
+
+    def test_what_they_saw_stays_in_words(self):
+        self.r.eyes = lambda who: ["jpeg"]
+        self.answer = "雪好大。<挥手><看到 银座的街上积着雪>"
+        got = self.r._say({"id": "vivi", "kind": "open"})
+        self.assertEqual(got["text"], "雪好大。")
+        self.assertIn("银座的街上积着雪", self.r._say({"id": "vivi", "kind": "talk", "text": "嗯"}) and resident_sight.told(self.m))
+        self.answer = '{"act": "", "say": "", "seen": "一辆电车"}'
+        self.r._notice({"id": "vivi"})
+        self.assertIn("一辆电车", resident_sight.told(self.m))
+        self.assertEqual(resident_sight.apart("走吧<看到 半句"), ("走吧", "半句"))
+
+    def test_only_who_has_the_picture_is_asked_what_was_on_it(self):
+        model = resident_model.Model({}, self.dir)
+        agy = mock.Mock(**{"once.return_value": ("{}", {}), "say.return_value": ("好", {})})
+        model.helium, model._cloud = lambda: agy, mock.Mock(return_value="")
+        model.once("decide", "s", "t", ["jpeg"])
+        model.once("part", "s", "t")
+        self.assertEqual([c[0][0] for c in agy.once.call_args_list], ["s" + resident_sight.IN_JSON, "s"])
+        agy.once.side_effect = CliError("没有额度")
+        model.once("decide", "s", "t", ["jpeg"])
+        self.assertEqual(model._cloud.call_args[0][1][0]["content"], "s")
 
     def test_a_talk_is_remembered_once_and_corrected(self):
         self.m.learn({"summary": "他说他养了一只狗", "facts": ["他养了一只狗", "他怕打雷"], "name": "小枫", "told_name": "yes", "closer": "x"}, "talk 1")

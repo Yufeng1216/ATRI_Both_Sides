@@ -60,10 +60,11 @@ class CliMode:
         self._failed(problem)
         return None
 
-    def reply(self, messages, use_tool, new_parser, on_event, is_current):
+    def reply(self, messages, use_tool, new_parser, on_event, is_current, on_seen=None):
         """Stream one reply: (text, answered?). use_tool(name, args) -> (text, images) does the
-        checking; new_parser() -> brain.ReplyParser."""
+        checking; new_parser() -> brain.ReplyParser; on_seen(words): what was on the pictures."""
         calls = []
+        self.talk.on_seen = on_seen
 
         def run_tool(name, args):
             calls.append(name)

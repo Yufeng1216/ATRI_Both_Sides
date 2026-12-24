@@ -31,8 +31,10 @@ flowchart TD
     B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
     CB -- "要用工具<br/>pet_mcp.py" --> B
-    CB -- "agy 遇到图片时<br/>（你发的，或工具截的）" --> AP["agy_pictures.py、agy_acp.py<br/>图片走 ACP，只能用她自己的工具，<br/>用完删掉 agy 留的那份"]
+    CB -- "agy 遇到图片时<br/>（你发的，或工具截的）" --> AP["agy_pictures.py、agy_acp.py<br/>图片走 ACP，只能用她自己的工具"]
     AP -- "要用工具" --> B
+    AP -- "回答完：留一小段文字描述，<br/>再删掉图片" --> PN["picture_notes.py"]
+    PN --> H
     F -- "窥屏、偷看<br/>（打电话时不窥屏）" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
     SC -- "截图、画面" --> VI["vision.py<br/>缩小、编码"]
     PC -- "手机照片" --> VI
@@ -41,7 +43,7 @@ flowchart TD
     HA --> DT["desktop.py<br/>程序、标编号的截图、<br/>鼠标键盘"]
     ST["status.py<br/>她现在的状态：在哪、在干什么、穿什么；<br/>程序记，不用模型写"] -- "跟在你的话后面" --> B
     AD["at_desk.py<br/>窥屏、摄像头、玩游戏这些只在桌面上有，<br/>回了 Home 就没有"] --- B
-    B -- "你的话一发出就存，<br/>她的回答说完再存；不存图片" --> H["data/history.json"]
+    B -- "你的话一发出就存，<br/>她的回答说完再存；图片只留文字" --> H["data/history.json"]
     B -- "退出时先清空，再整理记忆；<br/>没做完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "一句一句" --> V["voice.py<br/>Genie-TTS"]
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
@@ -149,6 +151,7 @@ flowchart LR
 
 - **决定**：日程是底子，天气、心情、烟花、刚聊过的话会让他们改主意。模型只能从 `places.js` 里现在真的能做的事里挑一件，挑完照样一步一步走过去。次数有上限（`settings.json`），用量记在 `data/home/residents/usage.json`。没有网络或模型时按日程过，只是不能聊天。
 - **主动**：`app/resident_will.py` 给每人记着最多三件“心里的打算”（记忆里的“打算”），几天里一步步做下去；决定下一步去哪的同一次提问会推进它。`residents_will.js`：看见你时可能走过来先开口，带你去一个地方、你落后了就停下等，你沉默时多说一句。都有次数限制，不会缠人。
+- **看到的东西**：想事情和聊天时看的是图片本身；同一次回答里顺带写一句画面里有什么（`app/resident_sight.py`，每人留最近五条），图片随后删掉。
 - **做事的间隙**：`page/resident_alive.js`：小动作和眼神。由模型按此刻挑选，没有时用文件里的 `habits`；手臂按衣服的厚度让开身体。
 - **声音**：`app/resident_voice.py`（Kokoro，CPU，三句同时合成）只说对你说的话；`page/resident_voice.js` 从人站的地方放出来。
 - **记忆**：`memories.py` 是 ATRI 和每个居民共用的一种记忆，各有各的文件，互相看不见。一件事只有真的发生完才由程序记进 `happenings.py`，在场的人再各自记住自己的那一份；不在场的人只能听说。想起什么看当时的话、人、地点和天气，没有合适的就什么也不想起。改正过的旧说法不再用。

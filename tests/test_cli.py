@@ -12,8 +12,8 @@ import requests
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
 import agy_acp
-import agy_pictures
 import cli_backend
+import picture_notes
 from cli_mode import CliMode
 from pet_mcp import PetMcp
 
@@ -90,7 +90,7 @@ class CommandTest(unittest.TestCase):
 class FakeAgy:
     """`agy acp`: answers each prompt with `script(prompt, self)`, a list of session updates."""
     def __init__(self, script):
-        self.script, self.lines, self.prompts, self.permits, self.up = script, queue.Queue(), [], [], True
+        self.script, self.lines, self.prompts, self.permits, self.up, self.opened = script, queue.Queue(), [], [], True, 0
 
     def alive(self):
         return self.up
@@ -106,7 +106,8 @@ class FakeAgy:
             return
         result = {}
         if method == "session/new":
-            result = {"sessionId": "01234567-89ab-cdef-0123-456789abcdef"}
+            self.opened += 1
+            result = {"sessionId": f"0000000{self.opened}-89ab-cdef-0123-456789abcdef"}
         if method == "session/prompt":
             self.prompts.append(m["params"]["prompt"])
             for update in self.script(self.prompts[-1], self):
@@ -128,8 +129,8 @@ class PictureTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.kept = os.path.join(folder.name, "brain")
-        self.script = lambda prompt, agy: [words("一个绿三角。")]
-        for patch in (mock.patch.object(cli_backend, "WORK_DIR", folder.name), mock.patch.object(agy_pictures, "KEPT", self.kept),
+        self.script = lambda prompt, agy: [words("左边有个绿色三角形" if picture_notes.ASK in prompt[0]["text"] else "一个绿三角。")]
+        for patch in (mock.patch.object(cli_backend, "WORK_DIR", folder.name), mock.patch.object(cli_backend, "AGY_KEPT", self.kept),
                       mock.patch.object(cli_backend, "find", return_value="agy.exe"), mock.patch.object(agy_acp.subprocess, "run"),
                       mock.patch.object(cli_backend, "_Process", side_effect=self.start)):
             patch.start()
@@ -149,13 +150,35 @@ class PictureTest(unittest.TestCase):
                 t.join(5)
 
     def test_a_picture_you_send_goes_with_your_words(self):
-        os.makedirs(os.path.join(self.kept, "01234567-89ab-cdef-0123-456789abcdef", ".user_uploaded"))
+        os.makedirs(os.path.join(self.kept, "00000001-89ab-cdef-0123-456789abcdef", ".user_uploaded"))
         out = list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: True))
         self.assertEqual(out, ["一个绿三角。"])
         self.assertEqual(self.agy.prompts, [[{"type": "text", "text": "这是什么"},
                                              {"type": "image", "mimeType": "image/jpeg", "data": "abc"}]])
         self.tidied()
         self.assertEqual(os.listdir(self.kept), [])  # agy keeps the picture itself: not of ours
+
+    def test_a_few_words_of_it_stay(self):
+        told = []
+        self.backend.on_seen = told.append
+        list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: True))
+        self.tidied()
+        self.assertEqual(told, ["左边有个绿色三角形"])
+        self.assertEqual([len(p) for p in self.agy.prompts], [2, 1])  # asked in the same conversation, the picture is there
+
+    def test_a_few_words_of_it_stay_when_she_was_cut_off(self):
+        told = []
+        self.backend.on_seen = told.append
+        list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: False))
+        self.tidied()
+        self.assertEqual(told, ["左边有个绿色三角形"])
+
+    def test_plain_conversations_are_deleted_too(self):
+        ours, yours = "11111111-89ab-cdef-0123-456789abcdef", "22222222-89ab-cdef-0123-456789abcdef"
+        for name in (ours, yours):
+            os.makedirs(os.path.join(self.kept, name))
+        self.backend.forget({ours, "..", ""})
+        self.assertEqual(os.listdir(self.kept), [yours])
 
     def test_only_her_own_tools_are_allowed(self):
         def script(prompt, agy):
@@ -248,6 +271,16 @@ class ReplyTest(unittest.TestCase):
         self.assertEqual([m["content"] for m in engine.history], ["北京天气怎么样", "我看看。今天是晴天哦。"])
         self.assertIn("sources", [e[0] for e in self.events])
         engine._stream.assert_not_called()
+
+    def test_what_was_on_a_picture_stays_with_your_words(self):
+        for words in ("这是什么", "（偷看了主人一眼）"):
+            engine = self.chat(["一只猫。"], words)
+            engine.cli.talk.on_seen("桌上有\n一只橘猫")
+            self.assertEqual(engine.history[0], {**engine.history[0], "content": words, "seen": "桌上有 一只橘猫"})
+            self.assertIn(words + "（图片里是：桌上有 一只橘猫）", engine._dialogue(engine.history))
+            engine.history = []
+            engine.cli.talk.on_seen("晚了")  # the chat was cleared
+            self.assertEqual(engine.history, [])
 
     def test_tool_you_did_not_ask_for_is_refused(self):
         engine = self.chat([("open_app", {"name": "UU远程"}), "好的。"])

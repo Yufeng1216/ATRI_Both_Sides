@@ -31,8 +31,10 @@ flowchart TD
     B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
     CB -- "tool calls<br/>pet_mcp.py" --> B
-    CB -- "agy, once there is a picture<br/>(yours or a tool's)" --> AP["agy_pictures.py, agy_acp.py<br/>pictures over ACP, her own tools only,<br/>agy's copy deleted afterwards"]
+    CB -- "agy, once there is a picture<br/>(yours or a tool's)" --> AP["agy_pictures.py, agy_acp.py<br/>pictures over ACP, her own tools only"]
     AP -- "tool calls" --> B
+    AP -- "after the reply: a few words of what was on it,<br/>then the picture is deleted" --> PN["picture_notes.py"]
+    PN --> H
     F -- "peeking, camera<br/>(no peeking on phone calls)" --> SC["screen.py, camera.py<br/>window text, camera"]
     SC -- "screenshot, frame" --> VI["vision.py<br/>shrink, encode"]
     PC -- "phone photo" --> VI
@@ -41,7 +43,7 @@ flowchart TD
     HA --> DT["desktop.py<br/>programs, numbered screenshot,<br/>mouse and keys"]
     ST["status.py<br/>how it is with her now: where, doing what, wearing what;<br/>kept by the program, not by the model"] -- "goes right after your words" --> B
     AD["at_desk.py<br/>peeking, camera, games: only on the desktop,<br/>not while she is in Home"] --- B
-    B -- "your words saved at once,<br/>her reply when done; no pictures" --> H["data/history.json"]
+    B -- "your words saved at once,<br/>her reply when done; of pictures only the words" --> H["data/history.json"]
     B -- "cleared on quit, then into her memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
@@ -149,6 +151,7 @@ flowchart LR
 
 - **Deciding**: the day in their file is the ground; weather, mood, fireworks or something just said can change their mind. The model may only pick one of the things in `places.js` that can really be done now, and they still walk there. How often is limited (`settings.json`), the use is counted in `data/home/residents/usage.json`. Without a network or a model they keep to their day and only cannot talk.
 - **Of their own accord**: `app/resident_will.py` keeps up to three wants of each (memories of the kind 打算) that they carry on with over the days; the same question that decides what comes next moves them on. `residents_will.js`: when you come into sight they may walk over and speak first, lead you somewhere and wait when you fall behind, or say one more thing when you are silent. All of it is limited, so nobody is pestered.
+- **What they saw**: they think and talk with the picture itself; with the same answer they write one line of what was on it (`app/resident_sight.py`, the last five stay with them), and the picture is deleted.
 - **Between deeds**: `page/resident_alive.js`: small acts and glances. The model picks which suit the moment, `habits` in their file stand in for it; arms keep off by the thickness of what they wear.
 - **Voice**: `app/resident_voice.py` (Kokoro, CPU, three parts at once) speaks only what is said to you; `page/resident_voice.js` plays it from where they stand.
 - **Memory**: `memories.py` is one kind of memory for ATRI and every resident, each in a file of their own that nobody else reads. Only what is really over is written down (`happenings.py`), by the program; those who were there then keep their own view of it, the others can only hear of it. What comes to mind depends on the words, the person, the place and the weather, and is nothing when nothing fits. What has been put right is not used again.

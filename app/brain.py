@@ -12,6 +12,7 @@ import time
 import requests
 
 from cli_mode import CliMode
+from picture_notes import Note, with_note
 from her_memory import HerMemory
 from last_session import LastSession
 from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
@@ -778,7 +779,7 @@ class ChatEngine:
         """The session as she lived it: what the user said, what she said, what happened."""
         lines = []
         for m in messages:
-            content = re.sub(r"\s+", " ", strip_tags(m["content"])).strip()
+            content = re.sub(r"\s+", " ", strip_tags(with_note(m))).strip()
             if not content:
                 continue
             if m["role"] == "user":
@@ -857,7 +858,7 @@ class ChatEngine:
         msgs = [{"role": "system", "content": self.system_prompt(" ".join([*(m["content"] for m in recent[-2:] if m["role"] == "user"), model_prompt]))}]
         prev = None
         for m in recent:  # mark long pauses, so she knows when each part was said
-            t, content = m.get("t"), m["content"]
+            t, content = m.get("t"), with_note(m)
             if t and m["role"] == "user" and (prev is None or t - prev > TIME_GAP):
                 content = f"（{when_text(t)}）{content}"
             prev = t or prev
@@ -983,7 +984,8 @@ class ChatEngine:
         is_current(): False once a newer request has replaced this one.
         on_event(kind, *args): parser events plus ("tool", name, status text),
             ("sources", [(title, url)]), ("done", full) and ("error", msg).
-        images: pictures for her to see with this turn (vision.py); not kept in history.
+        images: pictures for her to see with this turn (vision.py); the history keeps at most
+            a few words of what was on them (picture_notes.py).
 
         Your own words go into the history at once, not only with her reply: when you
         send again before she answers, this turn is cut off, and the next one must still
@@ -991,11 +993,12 @@ class ChatEngine:
         """
         messages = self._messages(model_prompt, images)
         own = bool(history_entry) and not history_entry.startswith("（")
-        entry = None
+        entry, note = None, Note(self)
         if own:
             entry = {"role": "user", "content": history_entry, "t": time.time()}
             with self.lock:
                 self.history.append(entry)
+            note.belongs(entry)
             self.save_history()
             self._save_last_talk(entry["t"])
         raw = ""
@@ -1015,7 +1018,7 @@ class ChatEngine:
                 return self._use_tool(name, args, sources, on_event, is_current)
 
             raw, answered = self.cli.reply(messages, use_tool, lambda: ReplyParser(self.first_min),
-                                           on_event, is_current)
+                                           on_event, is_current, note.seen)
         if not answered and self.tools and not asked.startswith("（") and (
                 needs_tools(asked) or any(f(asked) for f in self.asks_tools)):
             planned = self._plan_tools(asked)
@@ -1048,7 +1051,7 @@ class ChatEngine:
 
         reply = re.sub(r"<think>.*?</think>", "", raw, flags=re.S).strip()
         if reply:
-            now = time.time()
+            now, turn = time.time(), None
             with self.lock:
                 if entry is not None:
                     # Right after your words, even if you have said more since (cut off).
@@ -1057,8 +1060,10 @@ class ChatEngine:
                     if at is not None:
                         self.history.insert(at + 1, {"role": "assistant", "content": reply, "t": now})
                 elif is_current():  # her own turns (touches, remarks): only if not cut off
-                    self.history.append({"role": "user", "content": history_entry, "t": now})
-                    self.history.append({"role": "assistant", "content": reply, "t": now})
+                    turn = {"role": "user", "content": history_entry, "t": now}
+                    self.history += [turn, {"role": "assistant", "content": reply, "t": now}]
+            if turn:
+                note.belongs(turn)
             self.save_history()
         self.mind.said(self.minded, reply)
         on_event("done", reply)

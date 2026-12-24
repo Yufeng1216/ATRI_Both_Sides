@@ -27,6 +27,7 @@ import time
 from pet_mcp import PetMcp
 
 WORK_DIR = os.path.abspath("data/cli")  # gitignored
+AGY_KEPT = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli", "brain")
 SILENCE = 120  # s without a word from the CLI before giving up
 INFO_MARK = "【当前信息】"  # brain.system_prompt(): what changes every minute starts here
 # So that the login is used and never a paid key, and so that a pet started from inside one
@@ -49,6 +50,23 @@ def find(kind):
         if os.path.exists(path):
             return path
     return None
+
+
+def forget_agy(exe, ids):
+    """Throw away conversations of ours that agy has saved; never the ones you had with it yourself. Its own `clean`
+    leaves the words and pictures of each in a folder, so that goes as well."""
+    ids = [i for i in ids if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(i))]
+    if ids:
+        try:
+            subprocess.run([exe, "conversations", "clean", "--yes", *ids], capture_output=True, timeout=30,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        finally:
+            forget_folders(ids)
+
+
+def forget_folders(ids):
+    for i in ids:
+        shutil.rmtree(os.path.join(AGY_KEPT, i), ignore_errors=True)
 
 
 def split_prompt(messages):
@@ -132,6 +150,7 @@ class _Process:
 
 class _Backend:
     kind = ""
+    on_seen = None  # on_seen(words): what was on the pictures of this reply (only agy tells: agy_pictures.py)
 
     def __init__(self, exe, model, effort, schemas, side=False):
         self.exe, self.model, self.effort, self.schemas = exe, model, effort, schemas
@@ -340,10 +359,7 @@ class Antigravity(_PerReply):
         return "", False, False
 
     def forget(self, seen):
-        ids = [i for i in seen if re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(i))]
-        if ids:  # only this reply's own; never the conversations you had with agy yourself
-            subprocess.run([self.exe, "conversations", "clean", "--yes"] + ids, capture_output=True, timeout=30,
-                           creationflags=subprocess.CREATE_NO_WINDOW)
+        forget_agy(self.exe, seen)
 
 
 class Codex(_Backend):

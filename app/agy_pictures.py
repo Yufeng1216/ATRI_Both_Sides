@@ -7,18 +7,18 @@ agy sees a picture only when it comes with your words over ACP (agy_acp.py). One
     a tool took a picture -> that round is stopped, and she is asked again over ACP, with the picture and
                              with what she has already done and said
 
-As in cli_backend.py one reply is one fresh conversation, and nothing of it is kept: `agy conversations
-clean` leaves the pictures and the words behind in agy's own folder, so that is deleted as well."""
+As in cli_backend.py one reply is one fresh conversation. Once she has answered she writes down in a few
+words what was on the picture (picture_notes.py), and then agy's copy of it is deleted."""
 import os
-import shutil
 import threading
+
+import picture_notes
 
 from agy_acp import Agy
 from cli_backend import CliError
 
 BASE = "照给你的设定说话，直接回答。"
 IDLE = 600  # s after which the program is closed; the next picture starts it again (about 3 s)
-KEPT = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli", "brain")
 
 
 class Seeing(Agy):
@@ -50,11 +50,6 @@ class Seeing(Agy):
             return {"outcome": "selected", "optionId": yes}
         return super()._permit(asked)
 
-    def _forget(self, *ids, now=False):
-        super()._forget(*ids, now=now)
-        for i in ids:  # checked in end(): the id of a conversation of ours
-            shutil.rmtree(os.path.join(KEPT, i), ignore_errors=True)
-
     def rest(self):
         with self.lock:
             if self.proc and not self.sessions:
@@ -68,7 +63,7 @@ class Eyes:
 
     def stream(self, blind, system, text, images, run_tool, is_current):
         """blind: the ordinary way, for as long as there is no picture."""
-        images, done, said, ask = list(images), [], "", text
+        images, done, said, ask, on_seen = list(images), [], "", text, self.backend.on_seen
         while True:
             new, running = [], []
 
@@ -86,7 +81,7 @@ class Eyes:
                 return is_current() and (not new or bool(running))
 
             fresh = bool(said)
-            for piece in (self._look if images else blind)(system, ask, images, run, wanted):
+            for piece in (self._look(system, ask, images, run, wanted, on_seen, new) if images else blind(system, ask, images, run, wanted)):
                 if new:
                     break  # said without having seen it
                 if fresh and piece:
@@ -101,8 +96,8 @@ class Eyes:
             if said:
                 ask += f"\n【你已经说出口的】{said}\n（接着往下说，不要重复。）"
 
-    def _look(self, system, text, images, run, is_current):
-        backend, key, last = self.backend, object(), None
+    def _look(self, system, text, images, run, is_current, on_seen, new):
+        backend, key, last, whole = self.backend, object(), None, False
         with backend.turn:
             if self.closed:
                 raise CliError("已经关闭")
@@ -120,13 +115,26 @@ class Eyes:
                     last = message
                     if piece:
                         yield piece
+                whole = is_current()
             finally:
                 backend.mcp.run = None
-                threading.Thread(target=agy.end, args=(key,)).start()  # not a daemon: quitting waits for the tidying
+                threading.Thread(target=self._after, args=(agy, key, whole, images, on_seen if not new else None)).start()  # not a daemon: quitting waits for the tidying
                 if not self.closed:
                     self.timer = threading.Timer(IDLE, agy.rest)
                     self.timer.daemon = True
                     self.timer.start()
+
+    def _after(self, agy, key, whole, images, on_seen):
+        """In words what she saw, then away with it. She was cut off: asked anew, as that answer may still be running."""
+        try:
+            if on_seen and not self.closed and key in agy.sessions:
+                words, _ = agy.say(key, picture_notes.ASK) if whole else agy.once("", picture_notes.ASK, images)
+                if words:
+                    on_seen(words)
+        except (CliError, OSError) as e:
+            print(f"[agy] {e}")
+        finally:
+            agy.end(key)
 
     def close(self):
         self.closed = True
