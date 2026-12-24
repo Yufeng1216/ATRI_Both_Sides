@@ -20,8 +20,8 @@ const Globe = (() => {
     bamboo: [['道观', 0, -19], ['面馆', -4.1, -4.3], ['茶馆', 4.1, -4.3], ['武馆', 15.7, -7.75], ['包子铺', 4.05, 0.05], ['糖画摊', -3.35, 0.2], ['银杏广场', -0.8, 9.2], ['戏台', 12, 8.9, true]]
   }
   const G = { MARKS }
-  // Its width goes with the planet: B-612, the smallest, has 116; by the root, or Tokyo, five times as wide, would fill the window.
-  G.wide = (o) => Math.round(116 * Math.sqrt(o.r / 10))
+  // Its width goes with the planet: B-612, the smallest, has 116; by the root, and never more than 180, for M shows all of it.
+  G.wide = (o) => Math.min(180, Math.round(116 * Math.sqrt(o.r / 10)))
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   // Where on the ball a mark is, seen from its middle.
   G.spot = (o, [, x, z, far]) => {

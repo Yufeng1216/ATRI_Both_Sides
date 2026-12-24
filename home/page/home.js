@@ -170,5 +170,5 @@ function before (renderer, camera) {
 }
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {
-  if (this.isScene) { if (Mirror.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
+  if (this.isScene) { if (Mirror.busy || HerEyes.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
 }

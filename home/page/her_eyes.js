@@ -25,8 +25,8 @@ const HerEyes = (() => {
     const { id, told } = asked; if (!her.placed) { asked = null; told({ id }); return }
     const o = her.pos.x < Planet.SKY / 2 ? Planet.of(her.pos.x) : null; if (o && !Worlds.ready(o.key)) return // still being put up
     asked = null; const turn = stand(her); if (!target) { target = new THREE.WebGLRenderTarget(WIDE, HIGH, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.texture.encoding = renderer.outputEncoding }
-    const dots = new Uint8Array(WIDE * HIGH * 4); const [mine, yours] = [her.group.visible, you.group.visible]; her.group.visible = false; you.group.visible = youHere
-    try { Sky.from(o && o.key, turn, eye.position, () => { if (o) Worlds.seen(o.key, eye); renderer.setRenderTarget(target); draw(scene, eye); renderer.readRenderTargetPixels(target, 0, 0, WIDE, HIGH, dots) }) } finally { renderer.setRenderTarget(null); her.group.visible = mine; you.group.visible = yours }
+    const dots = new Uint8Array(WIDE * HIGH * 4); const [mine, yours] = [her.group.visible, you.group.visible]; her.group.visible = false; you.group.visible = youHere; E.busy = true // (home.js leaves this camera where it is)
+    try { Sky.from(o && o.key, turn, eye.position, () => { if (o) Worlds.seen(o.key, eye); renderer.setRenderTarget(target); draw(scene, eye); renderer.readRenderTargetPixels(target, 0, 0, WIDE, HIGH, dots) }) } finally { E.busy = false; renderer.setRenderTarget(null); her.group.visible = mine; you.group.visible = yours }
     const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH; const g = c.getContext('2d'); const page = g.createImageData(WIDE, HIGH)
     for (let y = 0; y < HIGH; y++) page.data.set(dots.subarray((HIGH - 1 - y) * WIDE * 4, (HIGH - y) * WIDE * 4), y * WIDE * 4)
     for (let i = 3; i < page.data.length; i += 4) page.data[i] = 255
