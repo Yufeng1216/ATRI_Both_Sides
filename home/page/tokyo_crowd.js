@@ -90,7 +90,7 @@ const Crowd = (() => {
         p.xz=rot(mix(.115,-.12,smoothstep(1.02,1.49,p.y))*sway)*p.xz;
       } else if(j<6.) p.xz=rot(-.12*sway)*p.xz;
       if(j==7.){
-        p.yz=rot(job==3. ? .35+.04*busy : .016*busy)*(p.yz-vec2(1.54,0.))+vec2(1.54,0.);
+        p.yz=rot(job==3. ? .35+.04*busy : .016*busy)*(p.yz-vec2(1.49,0.))+vec2(1.49,0.);
         p.z+=max(0.,1.72-p.y)*walk*(.067*sin(phase-.8)-.074);
         p.xz=rot(job==6. ? .52*busy : .06*busy)*p.xz;
       }

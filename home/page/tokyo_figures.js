@@ -4,6 +4,7 @@
 'use strict'
 const Figures = (() => {
   const { sin, cos, PI } = Math
+  const LOW = 0.066 // the head sits that much closer to the shoulders than it is drawn below: no long necks
   const kinds = 'suit office long coat hood pack pupil bun rain trolley phone bag clerk cook maid'.split(' ')
   const feminine = kind => ['office','long','pupil','bun','rain','bag','maid'].includes(kind)
   // which joint each part hangs on: 1 thigh, 2 shin, 3 foot, 4 arm, 5 what the left hand carries, 6 trunk, 7 head, 8 what is pulled along, 9 the shadow; the sign is its side, or -6 for coat tails
@@ -26,7 +27,7 @@ const Figures = (() => {
     }
     // what most of them put up when it rains, with the arm that holds it (tokyo_crowd.js: joint 10)
     const canopy = () => { f.box(0.018, 1.05, 0.018, 0xffffff, 0.17, 1.6, 0.29); skin([[1.94, 0.6, 0.6, 0.24, 0.14], [2.06, 0.47, 0.47, 0.24, 0.14], [2.15, 0.24, 0.24, 0.24, 0.14], [2.19, 0.02, 0.02, 0.24, 0.14]], { n: 12, deep: true }) }
-    const done = () => { part(0); const geo = f.meshes()[0].geometry; const ids = []; f.parts.body.forEach((g, i) => { for (let k = 0; k < g.attributes.position.count; k++) ids.push(joints[i]) }); geo.setAttribute('joint', new THREE.Float32BufferAttribute(ids, 1)); return geo }
+    const done = () => { part(0); joints.forEach((j, i) => { if (j === 7) f.parts.body[i].translate(0, -1.66, 0).scale(1.08, 1.08, 1.08).translate(0, 1.66 - LOW, 0) }); const geo = f.meshes()[0].geometry; const ids = []; f.parts.body.forEach((g, i) => { for (let k = 0; k < g.attributes.position.count; k++) ids.push(joints[i]) }); geo.setAttribute('joint', new THREE.Float32BufferAttribute(ids, 1)); return geo }
     if (is('brolly')) { part(10); skin([[1.16, .034, .15, .15, .195, -.025], [1.22, .037, .15, .15, .195, -.025], [1.24, .047, .052, .02, .22], [1.4, 0.05, 0.058, 0, 0.2], [1.54, 0.044, 0.05, 0, 0.17]]); canopy(); return done() }
     const skirt = is('office', 'pupil', 'bun', 'maid')
     const coat = is('coat', 'long', 'rain')
@@ -105,7 +106,7 @@ const Figures = (() => {
       skin([[.841,.064,.133,0,-.202],[1.135,.048,.165,0,-.199]], dark)
     }
     part(7)
-    skin([[1.547,.047,.045],[1.719,.037,.039,.018]], tube)
+    skin([[1.547,.062,.056],[1.719,.047,.047,.018]], tube)
     skin([[1.662,.023,.028,.059],[1.704,.061,.069,.034],[1.803,.083,.094,.019],[1.873,.057,.065,.008]])
     const bob = is('office','maid','phone')
     const low = is('long') ? 1.357 : bob ? 1.627 : 1.717

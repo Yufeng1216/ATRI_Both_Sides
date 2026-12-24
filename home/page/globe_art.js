@@ -37,6 +37,13 @@ window.GlobeArt = (() => {
     if (o.key === 'tokyo') return plan().ripple; if (wet[o.key]) return wet[o.key]; if (!Walk.data[o.key]) return []; const n = Math.round(o.r * o.r * 0.9 + 300); const all = []
     for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) * 2 / n; const r = Math.sqrt(1 - y * y); const a = i * 2.39996; const v = [r * Math.cos(a), y, r * Math.sin(a)]; if (Walk.at(o, v) === 0) all.push(v) } return (wet[o.key] = all)
   }
+  // Of the other planets: evenly spread spots of what is water and of what one cannot walk through.
+  const lands = {}
+  function land (o) {
+    if (lands[o.key]) return lands[o.key]; if (!Walk.data[o.key]) return { sea: [], built: [], each: 0 }; const n = Math.round(o.r * o.r * 16); const l = { sea: [], built: [], each: Math.sqrt(4 * Math.PI / n) * 0.72 }
+    for (let i = 0; i < n; i++) { const y = 1 - (i + 0.5) * 2 / n; const r = Math.sqrt(1 - y * y); const a = i * 2.39996; const v = [r * Math.cos(a), y, r * Math.sin(a)]; const k = Walk.at(o, v); if (k === 0) l.sea.push(v); else if (k === 255) l.built.push(v) }
+    const near = (l.each * 2.1) ** 2; l.built = l.built.filter((a, _, all) => { let n = 0; for (const b of all) if ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < near && ++n > 5) return true; return false }); return (lands[o.key] = l) // houses, not lamps and trees
+  }
   // c: the paper, its middle at 0, 0. s: { o, R, zoom, see(way) -> [right, up, near], big, you, ahead, line: the way to go }
   A.draw = (c, { o, R, zoom, see, big, you, ahead, line: to }) => {
     const K = R * zoom; const thick = big ? 1.7 : 1; const at = (v) => { const p = see(v); return [p[0] * K, -p[1] * K, p[2]] }
@@ -56,6 +63,8 @@ window.GlobeArt = (() => {
       for (const [l, w, color] of [...lanes, main]) { trace(l); c.strokeStyle = color; c.lineWidth = w; c.stroke() }
       if (big) for (const p of t.zebra) { trace(p); c.lineCap = 'butt'; c.strokeStyle = '#8c9bb0aa'; c.lineWidth = 3 * K / o.r; c.setLineDash([0.75 * K / o.r, 0.75 * K / o.r]); c.stroke(); c.setLineDash([]); c.lineCap = 'round' }
       trace(t.rail); c.strokeStyle = INK; c.lineWidth = 2.6 * thick; c.stroke(); c.strokeStyle = PAPER; c.lineWidth = 1.4 * thick; c.setLineDash([4 * thick, 4 * thick]); c.stroke(); c.setLineDash([])
+    } else {
+      const q = land(o); for (const [list, color] of [[q.sea, POND], [q.built, '#7f8ea3']]) { c.beginPath(); for (const v of list) { const [x, y, near] = at(v); if (near > 0.03) { const l = q.each * K; c.moveTo(x + l, y); c.ellipse(x, y, l, l, 0, 0, 6.2832) } } c.globalAlpha = 0.5; c.fillStyle = color; c.fill() } c.globalAlpha = 0.9
     }
     c.strokeStyle = o.key === 'tokyo' ? '#ffffffcc' : '#5f8ea4'; c.lineWidth = 1.1 * thick; c.beginPath(); for (const v of water(o)) { const [x, y, near] = at(v); if (near > 0.08) { const l = (big ? 4.4 : 2.6) * near; c.moveTo(x - l, y); c.quadraticCurveTo(x - l / 2, y - l * 0.6, x, y); c.quadraticCurveTo(x + l / 2, y + l * 0.6, x + l, y) } } c.stroke()
     if (to.length > 1) { const w = big ? 5 : 2.6; c.setLineDash([0.01, w * 1.9]); for (const [color, more] of [[ROAD, w * 0.7], [RED, 0]]) { trace(to); c.strokeStyle = color; c.lineWidth = w + more; c.stroke() } c.setLineDash([]) } // dots, as on the ground

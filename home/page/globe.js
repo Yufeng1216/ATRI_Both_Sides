@@ -52,9 +52,9 @@ const Globe = (() => {
   const wide = () => { R = big ? Math.min(innerHeight * 0.43, innerWidth * 0.36, 430) : G.wide(shown) / 2; box.style.width = box.style.height = R * 2 + 'px'; const k = Math.min(2, devicePixelRatio || 1); paper.width = paper.height = Math.round(R * 2 * k); ink.setTransform(k, 0, 0, k, R * k, R * k); drawn = 0 }
   // The large one lies as you left it: three directions of the ball, to the right, up and towards you.
   const basis = (o, x, z, yaw) => { const up = Walk.way(o, x, z); return [Walk.turned(up, [Math.cos(yaw), 0, -Math.sin(yaw)]), Walk.turned(up, [-Math.sin(yaw), 0, -Math.cos(yaw)]), up] }
-  function roll (dx, dy) { // by so many points of the screen
+  function roll (dx, dy) { // by so many points of the screen: what you see goes to the left and down
     const turn = (i, j, a) => { const c = Math.cos(a); const s = Math.sin(a); const p = lay[i]; const q = lay[j]; lay[i] = p.map((v, k) => v * c + q[k] * s); lay[j] = q.map((v, k) => v * c - p[k] * s) }
-    turn(0, 2, dx / R / zoom); turn(1, 2, -dy / R / zoom); drawn = 0
+    turn(0, 2, -dx / R / zoom); turn(1, 2, -dy / R / zoom); drawn = 0
   }
   const ball = (x, y) => { const a = x / R / zoom; const b = -y / R / zoom; const c = 1 - a * a - b * b; return c < 0 ? null : [0, 1, 2].map((k) => lay[0][k] * a + lay[1][k] * b + lay[2][k] * Math.sqrt(c)) }
   G.big = () => big
@@ -88,7 +88,7 @@ const Globe = (() => {
     now = o ? { o, x, z, yaw } : null; if (!o && big) G.open(false); box.style.opacity = o && !hidden ? 1 : 0; if (!o || hidden) return
     if (shown !== o) {
       shown = o; for (const m of marks) m.e.remove(); wide()
-      const mark = (m) => ({ e: add(`<i></i><span>${m[0]}</span>`, o.key === 'tokyo' && m[0] !== '我的家' ? 'mark quiet' : 'mark'), v: G.spot(o, m), name: m[0], quiet: o.key === 'tokyo' && m[0] !== '我的家' })
+      const mark = (m, i) => ({ e: add(`<i></i><span>${m[0]}</span>`, i ? 'mark quiet' : 'mark'), v: G.spot(o, m), name: m[0], quiet: i > 0 }) // the small one names only the first
       const wards = o.key === 'tokyo' ? M.WARDS.map((w, i) => ({ e: add(`<span>${w.name}</span>`, 'ward'), v: M.way(i, 0, 3), name: w.name })) : []
       marks = [{ e: add(A.whale + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true, name: '大肥鱼巴士站' }, ...(o.key === 'tokyo' ? [{ e: add(A.cat + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(A.train + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...wards, ...MARKS[o.key].map(mark)]
     }

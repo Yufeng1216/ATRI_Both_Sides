@@ -1,12 +1,12 @@
 // The way to the place you have picked on the map: a stream of fine golden dust, low over the ground of the planet itself,
 // which drifts along the streets from your feet towards it, and is gone when you are there. Which way that is
-// home/guide.js works out; the map draws the same line (Guide.road). Also: the name of a ward, for a moment, as you step into it.
-/* global THREE, Planet, TokyoMap, Walk */
+// home/guide.js works out; the map draws the same line (Guide.road).
+/* global THREE, Planet, Walk */
 'use strict'
 window.Guide = (() => {
   const G = { goal: null, road: [] } // goal: { name, x, z, long }; road: ways of the ball, half a block apart
   const AHEAD = 60; const STEP = 0.5; const EACH = 9; const MANY = Math.round(AHEAD / STEP)
-  let mesh = null; let send = () => {}; let fresh = false; let ward = -1; let since = 0; let you = null; let passed = 0; const now = { value: 0 }; const from = { value: 0 }; const to = { value: 0 }
+  let mesh = null; let send = () => {}; let fresh = false; let you = null; let passed = 0; const now = { value: 0 }; const from = { value: 0 }; const to = { value: 0 }
   const note = document.createElement('div'); note.id = 'ward'; document.body.appendChild(note)
   const tell = (big, small, long = 2600) => { note.innerHTML = ''; for (const [tag, t] of [['b', big], ['span', small]]) { const e = document.createElement(tag); e.textContent = t; note.append(e) } note.classList.add('on'); clearTimeout(note.t); note.t = setTimeout(() => note.classList.remove('on'), long) }
 
@@ -55,9 +55,6 @@ window.Guide = (() => {
   // who: you, on foot on planet o, or null
   G.tick = (scene, t, dt, o, who) => {
     if (!mesh) build(scene); you = o && who ? Walk.way(o, who.pos.x, who.pos.z) : null; now.value = t % 1100
-    if (o && o.key === 'tokyo' && who) { // half a second on the new ground first: along the border it must not flicker
-      const w = TokyoMap.ward(you); since = w === ward ? 0 : since + dt; if (since > 0.5 || ward < 0) { if (ward >= 0 || since > 0) { const q = TokyoMap.WARDS[w]; tell(q.sign, q.kana) } ward = w; since = 0 }
-    } else ward = -1
     mesh.visible = !!you && G.road.length > 3; if (!mesh.visible) return; if (fresh) { fresh = false; lay(o) }
     while (passed + 1 < G.road.length && apart(G.road[passed + 1], you) < apart(G.road[passed], you)) passed++; from.value = passed * STEP
   }
