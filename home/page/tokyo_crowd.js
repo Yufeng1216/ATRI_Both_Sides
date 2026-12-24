@@ -82,12 +82,19 @@ const Crowd = (() => {
     visibility=stepData.w*(j==10. && job>=8. ? up1 : 1.)*smoothstep(.43,1.31,min(nearEye,length(player-origin)));
     vec3 n=normalize(mat3(room)*axes*normal);
     float rim=1.-smoothstep(.04,.38,abs(dot(n,normalize(cameraPosition-world))));
-        // one flat tone, a shade deeper for hair, shoes and bags, and a little lighter towards the feet, as if there were mist
-    tint=accent*(.74+.26*color.r)*(1.12-.12*smoothstep(0.,1.1,p.y))*(1.-.62*night)+rim*night*vec3(.03,.055,.09);
-    if(j==10. && color.r>.5) tint=vec3(.045,.055,.095)*(1.-.4*night); // the stick, and the sleeve that holds it
+    float mist=1.12-.12*smoothstep(0.,1.1,p.y);
+    if(j==10.){
+      tint=accent*(.74+.26*color.r)*mist*(1.-.62*night)+rim*night*vec3(.03,.055,.09);
+      if(color.r>.5) tint=vec3(.14,.155,.18)*(1.-.22*night); // the stick, and the sleeve that holds it
+    } else {
+      // Lift the greys at night, keeping hair, shoes and bags one shade deeper.
+      tint=(accent+.026*night)*(.82+.18*color.r)*mist+rim*night*vec3(.009,.011,.014);
+      tint=min(tint,vec3(.57));
+    }
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`
   const fragmentShader = `
+  uniform float night;
   varying vec3 tint;
   varying float visibility;
   varying vec2 ground;
@@ -95,7 +102,7 @@ const Crowd = (() => {
     float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
     float r=dot(ground,ground);
     if(visibility<=grain || r>1.) discard;
-    gl_FragColor=r>0. ? vec4(.055,.046,.084,.14) : vec4(tint,.2);
+    gl_FragColor=r>0. ? vec4(vec3(.30,.31,.33)+.026*night,.14) : vec4(tint,.2);
     #include <encodings_fragment>
   }`
 

@@ -1,4 +1,4 @@
-// The people who hurry past in Tokyo, as plain as a shadow: one dark tone from head to foot, no face, no colours, only an outline
+// The people who hurry past in Tokyo, in two shades of grey, no face, only an outline
 // one knows at once (a coat, long hair, a rucksack, an umbrella). Smooth all round, for they are painted flat (tokyo_crowd.js, which makes them walk).
 /* global THREE, Shapes */
 'use strict'
@@ -55,8 +55,8 @@ const Figures = (() => {
     part(9); f.add(new THREE.PlaneGeometry(0.72, 0.52), 0x000000, 0, 0.015, 0, -PI / 2) // its shadow
     return done()
   }
-  // what tone each of them is, all through: slate, ink blue, dusk, stone
-  const tones = [0x39425a, 0x2b3450, 0x454e66, 0x363a54, 0x4d566c, 0x2a3148]
+  // These swatches become linear accents before ink.js applies its contrast curve.
+  const tones = [0xbabbbc, 0xb6b7b8, 0xbcbdbd, 0xb8b9ba, 0xbebfbf, 0xb4b5b6]
   return { kinds, make, tones }
 })()
 if (typeof module !== 'undefined') module.exports = Figures; else window.Figures = Figures
