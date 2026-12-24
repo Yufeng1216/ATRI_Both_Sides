@@ -19,9 +19,15 @@ window.Pad = (() => {
   for (const e of ['keydown', 'pointerdown']) window.addEventListener(e, () => hands(false), true)
   P.rumble = (g, long, weak, strong) => { const v = g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: long, weakMagnitude: weak, strongMagnitude: strong }).catch(() => {}) }
 
+  // Esc lets go of the pad as of the mouse: it is free for other programs then, till you click into the picture again
+  let rest = false; let ours = false; const free = document.exitPointerLock.bind(document); document.exitPointerLock = () => { ours = true; free() } // (the map and the typing free the mouse too, but keep the pad)
+  P.rest = (on = true) => { rest = on; if (on) hands(false) }
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) rest = false; else if (!ours) setTimeout(() => { if (document.hasFocus() && !document.pointerLockElement) P.rest() }, 150); ours = false })
+  window.addEventListener('pointerdown', (e) => { if (e.target.tagName === 'CANVAS') rest = false }, true)
+
   // keys: those of the keyboard; press(code): as if this one were struck; mouse(what); view(): eyes in or out
   P.tick = (dt, me, cam, keys, press, mouse, view) => {
-    keys.stick = null; const g = document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard'); if (!g) { if (was[0]) keys.jump = false; was = []; return }
+    keys.stick = null; const g = !rest && document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard'); if (!g) { if (was[0]) keys.jump = false; if (keys.ran) keys.sprint = keys.ran = run = false; was = []; return }
     const down = g.buttons.map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]
     const [lx, ly, far] = stick(g.axes[0], g.axes[1]); const [rx, ry, round] = stick(g.axes[2], g.axes[3]); if (far || round || down.some(Boolean)) hands(true); if (P.on && !shown) { shown = true; help(6000) }
     if (struck(9)) help(5000)

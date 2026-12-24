@@ -71,6 +71,7 @@ function key (e, down) {
   if (down && !e.repeat && Globe.key(e.code)) return
   if (down && !e.repeat && e.code === 'KeyE') { socket.emit('act'); return }
   if (down && !e.repeat && (e.code === 'KeyQ' || e.code === 'KeyF')) { socket.emit(e.code === 'KeyQ' ? 'pat' : 'hug'); return }
+  if (down && e.code === 'Escape') { Pad.rest(); return }
   if (m) { e.preventDefault(); keys[m] = down }
 }
 window.addEventListener('keydown', (e) => key(e, true)); window.addEventListener('keyup', (e) => key(e, false))

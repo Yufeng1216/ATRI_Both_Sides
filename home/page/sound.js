@@ -26,10 +26,14 @@ const Sound = (() => {
     if (code === 'KeyN') { off = !off; show() } else if (code === 'Minus' || code === 'NumpadSubtract') S.set(loud - 10); else if (code === 'Equal' || code === 'NumpadAdd') S.set(loud + 10); else return false
     flash(); return true
   }
+  // another window in front of the world: silence, at once and by itself, for no more pictures may be drawn then, while a recording plays on
+  const away = () => document.hidden || !document.hasFocus()
+  const leave = () => { if (S.ctx && away()) { level = 0; S.out.gain.cancelScheduledValues(0); S.out.gain.setTargetAtTime(0, S.ctx.currentTime, 0.12) } }
+  window.addEventListener('blur', leave); document.addEventListener('visibilitychange', leave)
   S.tick = (dt) => {
     if (!S.ctx) { if (document.body.classList.contains('ready')) S.start(); return false }
     if (S.ctx.state === 'suspended' && !document.hidden) S.ctx.resume().catch(() => {}) // till the first click, where the browser wants one
-    const want = off || document.hidden ? 0 : Talk.speaking() || Talk.listening ? 0.35 : 1
+    const want = off || away() ? 0 : Talk.speaking() || Talk.listening ? 0.35 : 1
     level += (want - level) * (1 - Math.exp(-dt * (want < level ? 7 : 1.2))); S.out.gain.setTargetAtTime(level * (loud / 60) ** 1.6, S.ctx.currentTime, 0.04); return level > 0.01
   }
   window.addEventListener('pointerdown', () => { if (S.ctx) S.ctx.resume().catch(() => {}) })
