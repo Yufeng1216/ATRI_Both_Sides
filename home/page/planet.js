@@ -102,7 +102,8 @@ gl_Position = projectionMatrix * mvPosition;`
   }
   function carried (material, matrix) { // that material, for something moved by `matrix` (a frame)
     const m = material.clone(); m.defines = { ...material.defines, CARRIED: '' }
-    m.onBeforeCompile = (shader) => { shader.uniforms.carry = { value: matrix } }
+    const lamps = material.userData.lamplit && material.onBeforeCompile // its own lamps go along (shapes.js)
+    m.onBeforeCompile = (shader) => { shader.uniforms.carry = { value: matrix }; if (lamps) lamps(shader) }; if (lamps) m.customProgramCacheKey = () => 'lamplit'
     return m
   }
   const get = (key) => LIST.find((o) => o.key === key)

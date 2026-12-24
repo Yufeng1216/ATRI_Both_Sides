@@ -310,7 +310,7 @@ const Tabby = (() => {
       const h = add(head, 0, 2.62, -2.18); const back = add(tail, 0, 2.3, 1.9)
       const legs = [[-0.735, -1.2], [0.735, -1.2], [-0.735, 1.2], [0.735, 1.2]].map(([x, z]) => add(leg, x, 0.98, z))
       const ring = add(collar, 0, 2.34, -1.815)
-      const shade = Shapes.form((f) => f.shade(1.35, 0, 0, 2.3)); g.add(all, shade)
+      const shade = Shapes.form((f) => f.shade(1.35, 0, 0, 2.3)); g.add(Shapes.lamplit(all), shade)
       return (t) => {
         const p = R.at(Date.now()); g.position.set(p.x, 0, p.z); g.rotation.y = p.yaw; const go = p.waits ? 0 : 1; const w = p.s * 1.7
         all.position.y = bob(p); legs.forEach((l, i) => { l.rotation.x = Math.sin(w + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.5 * go })

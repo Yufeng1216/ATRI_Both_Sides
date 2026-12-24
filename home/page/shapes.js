@@ -23,6 +23,9 @@ const Shapes = (() => {
   // 'room': like body, but inside a house whose lamps are on: at night it keeps its own colours (tokyo_flank.js)
   const warm = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vec3(.74, .66, .54) * night;') }; m.customProgramCacheKey = () => 'room'; return m }
   MATS.room = warm(new THREE.MeshLambertMaterial(white))
+  // Something alive that carries its own lamps: street light does not reach what moves (tokyo_glow.js), so it is lit from here
+  const own = {}
+  S.lamplit = (g) => { g.traverse((m) => { const kind = ['body', 'small'].find((k) => m.material === MATS[k]); if (kind) { if (!own[kind]) { own[kind] = warm(MATS[kind].clone()); own[kind].userData.lamplit = true } m.material = own[kind] } }); return g }
   const col = new THREE.Color(); const col2 = new THREE.Color()
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
 
