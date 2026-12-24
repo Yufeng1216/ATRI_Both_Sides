@@ -47,13 +47,13 @@ const Tone = (() => {
   // ----- a house in its coat -----
   // what of a piece lies below `top`; its new corners take their colours from between the old ones
   function below (g, top) {
-    const names = ['position', 'normal', 'color']; const from = names.map((n) => g.attributes[n].array); const to = [[], [], []]; const p = from[0]
+    const names = ['position', 'normal', 'color', ...(g.attributes.pane ? ['pane'] : [])]; const size = names.map((n) => g.attributes[n].itemSize); const from = names.map((n) => g.attributes[n].array); const to = names.map(() => []); const p = from[0]
     for (let i = 0; i < p.length; i += 9) {
-      const face = [0, 1, 2].map((j) => from.map((a) => [a[i + j * 3], a[i + j * 3 + 1], a[i + j * 3 + 2]])); const kept = []
+      const face = [0, 1, 2].map((j) => from.map((a, n) => Array.from(a.subarray((i / 3 + j) * size[n], (i / 3 + j + 1) * size[n])))); const kept = []
       for (let j = 0; j < 3; j++) { const a = face[j]; const b = face[(j + 1) % 3]; const [ya, yb] = [a[0][1], b[0][1]]; if (ya <= top) kept.push(a); if ((ya <= top) !== (yb <= top)) { const t = (top - ya) / (yb - ya); kept.push(a.map((q, n) => q.map((s, m) => s + (b[n][m] - s) * t))) } }
       for (let j = 1; j + 1 < kept.length; j++) for (const q of [kept[0], kept[j], kept[j + 1]]) q.forEach((s, n) => to[n].push(...s))
     }
-    if (!to[0].length) return null; const less = new THREE.BufferGeometry(); names.forEach((n, i) => less.setAttribute(n, new THREE.BufferAttribute(new Float32Array(to[i]), 3))); return less
+    if (!to[0].length) return null; const less = new THREE.BufferGeometry(); names.forEach((n, i) => less.setAttribute(n, new THREE.BufferAttribute(new Float32Array(to[i]), size[i]))); return less
   }
   function keep (f, from, boards, top, bare) { // the old house up to there; whatever only hangs over a little (awnings, lamps, trees before the door) stays whole
     for (const kind in from) {

@@ -21,6 +21,7 @@ const Folk = (() => {
     police: [337, 870, 1.74], crossing: [277, 774, 1.87], shopper: [288, 852, 1.6], bonsai: [260, 747, 1.56], courier: [346, 891, 1.78], builder: [299, 765, 1.66], catman: [303, 846, 1.74], magician: [363, 790, 1.9], mangaka: [222, 847, 1.6],
     bookseller: [258, 845, 1.7], tealady: [262, 847, 1.6], curry: [267, 783, 1.72], taiko: [367, 900, 1.91], windchime: [383, 761, 1.7], fishmonger: [390, 834, 1.68], umbrella: [370, 891, 1.78], icecream: [187, 566, 1.02], wheelchair: [385, 673, 1.44],
     dango: [250, 486, 0.98], bento: [334, 509, 1.0], granny: [227, 484, 0.94], party: [421, 537, 1.1], toddler: [277, 430, 0.74], // these sit on the ground
+    idolblue: [279, 708, 1.5], idolgold: [279, 708, 1.44], idolmint: [279, 708, 1.52], // the three on the little stage underground (tokyo_livehouse.js)
     commuter: [299, 962, 1.8], laughing: [285, 908, 1.54], bubbletea: [291, 959, 1.62], baseball: [346, 1004, 1.84], satchel: [221, 682, 1.2], // on the train: with a strap in the hand, going home from school
     asleep: [288, 850, 1.24], reader: [268, 900, 1.26], cards: [308, 911, 1.3], briefcase: [326, 890, 1.3], furoshiki: [257, 865, 1.18] // and on its benches
   }
@@ -40,8 +41,8 @@ const Folk = (() => {
   F.face = (root, cards, i = 0) => {
     const lamp = new THREE.Color()
     return (t, dt, night) => {
-      const top = root.parent; if (!F.eye || !top || !top.userData.carry) return
-      root.updateMatrix(); back.copy(top.userData.carry).multiply(root.matrix).invert(); eye.copy(F.eye).applyMatrix4(back); lamp.setScalar(1 - 0.3 * night)
+      root.updateMatrix(); back.copy(root.matrix); let top = root.parent; while (top && !top.userData.carry) { top.updateMatrix(); back.premultiply(top.matrix); top = top.parent } // (on the little stage the cards stand deeper within their mover)
+      if (!F.eye || !top) return; back.premultiply(top.userData.carry).invert(); eye.copy(F.eye).applyMatrix4(back); lamp.setScalar(1 - 0.3 * night)
       cards.forEach((c, j) => { c.rotation.y = Math.atan2(eye.x - c.position.x, eye.z - c.position.z); const p = i * 2.3 + j * 1.9; c.scale.y = 1 + 0.008 * sin(t * 2.1 + p); c.rotation.z = 0.012 * sin(t * 0.9 + p); c.material.color.copy(lamp) })
     }
   }

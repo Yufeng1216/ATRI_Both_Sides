@@ -132,23 +132,36 @@ class PlaceTest(unittest.TestCase):
             const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof && k++ % SHARES === SHARE)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
             say(wrong)"""), [])
 
-    def test_the_storeys_of_the_hotel(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
+    def test_the_storeys_of_the_houses(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
         d = node("""
             const S = require('./page/storeys'); const { USES } = require('./uses'); const { SEATS } = require('./seats'); const out = []
-            for (const n of [1, 2]) {
-              const d = S.door(n); const been = new Map([['', { ...d, yaw: 0, fall: 0 }]]); const todo = ['']
+            for (const [h, n] of S.list.flatMap((h) => [[h, 1], [h, 2]])) {
+              const d = h.door(n); const been = new Map([['', { ...d, yaw: 0, fall: 0 }]]); const todo = ['']
               while (todo.length) { const a = been.get(todo.shift()); for (const yaw of [0, 1, 2, 3].map((k) => k * Math.PI / 2)) { const m = { ...a, yaw }; for (let t = 0; t < 2; t++) W.step(T, m, { forward: true, free: true }, 0.034)
                 const key = Math.round(m.x / 0.12) + ',' + Math.round(m.z / 0.12); if (Math.hypot(m.x - a.x, m.z - a.z) > 0.08 && !been.has(key)) { been.set(key, m); todo.push(key) } } }
               const all = [...been.values()]; const near = (x, z) => Math.min(...all.map((m) => W.apart(T, m, { x, z }))); let k = 0
-              for (const s of SEATS.tokyo) if (s.at[1] > 65.5 && s.at[1] < 78 && Math.abs(s.at[1] - d.y) < 1.5) { k++; if (near(s.at[0], s.at[2]) > 1.8) wrong.push(s.does) }
+              for (const s of SEATS.tokyo) if (s.at[1] > 65.5 && Math.abs(s.at[1] - d.y) < 1.5 && W.apart(T, d, { x: s.at[0], z: s.at[2] }) < 9) { k++; if (near(s.at[0], s.at[2]) > 1.8) wrong.push(s.does) }
               for (const u of USES.tokyo) if (u.y && Math.abs(u.y - d.y) < 0.5 && W.apart(T, d, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] }) < 12) { k++; if (near(T.mid[0] + u.at[0], T.mid[1] + u.at[1]) >= u.from) wrong.push(u.does) }
               out.push([k, all.length < 9000, Math.max(...all.map((m) => Math.abs(m.y - d.y)))]) }
             say([wrong, out])""")
         self.assertEqual(d[0], [])
-        self.assertEqual(sum(q[0] for q in d[1]), 23)
+        self.assertEqual(d[1][0][0] + d[1][1][0], 23)
+        self.assertEqual([q[0] for q in d[1][2:]], [8, 15])
         for _, inside, off in d[1]:
             self.assertTrue(inside)
             self.assertLess(off, 0.4)
+
+    def test_under_the_streets(self):  # down the stairs to everything there is to do, and up again to the door; no hole to fall into
+        self.assertEqual(node("""
+            require('./bake').load('ground.bin'); const C = require('./page/cellars'); const L = require('./levels'); const { near } = require('./uses'); const { SEATS } = require('./seats')
+            const go = (me, to) => { for (let i = 0; i < 400 && W.apart(T, me, to) > 0.2; i++) { me.yaw = W.towards(T, me, to); W.step(T, me, { forward: true }, 1 / 30) } return W.apart(T, me, to) <= 0.2 }
+            for (const c of C.list) {
+              const d = c.door(); const me = { x: d.x, y: 64, z: d.z, yaw: 0, fall: 0 }; if (!W.free(T, d.x, d.z)) wrong.push(c.key + ': the door is blocked')
+              for (const to of [c.stair(-2.4), c.at([0, c.room.long - 0.8])]) if (!go(me, to)) wrong.push(c.key + ': no way down'); if (Math.abs(me.y - 64 - c.floor) > 0.4 || L.of(me) !== c.key) wrong.push(c.key + ': not down at ' + me.y)
+              for (const u of c.room.USES) { for (const p of L.way(c.key, me, c.at(u.at))) go(me, p); const n = near(T, me); if (!n || n[1].say !== u.say) wrong.push(u.does) }
+              for (const s of SEATS.tokyo.filter((s) => s.at[1] < 63)) { const p = { x: s.at[0], y: s.at[1], z: s.at[2] }; if (L.of(p) === c.key && W.apart(T, L.stand(c.key, p), p) > 1.2) wrong.push(s.does) }
+              for (const p of [...L.way(c.key, me, c.at([0, c.room.long - 0.3])), c.stair(-2.4), c.stair(1.2), d]) go(me, p); if (Math.abs(me.y - 64) > 0.1 || L.of(me)) wrong.push(c.key + ': not up again') }
+            const bar = C.list.find((c) => c.key === 'bar'); if (L.of(require('./private').beside(bar.at([0, 0])))) wrong.push('she follows into the bar'); say(wrong)"""), [])
 
     def test_up_the_open_house_in_ginza(self):  # by its stairs to the roof and down again, storey by storey
         got = node("""flat(); const G = require('./page/tokyo_park'); const p = G.at(1, [2.45, -2.1]); const me = { x: p.x, y: p.y, z: p.z, yaw: 0 }
@@ -183,7 +196,7 @@ class PlaceTest(unittest.TestCase):
         d = node("""
             const fs = require('fs'); global.window = {}; global.THREE = { Vector3: class {}, Matrix4: class {} }; require('./page/tokyo_people'); const WHO = window.Folk.WHO
             const placed = Object.values(Sites.WARDS).flatMap((w) => (w.people || []).flatMap(([who]) => who)); const at = (file, from, to) => { const s = fs.readFileSync('page/' + file, 'utf8'); const i = s.indexOf(from); return s.slice(i, s.indexOf(to, i)) }
-            const more = [at('train.js', 'const RIDERS', ']]]'), ].flatMap((s) => [...s.matchAll(/'(\\w+)'/g)].map((m) => m[1])).concat(Sites.PICNIC.flat().map((q) => q[0]), Object.values(Sites.STAFF).map((q) => q[0])); const all = [...placed, ...more]
+            const more = [at('train.js', 'const RIDERS', ']]]'), at('tokyo_livehouse.js', 'Folk.riders(', ']]')].flatMap((s) => [...s.matchAll(/'(\\w+)'/g)].map((m) => m[1])).concat(Sites.PICNIC.flat().map((q) => q[0]), Object.values(Sites.STAFF).map((q) => q[0])); const all = [...placed, ...more]
             say({ unknown: all.filter((k) => !WHO[k]), twice: all.filter((k, i) => all.indexOf(k) !== i), nowhere: Object.keys(WHO).filter((k) => !all.includes(k)), undrawn: Object.keys(WHO).filter((k) => !fs.existsSync(`page/folk/${k}.webp`)) })""")
         self.assertEqual(d, {"unknown": [], "twice": [], "nowhere": [], "undrawn": []})
 

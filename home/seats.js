@@ -7,6 +7,8 @@ const Spots = require('./page/spots')
 const Train = require('./page/train')
 const Sites = require('./page/tokyo_sites')
 const Hotel = require('./page/tokyo_hotel_up')
+const Mansion = require('./page/tokyo_mansion')
+const Cellars = require('./page/cellars')
 // in the shops: what one does on most of their seats, instead of only sitting there (page/tokyo_inside.js)
 const SHOPS = {
   ramen: ['坐下吃拉面', '坐在吧台前吃拉面', 'sit+tea', 'noodles'], cats: ['坐下陪猫', '坐在沙发上陪猫', 'sit'], records: ['坐下试听', '坐在试听角听唱片', 'sit'],
@@ -65,6 +67,10 @@ const SEATS = {
     ...[[-2.67, 0.5, -0.85, '在涩谷城堡酒店101星空房的圆床上'], [-0.4, 0.5, -0.9, '在涩谷城堡酒店102海底房的贝壳床上'], [1.83, 0.3, -0.9, '在涩谷城堡酒店103和风房的被褥上']].map(([x, y, z, where]) => inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], PI, { say: '躺下休息', does: `躺${where}休息`, pose: 'sleep', look: 0.6 })),
     // and its upper storeys (tokyo_hotel_up.js)
     ...Hotel.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], yaw, { say, does, pose, ...(pose === 'sleep' ? { look: yaw } : {}) }) }),
+    // the tower of flats at the bay, and what lies under the streets
+    ...Mansion.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose, item }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('mansion'), [x, y - 0.16, z], yaw, { say, does, pose, ...(item ? { item } : {}), ...(pose === 'sleep' ? { look: yaw } : {}) }) }), ...Cellars.seats(),
+    // the benches under the ginkgo trees of the university
+    ...[0, 1, 2].flatMap((i) => [-0.35, 0.35].map((x) => inside('tokyo', Sites.at('campusbench', i), [x, 0.44, 0.02], Math.PI, { say: '坐在银杏树下', does: '坐在东大银杏道的长椅上', pose: 'sit' }))),
     ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).seats, ...require('./page/tokyo_park').seats(), // by the river for the fireworks, and in the open house of Ginza
     // the bench under the roof of every station (tokyo_rail.js)
     ...Train.STOPS.map((s, i) => inside('tokyo', Sites.station(i), [2.6, 0.25, 1.72], PI, { say: '坐下等电车', does: `坐在${s.name}站的长椅上等电车`, pose: 'sit' })),

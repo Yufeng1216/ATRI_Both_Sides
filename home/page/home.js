@@ -123,7 +123,7 @@ function before (renderer, camera) {
     const by = Sky.follow(cam.turn, dt, flying); if (!me.on) cam.yaw += by; else if (you.riding) me.yaw += by // your own steps see to it themselves (walk.js)
     cam.ready = true
     dir.applyQuaternion(cam.turn); if (flying) clear = 99; else if (frame % 3 === 0) { // do not look through walls
-      const o = Planet.get(here); const roof = Walk.roof(o, who.pos); clear = Eye.clear(here, at, dir, Math.min(cam.far, 14) + 1, (way) => { if (roof && roof.over(way)) return roof.high ? roof.high(way) : roof.y; const k = Walk.at(o, way); return k === 255 ? 62.87 : Math.max(62.87, Walk.high(k)) })
+      const o = Planet.get(here); const roof = Walk.roof(o, who.pos); clear = Eye.clear(here, at, dir, Math.min(cam.far, 14) + 1, (way) => { if (roof && roof.over(way)) return roof.high ? roof.high(way) : roof.y; const k = Walk.at(o, way); return k === 255 ? 62.87 : Math.max(62.87, Walk.high(k)) }, roof && roof.ceiling && ((way) => roof.over(way) ? roof.ceiling(way) : 99))
     }
     camera.position.copy(at).add(dir.multiplyScalar(cam.now))
     camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).premultiply(cam.turn)
@@ -135,7 +135,7 @@ function before (renderer, camera) {
   Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); q.set(middle.x, middle.y, middle.z, q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * (1 - Math.exp(-dt * 2.5))); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   for (const o of scene.children) o.updateMatrixWorld(true)
-  if (Sound.tick(dt)) { Music.tick(flying ? '' : here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her) }
+  if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1))

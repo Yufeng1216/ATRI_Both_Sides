@@ -120,6 +120,15 @@ const Rooms = (() => {
     use(1.827, -.62, '追彩灯', '灯带前猜下一种颜色', '猜中了，是西瓜红！|一排蓝灯从左跑到右，像一阵小浪。', 'peer')
   ])
   all.pachinko.seats.forEach((s, i) => { s.at = [-1.131, .59, .251 + i * .987] })
+  // the store that never shuts, larger than the others and drawn on its own (tokyo_tanuki.js)
+  add('tanuki', '深夜大卖场', 'shinjuku', 'own', 'clerk', '按摩椅上试坐', [
+    use(0, -.6, '淘宝', '堆到天花板的货架间淘宝', '一顶会唱歌的圣诞帽，七百七十七円。|在袜子和泡面中间找到了一架望远镜。|买了用不上，不买睡不着。|货架最顶上那只箱子写着“别问”。', 'peer'),
+    use(.9, -2.1, '试戴头套', '变装货架前试戴头套', '镜子里多了一只很严肃的柴犬。|爆炸头外面又套了一个爆炸头。|鲨鱼头套的视野，意外地开阔。', 'think'),
+    use(-2.25, 1.3, '看鱼缸', '门口的大鱼缸前看热带鱼', '小丑鱼也在看价签。|一条蓝的游过去，后面跟着一条更蓝的。|这家店里唯一没贴价格的，就是它们。', 'peer'),
+    use(2.3, 1.3, '结账', '收银台前结账', '本来只想买牙刷，拎出来三袋。|小票比围巾还长。|找的零钱里混着一枚狸猫纪念币。'),
+    use(2.4, -.7, '挑零食', '零食墙前挑限定口味', '芥末味、樱花味、还有一种写着“谜”。|整箱买便宜两成，于是抱走了整箱。', 'hug')
+  ])
+  Object.assign(all.tanuki, { size: [3.4, 2.9, 2.9], tall: 8.7, counters: [], seats: [{ at: [-2.72, .56, -2.0], look: [1, 0], say: '试坐按摩椅', does: '坐在按摩椅上，被揉得说话都在抖', pose: 'sit' }], crowd: [{ kind: 'clerk', x: 2.5, z: 1.28, y: .06, yaw: 0 }] })
   return all
 })()
 if (typeof module !== 'undefined') module.exports = Rooms

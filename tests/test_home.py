@@ -442,7 +442,7 @@ class WorldTest(unittest.TestCase):
             let k = 0; const { SEATS, near } = require('./seats'); const Lookout = require('./page/lookout'); const { route } = require('./route'); const { load } = require('./bake'); const Walk = require('./page/walk'); const P = require('./page/planet'); load('ground.bin'); const wrong = []
             for (const o of P.LIST) for (const s of SEATS[o.key].filter(() => k++ % SHARES === SHARE)) {
               if (o.key === 'tokyo' && s.at[1] > Lookout.Y - 1) { const p = { x: s.at[0], y: Lookout.Y, z: s.at[2] }; if (near(o.key, p, null) !== s) wrong.push('roof: ' + s.does); continue } // one is on the roof already (test_home_town.py)
-              if (o.key === 'tokyo' && s.at[1] > 66) continue // up in the hotel (test_home_town.py)
+              if (o.key === 'tokyo' && (s.at[1] > 66 || s.at[1] < 63)) continue // up in the hotel, in the tower of flats, under the streets (test_home_town.py)
               const from = Walk.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: s.at[0], z: s.at[2] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
               const p = { x: end.x, y: Walk.high(Walk.at(o, Walk.way(o, end.x, end.z))), z: end.z }; if (!near(o.key, p, null)) wrong.push(o.key + ' ' + s.does + ' ' + Walk.apart(o, end, goal).toFixed(1))
               if (near(o.key, { x: goal.x, y: s.at[1], z: goal.z }, goal) === s) wrong.push('hers: ' + s.does) }

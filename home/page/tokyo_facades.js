@@ -41,12 +41,12 @@ const Facades = (() => {
       on('lattice', 5, 0x59646f, 0xa3adb5), // dark titanium, light through small holes
       on('cubes', 4, 0xb8bec2, 0x747f87, { green: true }), // concrete in Moto-Azabu
       keep(0.85), // a slim office tower
-      on('punched', 4, 0xe0e0dc, 0x8f959b, { green: true }), // serviced flats in pale stone
+      on('glass', 5, 0xe0e0dc, 0xb7a98f, { green: true }), // serviced flats in pale stone, all windows
       keep(0.9, 0xa3adb5), // the hotel in Midtown
       on('fins', 5, 0x475460, 0x969fa7) // Midtown's galleria
     ],
     shinjuku: [
-      keep(0.85, 0x6d7885), // a house of many tenants in Sanchome
+      on('glass', 5, 0x6d7885, 0x98a5b2), // a house of many tenants in Sanchome
       on('stairs', 5, 0xb8bfc5, 0x4c5866), // Kabukicho
       on('screen', 6, 0x364351, 0x748391), // the great screen at the east exit
       on('punched', 4, 0x947568, 0x514b4a, { bare: true }), // brick in Nichome
@@ -56,7 +56,7 @@ const Facades = (() => {
     ],
     shibuya: [
       on('ribbon', 5, 0xdce1e5, 0xa4afba, { sign: true }), // Center-gai
-      keep(0.85, 0xb4bbc3), // Koen-dori
+      on('glass', 5, 0xb4bbc3, 0xdfe5ea), // Koen-dori
       on('screen', 6, 0x374554, 0x7c8b99), // the screen over the crossing
       on('punched', 4, 0xa28373, 0x514b4b), // brown tile in Udagawacho
       on('lattice', 6, 0xd0d6dc, 0x9ba8b4), // the pierced store
@@ -66,7 +66,7 @@ const Facades = (() => {
     ikebukuro: [
       on('stairs', 5, 0x858f9c, 0x3e4b5c), // the street of cinemas, west exit
       on('ribbon', 7, 0xd6dce1, 0x9ba7b1, { sign: true }), // the store at the east exit
-      on('punched', 3, 0xa17e6c, 0x634f48), // brick in the south
+      on('ribbon', 4, 0xa17e6c, 0x634f48), // brick in the south
       on('fins', 6, 0xa9b4c0, 0xd7dde2), // Sunshine City
       on('wood', 1, 0x62534b, 0x383c42), // an alley at the west exit
       on('screen', 5, 0x394556, 0x788695), // Sunshine-dori
@@ -78,7 +78,7 @@ const Facades = (() => {
       keep(0.7), // boxes of electric shops
       on('glass', 8, 0x75899a, 0xb1c0ca), // the glass office at the station
       on('stairs', 5, 0xa28a76, 0x4b5058), // Sotokanda, brown tile
-      on('punched', 6, 0xdce0e3, 0x939fa9, { sign: true }), // Showa-dori, white tile
+      on('ribbon', 6, 0xdce0e3, 0x939fa9, { sign: true }), // Showa-dori, white tile
       on('lattice', 7, 0x637382, 0xa4b1bc)
     ],
     asakusa: [

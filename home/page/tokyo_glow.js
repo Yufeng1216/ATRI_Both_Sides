@@ -55,6 +55,6 @@ vec3 streetGlow(vec3 v) { return texture2D(glowMap, vec2(atan(v.z, v.x) * .15915
     }
     m.customProgramCacheKey = () => 'streetglow'
   }
-  return { fill, lit, GLSL, map }
+  return { fill, lit, GLSL, map, heart }
 })()
 window.StreetGlow = StreetGlow

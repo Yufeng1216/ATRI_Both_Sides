@@ -35,16 +35,17 @@ const Sites = (() => {
       people: [[['yukata'], 11, 11], [['ryoma'], -13, -4], [['swordsman'], -13, -16], [['slayer'], 0.2, 1.2], [['basho'], 6, -12], [['musashi'], -5, -11.4], [['happi'], 4, 11.4], [['shiba'], -2.4, -1.6], [['murasaki'], -8, 11.4], [['bamboo'], -19, -8], [['seimei'], -19, 5], [['tofu'], 9, 5], [['catman'], -1.8, 5.2]]
     },
     ueno: { // the park with its pond on the left, Ameyoko a straight market lane beside it
-      streets: [...round('ueno'), ...station(), lane([[4.6, MZ], [4.6, BZ]], 1.3, 'paved', 'A')],
-      squares: [['grass', -6.4, -8.4, 6.4, 12.6], ['water', -8.6, -9.8, 3.7, 3.1]],
-      places: { zoo: [-6.2, -17.4, 0, 0.8], market: [[1.75, -3.4, H], [1.75, -12, H]], cherry: [[-10.6, 1.2], [-6.2, 2.2], [-2, 0.6], [-1.6, -5.2], [-4.4, -13.4, 0, 0.8], [-11.6, -4.4]], picnic: [[-4.6, -1.4, 0.4], [-7.6, -1.6, 2.2], [-3.6, -4.2, -0.8]], swan: [[-9.6, -8.9, 0.7], [-7.8, -10.6, 2.6]], stall: [[1.2, 3, PI / 4]] },
+      streets: [...round('ueno'), ...station(), lane([[4.6, MZ], [4.6, BZ]], 1.3, 'paved', 'A'), lane([[25.2, MZ + 0.5], [25.2, -8]], 1.5, 'temple', 'U')], // U: over R the university: its red gate on R, its main gate on M, the ginkgo avenue up to the clock tower
+      squares: [['grass', 25.4, -4.4, 6.2, 9.6], ['grass', -6.4, -8.4, 6.4, 12.6], ['water', -8.6, -9.8, 3.7, 3.1]],
+      places: { zoo: [-6.2, -17.4, 0, 0.8], market: [[1.75, -3.4, H], [1.75, -12, H]], cherry: [[-10.6, 1.2], [-6.2, 2.2], [-2, 0.6], [-1.6, -5.2], [-4.4, -13.4, 0, 0.8], [-11.6, -4.4]], picnic: [[-4.6, -1.4, 0.4], [-7.6, -1.6, 2.2], [-3.6, -4.2, -0.8]], swan: [[-9.6, -8.9, 0.7], [-7.8, -10.6, 2.6]], stall: [[1.2, 3, PI / 4]],
+        yasuda: [25.2, -11.2], seimon: [25.2, 4.2], akamon: [20.9, -4, -H], goldtree: [2.2, -0.2, -2.6, -5].flatMap((z) => [[23.1, z], [27.3, z]]), campusbench: [[22.9, 1, H], [27.5, -1.4, -H], [22.9, -6.4, H]], campuswall: [0.2, 2.2].map((z) => [20.1, z, -H]).concat([-8.2, -10.2, -12.2].map((z) => [20.1, z, -H]), [[21.2, 4.2, 0], [29.2, 4.2, 0], [31.2, 4.2, 0]]) },
       row: [['bakery', 'S', 1, 0], ['konbini', 'S M', 0, 0], ['soba', 'A M', 0, 2], ['kissaten', 'M R', 0, 6], ['kosho', 'R L B', 0, 6]],
       people: [[['painter'], 7, -2], [['keeper'], -13, -12], [['hokusai'], 5, -16], [['sakura'], -9, 5], [['shin'], 3, -7], [['hoops'], 8, 5], [['pupil'], 13, -14], [['karuta'], 13, -4], [['elfmage'], -19, 5], [['seisho'], -5, 11.5], [['ichiyo'], -19, -8]]
     },
     akihabara: { // R and M: Chuo street, the broad one, adverts all the way up; the lanes of parts and maids behind
       streets: [...round('akihabara', { bus: 'R', from: X }), ...station(1.8), lane([[0, 5.4], [0, BZ]], 1.4, 'paved', 'C'), lane([[-X, LZ], [13, LZ]], 1.3, 'paved', 'I')],
       squares: [], places: {},
-      row: [['games', 'R', 1, 8], ['manga', 'S', 1, 0], ['sushi', 'I', 1, 3], ['capsules', 'C', -1, 2], ['radio', 'C', 1, 2], ['robot', 'S', -1, 8], ['sign', 'I', -1, 20], ['gacha', 'C S', 0, 0], ['maidroom', 'C I', 0, 6], ['models', 'I L M', 0, 5]],
+      row: [['games', 'R', 1, 8], ['manga', 'S', 1, 0], ['sushi', 'I', 1, 3], ['capsules', 'C', -1, 2], ['radio', 'C', 1, 2], ['robot', 'S', -1, 8], ['sign', 'I', -1, 20], ['gacha', 'C S', 0, 0], ['maidroom', 'C I', 0, 6], ['models', 'I L M', 0, 5], ['live', 'I C L', 0, 1]],
       people: [[['otaku'], 12, -3], [['cosplay'], -8, 5], [['gamer'], 13, 11], [['singer'], 2, 3], [['pilot'], -4, -8], [['mangaka'], -13, -5], [['bookseller'], -8, -10.6]]
     },
     ikebukuro: { // M: the street before the east exit; C: Sunshine 60 street, straight down to the aquarium
@@ -57,7 +58,7 @@ const Sites = (() => {
       streets: [...round('shinjuku', { M: 2.9 }), ...station(1.8), lane([[0, 5], [0, -11]], 1.6, 'paved', 'C'), lane([[-X, LZ], [X, LZ]], 1.3, 'paved', 'I'), lane([[0, -11], [0, BZ]], 1.3, 'paved', 'D')],
       squares: [['slabs', 0, -12.4, 6.2, 3.4]],
       places: { neon: [0, 3.4], hall: [24.6, -4.5, -H], terrace: [3.2, -13.2, -0.5] },
-      row: [['screens', 'M', 1, 30], ['screens2', 'M', 1, 22], ['cafe', 'I', 1, 19], ['alley', 'L', -1, 9], ['karaoke', 'C', 1, 0], ['ramen', 'I', -1, 3], ['konbini', 'S M', 0, 0], ['pachinko', 'C I M', 0, 0], ['izakaya', 'D I', 0, 0], ['drugstore', 'M R', 0, 6], ['soba', 'S L I', 0, 6]],
+      row: [['screens', 'M', 1, 30], ['screens2', 'M', 1, 22], ['cafe', 'I', 1, 19], ['alley', 'L', -1, 9], ['karaoke', 'C', 1, 0], ['ramen', 'I', -1, 3], ['konbini', 'S M', 0, 0], ['pachinko', 'C I M', 0, 0], ['izakaya', 'D I', 0, 0], ['drugstore', 'M R', 0, 6], ['soba', 'S L I', 0, 6], ['tanuki', 'M I R L', 0, 2]],
       people: [[['guitarist'], 2.4, -14], [['secretary'], -6, -10.8], [['genius'], -13, 0], [['hunter'], 2, 2], [['office'], -5, 11.8], [['nobunaga'], 9, 4.6], [['silver', 'yato'], -3, -13.6], [['captain'], 13, -16], [['nurse'], -13, -18], [['curry'], 8, -10.8], [['wheelchair'], 13, -3]]
     },
     harajuku: { // M: Omotesando under its trees; P: Takeshita street, narrow and pink; the wood of the shrine on the left
@@ -79,7 +80,7 @@ const Sites = (() => {
     odaiba: { // where the whale comes down (planet.js): the deck by the bay, the big wheel, broad and open
       streets: [[[W1, [-24, 14.2], [24, 14.2], E1], 2.5, 'street', 'M'], [[[0, 14.2], [0, Z]], 1.7, 'paved', 'S'], [[[-22.9, 14.2], [-22.9, -21], W2], 2.1, 'street', 'L']],
       squares: [['boards', -1.8, 0.4, 17.6, 9.5], ['pad', -4.9, 1.9, 6.4, 6.4], ['water', 8.8, -15.9, 12.7, 9.5]],
-      places: { wheel: [11.6, 2.4], studio: [-11.4, -14.8, 0.12], lady: [8.5, -16.2, -0.35] }, quay: true,
+      places: { wheel: [11.6, 2.4], studio: [-11.4, -14.8, 0.12], lady: [8.5, -16.2, -0.35], mansion: [15.2, 21.3, PI] }, quay: true,
       stop: [-11.3, -1], shelter: [-16, -0.9, H], berth: [-4.9, 1.9, 0], spawn: [2.5, 9.2],
       row: [['footbath', 'S', 1, 0], ['kaiten', 'S M', 0, 0], ['takoyaki', 'M S', 0, 24]],
       people: [[['engineer'], -1.2, 11], [['surfer'], 15, 11], [['pirate'], 1, -4.2], [['kimono'], -8.5, -9.9], [['volley'], -19.4, 11], [['kenji'], -9.9, 11], [['inoh'], -19.4, -7.6], [['builder'], 10, 18], [['icecream'], -6.7, 18]]
@@ -95,7 +96,7 @@ const Sites = (() => {
       streets: [...round('ginza', { M: 2.9, x: 17.4, b: -23.8 }), ...station(2), [[[0, MZ], [0, -8]], 2.3, 'street', 'C'], [[[-17.4, -8], [17.4, -8]], 2, 'street', 'I']],
       squares: [['slabs', 0, -12.6, 13, 2.5]],
       places: { capital: [0, -17.3], clock: [6.2, 15.6, PI], brand: [[-6, 15.4, PI]], taxi: [[-7, -11.2, H], [8.4, 5.9, 0], [-7.2, 10.7, PI]], parasol: [[6.4, -11.8], [9, -12.4]] },
-      row: [['park', 'M', 0, 27], ['bakery', 'S', 1, 6], ['flagship', 'M C', 0, 5], ['wagashi', 'C I', 0, 0], ['kimono', 'I M L', 0, 4], ['stationery', 'I R L', 0, 4]],
+      row: [['park', 'M', 0, 27], ['bakery', 'S', 1, 6], ['flagship', 'M C', 0, 5], ['wagashi', 'C I', 0, 0], ['kimono', 'I M L', 0, 4], ['stationery', 'I R L', 0, 4], ['bar', 'I L R', 0, 3]],
       people: [[['gent'], 9, 12], [['kabuki'], -2.6, 13], [['station'], 4, -13], [['fighter'], 3, 0], [['spy'], -14, 4.6], [['ieyasu'], 14, -14], [['dazai'], -3, 4.6], [['tealady'], -10, 4.6], [['fishmonger'], 14, -4]]
     },
     beika: { // homes: a grid of small lanes, the detective's office on M, a shrine for the fox behind, your flat over R
@@ -118,6 +119,8 @@ const Sites = (() => {
     zoo: [5.3, 3.5, 1.8, 0], market: [2.9, 1.4, 1.1, 0], picnic: [0.9, 0.8, 0.8, 0], swan: [0.7, 0.6, 1.2, 1], owl: [2.3, 1, 1, 2], neon: [2.4, 0.3, 0.3, 0], office: [2.2, 1.6, 2.7, 8], screens: [2.4, 1.6, 1.8, 8], screens2: [2.4, 1.6, 1.8, 8], alley: [3, 2.5, 2.5, 0], cafe: [1.7, 1.3, 1.8, 8], terrace: [1, 0.5, 0.5, 1],
     shrine: [4.7, 3.5, 1.8, 0], lane: [3.5, 2.3, 1.9, 0], hotel: [3.5, 3, 2.8, 0], hotelway: [0.9, 0.2, 0.2, 2.5], dog: [0.8, 0.8, 0.8, 2], light: [0.15, 0.15, 0.3, 5], wheel: [5.4, 1.2, 1.4, 0], lady: [1.35, 1.35, 1.35, 7], hills: [2.7, 2.7, 3.4, 0], spider: [2.1, 2.1, 2.6, 0],
     clock: [2.4, 1.7, 1.9, 8], brand: [1.9, 1.75, 1.8, 7], taxi: [1.4, 0.7, 0.7, 1], parasol: [0.9, 0.9, 0.9, 0], flat: [3.35, 2.3, 2.9, 0], inari: [2.9, 2.6, 3.7, 7], torii: [1.8, 0.3, 0.3, 0], fox: [0.4, 0.5, 0.5, 1.8], skytree: [2.2, 2.2, 2.2, 14], hanabi: [11.2, 5.8, 5.6, 0], park: [3.6, 3, 3, 0], ticket: [2.9, 1.8, 2.7, 4], nobori: [0.1, 0.1, 0.1, 0],
+    mansion: [3.5, 3.15, 3.95, 0], live: [1.36, 2.8, 2.45, 0], bar: [1.36, 2.8, 2.45, 0], // the tower of flats, and the ways down (cellars.js)
+    yasuda: [3.35, 3.3, 2.95, 0], akamon: [3.2, 1.2, 1.3, 0], seimon: [2.8, 0.4, 0.4, 0], goldtree: [0.35, 0.35, 0.35, 0], campuswall: [1, 0.18, 0.18, 0], campusbench: [0.75, 0.25, 0.25, 0],
     house: [1.75, 1.3, 2.05, 9], games: [1.7, 1.25, 1.7, 9], sushi: [1.8, 1.3, 1.4, 0], radio: [0.9, 0.4, 0.7, 2.5], robot: [0.8, 0.6, 0.6, 2.5], sign: [1, 0.15, 0.15, 2.5], capsules: [1.95, 0.6, 0.9, 3] }
 
   // the houses one can go into (tokyo_inside.js) say themselves how large they are; SHOPS: those that stand in the row of a street
@@ -125,7 +128,7 @@ const Sites = (() => {
   const SHOPS = ['konbini', 'ramen', 'arcade', 'manga', 'cats', 'records', 'karaoke', 'clothes', 'bakery', 'footbath', ...Object.keys(Rooms).filter((name) => name !== 'konbini')]
   // The buildings are drawn small and made larger here, the small things of the street, made for people, only a little; and what
   // is of one's own height (a shop's inside) stays as it is.
-  const GROW = { stall: 1.1, taiyaki: 1.1, rickshaw: 1, board: 1.1, cherry: 1.4, picnic: 1, swan: 1.1, taxi: 1, parasol: 1, capsules: 1.1, radio: 1.1, robot: 1, sign: 1.3, terrace: 1, dog: 1.25, light: 1.15, fox: 1.2, censer: 1.25, nobori: 1.3, flat: 1.25, office: 1.4, alley: 1.25, market: 1.3, cafe: 1.35, sushi: 1.25, games: 1.4, owl: 1.4, hotel: 1.3, hotelway: 1.15, wheel: 1.4, skytree: 1.6, hanabi: 1, park: 1 }
+  const GROW = { stall: 1.1, taiyaki: 1.1, rickshaw: 1, board: 1.1, cherry: 1.4, picnic: 1, swan: 1.1, taxi: 1, parasol: 1, capsules: 1.1, radio: 1.1, robot: 1, sign: 1.3, terrace: 1, dog: 1.25, light: 1.15, fox: 1.2, censer: 1.25, nobori: 1.3, flat: 1.25, office: 1.4, alley: 1.25, market: 1.3, cafe: 1.35, sushi: 1.25, games: 1.4, owl: 1.4, hotel: 1.3, hotelway: 1.15, wheel: 1.4, skytree: 1.6, hanabi: 1, park: 1, mansion: 1, live: 1, bar: 1, yasuda: 1, akamon: 1, seimon: 1, goldtree: 1, campuswall: 1, campusbench: 1 }
   for (const name in Inside) GROW[name] = 1
   const PAVE = { street: 1.5, paved: 0.62, pink: 0.62 } // from the edge of a street to the fronts of its houses
   const pave = (wide, what) => what === 'street' && wide < 2.2 ? 1 : PAVE[what] || 0.62

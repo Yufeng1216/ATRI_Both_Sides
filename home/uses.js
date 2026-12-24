@@ -9,6 +9,8 @@ const { tokyo: Wards, bamboo: Valley, city: City, fair: Fair } = require('./page
 const Mascots = require('./mascot_uses')
 const Storeys = require('./page/storeys')
 const Hotel = require('./page/tokyo_hotel_up')
+const Mansion = require('./page/tokyo_mansion')
+const Cellars = require('./page/cellars')
 const Street = require('./page/tokyo_street')
 
 const tokyo = Planet.get('tokyo'); const bamboo = Planet.get('bamboo'); const sponge = Planet.get('sponge'); const ward = (key, x, z) => Sites.spot(key, x, z).slice(0, 2)
@@ -21,12 +23,19 @@ const eat = (say, does, at, from, item, told) => ({ say, does, at, from, item, t
 // in the houses of Tokyo one can go into, and on the roof over Shibuya (page/tokyo_inside.js)
 const houses = Sites.houses().flatMap(({ name, key, place, uses, top }) => [...uses, ...(top ? top.uses.map((q) => ({ ...q, roof: true })) : [])].map((q) => ({ ...q, from: Math.max(q.from, q.roof ? 1.8 : 2), at: of(tokyo, place, ...q.at), does: Sites.told(name, key, q.does) })))
 // on the upper storeys of the theme hotel
-const upstairs = Hotel.USES.map(({ floor, at, ...u }) => { const p = Storeys.at(floor, at); return { ...u, at: [p.x - tokyo.mid[0], p.z - tokyo.mid[1]], y: p.y } })
+// the landmarks of the university
+const campus = [
+  ...[1, 6].map((i) => act('捡银杏叶', '在东大的银杏道上捡银杏叶', of(tokyo, Sites.at('goldtree', i), 0, 0.5), 1.3, 'pick', '', 7, ['挑了一片边缘最整齐的，夹进书里。', '风一来，刚扫好的一堆又散了。', '有一片是心形的，其实每一片都差不多是心形的。'])),
+  act('赤门前合影', '在东大的赤门前合影', of(tokyo, Sites.at('akamon'), 0, 1.5), 1.6, 'wave', '', 6, ['门钉排得整整齐齐，像在点名。', '有个考生对着门鞠了一躬。', '据说这扇门是为一位公主建的。']),
+  act('等整点钟声', '在东大的安田讲堂前等钟声', of(tokyo, Sites.at('yasuda'), 0, 3.4), 1.7, 'think', '', 8, ['当——。鸽子全飞起来，又全落回来。', '砖墙被太阳晒了一整天，摸着是暖的。', '钟面底下的影子慢慢挪了一格。']),
+  act('看看校名', '在东大的正门前看校名', of(tokyo, Sites.at('seimon'), -1.3, 0.7), 1.3, 'peer', '', 5, ['四个字写得端端正正，自己也站直了一点。', '铁门上的花纹像刚升起来的太阳。'])
+]
+const upstairs = [...Storeys.uses(Storeys.hotel, Hotel.USES), ...Storeys.uses(Storeys.mansion, Mansion.USES), ...Cellars.uses()] // and in the tower of flats, and under the ground
 // the drink machines, letter boxes, cats ... on the pavements: street.json says where (far.js writes it)
 const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; return { ...u, does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
 const USES = {
   tokyo: [
-    ...houses, ...Mascots, ...pavement, ...upstairs, ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
+    ...houses, ...Mascots, ...pavement, ...campus, ...upstairs, ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
     act('按按铃', '在涩谷的城堡酒店大厅', of(tokyo, Sites.at('hotel'), -2.3, 1.9), 1.3, 'pick', '', 4, ['叮——。没有人出来，墙上的房间照片亮着。', '“空房有三间，请随意参观。”声音是从喇叭里传来的。']),
     act('挑个房间', '在涩谷城堡酒店的大堂按选房面板', of(tokyo, Wards.hotel, -1.82, 2.136), 1.4, 'paint', '', 6, ['101看星星，睡衣就是入场券。', '按了102，图上那张粉贝壳居然是床。', '103有座富士山，行李不用背上去。']),
     act('看星星', '在涩谷城堡酒店101房用望远镜找星星', of(tokyo, Wards.hotel, -1.62, -2.4), 1.2, 'peer', '', 7, ['对准了最亮的那颗，看清了墙漆的纹路。', '六颗星连起来，像把歪歪的小勺。', '镜头往下一低，袖口又送来三颗。']),

@@ -37,8 +37,8 @@ const Eye = (() => {
   // ----- in the window -----
   E.load = (bytes) => { let i = 0; for (const o of P.LIST) { E.data[o.key] = bytes.subarray(i, i + E.size(o)); i += E.size(o) } }
   const NEAR = [[0, 0, 0], [0.22, 0, 0], [-0.22, 0, 0], [0, 0.22, 0], [0, -0.22, 0], [0, 0, 0.22], [0, 0, -0.22]]
-  // from `at` along `dir` (both as things are drawn); not further than `far`. low(way): how high the ground is there
-  E.clear = (key, at, dir, far, low) => {
+  // from `at` along `dir` (both as things are drawn); not further than `far`. low(way): how high the ground is there; high(way): how high a ceiling is
+  E.clear = (key, at, dir, far, low, high = null) => {
     const o = P.get(key); const d = E.data[key]; if (!d) return 99
     const n = edge(o); const [cx, cy, cz] = o.space; const x = at.x - cx; const y = at.y - cy; const z = at.z - cz
     const is = (a, b, c) => { const h = floor(o, Math.hypot(a, b, c)); if (h < 0 || h >= FLOORS) return false; const k = cell(n, a, b, c) * FLOORS + h; return !!(d[k >> 3] & (1 << (k & 7))) }
@@ -46,6 +46,7 @@ const Eye = (() => {
     for (let s = 0.1; s <= far; s += 0.15) {
       const a = x + dir.x * s; const b = y + dir.y * s; const c = z + dir.z * s; const l = Math.hypot(a, b, c)
       if (l - o.r + 63 < low([a / l, b / l, c / l]) + 0.18) return Math.max(0.5, s - 0.25)
+      if (high && l - o.r + 63 > high([a / l, b / l, c / l]) - 0.1) return Math.max(0.5, s - 0.25)
       const hit = is(a, b, c); if (!out && s < 0.9) { if (!hit) out = true; continue }
       if (hit || (s > 0.8 && NEAR.some(([p, q, r]) => is(a + p, b + q, c + r)))) return Math.max(0.5, s - 0.25)
     }

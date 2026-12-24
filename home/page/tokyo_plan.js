@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global Facades, Ads, Akihabara, Bustle, Crafts, Crowd, Dress, Extras, Flank, Folk, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, Lookout, Luxe, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Tokyo, TokyoMap, Town, Train */
+/* global Facades, Ads, Akihabara, Bustle, CellarBar, Cellars, Crafts, Crowd, Dress, Extras, Flank, Folk, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -89,6 +89,7 @@ const TokyoPlan = (() => {
     sushi: (f) => Akihabara.small(f, 'sushi'), radio: (f) => Akihabara.small(f, 'radio'), robot: (f) => Akihabara.small(f, 'robot'), sign: (f) => Akihabara.small(f, 'sign'),
     modern: (f, i) => Modern.tower(f, i), hotel: (f) => Hotel.build(f), hotelway: (f) => Hotel.way(f), ...Object.fromEntries(Object.keys(Inside).map((k) => [k, Sites.SHOPS.includes(k) && k !== 'footbath' ? Flank.on((f, i) => Piece[k](f, i)) : (f, i) => Piece[k](f, i)])),
     today: (f, i) => Sights.block(f, i, false, i), both: (f, i) => Sights.block(f, i, true, 72 + i), shop: (f, i) => Tokyo.shop(f, [2, 5, 12, 6, 1][i % 5]), old: (f, i) => Old.home(f, i), house: (f, i) => Akihabara.tower(f, [0, 3, 1][i % 3]), games: (f) => Akihabara.tower(f, 2),
+    mansion: (f) => Mansion.build(f), live: (f, i) => LiveHouse.house(f, i), bar: (f, i) => CellarBar.house(f, i), ...Object.fromEntries(Object.entries({ yasuda: 'yasuda', akamon: 'akamon', seimon: 'seimon', goldtree: 'ginkgo', campuswall: 'wall', campusbench: 'bench' }).map(([k, name]) => [k, (f, i) => Todai[name](f, i)])),
     park: (f) => f.at(0, 0.05, 0, 0, () => Luxe.park(f)), bush, chain, cycle: (f, i) => { shadow(f, 0.6, 0.3); Shitamachi.bike(f, 0, 0, [0x3a8fd0, 0xe5533d, 0x4aa66a][i % 3]) }, ginkgo: (f, i) => Icons.ginkgo(f, i), tree: (f, i) => Shitamachi.tree(f, i)
   }
   const HIGH = { modern: 9, today: 8, both: 8, shop: 6, old: 6, house: 9, ginkgo: 0, tree: 3, bush: 0, chain: 0, cycle: 0, lamp: 0 }
@@ -100,7 +101,7 @@ const TokyoPlan = (() => {
     for (const kind in things) {
       const mine = things[kind]; if (kind === 'folk' || kind === 'wheel' || kind === 'hanabi') continue
       const size = SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
-      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = M.WARDS[mine[i][1]].key; const coat = Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
+      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
       put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, worn, mine.map(([p]) => p))
     }
     for (const run of P.plan.lines) list.push(Old.poles(run))
@@ -124,6 +125,7 @@ const TokyoPlan = (() => {
     live(0.6, Folk.seated(), things.picnic.map(([p]) => p)); live(0.6, Folk.alone(Object.values(Sites.STAFF).map((q) => q[0])), Object.entries(Sites.STAFF).map(([name, [, x, z]]) => there(name, x, z)))
     put(3.3, 9, Icons.stand, [Sites.at('wheel')]); live(1, (g) => Icons.wheel(g), [Sites.at('wheel')])
     Hanabi.add(put, live, HanabiTime.site(Sites.at('hanabi'))) // the fireworks over the Sumida
+    for (const { room, place, floor } of Cellars.list) { put(5, 0, (f) => f.at(0, floor, 0, 0, () => room.build(f)), [place()]); live(5, (g) => { const at = new window.THREE.Group(); at.position.y = floor; g.add(at); g.userData.passes = true; const move = room.move(at); return (t, dt, night) => move(t, dt, night) }, [place()]) } // the rooms under the streets
     Bustle.indoors(live); live(1, window.ShopFit.balls, Sites.all('pachinko'))
     return list
   }

@@ -5,6 +5,7 @@ const Walk = require('./page/walk')
 const Wheel = require('./page/wheel')
 const Lookout = require('./page/lookout')
 const Roof = require('./roof')
+const Levels = require('./levels')
 const { sleep } = require('./sleep')
 const { SEATS } = require('./seats')
 const { USES } = require('./uses')
@@ -25,7 +26,20 @@ const use = (key, say, secs, told) => [key, async function (turn) {
   const what = pick(u.told); return /[“”]/.test(what) || !what ? told : `${told}（${what.replace(/。$/, '')}）`
 }]
 
+// the same on a floor that is not the street (levels.js)
+const upSit = (level, does, secs, told) => ['tokyo', async function (turn) {
+  const s = pick(SEATS.tokyo.filter((q) => q.does.includes(does))); await Levels.go(this, turn, level, { x: s.at[0], z: s.at[2] }); await this.emptyHand()
+  await this.onto(turn, s.at, s.yaw, s.pose, s.item); await this.wait(turn, secs); return told
+}]
+const upUse = (level, say, secs, told) => ['tokyo', async function (turn) {
+  const u = pick(uses('tokyo', say)); const o = get('tokyo'); const at = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }
+  await Levels.go(this, turn, level, at); await this.emptyHand(); this.at.yaw = Walk.toward(o, this.at.pos, at); this.at.pitch = 0; this.pose = u.pose; this.item = u.item || ''; await this.wait(turn, secs); return `${told}（${pick(u.told).replace(/。$/, '')}）`
+}]
+
 const TRIPS = {
+  // under the street, and high over the bay
+  liveshow: upUse('live', '挥荧光棒', 44, '在秋叶原的地下小剧场挥着荧光棒看了演出'), skypiano: upSit('mansion1', '20楼会所弹钢琴', 40, '在台场塔楼公寓20楼的会所弹了钢琴'), bayview: upUse('mansion2', '看望远镜', 26, '在主人的塔楼公寓用望远镜看了夜景'),
+  treasure: use('tokyo', '淘宝', 26, '在新宿的深夜大卖场淘了半天宝'), ginkgo: use('tokyo', '捡银杏叶', 18, '在东大的银杏道上捡了一把银杏叶'),
   // in your flat in Tokyo
   visit: sit('tokyo', '坐进暖桌', 40, '去主人在东京的公寓，坐进暖桌剥橘子吃'),
   games: sit('tokyo', '坐进暖桌打游戏', 40, '在主人公寓的暖桌里打了会儿游戏'),

@@ -105,8 +105,8 @@ flowchart LR
     BD --> DO
     GU --> LO["page/lookout.js<br/>glass lift and roof of SHIBUYA SKY"]
     BD --> RO["roof.js<br/>how she gets up there and down"] --> LO
-    BD --> PR["private.js<br/>the theme hotel is for you only, she waits at its door"]
-    BD --> LF["page/storeys.js<br/>the hotel's lift and its upper storeys"]
+    BD --> PR["private.js<br/>the theme hotel and the bar are for you only, she waits at the door"]
+    BD --> LF["page/storeys.js, page/cellars.js, levels.js<br/>lifts and upper storeys, rooms under the streets, and how she gets there on foot"]
     BD --> NE["nearby.js<br/>where she is and who is about, in names"]
     SP["page/spots.js, tokyo_sites.js<br/>where things stand"] --> SE
     SP --> US
@@ -154,12 +154,12 @@ flowchart LR
     SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations"]
     SI --> TG["tokyo_ground.js<br/>the paving"]
     DR["drawings: tokyo (joinery), tokyo_flank (side walls of shops), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
-    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
+    BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_depths: rooms seen through the glass in the busy wards<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
     DS["tokyo_dress: measures each front and gives it<br/>tokyo_boards: great pictures and sleeves of signs in the busy streets, or<br/>tokyo_blend: colours that fade storey by storey up to the cold city"] --> PN
     LX["tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
     HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, 19:00 to 23:00"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
-    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
+    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_mansion (tower of flats), tokyo_livehouse and tokyo_cellarbar (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
     MP --> TR

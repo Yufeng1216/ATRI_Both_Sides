@@ -58,9 +58,10 @@ vec3 press(vec2 at) {
   // where one colour meets another
   vec2 c = px * .8; vec3 r = texture2D(picture, at + vec2(c.x, 0.)).rgb, l = texture2D(picture, at - vec2(c.x, 0.)).rgb, u = texture2D(picture, at + vec2(0., c.y)).rgb, b = texture2D(picture, at - vec2(0., c.y)).rgb;
   vec3 gx = abs(r - l), gy = abs(u - b); float g = max(max(gx.r, max(gx.g, gx.b)), max(gy.r, max(gy.g, gy.b)));
-  line = max(line, .4 * smoothstep(.34, .6, g) * (1. - smoothstep(8., 26., z)) * (1. - sky) * (1. - body));
+  float pane = step(.76, mine.a) * step(mine.a, .84); // glass with a room behind it (tokyo_depths.js): clear, no lines of ours, its colours left as they are
+  line = max(line, .4 * (1. - pane) * smoothstep(.34, .6, g) * (1. - smoothstep(8., 26., z)) * (1. - sky) * (1. - body));
   // fuller, flatter colours
-  vec3 own = k; float v = lum(k); float s = v * 9.; float f = (floor(s) + smoothstep(.3, .7, fract(s))) / 9.; k *= mix(1., f / max(v, .05), .5 * (1. - sky)); k = mix(vec3(lum(k)), k, 1.26); k = mix(k, k * k * (3. - 2. * k), .34); k = mix(k, own, body);
+  vec3 own = k; float v = lum(k); float s = v * 9.; float f = (floor(s) + smoothstep(.3, .7, fract(s))) / 9.; k *= mix(1., f / max(v, .05), .5 * (1. - sky)); k = mix(vec3(lum(k)), k, 1.26); k = mix(k, k * k * (3. - 2. * k), .34); k = mix(k, own, max(body, pane));
   float haze = w0 > SKY ? air.w * smoothstep(15., 78., 1. / w0) * (1. - smoothstep(140., 300., 1. / w0)) * (1. - body) : 0.; k = mix(k, air.rgb, haze); // further off everything is paler and quieter, its lines as well; no blur, which would smear them
   vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
 }

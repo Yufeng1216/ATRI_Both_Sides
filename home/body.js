@@ -12,7 +12,8 @@ const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const Doors = require('./page/doors')
 const route = (...a) => Doors.through(() => require('./route').route(...a)) // what is shut she opens
-const Roof = require('./roof')
+const Levels = require('./levels')
+const Lookout = require('./page/lookout')
 const Private = require('./private')
 const Train = require('./page/train')
 const Rail = require('./page/tokyo_map').rail
@@ -110,13 +111,13 @@ class Body {
   async _rise (turn) { // off a chair, out of whatever she is in: to the nearest spot one can stand on
     if (this.lifting) await this.lifting
     this.pose = ''; this.item = ''; this.at.pitch = 0; const o = this.planet(); const me = this.at.pos
-    if (Roof.aloft(me)) { if (this.seated) await this.glide(turn, this.stood.x, Roof.Y, this.stood.z) } else if (this.seated || !Walk.free(o, me.x, me.z)) { const p = this.stood && Walk.apart(o, me, this.stood) < 4 && Walk.free(o, this.stood.x, this.stood.z) ? this.stood : Walk.open(o, me); await this.glide(turn, p.x, Walk.high(Walk.at(o, Walk.way(o, p.x, p.z))), p.z) }
+    const level = Levels.of(me); if (level) { if (this.seated || level !== 'sky') { const p = level === 'sky' ? { x: this.stood.x, y: Lookout.Y, z: this.stood.z } : Levels.stand(level, this.seated ? { ...me, x: this.stood.x, z: this.stood.z } : me); if (p && (this.seated || Walk.apart(o, me, p) > 0.3)) await this.glide(turn, p.x, p.y, p.z) } } else if (this.seated || !Walk.free(o, me.x, me.z)) { const p = this.stood && Walk.apart(o, me, this.stood) < 4 && Walk.free(o, this.stood.x, this.stood.z) ? this.stood : Walk.open(o, me); await this.glide(turn, p.x, Walk.high(Walk.at(o, Walk.way(o, p.x, p.z))), p.z) }
     this.seated = false; me.fall = 0
   }
 
   // A train is coming, or stands there, and the next step would be onto the rails: she waits, like everybody at the crossing.
   _halt (to) {
-    const o = this.planet(); if (o.key !== 'tokyo' || this.at.pos.y > 65.5) return false; const me = this.at.pos; const v = Walk.way(o, me.x, me.z); const now = Math.abs(Rail.near(v)[1]); if (now < 1.34 || now > 2.4) return false
+    const o = this.planet(); if (o.key !== 'tokyo' || this.at.pos.y > 65.5 || this.at.pos.y < 63.3) return false; const me = this.at.pos; const v = Walk.way(o, me.x, me.z); const now = Math.abs(Rail.near(v)[1]); if (now < 1.34 || now > 2.4) return false
     const far = Walk.apart(o, me, to); const k = Math.min(1, 0.5 / Math.max(far, 0.01)); const next = Walk.way(o, me.x + (to.x - me.x) * k, me.z + (to.z - me.z) * k)
     return Math.abs(Rail.near(next)[1]) < Math.min(1.34, now) && Train.soon(Date.now(), v)
   }
@@ -125,8 +126,8 @@ class Body {
   _step (to, sprint) {
     if (to && this._halt(to)) { this.at.yaw = this.at.pos.yaw = Walk.towards(this.planet(), this.at.pos, to); this.walks = false; this.stepped = Date.now(); return true } // true: she waits
     const me = this.at.pos; const now = Date.now(); const dt = Math.min(0.1, (now - (this.stepped || 0)) / 1000); this.stepped = now
-    if (to && !Roof.aloft(me)) { const door = Doors.ahead(this.planet(), me, to); if (door) { this.door = door; this._door(true); this.swing() } }
-    if (to) me.yaw = Walk.towards(this.planet(), me, to); if (!Walk.step(this.planet(), me, to ? { forward: true, sprint } : {}, dt) && to) { me.yaw = Walk.towards(this.planet(), me, to); Walk.step(this.planet(), me, { forward: true }, dt / 4) } if (this.planet().key === 'tokyo') Train.aside(Date.now(), me); this.at.yaw = me.yaw
+    const level = Levels.of(me); if (to && !level) { const door = Doors.ahead(this.planet(), me, to); if (door) { this.door = door; this._door(true); this.swing() } }
+    if (to) me.yaw = Walk.towards(this.planet(), me, to); if (!Walk.step(this.planet(), me, to ? { forward: true, sprint } : {}, dt) && to) { me.yaw = Walk.towards(this.planet(), me, to); Walk.step(this.planet(), me, { forward: true }, dt / 4) } if (this.planet().key === 'tokyo' && !level) Train.aside(Date.now(), me); this.at.yaw = me.yaw
   }
 
   // Between the posts of the pier and the like one can get caught: a spot a step or two off that leads on.
@@ -138,7 +139,7 @@ class Body {
 
   // On foot to { x, z }, up to `near` from it. False: there is no way all the way; then she is as close as one gets.
   async walk (turn, goal, near = 0) {
-    const o = this.planet(); const me = this.at.pos; await this._rise(turn); if (Roof.aloft(me)) await Roof.down(this, turn); this.walks = true; this.stepped = Date.now()
+    const o = this.planet(); const me = this.at.pos; await this._rise(turn); await Levels.leave(this, turn); this.walks = true; this.stepped = Date.now()
     try {
       for (let tries = 0; tries < 6; tries++) {
         this.check(turn); if (Walk.apart(o, me, goal) <= near) return true
@@ -174,8 +175,8 @@ class Body {
         this.check(turn); await this.still(turn); const you = this.master() && Private.beside(this.master()); if (!you || Planet.of(you.x) !== o) break
         const gap = Walk.apart(o, me, you); walks = gap > (walks ? near : near + 1.2); this.walks = walks; const now = Date.now(); if (!walks && !stay) break
         if (!walks || gap < least - 0.3) { least = gap; since = now } else if (gap > least + 3) least = gap
-        if (Roof.aloft(you) !== Roof.aloft(me)) { this.walks = false; await Roof[Roof.aloft(you) ? 'up' : 'down'](this, turn); way = []; least = 1e9; continue }
-        if (walks && !Roof.aloft(me) && (now - since > 900 || (way.length && Walk.apart(o, aim, you) > 3))) { aim = { x: you.x, z: you.z }; way = route(o, me, aim); since = now + 2500; least = gap } // something is in between: round it
+        const level = Levels.of(me); const yours = Levels.of(you); if (yours !== level && Levels.hers(yours)) { this.walks = false; await Levels.go(this, turn, yours); way = []; least = 1e9; continue }
+        if (walks && level !== 'sky' && (now - since > 900 || (way.length && Walk.apart(o, aim, you) > (level ? 1 : 3)))) { aim = { ...you }; way = level ? Levels.way(level, me, aim) : route(o, me, aim); since = now + 2500; least = gap } // something is in between: round it
         while (way.length && Walk.apart(o, me, way[0]) < 0.35) way.shift()
         if (this._step(walks ? way[0] || you : null, gap > 5)) since = Date.now(); if (!walks) { way = []; this.listen(2000) }
         await sleep(45)

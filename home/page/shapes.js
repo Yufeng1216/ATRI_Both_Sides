@@ -6,6 +6,7 @@
 'use strict'
 const Shapes = (() => {
   const S = {}
+  const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
   const white = { vertexColors: true, side: THREE.DoubleSide }
   const MATS = {
     body: new THREE.MeshLambertMaterial(white),
@@ -18,11 +19,10 @@ const Shapes = (() => {
   S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [], room: [] })
   const lit = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	float room = dot(vColor, vec3(.3, .5, .2)); diffuseColor.rgb = mix(mix(vec3(.045, .085, .14), vec3(.3, .43, .54), smoothstep(.1, 1., room)), vColor, smoothstep(.1, .8, night));`) }; m.customProgramCacheKey = () => 'pane'; return m }
-  MATS.pane = lit(new THREE.MeshBasicMaterial(white))
+  MATS.pane = lit(new THREE.MeshBasicMaterial(white)); if (LIVE && window.Depths) window.Depths.lit(MATS.pane)
   // 'room': like body, but inside a house whose lamps are on: at night it keeps its own colours (tokyo_flank.js)
   const warm = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vec3(.74, .66, .54) * night;') }; m.customProgramCacheKey = () => 'room'; return m }
   MATS.room = warm(new THREE.MeshLambertMaterial(white))
-  const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
   const col = new THREE.Color(); const col2 = new THREE.Color()
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
 
@@ -56,6 +56,7 @@ const Shapes = (() => {
       g.setAttribute('color', new THREE.BufferAttribute(c, 3))
       const s = scale ? new THREE.Vector3(...scale) : new THREE.Vector3(1, 1, 1)
       g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), s)); g.applyMatrix4(this.m)
+      if (kind === 'pane' && LIVE && window.Depths) g.setAttribute('pane', new THREE.BufferAttribute(window.Depths.of(g, this.deep || 0), 4)) // the room behind it (tokyo_depths.js); this.deep: the number of the house
       this.parts[kind].push(g); return this
     }
 
@@ -131,6 +132,7 @@ const Shapes = (() => {
       for (const p of parts) { const a = p.attributes[name].array; if (much && a instanceof Float32Array) for (let k = 0; k < a.length; k++) all[i + k] = Math.round(Math.max(-1, Math.min(1, a[k])) * much); else all.set(a, i); i += a.length }
       g.setAttribute(name, new THREE.BufferAttribute(all, 3, much > 0))
     }
+    if (parts[0].attributes.pane) { const all = new Float32Array(count * 4); let i = 0; for (const p of parts) { all.set(p.attributes.pane.array, i); i += p.attributes.pane.array.length } g.setAttribute('pane', new THREE.BufferAttribute(all, 4)) }
     return g
   }
   S.Form = Form
@@ -138,7 +140,7 @@ const Shapes = (() => {
 
   const LOW = 1.3; const follow = (h) => { const k = Math.max(0, Math.min(1, (h - 0.3) / (LOW - 0.3))); return 1 - k * k * (3 - 2 * k) }
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
-  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') lit(LAID[k]); if (k === 'room') warm(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
+  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') { lit(LAID[k]); if (LIVE && window.Depths) window.Depths.lit(LAID[k]) } if (k === 'room') warm(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
   const PARTS = [spread(12), spread(42)] // parts of a ball, evenly spread

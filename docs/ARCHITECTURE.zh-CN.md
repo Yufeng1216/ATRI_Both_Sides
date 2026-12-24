@@ -105,8 +105,8 @@ flowchart LR
     BD --> DO
     GU --> LO["page/lookout.js<br/>SHIBUYA SKY 的玻璃电梯和天台"]
     BD --> RO["roof.js<br/>她怎么上去、怎么下来"] --> LO
-    BD --> PR["private.js<br/>主题酒店只有你能进，她在门口等"]
-    BD --> LF["page/storeys.js<br/>酒店的电梯和楼上两层"]
+    BD --> PR["private.js<br/>主题酒店和酒吧只有你能进，她在门口等"]
+    BD --> LF["page/storeys.js、page/cellars.js、levels.js<br/>电梯和楼上各层、街面下的房间，以及她怎么一步步走过去"]
     BD --> NE["nearby.js<br/>她在哪、旁边有谁，用地名说"]
     SP["page/spots.js、tokyo_sites.js<br/>东西摆在哪"] --> SE
     SP --> US
@@ -154,12 +154,12 @@ flowchart LR
     SI --> PN["tokyo_plan.js<br/>沿街排满房子（相邻不重样），再放路灯、树、<br/>街边小物、车站"]
     SI --> TG["tokyo_ground.js<br/>路面"]
     DR["画法：tokyo（木作）、tokyo_flank（店铺侧墙）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
-    BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
+    BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_depths：核心商业区隔着玻璃看得见的房间<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
     DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
     LX["tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
     HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，19 点到 23 点"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
-    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse 和 tokyo_cellarbar（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
     MP --> TR

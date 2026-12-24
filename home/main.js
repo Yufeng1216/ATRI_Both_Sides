@@ -28,6 +28,7 @@ const { Guest } = require('./guest')
 const { Bus } = require('./bus')
 const { nearby } = require('./nearby')
 const { Touch } = require('./touch')
+const Levels = require('./levels')
 const Planet = require('./page/planet')
 require('./bake').load(path.join(__dirname, 'ground.bin'))
 require('./page/doors').set({ hers: false, yours: false })
@@ -54,7 +55,7 @@ guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the wha
 }
 let near = ''; let hers = ''
 setInterval(() => { // where you are and where she is, whenever that changes
-  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : '' }) : ''
+  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
   const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, ...(body.riding ? {} : nearby(body.place())) }) : ''
   if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at

@@ -3,7 +3,7 @@
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const { sleep } = require('./sleep')
-const Roof = require('./roof')
+const Levels = require('./levels')
 const Private = require('./private')
 
 const some = (a, b) => a + Math.random() * (b - a)
@@ -20,7 +20,7 @@ async function idle (b, turn, asked = false) {
       const p = you(); const me = b.at.pos; const near = p && Walk.apart(b.planet(), me, p) < 12
       const all = ['round', 'stroll', 'stretch', 'think', 'pick', ...(near ? ['you', 'you'] : [])].filter((x) => x !== last); const what = last = all[Math.floor(Math.random() * all.length)]
       if (what === 'you') { b.at.yaw = Math.atan2(-(p.x - me.x), -(p.z - me.z)); b.at.pitch = 0 } else if (what === 'round') { b.at.yaw += some(-1.6, 1.6); b.at.pitch = some(-0.15, 0.3) } else if (what === 'stroll') {
-        const a = some(0, 2 * Math.PI); const far = some(1.5, 3.5); const to = { x: me.x + Math.sin(a) * far, z: me.z + Math.cos(a) * far }; if (!Roof.aloft(me) && !Private.inside(to) && Walk.free(b.planet(), to.x, to.z)) await b.walk(turn, to, 0.3)
+        const a = some(0, 2 * Math.PI); const far = some(1.5, 3.5); const to = { x: me.x + Math.sin(a) * far, z: me.z + Math.cos(a) * far }; if (!Levels.of(me) && !Private.inside(to) && Walk.free(b.planet(), to.x, to.z)) await b.walk(turn, to, 0.3)
       } else { b.pose = what; try { await pause(b, turn, some(2.2, 3.6)) } finally { if (b.pose === what && turn === b.turn) b.pose = '' } }
     }
   } catch (e) { if (turn === b.turn) process.stderr.write(`[life] idle: ${e.stack}\n`) }
