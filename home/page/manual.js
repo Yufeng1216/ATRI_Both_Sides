@@ -1,7 +1,7 @@
 // The gear in the corner and the book of keys. The gear turns and lets out the tools (sound, hour, umbrella, scooter, the book); put
 // away, a tool still shows itself for a moment when its key is struck. Every tool says under its icon what it is turned with, on whatever
 // is in your hands just now: the keyboard, or a pad as soon as one is connected (gamepad.js: a pad alone must do for everything).
-// / or the pad's Menu button: the gear and the book together. The book is a page of a comic: a new key is one more line in PANELS, a new
+// / or the pad's Menu button: the gear and the book together. The book is a menu of black slabs and cut-out letters (manual.css): a new key is one more line in PANELS, a new
 // tool one more in CAPS.
 /* global Pad */
 'use strict'
@@ -34,7 +34,7 @@ const Manual = (() => {
     const slider = pop.querySelector('input'); const [low, high] = c.ends.map((e) => { const s = make('em'); both(s, 'i', 'key', e); return s }); slider.before(low); slider.after(high); const end = make('em', 'back', '', pop); both(end, 'i', 'key', c.back); end.append(c.says)
   }
 
-  const page = make('div', '', '', document.body); page.id = 'manual'; make('h1', '', '按键手册', page); const which = make('div', 'which', '', page); make('b', 'k', '键盘鼠标', which); make('b', 'p', '手柄', which); const sheet = make('div', 'sheet', '', page)
+  const page = make('div', '', '', document.body); page.id = 'manual'; const slash = make('div', 'slash', '', page); for (let k = 0; k < 3; k++) make('i', '', '', slash); make('div', 'tape', '', page); const whole = make('div', 'whole', '', page); make('div', 'loud', 'KEYS', whole); const title = make('h1', '', '', whole); for (const c of '按键手册') make('i', '', c, title); const which = make('div', 'which', '', whole); make('b', 'k', '键盘鼠标', which); make('b', 'p', '手柄', which); const sheet = make('div', 'sheet', '', whole)
   for (const [title, name, rows] of PANELS) { const panel = make('section', name, '', sheet); make('h2', '', title, panel); for (const r of rows) { const [does, k, p] = r.split('|'); const row = make('div', 'row', '', panel); make('b', '', does, row); keys(make('i', 'k', '', row), k); keys(make('i', 'p', '', row), p, true) } }
   let open = false; let out = false
   M.gear = (on = !out) => { out = on; corner.classList.toggle('out', on); if (!on) M.open(false) }

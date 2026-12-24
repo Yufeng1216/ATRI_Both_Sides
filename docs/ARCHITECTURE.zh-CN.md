@@ -83,7 +83,7 @@ flowchart TD
     H --> SA["status.py<br/>她现在的状态"]
 ```
 
-按键都写在 Home 右上角齿轮里的手册上（`/` 或手柄 `Menu`，`page/manual.js`），按当前用的设备显示。原则：只用手柄就能完成所有操作；和居民聊天时 `LB` 直接说话，`B` 离开。
+按键都写在 Home 右上角齿轮里的手册上（`/` 或手柄 `Menu`，`page/manual.js` + `page/manual.css`），按当前用的设备显示。原则：只用手柄就能完成所有操作；和居民聊天时 `LB` 直接说话，`B` 离开。
 
 按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`H` 收起地图（按 `Esc` 放出鼠标后，点小地图上的地点就给你带路，拖动可以转到背面）、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
 
@@ -178,7 +178,7 @@ flowchart LR
     GL["globe.js、globe_art.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
-    MA["manual.js<br/>齿轮、小工具下的按键提示、漫画手册"] --> SR
+    MA["manual.js<br/>齿轮、小工具下的按键提示、按键手册"] --> SR
     ME["measure.js<br/>你有多大：一个数，所有星球通用，不影响别人"] --> PE
     TA["talk.js<br/>输入框、字幕"] --> HJ
     HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]

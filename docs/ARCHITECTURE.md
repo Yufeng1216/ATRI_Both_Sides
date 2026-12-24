@@ -83,7 +83,7 @@ flowchart TD
     H --> SA["status.py<br/>how it is with her now"]
 ```
 
-All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a pad; `page/manual.js`), for the device in your hands. The rule: a pad alone does for everything; with a resident `LB` speaks and `B` leaves.
+All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a pad; `page/manual.js` + `page/manual.css`), for the device in your hands. The rule: a pad alone does for everything; with a resident `LB` speaks and `B` leaves.
 
 Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `H` puts the map away (with the mouse freed by `Esc`, a click on a place of the little map shows the way there, dragging turns it), `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
 
@@ -178,7 +178,7 @@ flowchart LR
     GL["globe.js, globe_art.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
-    MA["manual.js<br/>the gear, the keys under the tools, the comic book of keys"] --> SR
+    MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR
     ME["measure.js<br/>how large you are: one number for every planet, nobody else is changed by it"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
     HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
