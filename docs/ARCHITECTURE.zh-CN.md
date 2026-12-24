@@ -209,6 +209,7 @@ flowchart LR
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
     CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
+    NK["tokyo_nooks.js、tokyo_nooks_art.js、tokyo_stair.js<br/>藏在街角的彩蛋，不上地图也不立路牌：<br/>位置和互动；画法；走上红扶手石阶"] --> PN
     IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_family（谁的家在哪、能做什么）、tokyo_family_homes 和 tokyo_home_shibu、_vivi、_victoria、_maya（四位居民的家）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]

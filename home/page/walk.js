@@ -9,7 +9,7 @@
 const Walk = (() => {
   const P = typeof module !== 'undefined' ? require('./planet') : window.Planet
   const CELL = 0.2; const LOW = 60; const FINE = 22; const SWIM = 62.1; const WIDE = 0.27; const UP = 1.1; const OUT = 3.1; const Q = Math.PI / 4
-  const W = { SWIM, data: {}, roofs: [] } // roofs: high above the ground one can walk on too: { key, y, over(way, y), shut(way, y), high(way)? } (lookout.js, storeys.js), the higher ones first; and below it: under (cellars.js)
+  const W = { SWIM, data: {}, roofs: [], stairs: [] } // roofs: high above the ground one can walk on too: { key, y, over(way, y), shut(way, y), high(way)? } (lookout.js, storeys.js), the higher ones first; and below it: under (cellars.js)
   const edge = (o) => Math.ceil((o.r + 1) * Math.PI / 2 / CELL) // little pieces along a side of the cube round the ball
   W.size = (o) => 6 * edge(o) ** 2
   W.level = (y) => Math.max(1, Math.min(254, Math.round((y - LOW) * FINE)))
@@ -62,7 +62,7 @@ const Walk = (() => {
   W.shut = shut
   W.free = (o, x, z) => { const v = W.way(o, x, z); const k = W.at(o, v); return k !== 255 && !shut(o, v, W.high(k), k === 0) }
 
-  W.roof = (o, p, v = W.way(o, p.x, p.z)) => o.key === 'tokyo' && (p.y > 66 || p.y < 65.2) ? W.roofs.find((d) => d.under ? p.y < 65.2 && d.over(v, p.y) : p.y > 66 && p.y > d.y - 1 && d.over(v)) : undefined // the one somebody is on
+  W.roof = (o, p, v = W.way(o, p.x, p.z)) => (o.key === 'tokyo' && p.y < 68 && W.stairs.find((d) => d.over(v))) || (o.key === 'tokyo' && (p.y > 66 || p.y < 65.2) ? W.roofs.find((d) => d.under ? p.y < 65.2 && d.over(v, p.y) : p.y > 66 && p.y > d.y - 1 && d.over(v)) : undefined) // the one somebody is on; stairs: in the open, from the street up (tokyo_stair.js)
 
   // Where the keys, or the stick of a pad, send you: [turned from ahead, how hard: 0...1], or null.
   W.push = (keys) => { if (keys.stick) return keys.stick; const f = (keys.forward ? 1 : 0) - (keys.back ? 1 : 0); const s = (keys.right ? 1 : 0) - (keys.left ? 1 : 0); return f || s ? [Math.atan2(-s, f), 1] : null }

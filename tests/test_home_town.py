@@ -292,6 +292,29 @@ class PlaceTest(unittest.TestCase):
             say([wrong, Object.keys(seen).sort(), A.at(+at(12, 24, 20)).kind, [[4, 1], [7, 20], [11, 20], [12, 23]].map(([m, k]) => [S.of(at(m, k)), S.lights(at(m, k)), S.feast(at(m, k))])])""")
         self.assertEqual(d, [[], ["clear", "cloud", "rain", "snow"], "snow", [["sakura", False, "sakura"], ["summer", False, "matsuri"], ["autumn", True, "autumn"], ["winter", True, "christmas"]]])
 
+    def test_what_no_map_tells_of(self):  # the hidden corners: there, but on no board, sign or map
+        out = node("""
+            const N = require('./page/tokyo_nooks'); const fs = require('fs'); const names = [...Object.keys(N.SIZE), 'wintercherry']; const told = []
+            for (const f of ['page/globe.js', 'page/globe_art.js', 'page/tokyo_wayfind.js', 'guide.js']) { const s = fs.readFileSync(f, 'utf8'); for (const n of names) if (s.includes(n)) told.push([f, n]) }
+            say({ told, all: names.every((n) => Number.isFinite(N.place(Sites, n)[0])), uses: N.uses(Sites, (p, ...at) => at).length })""")
+        self.assertEqual(out["told"], [])
+        self.assertTrue(out["all"])
+        self.assertGreater(out["uses"], 12)
+
+    def test_up_the_red_stair(self):  # from the street to the top and down again, through no rail
+        out = node("""
+            require('./bake').load('ground.bin'); const S = require('./page/tokyo_stair'); const at = Sites.at('redstair'); const top = S.uses()[0]; const goal = { x: T.mid[0] + top.at[0], z: T.mid[1] + top.at[1] }
+            const s = W.on(T, at, [0.75, 0, 3.0]); const me = { x: s.x, y: 64.05, z: s.z, yaw: 0 }; let most = 0; let steep = 0
+            const walk = (to, secs) => { for (let i = 0; i < secs * 33; i++) { if (W.apart(T, me, to) < 0.25) break; me.yaw = W.toward(T, me, to); const y = me.y; W.step(T, me, { forward: true, pace: 2 }, 1 / 33); most = Math.max(most, me.y); steep = Math.max(steep, Math.abs(me.y - y)) } return W.apart(T, me, to) }
+            const mid = W.on(T, at, [0.75, 0, -1.2]); const up = walk({ x: mid.x, z: mid.z }, 9) + walk(goal, 4); const high = me.y; const side = { ...me, yaw: 0 }
+            for (let i = 0; i < 99; i++) { side.yaw = W.toward(T, side, W.on(T, at, [4, 0, -1.7])); W.step(T, side, { forward: true, pace: 3 }, 1 / 33) } const kept = W.apart(T, side, goal)
+            const down = walk({ x: mid.x, z: mid.z }, 4) + walk({ x: s.x, z: s.z }, 9); say({ up, high, kept, down, end: me.y, steep })""")
+        self.assertLess(out["up"], 0.6, out)
+        self.assertGreater(out["high"], 66.6, out)
+        self.assertLess(out["kept"], 1.6, "nobody falls off the side")
+        self.assertLess(out["down"], 0.6, out)
+        self.assertLess(out["end"], 64.3, out)
+
     def test_the_paving_is_light_for_the_graphics_card(self):
         # With all streets written into the shader Windows took minutes over it, and Edge ended the card's process: a black window
         d = node("""

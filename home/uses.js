@@ -129,6 +129,7 @@ const USES = {
   ]
 }
 
+USES.tokyo.push(...require('./page/tokyo_stair').uses(), ...require('./page/tokyo_nooks').uses(Sites, (place, x, z) => of(tokyo, place, x, z)))
 USES.tokyo.push(...Corners.uses(Sites, Season, (place, x, z) => of(tokyo, place, x, z))) // the small corners, and what the hour brings to them
 
 USES.tokyo.push(...Wayfind.boards().map((b) => ({ say: '看周边地图', does: `在${Sites.ward(b.ward)}的地图板前看路`, at: of(tokyo, [b.x, b.z, b.yaw], 0, 1.1), from: 1.3, map: true }))) // the town maps: the globe comes up large

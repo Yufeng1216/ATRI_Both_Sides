@@ -9,7 +9,7 @@ const { LIST } = require('./page/planet')
 const { ANIMALS } = require('./planets')
 
 const PORT = 25599
-const ISLAND = 22 // raise it to have the island built again over the old one
+const ISLAND = 23 // raise it to have the island built again over the old one
 
 const PROPERTIES = {
   'server-ip': '127.0.0.1', 'server-port': PORT, 'online-mode': false, 'enforce-secure-profile': false,

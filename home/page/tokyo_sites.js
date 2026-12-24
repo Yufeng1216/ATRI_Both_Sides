@@ -6,7 +6,7 @@
 // The houses between are set by tokyo_plan.js, the ground is painted by tokyo_ground.js; seats.js, uses.js, life.js and globe.js find their places here.
 'use strict'
 const Sites = (() => {
-  const node = typeof module !== 'undefined'; const Map = node ? require('./tokyo_map') : window.TokyoMap; const Town = node ? require('./town') : window.Town; const Inside = node ? require('./tokyo_inside') : window.Inside; const Rooms = node ? require('./tokyo_rooms') : window.Rooms
+  const node = typeof module !== 'undefined'; const Map = node ? require('./tokyo_map') : window.TokyoMap; const Town = node ? require('./town') : window.Town; const Inside = node ? require('./tokyo_inside') : window.Inside; const Rooms = node ? require('./tokyo_rooms') : window.Rooms; const Nooks = node ? require('./tokyo_nooks') : window.Nooks
   const { sin, cos, PI, hypot } = Math; const H = PI / 2; const E = Map.EDGE; const side = (deg) => [E * sin(deg * PI / 180), E * cos(deg * PI / 180)]
   const local = (i, v) => { const w = Map.WARDS[i]; const dot = (a) => a[0] * v[0] + a[1] * v[1] + a[2] * v[2]; const [x, y, z] = [dot(w.x), dot(w.y), dot(w.z)]; const far = Math.acos(Math.max(-1, Math.min(1, y))) * Map.R; const l = hypot(x, z) || 1; return [x / l * far, z / l * far] } // a direction from the ball's middle, on a ward's sheet
   const SIDE = { W1: -72, W2: -144, E1: 72, E2: 144 }; const { W1, E1, W2 } = Object.fromEntries(Object.entries(SIDE).map(([k, deg]) => [k, side(deg)])) // the middles of the four sides without a station
@@ -131,6 +131,7 @@ const Sites = (() => {
   // is of one's own height (a shop's inside) stays as it is.
   const GROW = { stall: 1.1, taiyaki: 1.1, rickshaw: 1, board: 1.1, cherry: 1.4, picnic: 1, swan: 1.1, taxi: 1, parasol: 1, capsules: 1.1, radio: 1.1, robot: 1, sign: 1.3, terrace: 1, dog: 1.25, light: 1.15, fox: 1.2, censer: 1.25, nobori: 1.3, flat: 1.25, office: 1.4, alley: 1.25, market: 1.3, cafe: 1.35, sushi: 1.25, games: 1.4, owl: 1.4, hotel: 1.3, hotelway: 1.15, wheel: 1.4, skytree: 1.6, hanabi: 1, park: 1, mansion: 1, live: 1, bar: 1, food: 1, koban: 1, parking: 1, works: 1, goshuin: 1, feast: 1, timely: 1, yasuda: 1, akamon: 1, seimon: 1, goldtree: 1, campuswall: 1, campusbench: 1 }
   for (const name in Inside) GROW[name] = 1
+  for (const name in Nooks.SIZE) { SIZE[name] = Nooks.SIZE[name]; GROW[name] = 1 } for (const key in Nooks.ROW) WARDS[key].row.push(...Nooks.ROW[key]) // what no map tells of (tokyo_nooks.js)
   const PAVE = { street: 1.5, paved: 0.62, pink: 0.62 } // from the edge of a street to the fronts of its houses
   const pave = (wide, what) => what === 'street' && wide < 2.2 ? 1 : PAVE[what] || 0.62
   const beside = (line, s, off) => { for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i]; const [c, d] = line[i + 1]; const l = hypot(c - a, d - b); if (s <= l || i + 2 === line.length) { const [u, v] = [(c - a) / l, (d - b) / l]; return [a + u * s - v * off, b + v * s + u * off, Math.atan2(v * off, -u * off)] } s -= l } }

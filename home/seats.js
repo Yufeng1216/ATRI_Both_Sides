@@ -74,6 +74,7 @@ const SEATS = {
     ...Family.seats(), // in the homes of those who live here
     // the benches under the ginkgo trees of the university
     ...[0, 1, 2].flatMap((i) => [-0.35, 0.35].map((x) => inside('tokyo', Sites.at('campusbench', i), [x, 0.44, 0.02], Math.PI, { say: '坐在银杏树下', does: '坐在东大银杏道的长椅上', pose: 'sit' }))),
+    ...require('./page/tokyo_nooks').seats(Sites, (place, at, yaw, seat) => inside('tokyo', place, at, yaw, seat)),
     ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).seats, ...require('./page/tokyo_park').seats(), // by the river for the fireworks, and in the open house of Ginza
     // the bench under the roof of every station (tokyo_rail.js)
     ...Train.STOPS.map((s, i) => inside('tokyo', Sites.station(i), [2.6, 0.25, 1.72], PI, { say: '坐下等电车', does: `坐在${s.name}站的长椅上等电车`, pose: 'sit' })),

@@ -209,6 +209,7 @@ flowchart LR
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN
     CN["tokyo_corners.js<br/>police boxes, coin parking, animal barriers, shrine seals, station lunches,<br/>what the season puts up, and street corners that change with the hour"] --> PN
+    NK["tokyo_nooks.js, tokyo_nooks_art.js, tokyo_stair.js<br/>hidden corners after famous stories, on no map and no sign:<br/>where they are and what one does there; how they look; walking up the red stair"] --> PN
     IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_family (whose home is where, and what one does there), tokyo_family_homes with tokyo_home_shibu, _vivi, _victoria, _maya (the residents' homes),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
