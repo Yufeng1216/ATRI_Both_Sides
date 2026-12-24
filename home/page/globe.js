@@ -65,7 +65,7 @@ const Globe = (() => {
   G.zoom = (d) => { zoom = Math.max(1, Math.min(3.2, zoom * (d < 0 ? 1.18 : 1 / 1.18))); drawn = 0 }
   G.roll = roll
   // what lies under this point (from the middle of the map): a place with a name, else the bare ground
-  G.under = (x, y) => { let best = null; let least = 17; for (const m of marks) if (m.e.at && !m.from) { const d = Math.hypot(m.e.at[0] - x, m.e.at[1] - y); if (d < least) { least = d; best = m } } return best }
+  G.under = (x, y) => { let best = null; let least = 17; for (const m of marks) if (m.e.at && (!m.from || m.name)) { const d = Math.hypot(m.e.at[0] - x, m.e.at[1] - y); if (d < least) { least = d; best = m } } return best }
   G.choose = (x, y) => {
     if (Math.hypot(x, y) > R) { G.open(false); return } const m = G.under(x, y); const v = m ? m.v : ball(x, y); if (!v) return
     if (Guide.goal && Math.hypot(goal.at ? goal.at[0] - x : 99, goal.at ? goal.at[1] - y : 99) < 15) { Guide.pick(null); return } // the flag again: never mind
@@ -91,12 +91,12 @@ const Globe = (() => {
       shown = o; for (const m of marks) m.e.remove(); wide()
       const mark = (m, i) => ({ e: add(`<i></i><span>${m[0]}</span>`, i ? 'mark quiet' : 'mark'), v: G.spot(o, m), name: m[0], quiet: i > 0 }) // the small one names only the first
       const wards = o.key === 'tokyo' ? M.WARDS.map((w, i) => ({ e: add(`<span>${w.name}</span>`, 'ward'), v: M.way(i, 0, 3), name: w.name })) : []
-      marks = [{ e: add(A.whale + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true, name: '大肥鱼巴士站' }, ...(o.key === 'tokyo' ? [{ e: add(A.cat + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(A.train + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...wards, ...MARKS[o.key].map(mark)]
+      marks = [{ e: add(A.whale + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true, name: '大肥鱼巴士站' }, ...(o.key === 'tokyo' ? [{ e: add(A.car + '<span>我的车</span>', 'whale cat'), from: Car, edge: true, name: '我的车' }, { e: add(A.cat + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(A.train + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...wards, ...MARKS[o.key].map(mark)]
     }
     const lies = big ? lay : basis(o, x, z, yaw); const see = (v) => lies.map((q) => dot(q, v)); taken = []
     const you = see(Walk.way(o, x, z)); pin(box.querySelector('.you'), you, true); her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
     const to = Guide.goal; goal.style.display = to ? '' : 'none'; if (to) { const l = goal.lastElementChild; const t = to.long === undefined ? to.name : `${to.name} ${to.long}米`.trim(); if (l.textContent !== t) { l.textContent = t; goal.long = 0 } pin(goal, see(Walk.way(o, to.x, to.z)), true) }
-    for (const m of marks) if (m.from) { const c = m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
+    for (const m of marks) if (m.from) { const c = m.from === Car ? Car.mark() : m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
     for (const m of marks) pin(m.e, see(m.v), m.edge, m.quiet && !big)
     const t = performance.now(); if (t - drawn < (big ? 30 : 90)) return; drawn = t
     const face = see(Walk.turned(Walk.way(o, x, z), [-Math.sin(yaw), 0, -Math.cos(yaw)])); GlobeArt.draw(ink, { o, R, zoom, see, big, you, ahead: Math.atan2(face[0], face[1]), line: Guide.road })

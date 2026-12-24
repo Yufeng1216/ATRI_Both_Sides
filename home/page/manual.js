@@ -20,7 +20,8 @@ const Manual = (() => {
     ['互动', 'act', ['互动、开门|E|X', '摸摸头|Q|Y', '抱抱|F|B', '挥手|左键|RT', '换楼层、下一站|右键|LT']],
     ['说话', 'talk', ['说一句|V|LB', '打字|T|~用 LB 说', '一直语音|C|RB', '结束聊天|Esc|B']],
     ['地图', 'map', ['大地图|M|View', '选地点带路|~点一下|左摇杆 A', '转动|~拖动|右摇杆', '放大 / 缩小|滚轮|RT / LT', '收起小地图|H|LT + View']],
-    ['小工具', 'tools', ['声音 小 / 大|- =|↓ ↑', '静音|N|LT + ←', '时间 早 / 晚|[ ]|← →', '回到电脑时间|\\|LT + →', '伞|1|LT + ↑', '滑板车|2|LT + ↓', '这本手册|/|Menu']]
+    ['我的车', 'car', ['上车 / 下车|E|X', '油门|W|RT', '刹车、倒车|S|LT', '转向|A D|左摇杆', '自动驾驶|Q|Y', '喇叭|F|B', '叫车过来|3|LT + Y']],
+    ['小工具', 'tools', ['声音 小 / 大|- =|↓ ↑', '静音|N|LT + ←', '时间 早 / 晚|[ ]|← →', '回到电脑时间|\\|LT + →', '伞|1|LT + ↑', '滑板车|2|LT + ↓', '手柄震动 开 / 关|0|LT + B', '这本手册|/|Menu']]
   ]
   const both = (into, tag, name, [k, p]) => { make(tag, name + ' k', k, into); make(tag, name + ' p', p, into) } // the page shows the one that fits
   const keys = (into, text, pad) => { const words = text.length === 1 ? [text] : text.startsWith('~') ? [text] : text.split(' '); for (const w of words) { if (w.startsWith('~')) make('span', 'plain', w.slice(1), into); else if (words.length > 1 && /^[+/]$/.test(w)) make('span', 'plain', w, into); else make('kbd', pad && /^[ABXY]$/.test(w) ? 'round ' + w : '', w, into) } }

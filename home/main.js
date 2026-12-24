@@ -55,7 +55,7 @@ const mutter = (text) => { if (!hush.on()) view.tell('say', String(text).slice(0
 const guest = new Guest(view)
 const bus = body.bus = new Bus(view)
 body.master = () => guest.pos
-guest.her = () => body.place()
+guest.her = () => body.place(); view.car = () => guest.car.now()
 body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
 const guide = new Guide(view, guest)

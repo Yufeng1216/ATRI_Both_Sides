@@ -272,6 +272,19 @@ const Traffic = (() => {
       a.fade*=smooth((distance(a.v,b.v)-1.7)/.8)
     }
   }
+  // Your own car (car.js): whoever would drive into it fades away, as they do for one another. { v, t } or null
+  let mine = null, all = []
+  function yours (cars) {
+    all=cars
+    if (!mine) return
+    const {v,t,long,wide}=mine, R=TokyoMap.R+1, right=[t[1]*v[2]-t[2]*v[1],t[2]*v[0]-t[0]*v[2],t[0]*v[1]-t[1]*v[0]]
+    for (const c of cars) {
+      if (c.v[0]*v[0]+c.v[1]*v[1]+c.v[2]*v[2]<.995) continue
+      const d=[c.v[0]-v[0],c.v[1]-v[1],c.v[2]-v[2]], on=a => abs(d[0]*a[0]+d[1]*a[1]+d[2]*a[2])*R, along=abs(c.t[0]*t[0]+c.t[1]*t[1]+c.t[2]*t[2])
+      c.fade*=smooth((max(on(right)-wide-.6*along-half[c.kind]*(1-along),on(t)-long-half[c.kind]*along-.6*(1-along))+.12)/.5)
+    }
+  }
+  const about = v => all.filter(c => c.fade>.4 && c.v[0]*v[0]+c.v[1]*v[1]+c.v[2]*v[2]>.985)
   function fleet (list) {
     const root = new THREE.Group(), batches = [], fare = lettering()
     for (const kind in half) {
@@ -298,7 +311,7 @@ const Traffic = (() => {
     const moving = list.filter(c => c.route)
     root.updateTime = (now = Date.now(), sight = null) => { // sight: those one cannot see are left out (sight.js)
       const least = sight && sight.high(5)
-      apart(moving,now)
+      apart(moving,now); yours(moving)
       for (let j=0;j<batches.length;j++) {
         const {cars,base,up,front,state,mesh,g} = batches[j]
         let i = 0
@@ -454,7 +467,7 @@ const Traffic = (() => {
   // Worked out piece by piece, so that the window does not stand still meanwhile.
   function * plan () {
     const graph=Roads.build(); yield
-    const gates=barriers(); yield
+    const gates=barriers(); T.gates=() => gates; T.graph=graph; yield
     const blocked=Roads.obstacles(TokyoPlan), routes=[]; yield
     for (const l of graph.loops) if (l.LONG>16) { routes.push(route(l,gates,blocked)); yield }
     const sum=routes.reduce((n,r) => n+r.duration,0), cars=[]
@@ -475,7 +488,8 @@ const Traffic = (() => {
   }
   function schedule () { const p=plan(); let r; do r=p.next(); while (!r.done); return r.value }
   function outdoors () { return fleet(schedule().cars) }
-  return { half, model, fleet, apart, plan, schedule, locate, outdoors }
+  const T = { half, model, fleet, apart, plan, schedule, locate, outdoors, about, yours: m => { mine=m } }
+  return T
 })()
 if (typeof module !== 'undefined') module.exports = Traffic
 else window.Traffic = Traffic

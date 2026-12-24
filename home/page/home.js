@@ -15,11 +15,11 @@ const socket = io({ query: { page: 1 } })
 socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
-socket.on('doors', Doors.set)
+socket.on('doors', (d) => { Doors.set(d); if (me.on && document.body.classList.contains('ready')) Rumble.door() })
 socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket); Residents.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
 socket.on('reply', (text) => { Stories.hush(); Talk.say(text, false) })
-socket.on('fly', Whale.start)
+socket.on('fly', (d) => { Whale.start(d); if (me.on && d.you) Rumble.rise() })
 socket.on('npc', Stories.said)
 socket.on('mine', (text) => { if (me.on) Talk.mine(text) })
 socket.on('talk', Talk.state)
@@ -29,7 +29,7 @@ socket.on('picture', (rows) => { picture = rows; Props.paint(rows) })
 const head = new THREE.Vector3()
 let hint = '' // what E does where you are: there as long as you are
 const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = Pad.say(hint); el.style.opacity = hint ? 1 : 0 }
-socket.on('held', (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) })
+const word = (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) }; socket.on('held', word); Car.start(socket, word, her); Rumble.start(word)
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
 socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
 socket.on('disconnect', () => { document.body.classList.remove('ready') })
@@ -52,6 +52,7 @@ window.addEventListener('pointerdown', (e) => {
   if (Talk.typing()) $('words').blur()
   if (!me.on) return
   if (!document.pointerLockElement) { canvas().requestPointerLock(); return }
+  if (Car.click()) return
   socket.emit(e.button === 2 ? 'use' : 'hit')
 }, true)
 window.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -66,10 +67,10 @@ window.addEventListener('pointermove', (e) => {
 window.addEventListener('wheel', (e) => { cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
 function key (e, down) {
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
-  if (Talk.typing() || (down && (Sound.key(e.code) || (!e.repeat && Manual.key(e.code)) || Dial.key(e.code) || (me.on && !e.repeat && Carry.key(e.code)))) || !me.on) return
+  if (Talk.typing() || (down && (Sound.key(e.code) || (!e.repeat && Manual.key(e.code)) || Dial.key(e.code) || (me.on && !e.repeat && (Rumble.key(e.code) || Car.key(e.code, you.placed && !you.riding ? you.pos : null) || Carry.key(e.code))))) || !me.on) return
   const m = MOVES[e.code]
   if (down && !e.repeat && Globe.key(e.code)) return
-  if (down && !e.repeat && e.code === 'KeyE') { socket.emit('act'); return }
+  if (down && !e.repeat && e.code === 'KeyE') { Rumble.acted(); socket.emit('act'); return }
   if (down && !e.repeat && (e.code === 'KeyQ' || e.code === 'KeyF')) { socket.emit(e.code === 'KeyQ' ? 'pat' : 'hug'); return }
   if (down && e.code === 'Escape') { Pad.rest(); return }
   if (m) { e.preventDefault(); keys[m] = down }
@@ -98,10 +99,10 @@ function before (renderer, camera) {
   if (!lamps.length) furnish(renderer)
   her.group.visible = her.placed && (me.on || cam.now > 0.9); you.here = youHere; you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
   Whale.tick(scene, t, dt, her, you); Bullet.hold([her, you]); const flying = !!(me.on ? you : her).riding; const rail = flying && (me.on ? you : her).riding.rail || 0 // the one the camera is with; rail: in the bullet train
-  Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
-  Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
+  Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on && !Car.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
+  Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d), cam)
   Measure.fit(you)
-  her.update(dt, t); you.update(dt, t); Carry.show(dt, you)
+  her.update(dt, t); you.update(dt, t); Carry.show(dt, you); Car.show(scene, dt, here, me.on && cam.far < 1.3, Sky.night || 0, me.on && you.placed && !you.riding ? you.pos : null, (me.on ? you : her).pos)
   over.camera = camera
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
@@ -117,7 +118,7 @@ function before (renderer, camera) {
     const was = here; if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (rail) here = Planet.of(Shinkansen.seat(Date.now(), 0, +/shin(\d+)/.exec(who.pose)[1]).pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
     if (here !== was && !flying && !Worlds.ready(here)) { document.body.classList.remove('ready'); cam.intro = true; cam.now = 66 } // set down where nothing is yet: the white cover, till it is there
     const look = me.on ? me : cam; const pitch = look.pitch
-    const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += (who.size || 1) * (cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1)))
+    const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += (who.size || 1) * (cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/drive/.test(who.pose) ? 1.29 : /sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1)))
     const reset = !cam.ready || cam.at.distanceTo(eye) > 60 || cam.who !== who
     const third = !cab && !flying && cam.far >= 1.3
     if (reset || flying) { cam.at.copy(flying ? who.pos : eye); if (rail) cam.at.addScaledVector(who.riding.up, (who.size || 1) * 1.12) }

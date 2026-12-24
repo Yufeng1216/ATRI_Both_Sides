@@ -23,7 +23,7 @@ body:not(.pad) #corner .p, body.pad #corner .k { display: none; }
 #corner .tool input { height: 5px; border-radius: 0; background: #56565e; } #corner .tool input::-webkit-slider-thumb { width: 11px; height: 20px; border: 0; border-radius: 0; background: var(--gold); transform: skewX(-14deg); }
 
 /* ----- the book ----- */
-#manual { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; overflow: hidden; font-family: var(--loud); font-size: min(16px, 1.92vh, 1.42vw); line-height: 1.25; color: var(--paper); cursor: pointer; visibility: hidden; transition: visibility .3s; }
+#manual { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; overflow: hidden; font-family: var(--loud); font-size: min(16px, 1.92vh, 1.28vw); line-height: 1.25; color: var(--paper); cursor: pointer; visibility: hidden; transition: visibility .3s; }
 #manual.on { visibility: visible; }
 #manual .slash { position: absolute; inset: 0; } #manual .slash i { position: absolute; inset: 0; transition: clip-path .3s cubic-bezier(.7, 0, .3, 1); }
 #manual .slash i:nth-child(1) { background: #0b123099; opacity: 0; transition: opacity .25s; } #manual.on .slash i:nth-child(1) { opacity: 1; }
@@ -40,11 +40,11 @@ body:not(.pad) #corner .p, body.pad #corner .k { display: none; }
 #manual h1 i:nth-child(3) { background: var(--gold); color: var(--black); transform: rotate(-3deg) translateY(-.06em); clip-path: polygon(7% 0, 100% 7%, 95% 100%, 0 95%); font-size: 1.05em; }
 #manual h1 i:nth-child(4) { background: var(--paper); color: var(--navy); transform: rotate(8deg) translateY(.05em); clip-path: polygon(0 5%, 92% 0, 100% 100%, 5% 94%); font-size: 1.1em; }
 #manual .which { position: absolute; z-index: 3; right: .4em; top: 2.6em; display: flex; font-size: 1.15em; transform: skewX(-12deg); } #manual .which b { padding: .24em 1.1em .28em; font-weight: 400; background: var(--black); color: #8d8d96; } #manual .which b:hover { color: var(--paper); }
-#manual .sheet { display: grid; grid-template-columns: 24.5em 24em; gap: 10px 12px; grid-template-areas: 'move tools' 'act map' 'talk map'; }
+#manual .sheet { display: grid; grid-template-columns: 24.5em 24em 20em; gap: 10px 12px; grid-template-areas: 'move tools car' 'act map car' 'talk map .'; }
 #manual section { position: relative; padding: .55em 1.3em .65em 1.1em; isolation: isolate; opacity: 0; transform: translateX(5em) skewX(-4deg); transition: opacity .12s, transform .28s cubic-bezier(.2, 1.35, .4, 1); }
 #manual.on section { opacity: 1; transform: skewX(-4deg); } #manual.on section:nth-child(1) { transition-delay: .08s; } #manual.on section:nth-child(2) { transition-delay: .13s; } #manual.on section:nth-child(3) { transition-delay: .18s; } #manual.on section:nth-child(4) { transition-delay: .15s; } #manual.on section:nth-child(5) { transition-delay: .1s; }
 #manual section::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--black); clip-path: polygon(0 1.5%, 99% 0, 100% 97%, 1.2% 100%); } #manual section:nth-child(even)::before { clip-path: polygon(1.2% 0, 100% 2.5%, 98.8% 100%, 0 98%); }
-#manual .move { grid-area: move; } #manual .act { grid-area: act; } #manual .talk { grid-area: talk; } #manual .map { grid-area: map; align-self: start; } #manual .tools { grid-area: tools; }
+#manual .move { grid-area: move; } #manual .act { grid-area: act; } #manual .talk { grid-area: talk; } #manual .map { grid-area: map; align-self: start; } #manual .tools { grid-area: tools; } #manual .car { grid-area: car; align-self: start; }
 #manual h2 { position: relative; display: table; margin: -.75em 0 .3em -1em; padding: .1em 1.1em .16em .7em; font-size: 1.28em; font-weight: 400; color: var(--black); background: var(--paper); clip-path: polygon(0 12%, 100% 0, 93% 100%, 3% 92%); transform: rotate(-2deg); }
 #manual .row { display: flex; justify-content: space-between; align-items: center; min-height: 1.95em; margin: 0 -.5em; padding: 0 .5em; } #manual .row b { font-weight: 400; } #manual .row i { font-style: normal; display: flex; align-items: center; gap: .32em; }
 #manual .row:hover { background: var(--navy); clip-path: polygon(.4em 0, 100% 8%, calc(100% - .3em) 100%, 0 92%); } #manual .row:hover b { transform: translateX(.3em); } #manual .row b { transition: transform .12s; }

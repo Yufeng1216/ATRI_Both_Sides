@@ -55,7 +55,7 @@ const Walk = (() => {
   function shut (o, v, y, swims) { // how much is in the way of somebody standing there
     let n = 0; const high = y + (swims ? OUT : UP)
     const bad = (q) => { const k = W.at(o, q); return k === 255 || W.high(k) > high }
-    if (bad(v)) n += 4
+    if (bad(v)) n += 4; if (W.block && W.block(o, v, y)) n += 20 // your car, wherever it stands (car_drive.js)
     for (const a of RING) if (bad(along(v, turned(v, [Math.sin(a), 0, Math.cos(a)]), WIDE / (o.r + 1))[0])) n++
     return n
   }

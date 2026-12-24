@@ -37,11 +37,11 @@ const Train = (() => {
   R.door = (now, train = 0) => { const p = R.at(now, train); return beside(Line.near(p.v)[0], p.waits ? p.side : STOPS[p.stop].side) } // where one gets off
   R.soon = (now, v) => all((k, i) => dot(R.at(now, k, i).v, v)).some((c) => c > Math.cos(9 / (o.r + 1))) // is one coming, or just past: the crossings close
   // Whoever is on the rails as it comes steps aside. me: { x, y, z } on the map
-  R.aside = (now, me) => {
+  R.aside = (now, me, wide = 1.36) => { // wide: how far from the middle of the rails that is
     if (me.y > 65.5 || me.y < 63.3) return
-    const v = W.way(o, me.x, me.z); if (!all((n, i) => R.at(now, n, i)).some((c) => dot(c.v, v) > Math.cos(3.1 / (o.r + 1)))) return
-    const [s, off] = Line.near(v); if (Math.abs(off) > 1.34 || !all((n, i) => R.at(now, n, i)).some((c) => { const d = Math.abs(Line.near(c.v)[0] - s); return Math.min(d, Line.LONG - d) < 2.75 })) return
-    const p = Line.at(s, off < 0 ? -1.36 : 1.36); const [x, z] = [o.mid[0] + p.x - me.x, o.mid[1] + p.z - me.z]; const k = Math.min(1, 0.45 / Math.hypot(x, z)); me.x += x * k; me.z += z * k // in quick steps
+    const v = W.way(o, me.x, me.z); if (!all((n, i) => R.at(now, n, i)).some((c) => dot(c.v, v) > Math.cos((1.74 + wide) / (o.r + 1)))) return
+    const [s, off] = Line.near(v); if (Math.abs(off) > wide - 0.02 || !all((n, i) => R.at(now, n, i)).some((c) => { const d = Math.abs(Line.near(c.v)[0] - s); return Math.min(d, Line.LONG - d) < 2.75 })) return
+    const p = Line.at(s, off < 0 ? -wide : wide); const [x, z] = [o.mid[0] + p.x - me.x, o.mid[1] + p.z - me.z]; const k = Math.min(1, 0.45 / Math.hypot(x, z)); me.x += x * k; me.z += z * k // in quick steps
   }
 
   // ----- in the window -----

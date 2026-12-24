@@ -120,6 +120,10 @@ What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the
 
 What you can take along is in `page/carry.js`: 1 an umbrella (it opens by itself in rain and snow), 2 a kick scooter; both are made to the block figure and shrink with it (`measure.js`).
 
+Your own car (Tokyo) is five small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, waits for people, trains and cars, and turns round by searching forward and back moves), `car_model.js` the car, `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself.
+
+`rumble.js` is all the pad lets you feel: knocks, kerbs and landings, soft beats while the engine pulls, ticks of the road for car and scooter (closer together when faster, different on tar, slabs and grass), rail joints, a passing train, doors. Every pulse is short and a stronger one replaces a weaker; `0` or LT + B turns it off.
+
 ### The people who live here
 
 ```mermaid
