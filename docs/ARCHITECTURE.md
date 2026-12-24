@@ -58,7 +58,7 @@ flowchart TD
     Q["left alone for long"] --> H
     E["menu: 进入 Home,<br/>or tell her you want to visit"] --> H["features/home.py<br/>when she goes and comes back"]
     H -- "becomes a small icon" --> IC["home_icon.py<br/>click: she is back,<br/>right-click 退出: the world is shut too"]
-    H <-- "lines of JSON" --> W["home_world.py<br/>starts the world and its window"]
+    H <-- "lines of JSON" --> W["home_world.py<br/>starts the world and its window<br/>(quiet_window.py: without the browser's Esc note)"]
     W --> N["home/main.js"]
     N --> SV["server.js<br/>Minecraft 1.19 server, this computer only"]
     N --> BD["body.js, life.js<br/>her body and what she can do"]
@@ -185,7 +185,7 @@ How far back the camera stands is up to `camera_ease.js`: only a real wall or ho
 
 The world's hour is the computer's own unless you turn it with the little sun in the top right corner (`dial.js`, or the [ ] keys); a click or \ brings the real one back. The shift lives in `world_clock.js` only and moves light, shops, fireworks and music. What she does and what she knows of the time come from the desktop and stay real; she is only told that it looks like another hour.
 
-Tokyo has weather: `weather.js` works out three hours at a time, alike in the window and in node; `weather_show.js` lets it rain and snow, opens umbrellas and keeps the ground under eaves dry; `ink.js` draws the reflections of wet streets. `season.js` decides by the date about cherries, ginkgo, winter lights and what stands in the squares.
+Tokyo has weather: `weather.js` works out three hours at a time, alike in the window and in node; `weather_show.js` lets it rain and snow, opens umbrellas and keeps the ground under eaves dry, and `weather_cars.js` the insides of the train, the tabby bus and the big wheel; `ink.js` draws the reflections of wet streets. `season.js` decides by the date about cherries, ginkgo, winter lights and what stands in the squares.
 
 ### Sound
 

@@ -58,7 +58,7 @@ flowchart TD
     Q["很久没理她"] --> H
     E["菜单：进入 Home<br/>或者跟她说想去她家"] --> H["features/home.py<br/>什么时候去、什么时候回"]
     H -- "变成小图标" --> IC["home_icon.py<br/>点一下就回来；<br/>右键退出，世界一起关掉"]
-    H <-- "一行一条 JSON" --> W["home_world.py<br/>开关世界和窗口"]
+    H <-- "一行一条 JSON" --> W["home_world.py<br/>开关世界和窗口<br/>（quiet_window.py：不显示浏览器的 Esc 提示）"]
     W --> N["home/main.js"]
     N --> SV["server.js<br/>Minecraft 1.19 服务器，只在本机"]
     N --> BD["body.js、life.js<br/>她的身体和会做的事"]
@@ -185,7 +185,7 @@ flowchart LR
 
 世界里的钟点默认跟电脑走。右上角的小太阳（`dial.js`，或 [ ] 键）可以拨动它，点一下或按 \ 回到现在；偏移只存在 `world_clock.js` 里，影响天色、灯光、店铺、花火和音乐。她的作息和她知道的时间都来自桌面端，始终是现实时间，拨了多少只会作为“看上去如此”告诉她。
 
-东京有天气：`weather.js` 每三小时算一段（窗口和 node 算出来一样），`weather_show.js` 下雨下雪、撑伞、留出屋檐下的干地，`ink.js` 画湿路面的倒影。`season.js` 按日期决定樱花、银杏、冬灯和广场上摆什么。
+东京有天气：`weather.js` 每三小时算一段（窗口和 node 算出来一样），`weather_show.js` 下雨下雪、撑伞、留出屋檐下的干地，`weather_cars.js` 让电车、橘猫巴士和摩天轮的车厢里不进雨雪，`ink.js` 画湿路面的倒影。`season.js` 按日期决定樱花、银杏、冬灯和广场上摆什么。
 
 ### 声音
 

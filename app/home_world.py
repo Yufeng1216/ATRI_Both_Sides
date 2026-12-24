@@ -10,6 +10,8 @@ import webbrowser
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
+import quiet_window
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODE = os.path.join(ROOT, "home")
 DATA = os.path.join(ROOT, "data", "home")
@@ -148,6 +150,7 @@ class Window:
              f"--window-position={x},{y}", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
              "--disable-sync", "--disable-domain-blocking-for-3d-apis", "--hide-crash-restore-bubble", "--disable-background-mode", "--autoplay-policy=no-user-gesture-required",
              "--disable-features=msEdgeSidebarV2,Translate,msImplicitSignin"], startupinfo=info)
+        quiet_window.watch(self.proc)
 
     def close(self):
         if self.open:

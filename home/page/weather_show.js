@@ -1,8 +1,8 @@
 // What the weather (weather.js) and the season (season.js) do to Tokyo in the window: rain and snow round the camera, petals and ginkgo
 // leaves on the wind, wet streets (tokyo_glow.js, ground.js; what they throw back: ink.js), snow on whatever lies open to the sky,
 // umbrellas. Nothing falls under a roof: once the city stands, the graphics card draws it once from above, and how high the topmost
-// thing is over every spot is kept as a picture wound round the ball (roofs).
-/* global Crowd, THREE, Planet, Season, Shapes, Sky, StreetGlow, Weather, Worlds */
+// thing is over every spot is kept as a picture wound round the ball (roofs); what drives about: weather_cars.js.
+/* global Crowd, THREE, Planet, Season, Shapes, Sky, StreetGlow, Weather, WeatherCars, Worlds */
 'use strict'
 const WeatherShow = (() => {
   const S = { now: Weather.at(), level: 0, hour: 12 } // level: of the camera, over the ground
@@ -57,21 +57,21 @@ void main() { vec3 v = normalize(way); vec2 at = vec2(atan(v.z, v.x) * .15915494
   const v = new THREE.Vector3()
   // [how high p (a spot of the bent world) is over the ground, how high what is over it reaches]
   S.over = (p) => { v.copy(p).sub(heart); const l = v.length(); v.divideScalar(l); const x = floor((atan2(v.z, v.x) / (2 * PI) + 0.5) * W) % W; const y = min(H - 1, floor((asin(max(-1, min(1, v.y))) / PI + 0.5) * H)); return [l - tokyo.r - 1, roofs ? roofs[y * W + x] / 255 * TALL + LOW + 0.13 : 99] }
-  S.dry = (p) => { const [h, roof] = S.over(p); return h < roof - 0.35 } // whether something is over it
+  S.dry = (p) => { const [h, roof] = S.over(p); return h < roof - 0.35 || WeatherCars.over(p) } // whether something is over it
 
   // ----- what falls -----
   const BOX = [26, 15, 26]; let rain = null; let flakes = null; const shift = new THREE.Vector3(); let was = null
   S.particles = () => [rain, flakes].filter(Boolean)
-  const FALL = (body) => `attribute vec3 seed; attribute vec2 corner; uniform vec3 shift; uniform vec3 eye; uniform mat3 frame; uniform float t, much, light; varying vec2 q; varying float a; uniform vec4 heart; uniform sampler2D roofs;
+  const FALL = (body) => `attribute vec3 seed; attribute vec2 corner; uniform vec3 shift; uniform vec3 eye; uniform mat3 frame; uniform float t, much, light; varying vec2 q; varying float a; uniform vec4 heart; uniform sampler2D roofs; ${WeatherCars.GLSL}
 float roofOver(vec3 v) { vec2 r = texture2D(roofs, vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5)).rg; return (r.x + r.y / 255.) * ${TALL}. + (${LOW}.); }
 void main() { const vec3 box = vec3(${BOX.map((n) => n.toFixed(1)).join()}); q = corner; a = step(fract(seed.x * 7.31 + seed.z * 3.7), much);
 ${body}
-  vec3 at = eye + frame * p; vec3 out1 = at - heart.xyz; float l = length(out1); float roof = roofOver(out1 / l); float high = l - heart.w; if (high < roof - .1 || high < 0. || a <= 0.) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  vec3 at = eye + frame * p; vec3 out1 = at - heart.xyz; float l = length(out1); float roof = roofOver(out1 / l); float high = l - heart.w; if (high < roof - .1 || high < 0. || a <= 0. || inCar(at)) { gl_Position = vec4(2., 2., 2., 1.); return; }
   a *= smoothstep(13., 9., length(p.xz)) * smoothstep(.5, 1.4, length(p)); vec3 to = -normalize(p); PLACE }`
   function falling (n, body, place, fragment, uniforms) {
     const g = new THREE.InstancedBufferGeometry(); g.instanceCount = n; const c = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; g.setAttribute('position', new THREE.Float32BufferAttribute(c.flatMap(([x, y]) => [x, y, 0]), 3)); g.setAttribute('corner', new THREE.Float32BufferAttribute(c.flat(), 2))
     const random = Shapes.random(5); g.setAttribute('seed', new THREE.InstancedBufferAttribute(new Float32Array(n * 3).map(() => random()), 3))
-    const U = { shift: { value: shift }, eye: { value: new THREE.Vector3() }, frame: { value: new THREE.Matrix3() }, t: { value: 0 }, much: { value: 0 }, light: { value: 1 }, heart: StreetGlow.heart, roofs: StreetGlow.roofs, ...uniforms }
+    const U = { shift: { value: shift }, eye: { value: new THREE.Vector3() }, frame: { value: new THREE.Matrix3() }, t: { value: 0 }, much: { value: 0 }, light: { value: 1 }, heart: StreetGlow.heart, roofs: StreetGlow.roofs, cars: WeatherCars.boxes, ...uniforms }
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: FALL(body).replace('PLACE', place), fragmentShader: 'varying vec2 q; varying float a; uniform float light;\n' + fragment, side: THREE.DoubleSide, transparent: true, depthWrite: false, defines: { STRAIGHT: '' }, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })) // the press reads what a thing is from the alpha under it
     m.frustumCulled = false; m.renderOrder = 8; m.visible = false; m.U = U; return m
   }
@@ -98,8 +98,9 @@ ${body}
     if (Season.now in LEAF ? kind !== (w.kind === 'snow') : kind === null) { kind = w.kind === 'snow' || !(Season.now in LEAF); const q = kind ? SNOW : LEAF[Season.now]; for (const n in q) if (flakes.U[n] && n !== 'much') { if (n === 'one' || n === 'two') flakes.U[n].value.set(q[n]).convertSRGBToLinear(); else flakes.U[n].value = q[n] } }
     const eye = camera.position; const frame = Sky.dome.quaternion; if (was) shift.add(step.copy(eye).sub(was).applyQuaternion(undo.copy(frame).invert())); if (!was || step.length() > 8) shift.set(0, 0, 0); was = (was || new THREE.Vector3()).copy(eye)
     for (const [m, much] of [[rain, w.kind === 'rain' ? w.fall : 0], [flakes, w.kind === 'snow' ? w.fall : (LEAF[Season.now] || { much: 0 }).much * (w.kind === 'rain' ? 0 : 1)]]) { const { U } = m; U.much.value = on && S.surveyed ? much : 0; m.visible = U.much.value > 0.01; U.eye.value.copy(eye); U.frame.value.setFromMatrix4(turn.makeRotationFromQuaternion(frame)); U.t.value = t % 3600; U.light.value = 1 - Sky.night * 0.75 }
+    WeatherCars.tick(eye, on)
     Crowd.brolly.value = on ? Math.min(1, w.fall * (w.kind === 'snow' ? 0.8 : 1.5)) : 0
-    const [high, roof] = S.over(eye); S.level = high; S.under = high < roof - 0.35
+    const [high, roof] = S.over(eye); S.level = high; S.under = high < roof - 0.35 || WeatherCars.over(eye)
     for (const who of people) hold(who, on && w.fall > 0.12, dt)
   }
 
