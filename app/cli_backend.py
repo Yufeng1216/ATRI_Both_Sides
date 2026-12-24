@@ -28,7 +28,6 @@ from pet_mcp import PetMcp
 
 WORK_DIR = os.path.abspath("data/cli")  # gitignored
 SILENCE = 120  # s without a word from the CLI before giving up
-LOOK = "look_at_picture"
 INFO_MARK = "【当前信息】"  # brain.system_prompt(): what changes every minute starts here
 # So that the login is used and never a paid key, and so that a pet started from inside one
 # of these agents does not look like part of it.
@@ -215,13 +214,7 @@ class _PerReply(_Backend):
     def stream(self, system, text, images, run_tool, is_current):
         with self.turn:
             process, seen, said = self._take(system), [], False
-            self.pictures = images
-
-            def run(name, args):
-                if name == LOOK:
-                    return ("图片在这里。" if images else "这次没有图片。"), images
-                return run_tool(name, args)
-            self.mcp.run = run
+            self.mcp.run = run_tool
             try:
                 process.send(self.message(text, images))
                 while True:
@@ -294,31 +287,41 @@ class ClaudeCode(_PerReply):
 
 
 class Antigravity(_PerReply):
-    """agy takes only text, so a picture you send is handed over by a tool."""
+    """This way agy takes only text, and of a picture from a tool it sees no more than a file name.
+    Replies with pictures therefore go another way: agy_pictures.py."""
     kind = "agy"
     # Its own tools are left out of the agent file; these rules refuse them as well.
     SETTINGS = {"permissions": {"allow": ["mcp(pet/*)"], "deny": [
         "command(*)", "write_file(*)", "read_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)"]}}
 
-    def offered(self):
-        return self.schemas() + [{"type": "function", "function": {
-            "name": LOOK, "description": "看主人这次发来的图片。只有主人的话里写着附了图片时才用。",
-            "parameters": {"type": "object", "properties": {}}}}]
+    def __init__(self, *args):
+        super().__init__(*args)
+        import agy_pictures  # here: it needs this module
+        self.eyes = agy_pictures.Eyes(self)
+
+    def stream(self, system, text, images, run_tool, is_current):
+        return self.eyes.stream(super().stream, system, text, images, run_tool, is_current)
+
+    def close(self):
+        super().close()
+        self.eyes.close()
+
+    def servers(self):
+        """The pet's tools for agy's mcp_config.json. "eager": offered to the model directly, instead
+        of through files it would have to read."""
+        eager = {s["function"]["name"]: {"eager": True} for s in self.offered()}
+        return json.dumps({"mcpServers": {
+            "pet": {"serverUrl": self.mcp.url, "headers": self.mcp.headers, "tools": eager}}})
 
     def command(self, system):
         self._write(".agents/agents/pet.md", "---\nname: pet\ndescription: desktop pet\ntools: []\n"
                     f"excludeDefaultComponents: true\nmainAgent: true\n---\n{system}\n")
-        # "eager": offered to the model directly, instead of through files it would have to read.
-        eager = {s["function"]["name"]: {"eager": True} for s in self.offered()}
-        self._write(".agents/mcp_config.json", json.dumps({"mcpServers": {
-            "pet": {"serverUrl": self.mcp.url, "headers": self.mcp.headers, "tools": eager}}}))
+        self._write(".agents/mcp_config.json", self.servers())
         return [self.exe, "--input-format", "stream-json", "--output-format", "stream-json",
                 "--model", self.model, "--effort", self.effort, "--agent", "pet", "--no-server",
                 "--disable-slash-commands", "--settings", json.dumps(self.SETTINGS)]
 
     def message(self, text, images):
-        if images:
-            text += f"\n（主人附了 {len(images)} 张图片，先用 {LOOK} 看。）"
         return {"event": "user", "message": {"content": text}}
 
     def read(self, message):

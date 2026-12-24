@@ -1,5 +1,6 @@
 """The CLI modes (cli_backend.py, pet_mcp.py) without any CLI or network beyond 127.0.0.1."""
 import os
+import queue
 import sys
 import tempfile
 import threading
@@ -10,6 +11,8 @@ import requests
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
+import agy_acp
+import agy_pictures
 import cli_backend
 from cli_mode import CliMode
 from pet_mcp import PetMcp
@@ -82,6 +85,121 @@ class CommandTest(unittest.TestCase):
             popen.return_value.stdout = popen.return_value.stderr = []
             cli_backend._Process(["x"], ".")
         self.assertFalse({"ANTHROPIC_API_KEY", "OPENAI_API_KEY"} & set(popen.call_args[1]["env"]))
+
+
+class FakeAgy:
+    """`agy acp`: answers each prompt with `script(prompt, self)`, a list of session updates."""
+    def __init__(self, script):
+        self.script, self.lines, self.prompts, self.permits, self.up = script, queue.Queue(), [], [], True
+
+    def alive(self):
+        return self.up
+
+    def kill(self):
+        self.up = False
+        self.lines.put(None)
+
+    def send(self, m):
+        method = m.get("method")
+        if method is None:  # its answer to a question of ours
+            self.permits.append(m["result"]["outcome"])
+            return
+        result = {}
+        if method == "session/new":
+            result = {"sessionId": "01234567-89ab-cdef-0123-456789abcdef"}
+        if method == "session/prompt":
+            self.prompts.append(m["params"]["prompt"])
+            for update in self.script(self.prompts[-1], self):
+                self.lines.put({"method": "session/update", "params": {"sessionId": m["params"]["sessionId"], "update": update}})
+        self.lines.put({"id": m["id"], "result": result})
+
+    def ask(self, tool):
+        self.lines.put({"id": "1", "method": "session/request_permission", "params": {"toolCall": {"name": tool}, "options": [
+            {"optionId": "no", "kind": "reject_once"}, {"optionId": "yes", "kind": "allow_once"}]}})
+
+
+def words(text, message="step-1"):
+    return {"sessionUpdate": "agent_message_chunk", "messageId": message, "content": {"type": "text", "text": text}}
+
+
+class PictureTest(unittest.TestCase):
+    """agy sees pictures only over ACP (agy_pictures.py)."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.kept = os.path.join(folder.name, "brain")
+        self.script = lambda prompt, agy: [words("一个绿三角。")]
+        for patch in (mock.patch.object(cli_backend, "WORK_DIR", folder.name), mock.patch.object(agy_pictures, "KEPT", self.kept),
+                      mock.patch.object(cli_backend, "find", return_value="agy.exe"), mock.patch.object(agy_acp.subprocess, "run"),
+                      mock.patch.object(cli_backend, "_Process", side_effect=self.start)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.backend = cli_backend.Antigravity("agy.exe", "m", "low", lambda: [SCHEMA])
+        self.addCleanup(self.backend.close)
+
+    def start(self, cmd, cwd):
+        self.assertIn("acp", cmd)
+        self.assertIn("command(*)", cmd[cmd.index("--settings") + 1])
+        self.agy = FakeAgy(lambda prompt, agy: self.script(prompt, agy))
+        return self.agy
+
+    def tidied(self):
+        for t in threading.enumerate():
+            if t is not threading.current_thread() and not t.daemon:
+                t.join(5)
+
+    def test_a_picture_you_send_goes_with_your_words(self):
+        os.makedirs(os.path.join(self.kept, "01234567-89ab-cdef-0123-456789abcdef", ".user_uploaded"))
+        out = list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: True))
+        self.assertEqual(out, ["一个绿三角。"])
+        self.assertEqual(self.agy.prompts, [[{"type": "text", "text": "这是什么"},
+                                             {"type": "image", "mimeType": "image/jpeg", "data": "abc"}]])
+        self.tidied()
+        self.assertEqual(os.listdir(self.kept), [])  # agy keeps the picture itself: not of ours
+
+    def test_only_her_own_tools_are_allowed(self):
+        def script(prompt, agy):
+            for tool in ("mcp_pet_get_weather", "mcp_pet_other", "run_command"):
+                agy.ask(tool)
+            return [words("好。")]
+        self.script = script
+        list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: True))
+        self.assertEqual([p["outcome"] for p in self.agy.permits], ["selected", "cancelled", "cancelled"])
+        self.assertEqual(self.agy.permits[0]["optionId"], "yes")
+
+    def test_a_picture_from_a_tool_is_shown_in_a_second_round(self):
+        def blind(system, text, images, run, is_current):
+            yield "我看看。"
+            self.told = run("look_at_screen", {})
+            self.assertFalse(is_current())
+            yield "看不到。"
+        out = list(self.backend.eyes.stream(blind, "人设", "屏幕上是什么", [], lambda name, args: ("标题：画图", ["abc"]), lambda: True))
+        self.assertEqual(out, ["我看看。", None, "一个绿三角。"])
+        self.assertEqual(self.told, ("标题：画图", []))
+        text, picture = self.agy.prompts[0]
+        self.assertEqual(picture["data"], "abc")
+        for part in ("屏幕上是什么", "look_at_screen：标题：画图", "我看看。"):
+            self.assertIn(part, text["text"])
+
+    def test_without_pictures_nothing_changes(self):
+        def blind(system, text, images, run, is_current):
+            self.assertEqual((system, text), ("人设", "天气"))
+            yield "我看看。"
+            self.assertEqual(run("get_weather", {}), ("晴", []))
+            self.assertTrue(is_current())
+            yield None
+            yield "晴天。"
+        out = list(self.backend.eyes.stream(blind, "人设", "天气", [], lambda name, args: ("晴", []), lambda: True))
+        self.assertEqual(out, ["我看看。", None, "晴天。"])
+        cli_backend._Process.assert_not_called()
+
+    def test_cut_off(self):
+        self.assertEqual(list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: False)), [])
+
+    def test_the_program_dies(self):
+        self.script = lambda prompt, agy: agy.kill() or []
+        with self.assertRaises(cli_backend.CliError):
+            list(self.backend.stream("人设", "这是什么", ["abc"], None, lambda: True))
 
 
 class FakeCli:

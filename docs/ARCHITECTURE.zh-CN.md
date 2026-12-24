@@ -31,6 +31,8 @@ flowchart TD
     B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
     CB -- "要用工具<br/>pet_mcp.py" --> B
+    CB -- "agy 遇到图片时<br/>（你发的，或工具截的）" --> AP["agy_pictures.py、agy_acp.py<br/>图片走 ACP，只能用她自己的工具，<br/>用完删掉 agy 留的那份"]
+    AP -- "要用工具" --> B
     F -- "窥屏、偷看<br/>（打电话时不窥屏）" --> SC["screen.py、camera.py<br/>窗口文字、摄像头"]
     SC -- "截图、画面" --> VI["vision.py<br/>缩小、编码"]
     PC -- "手机照片" --> VI

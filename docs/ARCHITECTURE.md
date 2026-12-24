@@ -31,6 +31,8 @@ flowchart TD
     B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
     CB -- "tool calls<br/>pet_mcp.py" --> B
+    CB -- "agy, once there is a picture<br/>(yours or a tool's)" --> AP["agy_pictures.py, agy_acp.py<br/>pictures over ACP, her own tools only,<br/>agy's copy deleted afterwards"]
+    AP -- "tool calls" --> B
     F -- "peeking, camera<br/>(no peeking on phone calls)" --> SC["screen.py, camera.py<br/>window text, camera"]
     SC -- "screenshot, frame" --> VI["vision.py<br/>shrink, encode"]
     PC -- "phone photo" --> VI

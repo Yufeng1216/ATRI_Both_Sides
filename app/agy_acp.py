@@ -3,7 +3,7 @@ Used where cli_backend.py's one process per reply is too slow or too blind: agy 
 several minds can have conversations of their own at once (home_residents.py), each with its own prompt.
 
 It uses the login of the program and gets nothing to work with: its own tools are left out, every file, command and address
-is refused by rule, and whatever it asks permission for is answered with no."""
+is refused by rule, and whatever it asks permission for is answered with no (agy_pictures.py: but for the pet's own tools)."""
 import itertools
 import json
 import os
@@ -27,10 +27,15 @@ class Session:
 
 
 class Agy:
+    settings = {"permissions": {"allow": [], "deny": DENY}}
+    silence = SILENCE
+    keep = 12  # ended conversations before they are thrown away together
+
     def __init__(self, model, effort="low", name="acp", base="你是一个人。照每次给你的【你是谁】来说话和思考，只输出要求的内容。"):
         self.model, self.effort, self.base = model, effort, base
         self.dir = os.path.join(cli_backend.WORK_DIR, f"agy_{name}")
         self.lock, self.proc, self.ids = threading.RLock(), None, itertools.count(1)
+        self.tidying = threading.Lock()  # apart from self.lock: throwing away takes a second, and nobody should wait for it
         self.waiting, self.sessions, self.closed = {}, {}, False
 
     # ----- the process -----
@@ -48,29 +53,33 @@ class Agy:
             with open(os.path.join(self.dir, ".agents", "agents", "pet.md"), "w", encoding="utf-8") as f:
                 f.write(AGENT.format(self.base))
             self.proc = cli_backend._Process([exe, "--model", self.model, "--effort", self.effort, "--agent", "pet", "--disable-slash-commands",
-                                              "--settings", json.dumps({"permissions": {"allow": [], "deny": DENY}}), "acp"], self.dir)
-            threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
+                                              "--settings", json.dumps(self.settings), "acp"], self.dir)
+            threading.Thread(target=self._read, args=(self.proc, self.waiting, self.sessions), daemon=True).start()
             self._call("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
 
-    def _read(self, proc):
+    def _read(self, proc, waiting, sessions):  # of this process; the next one has its own
         while True:
             m = proc.lines.get()
             if m is None:
-                for q in list(self.waiting.values()) + [s.lines for s in self.sessions.values()]:
+                for q in list(waiting.values()) + [s.lines for s in list(sessions.values())]:
                     q.put(None)
                 return
             if "method" not in m:
-                q = self.waiting.pop(m.get("id"), None)
+                q = waiting.pop(m.get("id"), None)
                 if q:
                     q.put(m)
-            elif "id" in m:  # it asks for something: never
-                self._write(proc, {"jsonrpc": "2.0", "id": m["id"], **({"result": {"outcome": {"outcome": "cancelled"}}} if m["method"] == "session/request_permission"
+            elif "id" in m:  # it asks for something
+                self._write(proc, {"jsonrpc": "2.0", "id": m["id"], **({"result": {"outcome": self._permit(m.get("params") or {})}} if m["method"] == "session/request_permission"
                                                                         else {"error": {"code": -32601, "message": "not available"}})})
             else:
                 p = m.get("params") or {}
-                s = next((s for s in list(self.sessions.values()) if s.id == p.get("sessionId")), None)
+                s = next((s for s in list(sessions.values()) if s.id == p.get("sessionId")), None)
                 if s:
                     s.lines.put(p.get("update") or {})
+
+    def _permit(self, asked):
+        """May it? Never."""
+        return {"outcome": "cancelled"}
 
     def _write(self, proc, message):
         with self.lock:
@@ -112,31 +121,40 @@ class Agy:
 
     def say(self, key, text, images=()):
         """(its answer, what it took) in the conversation `key`."""
+        usage = {}
+        out = [piece for _, piece in self.pieces(key, text, images, usage)]
+        return "".join(out).strip(), usage
+
+    def pieces(self, key, text, images=(), usage=None, is_current=lambda: True):
+        """The same as it comes: (which of its messages, some words). Stops early once is_current() says no."""
         s = self.sessions.get(key)
         if not s:
             raise CliError("没有这个对话")
         with s.busy:
             while not s.lines.empty():
                 s.lines.get()
-            done, out = queue.Queue(), []
+            done = queue.Queue()
             self._send("session/prompt", {"sessionId": s.id, "prompt": [{"type": "text", "text": text}] + [
                 {"type": "image", "mimeType": "image/jpeg", "data": i} for i in images]}, done)
             since = time.time()
             while done.empty() or not s.lines.empty():
+                if not is_current():
+                    return  # end() stops it
                 try:
                     u = s.lines.get(timeout=0.05)
                 except queue.Empty:
-                    if time.time() - since > SILENCE:
+                    if time.time() - since > self.silence:
                         raise CliError("太久没有回应")
                     continue
                 if u is None:
                     raise CliError("程序自己退出了")
                 since = time.time()
                 if u.get("sessionUpdate") == "agent_message_chunk":
-                    out.append((u.get("content") or {}).get("text") or "")
+                    yield u.get("messageId"), (u.get("content") or {}).get("text") or ""
             r = self._result(done.get())
             s.turns += 1
-            return "".join(out).strip(), r.get("usage") or {}
+            if usage is not None:
+                usage.update(r.get("usage") or {})
 
     def once(self, system, text, images=()):
         """One question, one answer, nothing kept."""
@@ -162,14 +180,14 @@ class Agy:
     def _forget(self, *ids, now=False):
         """agy keeps every conversation: ours are thrown away, a dozen at a time; after a crash the next time."""
         path = os.path.join(self.dir, "old.txt")
-        with self.lock:
+        with self.tidying:
             try:
                 with open(path, encoding="utf-8") as f:
                     old = f.read().split()
             except OSError:
                 old = []
             old += ids
-            if old and (now or len(old) >= 12):
+            if old and (now or len(old) >= self.keep):
                 try:
                     subprocess.run([cli_backend.find("agy"), "conversations", "clean", "--yes", *old], capture_output=True, timeout=30,
                                    creationflags=subprocess.CREATE_NO_WINDOW)
