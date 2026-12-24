@@ -169,7 +169,7 @@ class Person {
     if (this.item) this.rarm.rotation.x += 0.35
     this.rknee.rotation.x = -Math.max(0, Math.cos(this.walk)) * 0.9 * this.speed; this.lknee.rotation.x = -Math.max(0, -Math.cos(this.walk)) * 0.9 * this.speed
     for (const p of this.pose ? this.pose.split('+') : []) if (POSES[p]) POSES[p](this, t)
-    if (this.swing > 0) { this.swing -= dt * 3.4; this.rarm.rotation.x += Math.sin(Math.max(0, this.swing) * Math.PI) * 1.5 }
+    if (this.swing > 0) { this.swing = Math.max(0, this.swing - dt * 3.4); this.rarm.rotation.x += Math.sin(Math.max(0, this.swing) * Math.PI) * 1.5 }
     for (const k of ['r', 'l']) { const arm = this[k + 'arm'].rotation; const a = arm.x; const bent = a * (0.15 + 0.4 * ease(0.2, 0.7, a) * (1 - ease(1.3, 2.2, a))); arm.x = a - bent; this[k + 'elbow'].rotation.x = bent + 0.12 } // an arm lifted halfway bends at the elbow
     this.finish(t)
     if (ride) g.quaternion.copy(ride.turn)

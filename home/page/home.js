@@ -96,7 +96,7 @@ let here = 'home'
 function before (renderer, camera) {
   const now = performance.now(); const t = now / 1000; const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (!lamps.length) furnish(renderer)
-  her.group.visible = her.placed && (me.on || cam.now > 0.9); you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
+  her.group.visible = her.placed && (me.on || cam.now > 0.9); you.here = youHere; you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
   Whale.tick(scene, t, dt, her, you); const flying = !!(me.on ? you : her).riding // the one the camera is with
   Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
