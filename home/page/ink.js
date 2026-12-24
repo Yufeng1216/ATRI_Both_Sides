@@ -5,7 +5,7 @@
 /* global THREE */
 'use strict'
 const Ink = (() => {
-  const I = { on: true, dot: { value: { x: 5, y: 5 } } } // dot: a plain object, so that every material shares it
+  const I = { on: true, air: { value: { x: 0, y: 0, z: 0, w: 0 } }, dot: { value: { x: 5, y: 5 } } } // dot: a plain object, so that every material shares it
   I.install = () => {
     const lib = THREE.ShaderLib.lambert; const mark = 'reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert'
     lib.fragmentShader = lib.fragmentShader.replace('void main() {', `
@@ -36,7 +36,7 @@ void main() {`)
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
 #define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
-varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; // the planets as the camera sees them, w: how far each is only a shape
+varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much. others: the planets as the camera sees them, w: how far each is only a shape
 float w(vec2 p) { return max(0., 1. / near - texture2D(deep, p).x * (1. / near - 1. / far)); } // 1 / distance: straight along any flat face
 float bend(vec2 d, float w0) { float a = w(at + d), b = w(at - d); return abs(a + b - 2. * w0) / max(w0, max(a, b)); }
 float lum(vec3 k) { return dot(k, vec3(.35, .5, .15)); }
@@ -61,7 +61,8 @@ vec3 press(vec2 at) {
   line = max(line, .4 * smoothstep(.34, .6, g) * (1. - smoothstep(8., 26., z)) * (1. - sky) * (1. - body));
   // fuller, flatter colours
   vec3 own = k; float v = lum(k); float s = v * 9.; float f = (floor(s) + smoothstep(.3, .7, fract(s))) / 9.; k *= mix(1., f / max(v, .05), .5 * (1. - sky)); k = mix(vec3(lum(k)), k, 1.26); k = mix(k, k * k * (3. - 2. * k), .34); k = mix(k, own, body);
-  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
+  float haze = w0 > SKY ? air.w * smoothstep(15., 78., 1. / w0) * (1. - smoothstep(140., 300., 1. / w0)) * (1. - body) : 0.; k = mix(k, air.rgb, haze); // further off everything is paler and quieter, its lines as well; no blur, which would smear them
+  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
 }
 void main() { // four looks at every spot, for smooth lines
   vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.);
@@ -69,7 +70,7 @@ void main() { // four looks at every spot, for smooth lines
   I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1)
   let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    U = { picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
+    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }

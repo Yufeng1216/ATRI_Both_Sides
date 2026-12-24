@@ -35,7 +35,7 @@ const TRIPS = {
   wheel: ['tokyo', async function (turn) {
     const o = get('tokyo'); const d = Wheel.door(); await this.walk(turn, Walk.open(o, d)); await this.emptyHand(); const k = Wheel.lowest(Date.now()); const at = () => Wheel.seat(Date.now(), 0, k)
     const s = at(); await this.onto(turn, [s.pos.x, s.pos.y, s.pos.z], s.yaw, `sit+cab0+wheel${k}`); const until = Date.now() + Wheel.ROUND * 1000
-    while (Date.now() < until) { const n = at(); Object.assign(this.at.pos, n.pos); this.at.yaw = n.yaw; this.check(turn); await sleep(100) }
+    while (Date.now() < until) { const n = at(); const p = this.at.pos; const far = Math.hypot(n.pos.x - p.x, n.pos.y - p.y, n.pos.z - p.z); const k = Math.min(1, 0.4 / (far || 1)); Object.assign(p, { x: p.x + (n.pos.x - p.x) * k, y: p.y + (n.pos.y - p.y) * k, z: p.z + (n.pos.z - p.z) * k }); this.at.yaw = n.yaw; this.check(turn); await sleep(100) } // the cabin went on while she stepped in: she catches up with it
     await this._rise(turn); return '在台场坐了一圈摩天轮，看到了整个东京'
   }],
   sky: ['tokyo', async function (turn) { // up to the roof over Shibuya, about there, and down again
@@ -45,6 +45,7 @@ const TRIPS = {
   }],
   ramen: sit('tokyo', '坐下吃拉面', 36, '在拉面馆的吧台吃了一碗拉面'), cats: sit('tokyo', '坐下陪猫', 40, '在猫咖和五只猫坐了好一会儿'), karaoke: use('tokyo', '唱一首', 40, '在卡拉OK包间唱了好几首歌'), records: sit('tokyo', '坐下试听', 36, '在唱片店的试听角听了一张唱片'),
   manga: use('tokyo', '翻翻漫画', 34, '在秋叶原的漫画店看了漫画'), vintage: use('tokyo', '试件外套', 20, '在原宿的古着店试了外套'), bakery: use('tokyo', '买个红豆包', 22, '在面包店吃了刚出炉的红豆包'), footbath: sit('tokyo', '泡泡脚', 44, '在足汤泡了脚'),
+  fireworks: sit('tokyo', '坐看烟花', 60, '坐在隅田川边看了烟花'), goldfish: use('tokyo', '捞金鱼', 24, '在花火大会捞了金鱼'), oden: use('tokyo', '挑关东煮', 26, '在便利店吃了关东煮'),
   aquarium: sit('tokyo', '坐下看企鹅', 40, '在池袋的水族馆坐着数企鹅'), glowtank: use('tokyo', '数水母', 26, '在池袋的水族馆看了会儿发光的水母'), gallery: sit('tokyo', '坐下赏画', 36, '在六本木的美术馆坐着看画'),
   weather: use('tokyo', '报天气', 24, '在台场的电视台站到天气图前，假装播了一次天气预报'), photobooth: use('tokyo', '拍大头贴', 18, '在涩谷 104 拍了大头贴'), latte: use('tokyo', '喝拿铁', 26, '在虎之门之丘的咖啡吧喝了拿铁'),
   bento: use('tokyo', '挑份便当', 20, '在东京站挑了一份便当'), towers: use('tokyo', '投币望远', 22, '在东京塔用望远镜看了东京'), arena: sit('tokyo', '坐下观战', 36, '在两国国技馆看了一场相扑'),

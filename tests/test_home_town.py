@@ -8,9 +8,10 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "app"))
+sys.path[:0] = [os.path.join(ROOT, "app"), os.path.join(ROOT, "tests")]
 
 import home_plan  # noqa: E402
+from shares import shares  # noqa: E402
 
 START = """
 const W = require('./page/walk'); const P = require('./page/planet'); const Sites = require('./page/tokyo_sites'); const T = P.get('tokyo'); const wrong = []
@@ -24,6 +25,15 @@ def node(code):
     if out.returncode:
         raise AssertionError(out.stderr[-1500:])
     return json.loads(out.stdout)
+
+
+def node_shares(code):  # a long list, each share of it in a process of its own: all the answers in one list
+    found = []
+    for code_, out, err in shares(code, os.path.join(ROOT, "home"), START):
+        if code_:
+            raise AssertionError(err[-1500:])
+        found += json.loads(out)
+    return found
 
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
@@ -115,11 +125,11 @@ class PlaceTest(unittest.TestCase):
             say(wrong)"""), [])
 
     def test_every_use_can_be_walked_to(self):
-        self.assertEqual(node("""
-            const { USES, near } = require('./uses'); const { route } = require('./route'); require('./bake').load('ground.bin')
-            for (const o of P.LIST) for (const u of (USES[o.key] || []).filter((u) => !u.roof && !u.y)) { const from = W.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
+        self.assertEqual(node_shares("""
+            let k = 0; const { USES, near } = require('./uses'); const { route } = require('./route'); require('./bake').load('ground.bin')
+            for (const o of P.LIST) for (const u of (USES[o.key] || []).filter((u) => !u.roof && !u.y && k++ % SHARES === SHARE)) { const from = W.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
               if (W.apart(o, end, goal) >= u.from) wrong.push(`${o.key} ${u.say} ${u.does} ${W.apart(o, end, goal).toFixed(1)}`); else if (!near(o, { ...end, y: W.high(W.at(o, W.way(o, end.x, end.z))) })) wrong.push('near: ' + u.does) }
-            const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
+            const L = require('./page/lookout'); for (const u of USES.tokyo.filter((u) => u.roof && k++ % SHARES === SHARE)) { let best = 99; for (let x = -L.HALF; x < L.HALF; x += 0.1) for (let z = -L.HALF; z < L.HALF; z += 0.1) { const p = W.on(T, L.PLACE, [x, L.HIGH, z]); if (!L.shut(W.way(T, p.x, p.z))) best = Math.min(best, W.apart(T, p, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] })) } if (best > u.from - 0.3) wrong.push('roof: ' + u.does) }
             say(wrong)"""), [])
 
     def test_the_storeys_of_the_hotel(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
@@ -131,7 +141,7 @@ class PlaceTest(unittest.TestCase):
                 const key = Math.round(m.x / 0.12) + ',' + Math.round(m.z / 0.12); if (Math.hypot(m.x - a.x, m.z - a.z) > 0.08 && !been.has(key)) { been.set(key, m); todo.push(key) } } }
               const all = [...been.values()]; const near = (x, z) => Math.min(...all.map((m) => W.apart(T, m, { x, z }))); let k = 0
               for (const s of SEATS.tokyo) if (s.at[1] > 65.5 && s.at[1] < 78 && Math.abs(s.at[1] - d.y) < 1.5) { k++; if (near(s.at[0], s.at[2]) > 1.8) wrong.push(s.does) }
-              for (const u of USES.tokyo) if (u.y && Math.abs(u.y - d.y) < 0.5) { k++; if (near(T.mid[0] + u.at[0], T.mid[1] + u.at[1]) >= u.from) wrong.push(u.does) }
+              for (const u of USES.tokyo) if (u.y && Math.abs(u.y - d.y) < 0.5 && W.apart(T, d, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] }) < 12) { k++; if (near(T.mid[0] + u.at[0], T.mid[1] + u.at[1]) >= u.from) wrong.push(u.does) }
               out.push([k, all.length < 9000, Math.max(...all.map((m) => Math.abs(m.y - d.y)))]) }
             say([wrong, out])""")
         self.assertEqual(d[0], [])
@@ -139,6 +149,15 @@ class PlaceTest(unittest.TestCase):
         for _, inside, off in d[1]:
             self.assertTrue(inside)
             self.assertLess(off, 0.4)
+
+    def test_up_the_open_house_in_ginza(self):  # by its stairs to the roof and down again, storey by storey
+        got = node("""flat(); const G = require('./page/tokyo_park'); const p = G.at(1, [2.45, -2.1]); const me = { x: p.x, y: p.y, z: p.z, yaw: 0 }
+            for (const [n, x, z] of [[1, -2.45, -2.1], [2, -2.45, 2.1], [2, 2.45, 2.1], [3, 2.45, -2.1], [3, -2.45, -2.1], [3, 2.45, -2.1], [2, 2.45, 2.1], [2, -2.45, 2.1], [1, -2.45, -2.1]]) {
+              const to = G.at(n, [x, z]); for (let i = 0; i < 400 && W.apart(T, me, to) > 0.15; i++) { me.yaw = W.towards(T, me, to); W.step(T, me, { forward: true }, 1 / 60) }
+              for (let i = 0; i < 60; i++) W.step(T, me, {}, 1 / 60); wrong.push([W.apart(T, me, to) < 0.2, Math.abs(me.y - to.y) < 0.2]) }
+            const been = []; for (let n = 1; n <= 3; n++) for (let x = -2.6; x <= 2.6; x += 0.2) for (let z = -2.6; z <= 2.6; z += 0.2) been.push(G.at(n, [x, z]))
+            say([wrong, G.uses().filter((u) => !been.some((q) => Math.abs(q.y - u.y) < 0.5 && W.apart(T, q, { x: T.mid[0] + u.at[0], z: T.mid[1] + u.at[1] }) < u.from)).map((u) => u.does)])""")
+        self.assertEqual(got, [[[True, True]] * 9, []])
 
     def test_no_board_too_often(self):  # what is dealt to the houses of Tokyo is on three boards at most, then there is none
         self.assertEqual(node("""

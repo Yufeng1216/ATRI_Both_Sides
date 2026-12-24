@@ -18,7 +18,7 @@ const Town = (() => {
   }
   // streets: [points, half the width, how far behind the edge a house's middle stands]; free: [x, z, r] where no house may be;
   // half: a house's half width; gap: from one house to the next; first: houses standing already; walk: free space before a house
-  function plan ({ streets, free, half = 1.62, gap = 3.5, walk = 0.72, reach = 24.6, first = [], size = null, boxes = [], ball = 17, inside = null, wide = 24 }) { // inside: may one stand there; size: [half width, back, front], if no house may cut another's corner
+  function plan ({ streets, free, half = 1.62, gap = 3.5, walk = 0.72, reach = 24.6, first = [], size = null, boxes = [], ball = 17, inside = null, wide = 24, square = false }) { // inside: may one stand there; size: [half width, back, front], if no house may cut another's corner; square: those behind stand back to back with the rows and look along or across the nearest street, never slantwise
     const houses = first.slice(); const rows = []; const yards = []
     const fits = (x, z, g) => Math.hypot(x, z) < reach && (!inside || inside(x, z)) && free.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + half) && houses.every(([a, b]) => Math.hypot(x - a, z - b) > g) && streets.every(([l, w]) => away(x, z, l)[0] > w + half + walk)
     const clear = (own) => (!inside || inside(...own)) && !boxes.some((b) => touch([...own, ...size], b, 0.05, ball)) && (!size || houses.every((h) => !touch([...own, ...size], [...h, ...size], 0, ball)))
@@ -26,7 +26,10 @@ const Town = (() => {
       const [a, b] = line[i]; const [c, d] = line[i + 1]; const l = Math.hypot(c - a, d - b); const n = Math.ceil(l / 0.22)
       for (let k = 0; k < n; k++) { const x = a + (c - a) * k / n + (d - b) / l * s * (wide + deep); const z = b + (d - b) * k / n - (c - a) / l * s * (wide + deep); if (fits(x, z, gap)) { const [, u, v] = away(x, z, line); const own = [x, z, Math.atan2(u - x, v - z)]; if (clear(own)) { rows.push(own); houses.push(own) } } }
     }
-    const look = (x, z) => { let best = [1e9]; for (const [l] of streets) { const q = away(x, z, l); if (q[0] < best[0]) best = q } return Math.atan2(best[1] - x, best[2] - z) }
+    const look = (x, z) => { let best = [1e9]; let on = null; for (const [l] of streets) { const q = away(x, z, l); if (q[0] < best[0]) { best = q; on = l } } if (!square) return Math.atan2(best[1] - x, best[2] - z)
+      let near = [1e9]; for (let i = 0; i + 1 < on.length; i++) { const q = away(x, z, [on[i], on[i + 1]]); if (q[0] < near[0]) near = [q[0], on[i + 1][0] - on[i][0], on[i + 1][1] - on[i][1]] } // across the piece of it that is nearest
+      const [, u, v] = near; const s = Math.sign((best[1] - x) * -v + (best[2] - z) * u) || 1; return Math.atan2(-v * s, u * s) }
+    if (square) for (const [x, z, a] of rows.slice()) { const b = size[1] * 2 + 0.06; const own = [x - b * Math.sin(a), z - b * Math.cos(a), a + Math.PI]; if (Math.hypot(own[0], own[1]) < reach && streets.every(([l, w]) => away(own[0], own[1], l)[0] > w + half + walk) && clear(own)) { yards.push(own); houses.push(own) } }
     for (let i = -wide; i <= wide; i += 0.5) for (let k = -wide; k <= wide; k += 0.5) if (fits(i, k, gap + 0.2)) { const own = [i, k, look(i, k)]; if (clear(own)) { yards.push(own); houses.push(own) } }
     // nothing behind it: it is seen from there too
     const open = ([x, z, a]) => { const u = x - 3.2 * Math.sin(a); const v = z - 3.2 * Math.cos(a); return houses.every(([p, q]) => Math.hypot(p - u, q - v) > 2.9) && Math.hypot(u, v) < 24 }

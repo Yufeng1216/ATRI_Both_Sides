@@ -14,7 +14,7 @@ from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "app"))
+sys.path[:0] = [os.path.join(ROOT, "app"), os.path.join(ROOT, "tests")]
 
 from PyQt5.QtCore import QRect  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
@@ -27,6 +27,7 @@ import home_plan  # noqa: E402
 import home_world  # noqa: E402
 from brain import tool_allowed  # noqa: E402
 from features import Home  # noqa: E402
+from shares import SHARES, shares, side_by_side  # noqa: E402
 from status import Status  # noqa: E402
 
 app = QApplication.instance() or QApplication([])
@@ -39,6 +40,15 @@ def node(code):
     if out.returncode:
         raise AssertionError(out.stderr)
     return json.loads(out.stdout)
+
+
+def node_shares(code):  # a long list, each share of it in a process of its own: all the answers in one list
+    found = []
+    for code_, out, err in shares(code, os.path.join(ROOT, "home")):
+        if code_:
+            raise AssertionError(err[-1500:])
+        found += json.loads(out)
+    return found
 
 
 class PlanTest(unittest.TestCase):
@@ -428,9 +438,9 @@ class WorldTest(unittest.TestCase):
         self.assertLess(wide["tokyo"][1], 300)
 
     def test_every_seat_can_be_walked_to_and_left(self):
-        wrong = node("""
-            const { SEATS, near } = require('./seats'); const Lookout = require('./page/lookout'); const { route } = require('./route'); const { load } = require('./bake'); const Walk = require('./page/walk'); const P = require('./page/planet'); load('ground.bin'); const wrong = []
-            for (const o of P.LIST) for (const s of SEATS[o.key]) {
+        wrong = node_shares("""
+            let k = 0; const { SEATS, near } = require('./seats'); const Lookout = require('./page/lookout'); const { route } = require('./route'); const { load } = require('./bake'); const Walk = require('./page/walk'); const P = require('./page/planet'); load('ground.bin'); const wrong = []
+            for (const o of P.LIST) for (const s of SEATS[o.key].filter(() => k++ % SHARES === SHARE)) {
               if (o.key === 'tokyo' && s.at[1] > Lookout.Y - 1) { const p = { x: s.at[0], y: Lookout.Y, z: s.at[2] }; if (near(o.key, p, null) !== s) wrong.push('roof: ' + s.does); continue } // one is on the roof already (test_home_town.py)
               if (o.key === 'tokyo' && s.at[1] > 66) continue // up in the hotel (test_home_town.py)
               const from = Walk.open(o, { x: o.spawn[0] + 0.5, z: o.spawn[2] + 0.5 }); const goal = { x: s.at[0], z: s.at[2] }; const way = route(o, { ...from, y: 64 }, goal); const end = way[way.length - 1] || from
@@ -440,8 +450,11 @@ class WorldTest(unittest.TestCase):
         self.assertEqual(wrong, [])
 
     def test_she_gets_everywhere_on_foot(self):  # all she can do, once, with a clock of its own
-        r = subprocess.run(["node", "rehearse.js"], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=300)
-        self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr[-1500:])
+        home = os.path.join(ROOT, "home")
+        does = json.loads(subprocess.run(["node", "-p", "JSON.stringify(Object.keys(require('./life').DO))"], cwd=home, capture_output=True, encoding="utf-8", check=True).stdout)
+        size = -(-len(does) // SHARES)
+        for code, out, err in side_by_side([["node", "rehearse.js", *does[n:n + size]] for n in range(0, len(does), size)], home):  # one after the other within a share, from where the last thing left her
+            self.assertEqual(code, 0, out[-2000:] + err[-1500:])
 
     def test_the_graphics_card_bends_like_the_camera(self):
         d = node("""const P=require('./page/planet');const out=[];

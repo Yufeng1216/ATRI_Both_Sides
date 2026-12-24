@@ -65,6 +65,7 @@ const SEATS = {
     ...[[-2.67, 0.5, -0.85, '在涩谷城堡酒店101星空房的圆床上'], [-0.4, 0.5, -0.9, '在涩谷城堡酒店102海底房的贝壳床上'], [1.83, 0.3, -0.9, '在涩谷城堡酒店103和风房的被褥上']].map(([x, y, z, where]) => inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], PI, { say: '躺下休息', does: `躺${where}休息`, pose: 'sleep', look: 0.6 })),
     // and its upper storeys (tokyo_hotel_up.js)
     ...Hotel.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], yaw, { say, does, pose, ...(pose === 'sleep' ? { look: yaw } : {}) }) }),
+    ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).seats, ...require('./page/tokyo_park').seats(), // by the river for the fireworks, and in the open house of Ginza
     // the bench under the roof of every station (tokyo_rail.js)
     ...Train.STOPS.map((s, i) => inside('tokyo', Sites.station(i), [2.6, 0.25, 1.72], PI, { say: '坐下等电车', does: `坐在${s.name}站的长椅上等电车`, pose: 'sit' })),
     ...[-1, 1].map((s) => inside('tokyo', Spots.tokyo.owl, [s * 1.75, 0.32, 0.1], PI - s * 0.25, { say: '坐会儿', does: '坐在池袋猫头鹰像旁边的长椅上', pose: 'sit' }))

@@ -151,17 +151,22 @@ flowchart LR
 ```mermaid
 flowchart LR
     MP["tokyo_map.js<br/>where the twelve wards lie on the ball, and the railway all the way round"] --> SI["tokyo_sites.js<br/>each ward's streets, squares, sights, shops and people"]
-    SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations, passers-by"]
+    SI --> PN["tokyo_plan.js<br/>fills the streets with houses (no two alike side by side), then lamps,<br/>trees, things on the pavement, stations"]
     SI --> TG["tokyo_ground.js<br/>the paving"]
-    DR["drawings: tokyo (joinery), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
+    DR["drawings: tokyo (joinery), tokyo_flank (side walls of shops), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
     BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
+    DS["tokyo_dress: measures each front and gives it<br/>tokyo_boards: great pictures and sleeves of signs in the busy streets, or<br/>tokyo_blend: colours that fade storey by storey up to the cold city"] --> PN
+    LX["tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
+    HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, 19:00 to 23:00"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
-    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_rooms (ten kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
+    IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
     MP --> TR
     TR --> STN["station.js<br/>calls in ATRI's voice, heard only near a station"]
 ```
+
+By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
 
@@ -171,7 +176,7 @@ The railway winds between the wards and parts them into two rows; the tabby bus 
 
 ### After changing a planet
 
-1. `cd home`, `npm run far`: works out barriers, ground and sight again, about a minute and a half; `node far.js tokyo` does a single planet.
+1. `cd home`, `npm run far`: works out barriers, ground and sight again, three minutes or so; `node far.js tokyo` does a single planet.
 2. `npm run check`: every planet can be walked all round and every place reached.
 3. `node overlap.js tokyo`: finds things that stand inside one another.
 4. `node rehearse.js`: she does everything she can do once; tells where she got anywhere otherwise than on foot.

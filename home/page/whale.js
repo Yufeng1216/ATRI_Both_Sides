@@ -54,19 +54,21 @@ const Whale = (() => {
     }
     return path
   }
-  W.start = (d) => { W.ride = { a: berth(d.from), b: berth(d.to), you: d.you, her: d.her, t: 0, to: d.to } }
+  // The world sets its riders down at the other end as soon as it has left the ground: so by then it has to be in the air here
+  // as well, however slow this window is just then. gone: so far off that the planet it came from is only a shape.
+  W.start = (d) => { const a = berth(d.from); const b = berth(d.to); W.ride = { a, b, you: d.you, her: d.her, t: 0, to: d.to, since: performance.now(), gone: false, far: Math.min(Planet.get(d.from).r * 2.4 + 40, a.at.distanceTo(b.at) * 0.45) } }
   const smooth = (k) => k * k * (3 - 2 * k); const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10) // on the long way to Tokyo: just as slow at either end
   // Moves it and whoever sits on it. Returns true while they are in the air.
   W.tick = (scene, t, dt, her, you) => {
     if (!g) build(scene)
     const r = W.ride; if (!r) { g.visible = false; for (const m of parts.trail) m.visible = false; return false }
-    r.t += dt; g.visible = true; const { a, b } = r; let flying = false
+    const real = (performance.now() - r.since) / 1000; r.t = r.t < COME && real >= COME ? COME : r.t + dt + Math.max(0, Math.min(real - r.t - dt, dt * 0.3)); g.visible = true; const { a, b } = r; let flying = false
     if (r.t < COME) { const k = 1 - smooth(r.t / COME); place(a.at.clone().addScaledVector(a.up, k * 22).addScaledVector(a.ahead, -Math.pow(k, 1.7) * 26), a.ahead.clone().addScaledVector(a.up, -k * 0.6), a.up) } else if (r.t < COME + FLY) {
       flying = true; const u = (r.t - COME) / FLY; const k = (a.at.distanceTo(b.at) > 900 ? gentle : smooth)(u); const over = (o) => ({ ...o, at: o.at.clone().addScaledVector(o.up, HOVER) })
       const path = r.path || (r.path = W.route(over(a), over(b))); const off = 1 - smooth(Math.min(1, u / 0.25)); const on = smooth(Math.max(0, (u - 0.68) / 0.32)) // how far it is still down at one stop, already down at the other
       const up = a.up.clone().lerp(b.up, k); if (up.length() < 0.2) up.add(new THREE.Vector3(0.3, 0.3, 0)); const p = path.getPoint(k); p.addScaledVector(up, Math.sin(t * 1.4) * 0.12 * (1 - off) * (1 - on)).addScaledVector(a.up, -HOVER * off).addScaledVector(b.up, -HOVER * on)
       const level = smooth(Math.min(1, Math.max(0, (u - 0.5) / 0.3))); const nose = path.getTangent(Math.min(0.999, Math.max(0.001, k))).normalize().lerp(a.ahead, off).lerp(b.ahead, level); if (nose.length() < 0.2) nose.copy(b.ahead) // level well before it touches down
-      place(p, nose, up.normalize())
+      place(p, nose, up.normalize()); if (!r.gone) r.gone = p.distanceTo(a.at) > r.far
     } else if (r.t < COME + FLY + GO) { const k = Math.pow((r.t - COME - FLY) / GO, 2); place(b.at.clone().addScaledVector(b.up, k * 26).addScaledVector(b.ahead, k * 34), b.ahead.clone().addScaledVector(b.up, k * 0.8), b.up) } else { W.ride = null; return false }
     const beat = Math.sin(t * 2.2); parts.fin1.rotation.z = beat * 0.35; parts['fin-1'].rotation.z = -beat * 0.35; parts.tail.rotation.x = Math.sin(t * 2.2 - 0.8) * 0.28
     g.updateMatrixWorld(true)

@@ -101,12 +101,13 @@ vec3 back(vec2 q){ // black rock with lava in its cracks, ash, and a lake of it
 
   const VERTEX = 'varying vec3 vP; varying vec3 vN; varying vec3 vE; void main(){ vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vE = -m.xyz; gl_Position = projectionMatrix * m; }'
   function build (scene, o, U) { // U: { t, light }
-    const m = new THREE.Mesh(new THREE.SphereGeometry(o.r + 1.008, 128, 96), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: `${TOOLS}${LAND[o.key] || Stories.WORLDS[o.key][0]().LAND}
+    const glow = o.key === 'tokyo' && window.StreetGlow; if (glow) U.glowMap = { value: glow.map } // its street lamps (tokyo_glow.js)
+    const m = new THREE.Mesh(new THREE.SphereGeometry(o.r + 1.008, 128, 96), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: `${TOOLS}${glow ? glow.GLSL : ''}${LAND[o.key] || Stories.WORLDS[o.key][0]().LAND}
 void main(){
   vec3 n = normalize(vP); float a = acos(clamp(n.y, -1., 1.)); vec2 p = length(n.xz) > 1e-5 ? normalize(n.xz) * a * ${o.r.toFixed(1)} : vec2(0.);
   vec2 q = length(n.xz) > 1e-5 ? normalize(n.xz) * (3.14159 - a) * ${o.r.toFixed(1)} : vec2(0.); float edge = a + (noise(n.xz * 5. + n.y * 3.) + noise(n.xz * 11.) * .5 - .75) * .34; // where the far side begins
   vec3 k = edge < 1.74 ? ground(p) : back(q); if (abs(edge - 1.74) < .06) k = mix(ground(p), back(q), smoothstep(1.68, 1.8, edge)); float rim = pow(1. - clamp(dot(normalize(vN), normalize(vE)), 0., 1.), 3.2); k = mix(k, vec3(1., .95, .92), rim * .3);
-  gl_FragColor = vec4(k * mix(vec3(${o.key === 'tokyo' ? '.22, .28, .42' : '.46, .47, .72'}), vec3(1.), light), .3);
+  gl_FragColor = vec4(k * mix(vec3(${o.key === 'tokyo' ? '.22, .28, .42' : '.46, .47, .72'}), vec3(1.), light)${glow ? ' + k * streetGlow(n) * (1. - light)' : ''}, .3);
 }` }))
     m.position.set(...o.space); scene.add(m); return m
   }

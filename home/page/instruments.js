@@ -73,6 +73,19 @@ const Instruments = (() => {
     kane (ctx, to, t, hz, long, v) { for (const [k, d, a] of [[2350, 0.22, 0.12], [3720, 0.14, 0.08], [5900, 0.06, 0.04]]) ping(ctx, to, t, 'triangle', k, long > 0.3 ? d * 2 : d, v * a) },
     chip (ctx, to, t, hz, long, v) { const f = through(ctx, to, 'lowpass', 5200); const [o] = tone(ctx, f, t, 'square', hz, long * 0.85, v * 0.13, 0.004, 0.02); if (long > 0.5) sway(ctx, [o], hz, t, long, 6.5, 0.007, 0.18); tone(ctx, f, t + 0.09, 'square', hz, long * 0.8, v * 0.04, 0.004, 0.02) },
     bell (ctx, to, t, hz, long, v) { for (const [k, d, a] of [[1, 6, 0.32], [2.02, 4, 0.14], [2.74, 2.6, 0.1], [5.4, 0.8, 0.04]]) ping(ctx, to, t, 'sine', 131 * k, d, v * a) },
+    // ----- the city at night: bass, damped guitar, brass, saxophone -----
+    slap (ctx, to, t, hz, long, v) { // the thumb on the low string; the high ones are pulled and snap back
+      const pop = hz > 95; const f = through(ctx, to, 'lowpass', 1); f.Q.value = 4; f.frequency.setValueAtTime(pop ? 4200 : 2300, t); f.frequency.exponentialRampToValueAtTime(pop ? 700 : 380, t + 0.16)
+      tone(ctx, f, t, 'sawtooth', hz, long, v * 0.34, 0.004, 0.05); tone(ctx, to, t, 'sine', hz, long, v * 0.4, 0.006, 0.05); noise(ctx, to, t, pop ? 0.03 : 0.018, v * (pop ? 0.2 : 0.1), 'bandpass', pop ? 3200 : 1700)
+    },
+    cut (ctx, to, t, hz, long, v) { const f = through(ctx, to, 'bandpass', 2300); f.Q.value = 0.8; ping(ctx, f, t, 'sawtooth', hz, Math.max(0.05, long), v * 0.42); ping(ctx, f, t, 'square', hz * 2.003, Math.max(0.04, long * 0.7), v * 0.12); noise(ctx, to, t, 0.02, v * 0.08, 'bandpass', 4200) }, // a guitar, damped at once
+    shush (ctx, to, t, hz, long, v) { noise(ctx, to, t, 0.2, v * 0.15, 'highpass', 6800) },
+    brass (ctx, to, t, hz, long, v) { const f = through(ctx, to, 'lowpass', 1); f.frequency.setValueAtTime(hz * 1.5, t); f.frequency.linearRampToValueAtTime(Math.min(6500, hz * 7), t + 0.045); f.frequency.linearRampToValueAtTime(hz * 2.5, t + 0.045 + long); for (const k of [0.996, 1.005]) tone(ctx, f, t, 'sawtooth', hz * k, long, v * 0.17, 0.018, 0.06) },
+    sax (ctx, to, t, hz, long, v) { // a reed: leans into the note from below, trembles once it is held
+      const f = through(ctx, to, 'lowpass', Math.min(4600, hz * 5)); const b = through(ctx, f, 'peaking', 1150); b.gain.value = 8; b.Q.value = 1.1; const [o] = tone(ctx, b, t, 'sawtooth', hz, long, v * 0.16, 0.03, 0.09); const [p] = tone(ctx, b, t, 'square', hz, long, v * 0.05, 0.05, 0.08)
+      for (const w of [o, p]) { w.frequency.setValueAtTime(hz * 0.955, t); w.frequency.exponentialRampToValueAtTime(hz, t + 0.07) } if (long > 0.45) sway(ctx, [o, p], hz, t, long, 5.4, 0.009, 0.25); noise(ctx, to, t, Math.min(0.25, long), v * 0.025, 'bandpass', hz * 3)
+    },
+    vibes (ctx, to, t, hz, long, v) { ping(ctx, to, t, 'sine', hz, 1.3, v * 0.5); ping(ctx, to, t, 'sine', hz * 4, 0.35, v * 0.12); ping(ctx, to, t, 'triangle', hz * 1.003, 0.8, v * 0.1) },
     // ----- under the sea: a squeeze box, a marimba, the surf -----
     squeeze (ctx, to, t, hz, long, v) { const f = through(ctx, to, 'lowpass', Math.min(4200, hz * 6)); for (const k of [0.995, 1, 1.006]) tone(ctx, f, t, 'sawtooth', hz * k, long * 0.92, v * 0.075, 0.025, 0.05); tone(ctx, f, t, 'square', hz, long * 0.92, v * 0.04, 0.03, 0.05) },
     marimba (ctx, to, t, hz, long, v) { ping(ctx, to, t, 'sine', hz, 0.6, v * 0.55); ping(ctx, to, t, 'sine', hz * 3.93, 0.11, v * 0.16); noise(ctx, to, t, 0.015, v * 0.1, 'bandpass', 1500) },

@@ -19,14 +19,14 @@ const far = (list) => (key, x, z) => of(sponge, Walk.far(sponge, list[key][0]), 
 const act = (say, does, at, from, pose, item, secs, told) => ({ say, does, at, from, pose, item, secs, told })
 const eat = (say, does, at, from, item, told) => ({ say, does, at, from, item, told, pose: 'tea', secs: 9 })
 // in the houses of Tokyo one can go into, and on the roof over Shibuya (page/tokyo_inside.js)
-const houses = Sites.houses().flatMap(({ name, key, place, uses, top }) => [...uses, ...(top ? top.uses.map((q) => ({ ...q, roof: true })) : [])].map((q) => ({ ...q, from: Math.max(q.from, q.roof ? 1.8 : 1.6), at: of(tokyo, place, ...q.at), does: Sites.told(name, key, q.does) })))
+const houses = Sites.houses().flatMap(({ name, key, place, uses, top }) => [...uses, ...(top ? top.uses.map((q) => ({ ...q, roof: true })) : [])].map((q) => ({ ...q, from: Math.max(q.from, q.roof ? 1.8 : 2), at: of(tokyo, place, ...q.at), does: Sites.told(name, key, q.does) })))
 // on the upper storeys of the theme hotel
 const upstairs = Hotel.USES.map(({ floor, at, ...u }) => { const p = Storeys.at(floor, at); return { ...u, at: [p.x - tokyo.mid[0], p.z - tokyo.mid[1]], y: p.y } })
 // the drink machines, letter boxes, cats ... on the pavements: street.json says where (far.js writes it)
 const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; return { ...u, does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
 const USES = {
   tokyo: [
-    ...houses, ...Mascots, ...pavement, ...upstairs,
+    ...houses, ...Mascots, ...pavement, ...upstairs, ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
     act('按按铃', '在涩谷的城堡酒店大厅', of(tokyo, Sites.at('hotel'), -2.3, 1.9), 1.3, 'pick', '', 4, ['叮——。没有人出来，墙上的房间照片亮着。', '“空房有三间，请随意参观。”声音是从喇叭里传来的。']),
     act('挑个房间', '在涩谷城堡酒店的大堂按选房面板', of(tokyo, Wards.hotel, -1.82, 2.136), 1.4, 'paint', '', 6, ['101看星星，睡衣就是入场券。', '按了102，图上那张粉贝壳居然是床。', '103有座富士山，行李不用背上去。']),
     act('看星星', '在涩谷城堡酒店101房用望远镜找星星', of(tokyo, Wards.hotel, -1.62, -2.4), 1.2, 'peer', '', 7, ['对准了最亮的那颗，看清了墙漆的纹路。', '六颗星连起来，像把歪歪的小勺。', '镜头往下一低，袖口又送来三颗。']),
@@ -34,13 +34,13 @@ const USES = {
     act('数小鱼', '在涩谷城堡酒店102房数墙上画的小鱼', of(tokyo, Wards.hotel, 1.039, -1.25), 1.1, 'paint', '', 6, ['数重了一条。它一直没动，是你绕回来了。', '橙色的往左，黄色的偏要往右。', '跟着鱼群游了半面墙，到了枕头边。']),
     act('赏灯', '在涩谷城堡酒店103房看灯笼和圆窗', of(tokyo, Wards.hotel, 2.87, -2.37), 1.25, 'think', '', 6, ['歪一歪头，灯笼就挨着月亮了。', '一边是月光，一边是橘子色的光。', '圆窗、圆灯、圆眼镜，凑够两对了。']),
     act('摆拖鞋', '在涩谷城堡酒店101房把拖鞋摆整齐', of(tokyo, Wards.hotel, -2.64, -.19), 1.1, 'pick', '', 4, ['鞋尖齐了，左边那只还想往外走。', '紫拖鞋排好队，准备登月。', '把鞋口朝着床，明早脚一伸就行。']),
-    act('转一圈', '在涩谷路口中央转一圈看大屏', ward('shibuya', 0, 0), 1.6, 'turnAround', '', 6, ['转回来，广告里的蛋糕只剩一口了。', '数了五个方向，哪边来着？', '镜片一会儿蓝一会儿粉，最后全绿了。']),
-    act('盖站章', '在浅草站门前盖纪念章', ward('asakusa', 0.5, (Sites.E - 6.6) / Sites.K), 1.5, 'write', 'book', 5, ['雷门的大灯笼，刚好盖在第一页。', '按得太认真，背面也有个浅浅的浅草。', '印泥没干，先举着走一会儿。']),
-    act('听海', '在台场湾边听浪', ward('odaiba', 2, -3.6), 1.6, 'listenIn', '', 8, ['浪花在木板底下拍了两下手。', '闭上眼，船开得比睁眼时远。', '风停了一小会儿，听见水在咕嘟咕嘟。']),
+    act('转一圈', '在涩谷路口中央转一圈看大屏', ward('shibuya', 0, -1.8), 1.6, 'turnAround', '', 6, ['转回来，广告里的蛋糕只剩一口了。', '数了五个方向，哪边来着？', '镜片一会儿蓝一会儿粉，最后全绿了。']),
+    act('盖站章', '在浅草站门前盖纪念章', ward('asakusa', 0.5, Sites.E - 6.6), 1.5, 'write', 'book', 5, ['雷门的大灯笼，刚好盖在第一页。', '按得太认真，背面也有个浅浅的浅草。', '印泥没干，先举着走一会儿。']),
+    act('听海', '在台场湾边听浪', ward('odaiba', 8.8, -5.7), 1.6, 'listenIn', '', 8, ['浪花在木板底下拍了两下手。', '闭上眼，船开得比睁眼时远。', '风停了一小会儿，听见水在咕嘟咕嘟。']),
     act('扭胶囊旅馆', '在秋叶原的扭蛋机前拼迷你胶囊旅馆', of(tokyo, Wards.capsules, -1.45, .6), 1.35, 'hug', 'capsule', 8, ['上下两铺，下铺住进了一粒米。', '半个蛋壳做屋顶，另半个做澡堂。', '枕头比指甲还小，居然也有枕套。']),
     act('招出租车', '在银座路边招呼出租车', of(tokyo, Wards.taxi, .48, .69), 1.4, 'wave', '', 5, ['后门自己开了，伸出去的手改成了打招呼。', '司机问去哪儿，你指了指对面的面包店。', '车窗降下来，先听到半句棒球解说。']),
-    { say: '抽一支签', does: '在浅草寺抽签', at: ward('asakusa', -1.1, -4.6), from: 1.7, pose: 'read', item: 'letter', secs: 7, told: ['大吉：想做的事，今天就开始。', '中吉：慢一点走，会遇到好事。', '小吉：丢了的东西在外套口袋里。', '吉：有人正在惦记你。', '末吉：多喝水，早点睡。', '凶：把签系在架子上，坏运气就留在这里了。'] },
-    { say: '上炷香', does: '在浅草寺的香炉前上香', at: ward('asakusa', -2.8, -3.4), from: 1.6, pose: 'pray', secs: 6, told: ['把烟往头上拨一拨，听说会变聪明。', '香味绕着袖子转了一圈。'] },
+    { say: '抽一支签', does: '在浅草寺抽签', at: ward('asakusa', -4.4, -10.7), from: 1.7, pose: 'read', item: 'letter', secs: 7, told: ['大吉：想做的事，今天就开始。', '中吉：慢一点走，会遇到好事。', '小吉：丢了的东西在外套口袋里。', '吉：有人正在惦记你。', '末吉：多喝水，早点睡。', '凶：把签系在架子上，坏运气就留在这里了。'] },
+    { say: '上炷香', does: '在浅草寺的香炉前上香', at: ward('asakusa', 0.7, -9.2), from: 1.6, pose: 'pray', secs: 6, told: ['把烟往头上拨一拨，听说会变聪明。', '香味绕着袖子转了一圈。'] },
     eat('买鲷鱼烧', '在仲见世吃鲷鱼烧', of(tokyo, Wards.taiyaki, 0, 1.25), 1.2, 'taiyaki', ['红豆馅的，尾巴也塞满了！', '奶油馅，烫嘴！', '店主多送了一片脆边。']),
     { say: '扭一个扭蛋', does: '在秋叶原扭扭蛋', at: of(tokyo, Wards.capsules, 0, 0.4), from: 2, pose: 'hug', item: 'capsule', secs: 6, told: ['扭到了一只戴帽子的柴犬！', '扭到了迷你雷门灯笼！', '扭到了会发光的寿司！', '又是柴犬……不过是坐着的那款。', '隐藏款！金色的招财猫！', '扭到了一把小小的椅子，坐不下去。'] },
     { say: '摸摸八公', does: '在涩谷摸忠犬八公的头', at: Wards.dog.slice(0, 2), from: 1.9, pose: 'pick', secs: 5, told: ['铜做的鼻子被大家摸得亮亮的。', '它还在等。你陪它等了一会儿。'] },

@@ -1,0 +1,274 @@
+// Walking silhouettes. Positions are in sky space outdoors and in the shop's own frame indoors.
+/* global Figures, THREE, Planet, Shapes, Sites, TokyoMap, TokyoPlan, TokyoGround, Roads, Town */
+'use strict'
+const Crowd = (() => {
+  const { sin, cos, PI, hypot, min, max, abs } = Math
+  const { kinds, tones } = Figures
+  const ordinary = new Set('student office lady pupil station painter keeper otaku gamer secretary skater tourist engineer surfer runner gent postman carpenter papergirl florist nurse fireman police crossing shopper courier builder bookseller fishmonger icecream'.split(' '))
+  const player = { value: null }
+  const clamp = x => min(1,max(0,x))
+  const smooth = x => (x = clamp(x), x*x*(3-2*x))
+  const busy = key => /^(shibuya|shinjuku|akihabara|ikebukuro)$/.test(key)
+
+  const vertexShader = `
+  attribute vec3 base, upAxis, front, accent;
+  attribute vec4 stepData;
+  attribute float joint, job;
+  uniform float night, clockTime;
+  uniform vec3 player;
+  uniform mat4 room;
+  varying vec3 tint;
+  varying float visibility;
+  varying vec2 ground;
+  mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+  void main(){
+    float phase=stepData.x, walk=stepData.y, size=stepData.z;
+    float j=abs(joint), side=sign(joint), sway=sin(phase)*walk;
+    float swing=side*sway, lift=max(0.,side*cos(phase))*walk;
+    float busy=sin(clockTime*2.65+phase);
+    float lean=.085*walk, bob=-.058*sway*sway;
+    bool seat=job==4. || job==5.;
+    if(job==1.) lean+=.32*pow(max(0.,sin(clockTime*1.13+phase)),4.);
+    if(job==2.) lean+=.14+.055*busy;
+    if(job==5.) lean+=.16+.07*busy;
+    vec3 p=position;
+    if(seat) bob=-.44;
+    if(j<=3.){
+      float hip=-.405*swing-.17*lift, knee=.64*lift;
+      if(seat){hip=-1.57;knee=1.57;}
+      if(j==3.) p.yz=rot(-hip-knee)*(p.yz-vec2(.08,0.))+vec2(.08,0.);
+      if(j>=2.) p.yz=rot(knee)*(p.yz-vec2(.45,0.))+vec2(.45,0.);
+      p.yz=rot(hip)*(p.yz-vec2(.9,0.))+vec2(.9,0.);
+      if(!seat) p.y-=.01*sway*sway;
+    } else if(j<8.){
+      if(j==4. || j==5.){
+        float a=.375*swing;
+        if(side>0. && job>0.) a=0.;
+        if(side>0. && (job==1. || job==2.)){
+          a=busy*.22;
+          p.x-=.15*(1.+cos(clockTime*3.+phase))*clamp(p.z*3.,0.,1.);
+        }
+        if(seat) a=job==5. ? (side>0. ? -.36-.4*busy : 0.) : -.77;
+        if(job==5.) p.x-=side*(side>0. ? .158 : .128)*clamp((p.z+.02)*4.,0.,1.);
+        if(job==6. && side>0.) a-=.7+.46*busy;
+        p.yz=rot(a)*(p.yz-vec2(1.48,0.))+vec2(1.48,0.);
+        if(j==5.) p.yz=rot(.17*sway)*(p.yz-vec2(.85,.07))+vec2(.85,.07);
+      }
+      if(seat && j==6. && p.y<.88) p.y=.88;
+      if(j==6. && p.y<.88) p.z+=(.88-p.y)*(.19*sway+.14*abs(sway));
+      if(j==7.){
+        p.yz=rot(job==3. ? .38+.06*busy : .035*busy)*(p.yz-vec2(1.54,0.))+vec2(1.54,0.);
+        p.xz=rot(job==6. ? .52*busy : .06*busy)*p.xz;
+      }
+      p.yz=rot(lean)*(p.yz-vec2(.91,0.))+vec2(.91,0.);
+      p.x+=.027*sway;
+    }
+    ground=j==9. ? p.xz/vec2(.36,.26) : vec2(0.);
+    if(j<8.) p.y+=bob;
+    mat3 axes=mat3(cross(upAxis,front),upAxis,front);
+    vec3 origin=(room*vec4(base,1.)).xyz;
+    vec3 world=origin+mat3(room)*axes*p*size;
+    vec3 eye=cameraPosition-origin;
+    vec3 up=mat3(room)*upAxis;
+    float nearEye=length(eye-up*clamp(dot(eye,up),0.,1.9));
+    visibility=stepData.w*smoothstep(.43,1.31,min(nearEye,length(player-origin)));
+    vec3 n=normalize(mat3(room)*axes*normal);
+    float rim=1.-smoothstep(.04,.38,abs(dot(n,normalize(cameraPosition-world))));
+        // one flat tone, a shade deeper for hair, shoes and bags, and a little lighter towards the feet, as if there were mist
+    tint=accent*(.74+.26*color.r)*(1.12-.12*smoothstep(0.,1.1,p.y))*(1.-.62*night)+rim*night*vec3(.03,.055,.09);
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  }`
+  const fragmentShader = `
+  varying vec3 tint;
+  varying float visibility;
+  varying vec2 ground;
+  void main(){
+    float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005837))));
+    float r=dot(ground,ground);
+    if(visibility<=grain || r>1.) discard;
+    gl_FragColor=r>0. ? vec4(.055,.046,.084,.14) : vec4(tint,.2);
+    #include <encodings_fragment>
+  }`
+
+  function paths () {
+    const blocked = Roads.obstacles(TokyoPlan), ways = []
+    for (const {w,t} of TokyoPlan.plan.all) {
+      const {i,key} = w
+      const kerbs = t.streets.filter(l => l[2] === 'street')
+      if (t.avenue) kerbs.push([t.avenue,Sites.AVENUE])
+      const posts = []
+      for (const [kind,list] of Object.entries(TokyoPlan.plan.things)) if (/^(lamp|bush|tree|ginkgo|cycle|chain|street\.)/.test(kind)) {
+        for (const [,ward,[x,z]] of list) if (ward === i) posts.push([x,z])
+      }
+      const rails = t.rails.flat()
+      function path (x,z,u,v,length,type,side) {
+        const n = Math.ceil(length/.2)
+        let run = []
+        function finish () {
+          if (run.length >= (type ? 12 : 16)) {
+            const a = run[0], b = run[run.length-1], len = (run.length-1)*length/n
+            ways.push({key,i,type,side,run,len,x:a.x,z:a.z,endX:b.x,endZ:b.z})
+          }
+          run = []
+        }
+        for (let j=0;j<=n;j++) {
+          const a = x+u*length*j/n, b = z+v*length*j/n
+          const p = TokyoMap.way(i,a,b)
+          if (blocked(p,.34) || TokyoMap.ward(p) !== i || rails.some(([c,d]) => (a-c)**2+(b-d)**2<4.8) ||
+              posts.some(([c,d]) => (a-c)**2+(b-d)**2<.235) ||
+              (!type && kerbs.some(([line,width]) => Town.away(a,b,line)[0] < width+.03))) finish()
+          else run.push({x:a,z:b,v:p})
+        }
+        finish()
+      }
+      for (const [line,width,kind] of [...kerbs,...t.streets.filter(l => /^(paved|pink|temple)$/.test(l[2]))]) {
+        for (let j=1;j<line.length;j++) {
+          const from = line[j-1]
+          // The avenue is sampled much more finely than the other streets.
+          if (line === t.avenue) while (j+1 < line.length) {
+            const end = line[j+1]
+            if (line.slice(line.indexOf(from)+1,j+1).some(([x,z]) => Town.away(x,z,[from,end])[0]>.075)) break
+            j++
+          }
+          const seg = [from,line[j]], dx = line[j][0]-from[0], dz = line[j][1]-from[1], len = hypot(dx,dz)
+          for (const s of [-1,1]) {
+            if (len < .01) continue
+            const [x,z] = Sites.beside(seg,s>0 ? 0 : len,s*(kind && kind !== 'street' ? width*.42 : width+(line === t.avenue ? .52 : .57)))
+            path(x,z,s*dx/len,s*dz/len,len,0,s)
+          }
+        }
+      }
+      function cross (x,z,u,v,r,lanes,type) {
+        for (let j=0;j<lanes;j++) {
+          const off = (j-(lanes-1)/2)*.54, s = j%2 ? 1 : -1
+          path(x-u*r*s-v*off,z-v*r*s+u*off,u*s,v*s,2*r,type,s)
+        }
+      }
+      for (const [x,z,u,v,r] of TokyoGround.zebras(t)) cross(x,z,-v,u,r+.83,2,1)
+      // Same painted stripes as TokyoGround.land, relative to the scramble's centre.
+      for (const [kind,x,z,r] of t.squares) if (kind === 'scramble') {
+        for (const g of [0,67,-67,148,-148]) {
+          const a = g*PI/180
+          cross(x+9.5*sin(a),z+9.5*cos(a),cos(a),-sin(a),min(4,r-1),4,2)
+        }
+        for (const g of [-33,33]) cross(x,z,sin(g*PI/180),cos(g*PI/180),min(8.35,r-.35),5,3)
+      }
+    }
+    return ways
+  }
+  function cast (ways) {
+    const list = []
+    let seed = 3271
+    const rand = () => (seed = seed*16807%2147483647)/2147483647
+    for (const path of ways) {
+      const {key,type,len} = path, rush = busy(key), fine = key === 'ginza'
+      const density = type >= 2 ? 2.7 : rush ? 3.8 : key === 'beika' ? 17 : fine ? 8 : 7
+      const count = Math.floor(len/density+rand())
+      for (let j=0;j<count;j++) {
+        const kind = (fine ? ['coat','long','suit','office','bun','coat'] : kinds)[Math.floor(rand()*(fine ? 6 : 12))]
+        const pace = (fine ? 1.07 : rush ? 1.87 : 1.49)*(.85+rand()*.28)*(kind === 'trolley' ? .68 : 1)
+        const wait = type && j%3 === 0 ? .9+rand()*1.8 : 0
+        list.push({kind,path,pace,wait,offset:(j+rand()*.6)/count,scale:(kind === 'trolley' ? .79 : .88)+rand()*.18})
+      }
+    }
+    return list
+  }
+  function batch (list,indoor) {
+    const root = new THREE.Group(), room = new THREE.Matrix4(), groups = new Map()
+    if (!player.value) player.value = new THREE.Vector3(1e5,0,0)
+    const uniforms = {night:Shapes.night,clockTime:{value:0},room:{value:room},player}
+    const mat = new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms,vertexColors:true,side:THREE.DoubleSide,defines:indoor ? {CARRIED:''} : {STRAIGHT:''}})
+    const o = Planet.get('tokyo'), r = o.r+1
+    list.forEach((p,j) => {
+      const k = p.figure || (kinds.includes(p.kind) ? p.kind : p.kind === 'eat' ? 'pack' : ['suit','office','pack','long','hood'][j%5])
+      if (!groups.has(k)) groups.set(k,[])
+      groups.get(k).push({...p,j})
+    })
+    const batches = []
+    for (const [k,people] of groups) {
+      const g = new THREE.InstancedBufferGeometry(), source = Figures.make(k)
+      for (const name in source.attributes) g.setAttribute(name,source.attributes[name])
+      g.instanceCount = people.length
+      function attr (name,n,live = true) {
+        const a = new THREE.InstancedBufferAttribute(new Float32Array(n*people.length),n)
+        if (live) a.setUsage(THREE.DynamicDrawUsage)
+        g.setAttribute(name,a)
+        return a
+      }
+      const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), step = attr('stepData',4)
+      const accent = attr('accent',3,false), job = attr('job',1,false)
+      people.forEach((p,j) => {
+        const c = new THREE.Color(tones[(p.j*17+3)%tones.length]).convertSRGBToLinear()
+        accent.setXYZ(j,c.r,c.g,c.b)
+        job.setX(j,({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
+        if (indoor) {
+          const q = p.path || []
+          p.route = [[p.x,p.z],...q,[p.x,p.z]]
+          p.far = [0]
+          for (let i=1;i<p.route.length;i++) p.far.push(p.far[i-1]+hypot(p.route[i][0]-p.route[i-1][0],p.route[i][1]-p.route[i-1][1]))
+          p.long = p.far[p.far.length-1]
+        }
+      })
+      const mesh = new THREE.Mesh(g,mat)
+      if (!batches.length) g.addEventListener('dispose',() => mat.dispose())
+      mesh.frustumCulled = false
+      if (indoor) mesh.onBeforeRender = () => {
+        let a = root
+        while (a && !a.userData.carry) a = a.parent
+        if (a) room.multiplyMatrices(a.userData.carry,root.matrixWorld)
+        else room.copy(root.matrixWorld)
+      }
+      root.add(mesh); batches.push({people,base,up,front,step})
+    }
+    function update (now = Date.now()) {
+      const time = now*.001
+      uniforms.clockTime.value = time% (200*PI)
+      for (let b=0;b<batches.length;b++) {
+        const {people,base,up,front,step} = batches[b]
+        for (let j=0;j<people.length;j++) {
+          const p = people[j]
+          if (indoor) {
+            let x=p.x,z=p.z,yaw=p.yaw || 0, walk=0, phase=p.j*2.37
+            if (p.long) {
+              const s = (time*.84+p.j)% (p.long+2)
+              if (s < p.long) {
+                let i=1
+                while (p.far[i]<=s) i++
+                const a=p.route[i-1], c=p.route[i], u=(s-p.far[i-1])/(p.far[i]-p.far[i-1])
+                x=a[0]+u*(c[0]-a[0]); z=a[1]+u*(c[1]-a[1])
+                yaw=Math.atan2(c[0]-a[0],c[1]-a[1]); walk=.72*smooth(min(s,p.long-s)*4); phase+=s*5.4
+              }
+            }
+            base.setXYZ(j,x,p.y || 0,z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
+            step.setXYZW(j,phase,walk,p.scale || .96,1)
+          } else {
+            const {run,len} = p.path, period=len/p.pace+p.wait, elapsed=(time+p.offset*period)%period
+            const stop=min(.85,len*.19), s=elapsed*p.pace-min(p.wait,max(0,elapsed-stop/p.pace))*p.pace
+            const pos=clamp(s/len)*(run.length-1), i=min(run.length-2,Math.floor(pos)), u=pos-i
+            const a=run[i].v,c=run[i+1].v
+            const x=a[0]+u*(c[0]-a[0]),y=a[1]+u*(c[1]-a[1]),z=a[2]+u*(c[2]-a[2])
+            const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2], l=1/Math.sqrt(dx*dx+dy*dy+dz*dz)
+            base.setXYZ(j,o.space[0]+x*r,o.space[1]+y*r,o.space[2]+z*r)
+            up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
+            step.setXYZW(j,s*4.57/p.scale+p.j,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
+          }
+        }
+        base.needsUpdate=up.needsUpdate=front.needsUpdate=step.needsUpdate=true
+      }
+    }
+    root.updateTime = update
+    update()
+    return root
+  }
+  function outdoors () { return batch(cast(paths()),false) }
+  const walkers = (list) => batch(list,false)
+  function indoors (list) { return batch(list,true) }
+  function follow (pos) {
+    if (!player.value) player.value = new THREE.Vector3()
+    if (pos) Planet.bend(player.value.copy(pos))
+    else player.value.set(1e5,0,0)
+  }
+  return { kinds, ordinary, paths, cast, walkers, outdoors, indoors, follow }
+})()
+if (typeof module !== 'undefined') module.exports = Crowd
+else window.Crowd = Crowd

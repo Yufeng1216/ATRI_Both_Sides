@@ -43,12 +43,19 @@ ${list('int', 'AT', at)}
 ${list('int', 'FROM', from)}
 ${list('int', 'OVER', over)}
 vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xb3b7bd),c(0xdadee3),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
+// Ginza: great slabs of pale granite, a strip of brass now and then and small lights in the ground. Roppongi: long bars of basalt, some of them pale, with a thin line of light.
+vec3 rich(vec2 p,int w){
+  if(w==9){ vec2 s=vec2(1.9,.95), uv=p/s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=(.5-abs(fract(uv)-.5))*s; vec3 k=mix(c(0xc2c8d2),c(0xe6e7e9),hash(floor(uv)))*(.96+.07*noise(p*vec2(3.,11.))); k=mix(k,c(0x8590a0),on(min(j.x,j.y)-.012,.012));
+    float d=abs(fract(p.y/5.7+.5)-.5)*5.7; k=mix(k,c(0xc79f58),on(d-.04,.012)); k=mix(k,c(0xc79f58),on(abs(fract(p.x/7.6+.5)-.5)*7.6-.03,.012)); vec2 g=(fract(p/vec2(1.9,5.7)+.5)-.5)*vec2(1.9,5.7); return mix(mix(k,c(0x5a6272),on(length(g)-.1,.015)),c(0xfff6d8),on(length(g)-.062,.015)); }
+  vec2 s=vec2(2.6,.46), uv=p.yx/s; float r=floor(uv.y); uv.x+=hash(vec2(r,3.))*.9; vec2 j=(.5-abs(fract(uv)-.5))*s; float h=hash(floor(uv)); vec3 k=mix(c(0x68727f),c(0x8f99a6),h); k=mix(k,c(0xd7dce2),step(.84,h))*(.95+.09*noise(p*vec2(12.,3.))); k=mix(k,c(0x424b58),on(min(j.x,j.y)-.01,.012));
+  return mix(k,c(0xeafaff),on(abs(fract(p.x/6.44+.5)-.5)*6.44-.028,.012)*step(.12,fract(p.y*.31)));
+}
 float bars(float u){ return abs(fract(u*1.65)-.5)/1.65-.16; }
 vec3 ground(vec2 p){
   float r=max(length(p),1e-4), a=r/${o.r.toFixed(1)}; vec3 v=vec3(p.x/r*sin(a),cos(a),p.y/r*sin(a));
   int w=0; float most=-2.; for(int i=0;i<12;i++){ float d=dot(v,WY[i]); if(d>most){ most=d; w=i; } }
   vec2 q=vec2(dot(v,WX[w]),dot(v,WZ[w])); q=q/max(length(q),1e-5)*acos(clamp(most,-1.,1.))*${o.r.toFixed(1)};
-  vec3 col=slabs(q,TONE[w].w)*TONE[w].xyz; float fine=noise(q*7.);
+  bool fine1=w==8||w==9; vec3 col=fine1?rich(q,w):slabs(q,TONE[w].w)*TONE[w].xyz; float fine=noise(q*7.);
   float road=9.,avenue=9.,paved=9.,temple=9.,gravel=9.,pink=9.,rail=9.,way=0.,mid=9.,line1=0.;
   for(int i=AT[w];i<AT[w+1];i++){
     vec4 s=SEG[i]; vec3 h=HOW[i]; vec2 d=s.zw-s.xy; float k=clamp(dot(q-s.xy,d)/dot(d,d),0.,1.); float off=length(q-s.xy-d*k); float e=off-h.x;
@@ -58,7 +65,7 @@ vec3 ground(vec2 p){
   float cross1=9.; vec2 mark=vec2(0.);
   for(int i=FROM[w];i<FROM[w+1];i++){
     vec4 s=AREA[i]; vec2 u=(q-s.xy)/s.zw; float d=(length(u)-1.)*min(s.z,s.w); int k=WHAT[i];
-    if(k==0) col=mix(col,slabs(q*1.2,1.1)*vec3(1.,1.,1.01),on(d,.04));
+    if(k==0){ vec3 g=slabs(q*1.2,1.1)*vec3(1.,1.,1.01); if(fine1){ g=rich(q.yx*1.3+3.,17-w); g=mix(g,c(0xc79f58),on(abs(d+.5)-.045,.012)); g=mix(g,c(0xf3f5f8),on(abs(d+1.5)-.3,.015)); } col=mix(col,g,on(d,.04)); }
     else if(k==1) temple=min(temple,d);
     else if(k==2){ d+=.6*(noise(q*.9)-.5); vec3 g=mix(c(0x6ba85a),c(0x9ccb6c),fbm(q*1.2)); vec2 f=dots(q,.4,.05,.6); g=mix(g,mix(c(0xffb7cc),c(0xffeaf0),f.y),f.x); col=mix(col,c(0xb9b2a4),on(d-.2,.04)); col=mix(col,g,on(d,.06)); }
     else if(k==3){ float e=d+(w==7?0.:.35*(noise(q*1.3)-.5)); col=mix(col,c(0xb9b2a4),on(e-.24,.04)); if(e<0.) col=water(q,e,c(0x6fc3c0),c(0x2f7f92)); }
@@ -69,11 +76,11 @@ vec3 ground(vec2 p){
   }
   col=mix(col,slabs(q,.85)*vec3(1.04,1.,.92),on(temple,.03)); col=mix(col,c(0xb7483a),on(abs(temple+.22)-.06,.015));
   col=mix(col,mix(c(0xd3c7ab),c(0xf0e6cc),noise(q*13.)),on(gravel,.05));
-  col=mix(col,slabs(q*1.7,1.5)*vec3(.95,.96,.98),on(paved,.04)); col=mix(col,c(0x8c9198),on(abs(paved+.12)-.05,.015));
+  col=mix(col,fine1?rich(q*1.5,17-w):slabs(q*1.7,1.5)*vec3(.95,.96,.98),on(paved,.04)); col=mix(col,c(0x8c9198),on(abs(paved+.12)-.05,.015));
   { vec2 b=floor(q*1.1); col=mix(col,mod(b.x+b.y,2.)<.5?c(0xffc9dc):c(0xd8eefc),on(pink,.03)); }
   // asphalt, its kerbs and lines
   float tar=min(min(road,avenue),cross1);
-  col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,mix(c(0x565c6d),c(0x666c7e),fine),on(tar,.03));
+  col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,fine1?mix(c(0x3b4252),c(0x464e60),fine):mix(c(0x565c6d),c(0x666c7e),fine),on(tar,.03)); if(fine1) col=mix(col,c(0xe8ebf0),on(abs(tar+.32)-.035,.012));
   col=mix(col,c(0xf4f1e6),on(abs(avenue+.3)-.045,.015)*on(-road,.05)*step(0.,road)); col=mix(col,c(0xf4f1e6),on(abs(avenue+${n(Sites.AVENUE)})-.05,.015)*step(.45,fract((q.x+q.y)*.4))*step(road,20.)*step(0.,road));
   col=mix(col,c(0xf4f1e6),on(mid-.045,.015)*step(.45,fract(line1*.42))*step(.1,avenue)*step(.1,cross1));
   float z=9.; for(int i=OVER[w];i<OVER[w+1];i++){ vec4 s=ZEB[i]; vec2 e=q-s.xy; float u=dot(e,s.zw), k=dot(e,vec2(-s.w,s.z)); z=min(z,max(max(abs(u)-.62,abs(k)-WIDE[i]+.2),bars(k))); } col=mix(col,c(0xfaf7ee),on(z,.02));

@@ -192,7 +192,7 @@ const DO = {
   async suns (turn) { const [x, z] = get('wars').mid; await this.seat(turn, [x - 2, 64, z + 7], [x - 1.6, 63.98, z + 7.4], 0, 'floor'); await this.wait(turn, 44); return '坐在双日星的沙地上，看两个太阳慢慢往下落' },
   async saber (turn) { const [x, z] = get('wars').mid; await this.stand(turn, [x - 1, 64, z + 6], [x - 1, 65, z + 12], 'saber', 'saber'); await this.wait(turn, 30); return '挥着会发光的剑练了一套剑法，嗡嗡响' },
   async tabby (turn) { // the bus with a parlour in its belly: wait at its stop, once round
-    await this.stand(turn, tokyo('asakusa', 5.4, 1.2), tokyo('asakusa', 6.6, 0.2, 65), 'wave'); const at = () => Tabby.at(Date.now())
+    await this.stand(turn, tokyo('asakusa', 12.4, 0.8), tokyo('asakusa', 16, -0.6, 65), 'wave'); const at = () => Tabby.at(Date.now())
     const late = Date.now() + 1e3 * Tabby.ROUND + 5000; while (at().waits < 3 && Date.now() < late) { this.pose = at().left < 5 ? 'wave' : ''; await this.wait(turn, 0.5) }
     const seat = Tabby.seat(Date.now(), 0); await this.onto(turn, [seat.pos.x, seat.pos.y, seat.pos.z], seat.yaw, 'sit+cab0')
     do { const now = Tabby.seat(Date.now(), 0); Object.assign(this.at.pos, now.pos); this.at.yaw = now.yaw; this.check(turn); await sleep(100) } while (at().waits || at().left > 0.3)
@@ -207,14 +207,14 @@ const DO = {
     for (;;) { const now = Train.seat(Date.now(), 0, k); Object.assign(this.at.pos, now.pos); this.at.yaw = now.yaw; this.check(turn); const c = Train.at(Date.now(), k); if (c.stop === to && c.open === 1) break; await sleep(100) }
     this.stood = Train.door(Date.now(), k); await this._rise(turn); return `坐电车从${Train.STOPS[from].name}坐到${Train.STOPS[to].name}，看着街区一站一站从窗外过去`
   },
-  async taiyaki (turn) { await this.stand(turn, tokyo('asakusa', -1.9, 0.55), tokyo('asakusa', -0.35, 0.55, 65.2), '', 'cake'); await this.wait(turn, 5); this.pose = 'tea'; await this.wait(turn, 18); return '在仲见世的小摊吃了一条热乎乎的鲷鱼烧' },
-  async crossing (turn) { await this.stand(turn, tokyo('shibuya', 0, -1), tokyo('shibuya', 0, -7, 68), ''); await this.wait(turn, 8); this.pose = 'dance'; await this.wait(turn, 9); this.pose = 'wave'; await this.wait(turn, 5); return '站在涩谷路口中间看大屏幕，还转了个圈' },
-  async gacha (turn) { await this.stand(turn, tokyo('akihabara', 3.4, 3.9), tokyo('akihabara', 3.4, 5.4, 64.7), 'pick'); await this.wait(turn, 12); this.pose = 'dance'; await this.wait(turn, 4); return '在扭蛋墙前扭了好几个扭蛋' },
-  async hanami (turn) { const mat = SEATS.tokyo.filter((s) => s.say === '坐下赏花')[2]; await this.seat(turn, tokyo('ueno', -1.8, -1.7), mat.at, mat.yaw, 'floor'); await this.wait(turn, 44); return '坐在樱花树下赏花，花瓣落了一头' },
+  async taiyaki (turn) { await this.stand(turn, tokyo('asakusa', 1.3, -2.9), tokyo('asakusa', 3.1, -2.9, 65.2), '', 'cake'); await this.wait(turn, 5); this.pose = 'tea'; await this.wait(turn, 18); return '在仲见世的小摊吃了一条热乎乎的鲷鱼烧' },
+  async crossing (turn) { await this.stand(turn, tokyo('shibuya', 0, -1), tokyo('shibuya', 0, -12, 68), ''); await this.wait(turn, 8); this.pose = 'dance'; await this.wait(turn, 9); this.pose = 'wave'; await this.wait(turn, 5); return '站在涩谷路口中间看大屏幕，还转了个圈' },
+  async gacha (turn) { await this.stand(turn, tokyo('akihabara', -1.3, 1.3), tokyo('akihabara', -3, 1.3, 64.7), 'pick'); await this.wait(turn, 12); this.pose = 'dance'; await this.wait(turn, 4); return '在扭蛋墙前扭了好几个扭蛋' },
+  async hanami (turn) { const mat = SEATS.tokyo.filter((s) => s.say === '坐下赏花')[2]; await this.seat(turn, tokyo('ueno', -3.2, -2.9), mat.at, mat.yaw, 'floor'); await this.wait(turn, 44); return '坐在樱花树下赏花，花瓣落了一头' },
   async panda (turn) { const [x, z] = get('bamboo').mid; await this.stand(turn, [x - 10, 64, z - 3], [x - 9.1, 65, z - 6.4], 'pick'); await this.wait(turn, 10); this.pose = 'wave'; await this.wait(turn, 4); this.pose = 'floor'; await this.wait(turn, 24); return '去竹林看大胖熊猫，陪它啃了半天竹子' },
   async teahouse (turn) { const [x, z] = get('bamboo').mid; await this.seat(turn, [x, 64, z - 5], [x + 3.6, 64.42, z - 6.1], PI, 'sit+tea', 'cup'); await this.wait(turn, 44); return '坐在竹椅上喝了一碗盖碗茶，看街上人来人往' },
   async noodles (turn) { const [x, z] = get('bamboo').mid; await this.seat(turn, [x - 1, 64, z - 5], [x - 2.85, 64.42, z - 5.3], PI / 2, 'sit+tea', 'noodles'); await this.wait(turn, 40); return '在面馆吃了一碗鹅师傅煮的热汤面，汤都喝光了' },
-  async temple (turn) { await this.go(turn, [get('bamboo').mid[0], 64, get('bamboo').mid[1] - 5], 1); await this.emptyHand(); await this.walk(turn, { x: get('bamboo').mid[0] + 1.4, z: get('bamboo').mid[1] - 16.3 }); this.at.yaw = PI; this.pose = 'peer'; await this.wait(turn, 26); return '爬完长长的石阶，到山顶的道观门口看了整个镇子' },
+  async temple (turn) { await this.go(turn, [get('bamboo').mid[0], 64, get('bamboo').mid[1] - 5], 1); await this.emptyHand(); await this.walk(turn, { x: get('bamboo').mid[0], z: get('bamboo').mid[1] - 14.95 }); this.at.yaw = PI; this.pose = 'peer'; await this.wait(turn, 26); return '爬完长长的石阶，到山顶的道观门口看了整个镇子' },
 
   // ----- with you -----
   async ride (turn, { to, together }) { // there and stay

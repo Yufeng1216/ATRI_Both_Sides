@@ -79,13 +79,13 @@ const Songs = (() => {
         tune: ['a5:.5 r:.5 a5:.5 g#5:.5 a5:.5 f5:.5 d5:1 | a5:.5 g#5:.5 a5:.5 bb5:.5 a5:2 | g5:.5 r:.5 g5:.5 f#5:.5 g5:.5 e5:.5 c#5:1 | g5:.5 f#5:.5 g5:.5 a5:.5 g5:2 | f5:.5 a5:.5 d6:1 c#6:.5 d6:.5 a5:1 | bb5:.5 a5:.5 g5:.5 f5:.5 e5:2 | a5:.5 g#5:.5 a5:.5 e5:.5 f5:.5 e5:.5 c#5:1 | d5:2 r:2 | d6:1 c6:.5 bb5:.5 a5:1 g5:1 | bb5:.5 a5:.5 g5:.5 a5:.5 bb5:2 | c6:1 bb5:.5 a5:.5 g5:1 f5:1 | a5:.5 g5:.5 f5:.5 g5:.5 a5:2 | f5:.5 r:.5 a5:.5 r:.5 d6:1 a5:1 | bb5:.5 g5:.5 e5:.5 g5:.5 bb5:1 a5:1 | g5:.5 e5:.5 c#5:.5 e5:.5 a5:1 a4:1 | d5:1 a4:1 d5:2'],
         lead: ['clar', 0.5, 'marimba'], back: [['bass', 0.44, two], ['uke', 0.24, strum([1, 3], 0.25)], ['wood', 0.16, beats(0, 1.5, 3)], ['snare', 0.16, beats(1, 3)], ['clar', 0.12, (c) => [[1, c[1] + 12, 0.3], [3, c[2] + 12, 0.3]]]] },
       // two suns going down
-      pm: { bpm: 60, beats: 4, wet: 0.85, loud: 0.73,
+      pm: { bpm: 82, beats: 4, wet: 0.6, loud: 0.8,
         chords: 'd2.a3.d4 d2.a3.f4 eb3.g3.bb3 d2.a3.d4 g2.bb3.d4 c3.g3.eb4 a2.e3.c#4 d2.a3.d4',
         tune: ['r:1 d4:1 a4:1.5 g4:.5 | f4:3 r:1 | eb4:1 g4:1 bb4:1.5 a4:.5 | a4:3 r:1 | bb4:1.5 a4:.5 g4:1 d5:1 | c5:2 g4:1 eb4:1 | e4:1 g4:.5 e4:.5 c#4:2 | d4:4',
           'a4:3 bb4:.5 a4:.5 | d5:3 r:1 | eb5:1.5 d5:.5 bb4:2 | a4:3 r:1 | g4:1 bb4:1 d5:1.5 c5:.5 | eb5:2 c5:2 | c#5:1 bb4:.5 a4:.5 g4:1 e4:1 | d4:4'],
-        lead: ['ney', 0.46, 'oud'], back: [['drone', 0.42, every(2, 0, () => [[0, 38, 8]])], ['oud', 0.2, (c) => [[1.5, c[1], 0.5], [2, c[2], 0.5], [3.5, c[1], 0.5]]], ['doum', 0.2, beats(0)], ['tek', 0.09, beats(1.5, 3)]] }
+        lead: ['ney', 0.46, 'oud'], back: [['oud', 0.26, (c) => [[0, c[0] + 12, 0.5], [0.5, c[1], 0.4], [1.5, c[2], 0.5], [2, c[1], 0.4], [2.5, c[2], 0.4], [3.5, c[1], 0.5]]], ['doum', 0.34, beats(0, 2.5)], ['tek', 0.22, beats(1, 1.5, 3)], ['drone', 0.14, every(2, 0, () => [[0, 38, 8]])]] }
     },
-    tokyo: { // the festival drums and three strings in the morning, the arcade's machines by day, koto and bamboo flute at night
+    tokyo: { // the festival drums and three strings in the morning, the arcade's machines by day, city pop at night
       // a festival somewhere behind the station
       am: { bpm: 126, beats: 4, wet: 0.24, loud: 0.58,
         chords: 'd3.a3.d4 g2.d3.g3 c3.g3.c4 d3.a3.d4 d3.a3.d4 c3.g3.c4 f3.c4.f4 d3.a3.d4 c3.g3.c4 g2.d3.g3 f3.c4.f4 d3.a3.d4 d3.a3.d4 a2.e3.a3 c3.g3.c4 d3.a3.d4',
@@ -97,12 +97,18 @@ const Songs = (() => {
         tune: ['r:.5 e5:.5 g5:.5 a5:1 g5:.5 e5:1 | d5:1.5 b4:.5 d5:2 | r:.5 d5:.5 e5:.5 g5:1 b5:.5 g5:1 | a5:3 r:1 | r:.5 a5:.5 c6:.5 a5:1 g5:.5 f5:1 | g5:1.5 f5:.5 d5:2 | e5:1 g5:.5 e5:.5 d5:1 b4:1 | c5:3 r:1 | r:.5 c6:.5 b5:.5 a5:1 g5:.5 a5:1 | b5:1.5 g5:.5 d5:2 | r:.5 b5:.5 g#5:.5 e5:1 g#5:.5 b5:1 | c6:3 r:1 | a5:1 f5:.5 a5:.5 c6:1 a5:1 | b5:1 g5:1 e5:2 | a5:1 g5:1 e5:1 c5:1 | d5:3 r:1',
           'c5:2 e5:2 | d5:3 r:1 | b4:2 d5:2 | c5:3 r:1 | f5:2 a5:2 | g5:3 r:1 | e5:2 g5:1 b5:1 | bb5:3 r:1 | a5:2 c6:2 | b5:3 r:1 | g#5:2 b5:2 | a5:3 r:1 | f5:1 a5:1 c6:2 | b5:2 g5:2 | a5:4 | g5:3 r:1'],
         lead: ['chip', 0.5, 'koto'], back: [['chip', 0.16, (c) => [0, 1, 2, 3, 2, 1, 2, 3, 0, 1, 2, 3, 2, 1, 2, 3].map((k, i) => [i / 4, c[k % c.length] + 12, 0.2])], ['bass', 0.4, (c) => { const n = low(c[0], 45); return [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b, i) => [b, i % 2 ? n + 12 : n, 0.4]) }], ['kick', 0.32, beats(0, 1, 2, 3)], ['snare', 0.28, beats(1, 3)], ['koto', 0.2, every(4, 3, (c) => [0, 1, 2, 3, 4, 5].map((k) => [2.5 + k / 4, c[k % 4] + 12 * Math.floor(k / 4) + 12, 0.4]))]] },
-      // neon in the puddles, somebody plays the koto upstairs
-      pm: { bpm: 66, beats: 4, wet: 0.7, loud: 0.69,
-        chords: 'd3.a3.d4 g2.d3.bb3 eb3.bb3.g4 d3.a3.d4 g2.d3.bb3 eb3.bb3.g4 g2.d3.g3 d3.a3.d4',
-        tune: ['a5:2 bb5:1 a5:1 | g5:1 eb5:1 d5:2 | d5:1 eb5:1 g5:2 | a5:3 r:1 | d6:2 bb5:1 a5:1 | bb5:1 a5:.5 g5:.5 eb5:2 | g5:1 eb5:.5 d5:.5 bb4:1 d5:1 | d5:4',
-          'r:1 d6:1 eb6:1 d6:1 | bb5:2 a5:2 | g5:1.5 a5:.5 bb5:2 | a5:3 r:1 | eb6:2 d6:1 bb5:1 | a5:2 g5:1 eb5:1 | d5:1 g5:1 eb5:1 d5:1 | a4:4'],
-        lead: ['shaku', 0.46, 'koto'], back: [['koto', 0.26, (c) => [[0, c[0], 1], [0.5, c[1], 1], [1, c[2], 1], [2, c[1] + 12, 1], [2.5, c[2], 1], [3, c[1], 1]]], ['electric', 0.09, (c) => c.map((n) => [0, n + 12, 3.6])], ['bell', 0.16, every(8, 0, () => [[0, 60, 4]])], ['taiko', 0.12, every(2, 1, beats(2, 3))]] }
+      // the last train is gone and nobody minds: city pop out of every bar, the way it was in 1980
+      pm: { bpm: 108, beats: 4, wet: 0.26, loud: 0.5,
+        chords: 'a2.g3.b3.c4.e4 b2.a3.d4.f#4 c3.g3.b3.e4 d3.f#3.c4.e4 a2.g3.b3.c4.e4 b2.a3.d4.f#4 e3.g3.d4.f#4 e3.g3.d4.f#4 c3.g3.b3.e4 b2.a3.d4.f#4 a2.g3.c4.e4 d3.g3.c4.e4 c3.g3.b3.d4 b2.a3.d#4.f#4 e3.g3.d4.f#4 d3.f3.c4.e4 c3.g3.b3.d4 b2.a3.d#4.f#4 e3.g3.d4.f#4 e3.g#3.d4.f#4 a2.g3.b3.e4 d3.f#3.c4.e4 g2.f#3.b3.d4 b2.a3.d#4.f#4',
+        tune: ['r:.5 e5:.5 g5:.5 a5:1 b5:.5 a5:1 | g5:.5 f#5:.5 d5:1 r:.5 e5:.5 f#5:1 | g5:1.5 e5:.5 g5:.5 b5:1.5 | a5:2.5 r:.5 g5:.5 f#5:.5 | r:.5 e5:.5 a5:.5 b5:1 c6:.5 b5:1 | a5:.5 f#5:.5 d5:1 r:.5 f#5:.5 a5:1 | b5:1.5 a5:.5 g5:.5 f#5:.5 g5:1 | e5:3 r:1 | e5:1 g5:1 b5:1.5 c6:.5 | b5:1 a5:.5 f#5:1.5 d5:1 | e5:1 a5:1 c6:1.5 d6:.5 | c6:1 b5:.5 a5:2.5 | r:.5 b5:.5 d6:1 e6:1.5 d6:.5 | d#6:1 b5:.5 a5:.5 f#5:2 | r:.5 g5:.5 b5:1 d6:1.5 b5:.5 | c6:1 a5:.5 f5:.5 a5:2 | r:.5 b5:.5 d6:1 e6:1 g6:1 | f#6:1.5 d#6:.5 b5:2 | e6:.5 d6:.5 b5:1 g5:1 a5:1 | b5:1.5 g#5:.5 e5:2 | c6:1 b5:.5 a5:1 e5:.5 g5:1 | f#5:1 a5:.5 c6:1 e6:.5 d6:1 | b5:3 r:1 | r:2 d#6:.5 b5:.5 a5:.5 f#5:.5',
+          'c6:.5 b5:.5 a5:1 r:.5 g5:.5 e5:1 | r:1 f#5:.5 a5:.5 d6:2 | e6:.5 d6:.5 b5:1 g5:2 | r:.5 f#5:.5 a5:.5 c6:.5 b5:.5 a5:1.5 | c6:.5 b5:.5 a5:1 r:.5 b5:.5 c6:1 | d6:1.5 b5:.5 a5:.5 f#5:1.5 | g5:.5 a5:.5 b5:.5 d6:.5 b5:2 | r:2 b5:.5 d6:.5 e6:1 | g6:1.5 e6:.5 b5:2 | f#6:1 d6:1 a5:2 | e6:1.5 c6:.5 a5:2 | g5:.5 a5:.5 c6:.5 d6:.5 e6:2 | r:1 e6:.5 d6:.5 b5:2 | r:.5 d#6:.5 f#6:.5 d#6:.5 b5:2 | r:1 d6:.5 b5:.5 g5:2 | f5:.5 a5:.5 c6:.5 e6:.5 d6:2 | r:1 e6:.5 g6:.5 e6:2 | d#6:1.5 b5:.5 f#5:2 | g5:.5 b5:.5 d6:.5 b5:.5 e6:2 | d6:1.5 b5:.5 g#5:2 | c6:1.5 e6:.5 b5:2 | a5:.5 c6:.5 e6:.5 c6:.5 a5:2 | d6:3 b5:1 | a5:1 f#5:1 d#5:1 b4:1'],
+        lead: ['sax', 0.5, 'vibes'], back: [
+          ['slap', 0.52, (c, i) => { const n = low(c[0], 45); return i % 4 === 3 ? [[0, n, 0.4], [0.75, n, 0.15], [1, n + 12, 0.2], [1.5, n + 7, 0.3], [2, n, 0.3], [2.5, n + 12, 0.2], [2.75, n + 7, 0.15], [3, n + 10, 0.2], [3.5, n + 12, 0.3]] : [[0, n, 0.6], [0.75, n, 0.15], [1, n + 12, 0.2], [1.5, n, 0.4], [2.5, n + 7, 0.3], [3, n + 12, 0.2], [3.5, n + 7, 0.3]] }],
+          ['kick', 0.4, beats(0, 1, 2, 3)], ['snare', 0.42, beats(1, 3)], ['hat', 0.34, beats(0, 0.25, 0.75, 1, 1.25, 1.75, 2, 2.25, 2.75, 3, 3.25, 3.75)], ['shush', 0.3, OFF],
+          ['cut', 0.3, (c) => [0.5, 0.75, 1.75, 2.25, 2.5, 3.25, 3.75].flatMap((b, k) => c.slice(-3).map((n, j) => [b + j * 0.006, n + 12, k % 3 === 1 ? 0.05 : 0.16]))],
+          ['electric', 0.17, (c, i) => (i % 2 ? [[0.5, 0.9], [2, 1.6]] : [[0, 1.3], [1.5, 0.9], [3, 0.8]]).flatMap(([b, l]) => c.slice(1).map((n) => [b, n + 12, l]))],
+          ['strings', 0.24, (c, i) => i < 8 ? [] : i < 12 ? [[0, c[3] + 12, 3.8]] : [[0, c[3] + 24, 1.9], [2, c[2] + 24, 1.9]]],
+          ['brass', 0.24, (c, i) => i % 4 === 3 || i === 11 ? [2.5, 3, 3.5].flatMap((b) => c.slice(1).map((n) => [b, n + 12, 0.18])) : i >= 12 && i % 2 === 0 ? c.slice(1).map((n) => [0, n + 12, 0.3]) : []]] }
     },
     bamboo: { // bamboo flute, two-stringed fiddle, lute and long zither; five notes, open fifths
       // the training yard wakes up

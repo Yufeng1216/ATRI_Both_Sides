@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Music, Station, HerEyes, io */
+/* global Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -110,7 +110,7 @@ function before (renderer, camera) {
   const who = me.on ? you : her
   if (who.placed) {
     if (!me.on && now - cam.touched > 20000) cam.yaw += dt * 0.025
-    if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (Whale.ride && Whale.ride.t > 9) here = Whale.ride.to
+    if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
     const yaw = me.on ? me.yaw : cam.yaw; const pitch = me.on ? me.pitch : cam.pitch
     const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1))
     if (!cam.ready) cam.at.copy(eye)
@@ -133,11 +133,13 @@ function before (renderer, camera) {
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
   Sky.tick(t, dt, hour, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); q.set(middle.x, middle.y, middle.z, q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * (1 - Math.exp(-dt * 2.5))); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
+  if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   for (const o of scene.children) o.updateMatrixWorld(true)
   if (Sound.tick(dt)) { Music.tick(flying ? '' : here, hour, me.on); Station.tick(flying ? '' : here, me.on ? you : her) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1))
+  Crowd.follow(youHere && here === 'tokyo' && you.placed && !you.riding ? you.pos : null) // passers-by fade where you stand
   const mine = me.on && youHere && you.placed && !you.riding && you.pos.x < 5000 ? Planet.of(you.pos.x) : null
   Globe.tick(mine, you.pos.x, you.pos.z, me.yaw, mine && her.placed && !her.riding && her.pos.x < 5000 && Planet.of(her.pos.x) === mine ? her.pos : null)
   if (!document.body.classList.contains('ready') && Worlds.ready(here) && who.placed && cam.ready) document.body.classList.add('ready')

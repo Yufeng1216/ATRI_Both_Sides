@@ -264,4 +264,5 @@ const Inside = {
     ]
   }
 }
+Object.assign(Inside, typeof module !== 'undefined' ? require('./tokyo_rooms') : window.Rooms) // and the small shops of its streets
 if (typeof module !== 'undefined') module.exports = Inside; else window.Inside = Inside

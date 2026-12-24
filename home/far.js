@@ -13,7 +13,7 @@ const crypto = require('crypto')
 const { Worker, isMainThread, parentPort, workerData } = require('worker_threads')
 
 const WORLDS = ['prince', 'sponge', 'wars', 'tokyo', 'bamboo']
-const ORDER = ['planet', 'walk', 'tokyo_map', 'town', 'tokyo_inside', 'tokyo_sites', 'doors', 'solids', 'shapes', 'signs', 'crafts', 'home_house', 'garden', 'shore', 'ground', 'meadow', 'tabby', 'train', 'spots', 'wheel', 'lookout', 'tokyo_hotel_up', 'storeys', 'boatcar', 'bikini_city', ...WORLDS, 'tokyo_people', 'tokyo_tone', 'tokyo_trim', 'tokyo_uppers', 'tokyo_ads', 'tokyo_street', 'tokyo_blocks_fine', 'tokyo_blocks_busy', 'tokyo_blocks_calm', 'tokyo_facades', 'tokyo_sights', 'tokyo_icons', 'tokyo_homes', 'tokyo_extra', 'tokyo_old', 'tokyo_rail', 'akihabara', 'tokyo_modern', 'tokyo_hotel', 'tokyo_sky', 'tokyo_halls', 'tokyo_bigrooms', 'tokyo_palaces', 'tokyo_ground', 'tokyo_plan', 'noodles', 'bamboo_shops', 'bamboo_yard', 'bamboo_town', ...WORLDS.filter((w) => w !== 'tokyo').map((w) => w + '_far'), 'home_far', 'far', 'shelters', 'stories']
+const ORDER = ['planet', 'walk', 'tokyo_map', 'town', 'tokyo_rooms', 'tokyo_inside', 'tokyo_sites', 'doors', 'solids', 'shapes', 'signs', 'crafts', 'home_house', 'garden', 'shore', 'ground', 'meadow', 'tabby', 'train', 'spots', 'wheel', 'lookout', 'tokyo_hotel_up', 'storeys', 'tokyo_hanabi_time', 'tokyo_park', 'boatcar', 'bikini_city', ...WORLDS, 'tokyo_people', 'tokyo_tone', 'tokyo_trim', 'tokyo_uppers', 'tokyo_ads', 'tokyo_street', 'tokyo_blocks_fine', 'tokyo_blocks_busy', 'tokyo_blocks_calm', 'tokyo_facades', 'tokyo_sights', 'tokyo_icons', 'tokyo_homes', 'tokyo_extra', 'tokyo_old', 'tokyo_rail', 'akihabara', 'tokyo_modern', 'tokyo_hotel', 'tokyo_sky', 'tokyo_halls', 'tokyo_bigrooms', 'tokyo_palaces', 'tokyo_shops_play', 'tokyo_shops_food', 'tokyo_shops_town', 'tokyo_ground', 'tokyo_boards', 'tokyo_blend', 'tokyo_dress', 'tokyo_flank', 'tokyo_luxe', 'tokyo_hanabi', 'tokyo_figures', 'tokyo_roads', 'tokyo_crowd', 'tokyo_traffic', 'tokyo_bustle', 'tokyo_plan', 'noodles', 'bamboo_shops', 'bamboo_yard', 'bamboo_town', ...WORLDS.filter((w) => w !== 'tokyo').map((w) => w + '_far'), 'home_far', 'far', 'shelters', 'stories']
 
 // What all this was made from: check.js says when it is out of date.
 const made = () => { const h = crypto.createHash('sha1'); for (const n of ORDER) h.update(fs.readFileSync(path.join(__dirname, 'page', n + '.js'), 'utf8').replace(/\r/g, '')); h.update(JSON.stringify(maps()[0])); return h.digest('hex') }
@@ -45,7 +45,7 @@ function one (key) { // one planet: [its ground, what stops her there, how much 
   if (key === 'tokyo' && s.movers.filter((m) => m.inner.userData.walks).length !== 9) throw new Error('the tabby bus or the train is missing')
   const note = `${key} ${Math.round(n)} still + ${Math.round(m)} moving triangles, ${s.taken.length} things, ${s.solids.length} solid; ${s.movers.length} movers`
   const [ground, sight] = bake(key, s, { ...tools, skin: key === 'home' ? tools.Meadow.skin : null, rise: s.rise })
-  return [ground, s.solids, note, sight, key === 'tokyo' ? pavements() : null]
+  return [ground, s.solids, note, sight, key === 'tokyo' ? pavements() : null, key === 'tokyo' ? written() : null]
 }
 
 // Where the things one can do something with stand on Tokyo's pavements (tokyo_street.js), for uses.js: one of each kind a ward.
@@ -55,12 +55,15 @@ function pavements () {
   return list
 }
 
+// The setting out of Tokyo, for the window (tokyo_plan.js).
+function written () { const { things, lines, all } = globalThis.TokyoPlan.plan; return JSON.stringify({ things, lines, all: all.map((q) => [q.houses, q.boxes]), ways: globalThis.Bustle.short() }, (k, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v) }
+
 if (!isMainThread) parentPort.postMessage(one(workerData)); else if (require.main === module) { // each planet on a thread of its own
   const only = process.argv.slice(2); const all = [...WORLDS, 'home']; const wrong = only.find((key) => !all.includes(key)); if (wrong) throw new Error('no such planet: ' + wrong)
   const old = only.length ? { ground: unpack('ground.bin'), far: require('./far.json'), sight: unpack('sight.bin') } : null
   Promise.all(all.map((key) => old && !only.includes(key) ? [key, [old.ground[key], old.far[key], '', old.sight[key]]] : new Promise((resolve, reject) => { const w = new Worker(__filename, { workerData: key }); w.on('message', (r) => { console.log(r[2]); resolve([key, r]) }); w.on('error', reject) }))).then((all) => {
     for (const [name, n] of [['ground', 0], ['sight', 3]]) fs.writeFileSync(path.join(__dirname, name + '.bin'), pack(Object.fromEntries(all.map(([key, r]) => [key, r[n]]))))
-    const streets = all.find(([key]) => key === 'tokyo')[1][4]; if (streets) fs.writeFileSync(path.join(__dirname, 'street.json'), JSON.stringify(streets) + '\n')
+    const [, , , , streets, plan] = all.find(([key]) => key === 'tokyo')[1]; if (streets) { fs.writeFileSync(path.join(__dirname, 'street.json'), JSON.stringify(streets) + '\n'); fs.writeFileSync(path.join(__dirname, 'page', 'tokyo_plan.json'), plan + '\n') }
     fs.writeFileSync(path.join(__dirname, 'far.json'), JSON.stringify({ made: made(), ...Object.fromEntries(all.map(([key, r]) => [key, r[1]])) }) + '\n')
   })
 }

@@ -133,6 +133,7 @@ class Person {
     this.item = item
     this.hand.clear()
     for (const [w, h, d, x, y, z, color] of HELD[item] || []) { const b = block(w, h, d, color); b.position.set(x * PX, y * PX, z * PX); this.hand.add(b) }
+    if (window.Hanabi) window.Hanabi.hold(this.hand, item)
     Shapes.carry(this.group)
   }
 

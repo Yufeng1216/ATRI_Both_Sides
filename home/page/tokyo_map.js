@@ -20,7 +20,7 @@ const TokyoMap = (() => {
   const L = Math.atan(2); const ball = (t, a) => [sin(t) * sin(a), cos(t), sin(t) * cos(a)]
   const corner = [[0, 1, 0], ...[0, 1, 2, 3, 4].map((i) => ball(L, i * 2 * PI / 5)), ...[0, 1, 2, 3, 4].map((i) => ball(PI - L, (i + 0.5) * 2 * PI / 5)), [0, -1, 0]]
   const EDGE = L / 2 * R // from the middle of a ward to the middle of each of its five sides, on the sheet
-  const M = { WARDS, EDGE, R, K: R / 34 } // K: the sheets were drawn for a ball of 34
+  const M = { WARDS, EDGE, R }
   WARDS.forEach((w, i) => { // its own three directions: up, to the right (x), to the station (z)
     const [c, s] = CORNERS[i]; const y = corner[c]; const z = unit(corner[s].map((q, k) => q - y[k] * dot(corner[s], y))); Object.assign(w, { i, y, z, x: cross(y, z), corner: c })
     // its five sides: how it lies (degrees, 0: the station), who is beyond, whether the rails run there
@@ -66,10 +66,11 @@ const TokyoMap = (() => {
   M.rail = loop(round(meet, 0.25, 6, 1.5))
   WARDS.forEach((w) => { const [s, off] = M.rail.near(way(w, 0, EDGE)); w.s = s; w.side = M.rail.near(w.y)[1] > 0 ? 1 : -1; void off }) // where along it the station is, and on which side of the train
 
-  // the tabby bus: there and back along one broad avenue, round in a ring at both ends. [ward, x, z], as drawn
-  const AVENUE = [['asakusa', 7.6, 1.6], ['asakusa', 8.5, -5.5], ['asakusa', EDGE * sin(0.8 * PI), EDGE * cos(0.8 * PI)], ['akihabara', 5.2, -6.6], ['akihabara', 0, -2.2], ['akihabara', -6.4, 2.2], ['ikebukuro', EDGE * sin(0.4 * PI), EDGE * cos(0.4 * PI)], ['ikebukuro', 6.4, 1.6], ['ikebukuro', 0, -2.2], ['ikebukuro', -5.2, -7], ['beika', -EDGE * sin(0.4 * PI), EDGE * cos(0.4 * PI)], ['beika', -6.2, 2.2]].map(([k, x, z]) => Math.abs(hypot(x, z) - EDGE) < 0.01 ? [k, x, z] : [k, x * M.K, z * M.K])
+  // the tabby bus: there and back along one broad avenue, round in a ring at both ends. [ward, x, z]
+  const out = (key, deg) => [key, EDGE * sin(deg * PI / 180), EDGE * cos(deg * PI / 180)]
+  const AVENUE = [['asakusa', 16, 2], ['asakusa', 16, -24.6], out('asakusa', 144), ['akihabara', 16, -24.6], ['akihabara', 16, 8.3], ['akihabara', -23, 8.3], out('akihabara', -72), ['ikebukuro', 23, 8.3], ['ikebukuro', -16, 8.3], ['ikebukuro', -16, -24.6], out('ikebukuro', -144), ['beika', -23, 8.3], ['beika', -8, 8.3]]
   const LANE = 1.5; const RING = 2.9
-  const street = round(AVENUE.map(([k, x, z]) => way(WARDS[no[k]], x, z)).concat(AVENUE.slice(1, -1).reverse().map(([k, x, z]) => way(WARDS[no[k]], x, z))), 0.5, 1.6, 1.6)
+  const street = round(AVENUE.map(([k, x, z]) => way(WARDS[no[k]], x, z)).concat(AVENUE.slice(1, -1).reverse().map(([k, x, z]) => way(WARDS[no[k]], x, z))), 0.5, 2.2, 2.2)
   const half = street.slice(0, street.length / 2 + 1); M.avenue = half
   const ends = [street[0], half[half.length - 1]].map((v, i, both) => { const inner = i ? half[half.length - 6] : half[5]; const d = unit(inner.map((q, k) => q - v[k] * dot(inner, v))); return unit(v.map((q, k) => q - d[k] * RING * 0.9 / BALL)) }); M.rings = ends
   M.cat = (() => {

@@ -15,10 +15,13 @@ const Shapes = (() => {
     shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
   }
   // 'pane': a window. By day it is glass; at night its colour is what one sees behind it: a lit room, or a dark one.
-  S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [] })
+  S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [], room: [] })
   const lit = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	float room = dot(vColor, vec3(.3, .5, .2)); diffuseColor.rgb = mix(mix(vec3(.045, .085, .14), vec3(.3, .43, .54), smoothstep(.1, 1., room)), vColor, smoothstep(.1, .8, night));`) }; m.customProgramCacheKey = () => 'pane'; return m }
   MATS.pane = lit(new THREE.MeshBasicMaterial(white))
+  // 'room': like body, but inside a house whose lamps are on: at night it keeps its own colours (tokyo_flank.js)
+  const warm = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vec3(.74, .66, .54) * night;') }; m.customProgramCacheKey = () => 'room'; return m }
+  MATS.room = warm(new THREE.MeshLambertMaterial(white))
   const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
   const col = new THREE.Color(); const col2 = new THREE.Color()
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
@@ -135,7 +138,7 @@ const Shapes = (() => {
 
   const LOW = 1.3; const follow = (h) => { const k = Math.max(0, Math.min(1, (h - 0.3) / (LOW - 0.3))); return 1 - k * k * (3 - 2 * k) }
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
-  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') lit(LAID[k]); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
+  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') lit(LAID[k]); if (k === 'room') warm(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
   const PARTS = [spread(12), spread(42)] // parts of a ball, evenly spread
@@ -149,7 +152,7 @@ const Shapes = (() => {
     // high it is there, where it is not even; then y only says so when it is no whole number.
     constructor (key, mid = Planet.get(key).mid) { this.o = Planet.get(key); this.mid = mid; this.taken = []; this.list = empty(); this.fine = empty() // fine: too small to be seen from another planet
       this.signs = []
-      this.movers = []; this.solids = []
+      this.movers = []; this.loose = []; this.solids = []
       this.root = new THREE.Group(); this.small = new THREE.Group(); this.root.add(this.small); this.todo = []; this.now = null
     }
 
@@ -232,6 +235,7 @@ const Shapes = (() => {
       }
     }
 
+    free (o) { this.root.add(o); this.loose.push(o); return this } // what knows its own place on the ball, all of it at once: o.updateTime() (tokyo_bustle.js)
     live (make, inner = new THREE.Group()) { const g = new THREE.Group(); g.add(inner); const tick = make(inner); S.carry(g); this.root.add(g); this.movers.push({ g, inner, tick }); inner.updateMatrix() }
     // Everything that stands still becomes a few big meshes, one for each part of the ball, so that what lies beyond the
     // horizon need not be drawn; whatever has more than `few` corners. Once with the graphics card they are not kept here as well.
@@ -266,6 +270,7 @@ const Shapes = (() => {
     }
 
     tick (t, dt, night) {
+      for (const o of this.loose) o.updateTime()
       for (const m of this.movers) { if (m.tick) m.tick(t, dt, night); const p = m.inner.position; S.move(m.g, this.mid[0] + p.x, 64, this.mid[1] + p.z, this.mid) }
     }
   }

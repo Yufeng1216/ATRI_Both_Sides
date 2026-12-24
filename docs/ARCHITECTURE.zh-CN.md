@@ -151,17 +151,22 @@ flowchart LR
 ```mermaid
 flowchart LR
     MP["tokyo_map.js<br/>十二个区在球上的位置，和绕全球一圈的铁路"] --> SI["tokyo_sites.js<br/>每个区的街道、广场、名胜、店铺、人站在哪"]
-    SI --> PN["tokyo_plan.js<br/>沿街排满房子（相邻不重样），再放路灯、树、<br/>街边小物、车站、行人"]
+    SI --> PN["tokyo_plan.js<br/>沿街排满房子（相邻不重样），再放路灯、树、<br/>街边小物、车站"]
     SI --> TG["tokyo_ground.js<br/>路面"]
-    DR["画法：tokyo（木作）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
+    DR["画法：tokyo（木作）、tokyo_flank（店铺侧墙）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
     BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
+    DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
+    LX["tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
+    HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，19 点到 23 点"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
-    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_rooms（十种店铺）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
     MP --> TR
     TR --> STN["station.js<br/>报站是 ATRI 的声音，在车站附近才听得见"]
 ```
+
+夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
 
@@ -171,7 +176,7 @@ flowchart LR
 
 ### 改了星球以后
 
-1. `cd home`，`npm run far`：重算障碍、地面和视线，约一分半钟；只改了一颗可以 `node far.js tokyo`。
+1. `cd home`，`npm run far`：重算障碍、地面和视线，约三分钟；只改了一颗可以 `node far.js tokyo`。
 2. `npm run check`：检查每颗星球都能走遍、每个地方都到得了。
 3. `node overlap.js tokyo`：找出互相插在一起的东西。
 4. `node rehearse.js`：让她把会做的事都走一遍，看有没有哪里不是走过去的。
