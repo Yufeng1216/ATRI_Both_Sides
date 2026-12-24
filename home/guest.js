@@ -53,7 +53,8 @@ class Guest {
   use (u) {
     if (u.map) { this.view.tell('map'); return }
     const p = this.pos; const o = this.planet(); const told = u.told.filter((t) => t !== this.last); this.last = told[Math.floor(Math.random() * told.length)]
-    this.yaw = this.face = Walk.toward(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); this.sit({ at: [p.x, p.y, p.z], yaw: this.yaw, pose: u.pose, item: u.item, does: u.does, until: Date.now() + u.secs * 1000 }); this.view.tell('held', this.last)
+    const s = u.seat && { x: o.mid[0] + u.seat.x, y: u.seat.y, z: o.mid[1] + u.seat.z } // on it, not before it
+    this.yaw = this.face = s ? Walk.toward(o, s, { x: s.x + u.seat.to[0], z: s.z + u.seat.to[1] }) : Walk.toward(o, p, { x: o.mid[0] + u.at[0], z: o.mid[1] + u.at[1] }); const at = s || p; this.sit({ at: [at.x, at.y, at.z], yaw: this.yaw, pose: u.pose, item: u.item, does: u.does, until: Date.now() + u.secs * 1000 }); this.view.tell('held', this.last)
   }
 
   // ----- the tabby bus (page/tabby.js) and the train (page/train.js): on and off wherever they are; inCab: which of them; the big wheel (page/wheel.js) too -----

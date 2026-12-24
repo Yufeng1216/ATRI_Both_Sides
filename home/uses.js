@@ -36,7 +36,8 @@ const campus = [
 ]
 const upstairs = [...Storeys.uses(Storeys.hotel, Hotel.USES), ...Storeys.uses(Storeys.mansion, Mansion.USES), ...Cellars.uses()] // and in the tower of flats, and under the ground
 // the drink machines, letter boxes, cats ... on the pavements: street.json says where (far.js writes it)
-const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; return { ...u, does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
+const SIT = { bench: [-0.1, 0.47, 0.06], toolbox: [-0.4, 0.55, -0.04] } // where one sits on them, on their own ground: one looks the way they face
+const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; const s = SIT[key]; const c = Math.cos(yaw); const n = Math.sin(yaw); const seat = s && { x: x + s[0] * c + s[2] * n, y: 64 + s[1], z: z - s[0] * n + s[2] * c, to: [n, c] }; return { ...u, ...(seat ? { seat } : {}), does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
 const USES = {
   tokyo: [
     ...houses, ...Mascots, ...pavement, ...campus, ...upstairs, ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
