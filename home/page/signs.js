@@ -8,7 +8,7 @@
 /* global THREE */
 'use strict'
 const Signs = (() => {
-  const WIDE = 2048; const EDGE = 4; const HAND = 'Hand, "Yu Gothic UI", "Microsoft YaHei UI", sans-serif'
+  const WIDE = 2048; const TALL = 4096; const EDGE = 4; const HAND = 'Hand, "Yu Gothic UI", "Microsoft YaHei UI", sans-serif'
   const G = {}
 
   function paint (c, b, [x, y, w, h]) {
@@ -54,11 +54,15 @@ const Signs = (() => {
     }
   }
 
-  // boards on shelves of one picture, the highest first
+  // boards on shelves, the highest first; when a picture is full (graphics cards take no more than 16384 dots, and small ones go up
+  // quicker) the next one begins: Map of look → [which picture, x, y, w, h], and how tall each picture is
   function lay (looks) {
-    const at = new Map(); let x = 0; let y = 0; let high = 0
-    for (const [key, w, h] of looks.map(([key, b]) => { const d = b.dots || 90; return [key, Math.min(WIDE - EDGE, Math.max(8, Math.round(b.w * d))), Math.max(8, Math.round(b.h * d))] }).sort((a, b) => b[2] - a[2])) { if (x + w + EDGE > WIDE) { x = 0; y += high + EDGE; high = 0 } at.set(key, [x, y, w, h]); x += w + EDGE; high = Math.max(high, h) }
-    return [at, y + high]
+    const at = new Map(); let x = 0; let y = 0; let high = 0; const tall = [0]
+    for (const [key, w, h] of looks.map(([key, b]) => { const d = b.dots || 90; return [key, Math.min(WIDE - EDGE, Math.max(8, Math.round(b.w * d))), Math.min(TALL, Math.max(8, Math.round(b.h * d)))] }).sort((a, b) => b[2] - a[2])) {
+      if (x + w + EDGE > WIDE) { x = 0; y += high + EDGE; high = 0 } if (y + h > TALL) { tall.push(0); x = y = high = 0 }
+      at.set(key, [tall.length - 1, x, y, w, h]); x += w + EDGE; high = Math.max(high, h); tall[tall.length - 1] = Math.max(4, y + high)
+    }
+    return [at, tall]
   }
   const look = ({ at, ry, rx, rz, dim, pic, ...b }) => JSON.stringify(b) // alike ones are painted once
 
@@ -69,22 +73,28 @@ const Signs = (() => {
     g.setAttribute('position', new THREE.Float32BufferAttribute(CORNERS.flatMap(([i, j]) => [(i - 0.5) * b.w, (j - 0.5) * b.h, 0]), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(CORNERS.flatMap(() => [0, 0, 1]), 3)); return g.applyMatrix4(turn)
   }
 
-  // all: [[board, its corners], ...] → meshes. straight: they lie on the ball already (shapes.js)
+  // all: [[board, its corners], ...] → meshes. straight: they lie on the ball already (shapes.js); a planet's many boards are
+  // painted once, when the letters and pictures are there, one picture a frame (busy: how many are still to come)
+  G.busy = 0
   G.sheet = (all, straight = false) => {
     const looks = new Map(); for (const [b] of all) { const key = look(b); if (!looks.has(key)) looks.set(key, { ...b }) }
-    const [at, tall] = lay([...looks]); const canvas = document.createElement('canvas'); canvas.width = WIDE; canvas.height = Math.max(4, tall); const c = canvas.getContext('2d')
-    const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4
-    const again = () => { for (const [key, b] of looks) paint(c, b, at.get(key)); map.needsUpdate = true }; again()
+    const [at, tall] = lay([...looks]); const sheets = tall.map((t) => {
+      const canvas = document.createElement('canvas'); canvas.width = WIDE; canvas.height = Math.max(4, t); const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4; return { canvas, map, c: canvas.getContext('2d') }
+    })
+    const again = (n) => { const { c, map } = sheets[n]; for (const [key, b] of looks) { const [on, ...box] = at.get(key); if (on === n) paint(c, b, box) } map.needsUpdate = true }
+    const wait = straight && sheets.length > 1; if (wait) G.busy += sheets.length; else sheets.forEach((q, n) => again(n))
     // the letters and the pictures come a little later; with all of them there the canvas itself is let go
     const pictures = [...looks.values()].filter((b) => b.img).map((b) => new Promise((resolve) => { const img = new Image(); img.onload = () => { b.pic = img; resolve() }; img.onerror = resolve; img.src = `folk/${b.img}.webp` }))
-    Promise.all([document.fonts ? document.fonts.load('40px Hand', '店').catch(() => {}) : 0, ...pictures]).then(() => { again(); map.onUpdate = () => { canvas.width = canvas.height = 1 } })
-    return [false, true].map((dim) => {
-      const mine = all.filter(([b]) => !!b.dim === dim); if (!mine.length) return null
+    Promise.all([document.fonts ? document.fonts.load('40px Hand', '店').catch(() => {}) : 0, ...pictures]).then(() => {
+      let n = 0; const next = () => { const { canvas, map } = sheets[n]; again(n); map.onUpdate = () => { canvas.width = canvas.height = 1 }; if (wait) G.busy--; if (++n < sheets.length) setTimeout(next, 30) }; next()
+    })
+    return sheets.flatMap(({ map }, n) => [false, true].map((dim) => {
+      const mine = all.filter(([b]) => !!b.dim === dim && at.get(look(b))[0] === n); if (!mine.length) return null
       const xyz = new Float32Array(mine.length * 18); const way = new Float32Array(mine.length * 18); const uv = []
-      mine.forEach(([b, g], k) => { const [x, y, w, h] = at.get(look(b)); xyz.set(g.attributes.position.array, k * 18); way.set(g.attributes.normal.array, k * 18); for (const [i, j] of CORNERS) uv.push((x + 0.5 + i * (w - 1)) / WIDE, 1 - (y + 0.5 + (1 - j) * (h - 1)) / Math.max(4, tall)) })
+      mine.forEach(([b, g], k) => { const [, x, y, w, h] = at.get(look(b)); xyz.set(g.attributes.position.array, k * 18); way.set(g.attributes.normal.array, k * 18); for (const [i, j] of CORNERS) uv.push((x + 0.5 + i * (w - 1)) / WIDE, 1 - (y + 0.5 + (1 - j) * (h - 1)) / tall[n]) })
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(xyz, 3)); g.setAttribute('normal', new THREE.BufferAttribute(way, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       const m = new THREE.Mesh(g, new THREE[dim ? 'MeshLambertMaterial' : 'MeshBasicMaterial']({ map, alphaTest: 0.5 })); if (straight) m.material.defines = { ...m.material.defines, STRAIGHT: '' }; return m
-    }).filter(Boolean)
+    }).filter(Boolean))
   }
   return G
 })()

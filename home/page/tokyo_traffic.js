@@ -292,27 +292,31 @@ const Traffic = (() => {
       const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), state = attr('state',4)
       const mesh = new THREE.Mesh(g,mat)
       mesh.frustumCulled = false
-      root.add(mesh); batches.push({cars,base,up,front,state})
+      root.add(mesh); batches.push({cars,base,up,front,state,mesh,g})
     }
     const o = Planet.get('tokyo'), r = o.r+1
     const moving = list.filter(c => c.route)
-    root.updateTime = (now = Date.now()) => {
+    root.updateTime = (now = Date.now(), sight = null) => { // sight: those one cannot see are left out (sight.js)
+      const least = sight && sight.high(5)
       apart(moving,now)
       for (let j=0;j<batches.length;j++) {
-        const {cars,base,up,front,state} = batches[j]
-        for (let i=0;i<cars.length;i++) {
-          const car = cars[i]
+        const {cars,base,up,front,state,mesh,g} = batches[j]
+        let i = 0
+        for (let n=0;n<cars.length;n++) {
+          const car = cars[n]
           if (car.route) {
             const {v,t} = car
+            if (sight && !sight.stands(v[0],v[1],v[2],9,least)) continue
             base.setXYZ(i,o.space[0]+v[0]*r,o.space[1]+v[1]*r,o.space[2]+v[2]*r)
             up.setXYZ(i,v[0],v[1],v[2]); front.setXYZ(i,t[0],t[1],t[2])
           } else {
             base.setXYZ(i,car.x,0,car.z)
             up.setXYZ(i,0,1,0); front.setXYZ(i,sin(car.yaw),0,cos(car.yaw))
           }
-          state.setXYZW(i,(car.s || 0)/wheel,now%740<375 ? car.signal || 0 : 0,car.fade ?? 1,car.stop ? 1 : 0)
+          state.setXYZW(i,(car.s || 0)/wheel,now%740<375 ? car.signal || 0 : 0,car.fade ?? 1,car.stop ? 1 : 0); i++
         }
-        base.needsUpdate=up.needsUpdate=front.needsUpdate=state.needsUpdate=true
+        g.instanceCount = i; mesh.visible = i > 0
+        for (const a of [base,up,front,state]) { a.updateRange.count = i*a.itemSize; a.needsUpdate = i > 0 }
       }
     }
     root.updateTime()

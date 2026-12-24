@@ -143,7 +143,7 @@ const Shapes = (() => {
   for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') { lit(LAID[k]); if (LIVE && window.Depths) window.Depths.lit(LAID[k]) } if (k === 'room') warm(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
-  const PARTS = [spread(12), spread(42)] // parts of a ball, evenly spread
+  const PARTS = [spread(12), spread(42), spread(96)] // parts of a ball, evenly spread
 
   // One planet's scenery. put(dx, dz, ry, fn, {y, s}): fn(form) draws a thing standing there.
   // mover(fn(group) → tick(t, dt, night)): something alive; place it with group.position (dx, height, dz).
@@ -243,7 +243,7 @@ const Shapes = (() => {
     // horizon need not be drawn; whatever has more than `few` corners. Once with the graphics card they are not kept here as well.
     finish (few = 0) {
       for (const [lists, to] of [[this.list, this.root], [this.fine, this.small]]) for (const kind in lists) {
-        if (!lists[kind].length) continue; const parts = PARTS[kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
+        if (!lists[kind].length) continue; const parts = PARTS[this.o.r > 50 ? (/body|small|pane/.test(kind) ? 2 : 1) : kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
         for (const g of lists[kind]) { const v = this.up(g); let best = 0; let most = -2; parts.forEach((p, i) => { const d = p.dot(v); if (d > most) { most = d; best = i } }); some[best].push(g) }
         for (const all of some) {
           if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
@@ -263,16 +263,22 @@ const Shapes = (() => {
       m.userData.lies = [v, far]
     }
 
-    seen (camera, near) { // draws only what can be seen from there
+    seen (camera, near) { // draws only what can be seen from there (sight.js)
+      window.Sight.take(camera, this.o, this.o.key === 'home')
       const [x, y, z] = this.o.space; const v = Scene.v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const r = this.o.r + 13; const wide = Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect); const deep = Math.max(0, -v.z)
       this.root.visible = v.z < r && Math.abs(v.x) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide) && Math.abs(v.y) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide); this.small.visible = near || v.length() < r + 40; if (!this.root.visible) return
       const eye = Scene.v.setFromMatrixPosition(camera.matrixWorld).sub(Scene.w.set(x, y, z)); const own = Math.acos(Math.min(1, this.o.r / eye.length())); eye.normalize()
-      for (const list of [this.root.children, this.small.children]) for (const m of list) if (m.userData.lies) m.visible = eye.angleTo(m.userData.lies[0]) < own + m.userData.lies[1]
-      for (const { g, inner } of this.movers) { const p = inner.position; g.visible = eye.angleTo(this.way(p.x, p.z)) < own + 0.8 }
+      for (const list of [this.root.children, this.small.children]) for (const m of list) if (m.userData.lies) { const { center, radius } = m.geometry.boundingSphere; m.visible = eye.angleTo(m.userData.lies[0]) < own + m.userData.lies[1] && window.Sight.ball(center, radius + 1); m.userData.near = center.distanceTo(window.Sight.eye) - radius }
+      const turn = this.turn = (this.turn || 0) + 1; this.movers.forEach((m, i) => {
+        const { g, inner } = m; const p = inner.position; g.visible = eye.angleTo(this.way(p.x, p.z)) < own + 0.8; if (!g.visible || window.Sight.all) return
+        if (m.far === undefined || (turn + i) % 16 === 0) m.far = window.Sight.reach(g, p)
+        g.visible = m.far === Infinity || window.Sight.ball(Scene.w.copy(p).applyMatrix4(g.userData.carry), m.far + 4)
+      })
     }
 
+    stir () { for (const o of this.loose) o.updateTime(Date.now(), window.Sight) }
     tick (t, dt, night) {
-      for (const o of this.loose) o.updateTime()
+      this.stir()
       for (const m of this.movers) { if (m.tick) m.tick(t, dt, night); const p = m.inner.position; S.move(m.g, this.mid[0] + p.x, 64, this.mid[1] + p.z, this.mid) }
     }
   }

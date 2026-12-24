@@ -206,11 +206,11 @@ const Crowd = (() => {
         return a
       }
       const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), step = attr('stepData',4)
-      const accent = attr('accent',3,false), job = attr('job',1,false)
+      const accent = attr('accent',3), job = attr('job',1)
       people.forEach((p,j) => {
         const c = new THREE.Color(k === 'brolly' ? VINYL[p.j*5%VINYL.length] : tones[(p.j*17+3)%tones.length]).convertSRGBToLinear()
-        accent.setXYZ(j,c.r,c.g,c.b)
-        job.setX(j,k === 'brolly' ? 8+p.j*.618%1*.8 : ({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
+        p.ink = c
+        p.job = (k === 'brolly' ? 8+p.j*.618%1*.8 : ({clerk:1,maid:1,cook:2,phone:3,sit:4,eat:5,browse:6,rain:7,trolley:7})[p.kind] || 0)
         if (indoor) {
           const q = p.path || []
           p.route = [[p.x,p.z],...q,[p.x,p.z]]
@@ -222,21 +222,26 @@ const Crowd = (() => {
       const mesh = new THREE.Mesh(g,mat)
       if (!batches.length) g.addEventListener('dispose',() => mat.dispose())
       mesh.frustumCulled = false
+      if (indoor) mesh.userData.wide = 3+Math.max(...people.map((p) => Math.max(...p.route.map(([x,z]) => hypot(x,z)))))
       if (indoor) mesh.onBeforeRender = () => {
         let a = root
         while (a && !a.userData.carry) a = a.parent
         if (a) room.multiplyMatrices(a.userData.carry,root.matrixWorld)
         else room.copy(root.matrixWorld)
       }
-      root.add(mesh); batches.push({people,base,up,front,step})
+      root.add(mesh); batches.push({people,base,up,front,step,accent,job,mesh,g,rain:k === 'brolly'})
     }
-    function update (now = Date.now()) {
+    const all = ['base','up','front','step','accent','job']
+    function update (now = Date.now(), sight = null) { // sight: those one cannot see are left out (sight.js)
+      const least = sight && sight.high(3)
       const time = now*.001
       uniforms.clockTime.value = time% (200*PI)
       for (let b=0;b<batches.length;b++) {
-        const {people,base,up,front,step} = batches[b]
-        for (let j=0;j<people.length;j++) {
-          const p = people[j]
+        const {people,base,up,front,step,accent,job,mesh,g,rain} = batches[b]
+        mesh.visible = !rain || brolly.value > 0; if (!mesh.visible) continue
+        let j = 0
+        for (let n=0;n<people.length;n++) {
+          const p = people[n]
           if (indoor) {
             let x=p.x,z=p.z,yaw=p.yaw || 0, walk=0, phase=p.j*2.37
             if (p.long) {
@@ -258,12 +263,15 @@ const Crowd = (() => {
             const a=run[i].v,c=run[i+1].v
             const x=a[0]+u*(c[0]-a[0]),y=a[1]+u*(c[1]-a[1]),z=a[2]+u*(c[2]-a[2])
             const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2], l=1/Math.sqrt(dx*dx+dy*dy+dz*dz)
+            if (sight && !sight.stands(x,y,z,4,least)) continue
             base.setXYZ(j,o.space[0]+x*r,o.space[1]+y*r,o.space[2]+z*r)
             up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
             step.setXYZW(j,s*4.57/p.scale+p.j,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
           }
+          accent.setXYZ(j,p.ink.r,p.ink.g,p.ink.b); job.setX(j,p.job); j++
         }
-        base.needsUpdate=up.needsUpdate=front.needsUpdate=step.needsUpdate=true
+        g.instanceCount = j; mesh.visible = j > 0
+        for (const name of all) { const a = batches[b][name]; a.updateRange.count = j*a.itemSize; a.needsUpdate = j > 0 }
       }
     }
     root.updateTime = update

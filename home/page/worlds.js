@@ -13,7 +13,7 @@ const Worlds = (() => {
     const plain = new THREE.MeshBasicMaterial({ color: 0xffffff }); plain.defines = { STRAIGHT: '' }; const ball = new THREE.SphereGeometry(1, 128, 64)
     for (const o of Planet.LIST) { const m = shapes[o.key] = new THREE.Mesh(ball, plain); m.position.set(...o.space); m.scale.setScalar(o.r + 1); root.add(m); m.updateMatrixWorld(true) }
   }
-  W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true) } // before a picture from elsewhere on it
+  W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true); there[key].s.stir() } // before a picture from elsewhere on it
   W.scene = (key) => W.ready(key) ? there[key].s : null
   W.ready = (key) => !!there[key] && there[key].done
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
@@ -30,7 +30,7 @@ const Worlds = (() => {
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
     if (next) {
       const w = there[next]; const veiled = !document.body.classList.contains('ready')
-      w.done = w.s.work(veiled ? 60 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
+      w.done = w.s.work(veiled ? 180 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
     }
     for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still
     // one that is finished is still only its shape from another planet; on the way there it turns into itself (Ink.others)

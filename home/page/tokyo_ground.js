@@ -8,7 +8,6 @@ const TokyoGround = (() => {
   // the pavement of each: how it is tinted, how fine
   const TONE = { asakusa: [0.98, 0.96, 0.92, 1.4], ueno: [0.96, 0.98, 0.97, 1.2], akihabara: [0.88, 0.93, 1.0, 1.5], ikebukuro: [0.94, 0.93, 0.94, 1.7], shinjuku: [0.86, 0.9, 0.98, 1.5], harajuku: [0.99, 0.95, 0.98, 1.6], shibuya: [0.91, 0.94, 1.0, 1.3], odaiba: [0.92, 0.99, 1.04, 1.1], roppongi: [0.84, 0.88, 0.95, 0.9], ginza: [0.92, 0.95, 1.0, 0.9], beika: [0.98, 0.97, 0.95, 1.6], ryogoku: [0.95, 0.97, 0.96, 1.3] }
   const n = (v) => (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); const vec = (...v) => `vec${v.length}(${v.map(n).join(',')})`
-  const list = (type, name, all) => `const ${type} ${name}[${all.length}]=${type}[${all.length}](${all.join(',')});`
   // where people cross: over every street a little after it leaves another one
   function zebras (t) {
     const lines = [...t.streets.filter((s) => s[2] === 'street'), ...(t.avenue ? [[t.avenue, Sites.AVENUE, 'avenue']] : [])]; const all = []
@@ -18,30 +17,24 @@ const TokyoGround = (() => {
     }
     return all
   }
-  function land () {
-    const o = Planet.get('tokyo'); const seg = []; const how = []; const area = []; const what = []; const zeb = []; const wide = []; const at = [0]; const from = [0]; const over = [0]
+  function sheet () {
+    const seg = []; const how = []; const area = []; const what = []; const zeb = []; const wide = []; const at = [0]; const from = [0]; const over = [0]
     for (const w of TokyoMap.WARDS) {
-      const t = Sites.WARDS[w.key]; const add = (l, half, kind, s = 0) => { for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]]; seg.push(vec(...a, ...b)); how.push(vec(half, KIND[kind], s)); s += Math.hypot(b[0] - a[0], b[1] - a[1]) } }
+      const t = Sites.WARDS[w.key]; const add = (l, half, kind, s = 0) => { for (let i = 0; i + 1 < l.length; i++) { const [a, b] = [l[i], l[i + 1]]; seg.push([...a, ...b]); how.push([half, KIND[kind], s]); s += Math.hypot(b[0] - a[0], b[1] - a[1]) } }
       for (const [l, half, kind] of t.streets) add(l, half, kind); if (t.avenue) add(t.avenue, Sites.AVENUE, 'avenue'); for (const c of t.rings) add([c, [c[0] + 0.01, c[1]]], 4.3, 'avenue')
       for (const l of t.rails) add(l, 1.45, 'rail'); at.push(seg.length)
-      for (const [k, x, z, a, b] of t.squares) { area.push(vec(x, z, a, b)); what.push(`${AREA[k]}`) } from.push(area.length)
-      for (const [x, z, u, v, half] of zebras(t)) { zeb.push(vec(x, z, u, v)); wide.push(n(half)) } over.push(zeb.length)
+      for (const [k, x, z, a, b] of t.squares) { area.push([x, z, a, b]); what.push([AREA[k]]) } from.push(area.length)
+      for (const [x, z, u, v, half] of zebras(t)) { zeb.push([x, z, u, v]); wide.push([half]) } over.push(zeb.length)
     }
-    const W = TokyoMap.WARDS
-    return `
-${list('vec3', 'WX', W.map((w) => vec(...w.x)))}
-${list('vec3', 'WY', W.map((w) => vec(...w.y)))}
-${list('vec3', 'WZ', W.map((w) => vec(...w.z)))}
-${list('vec4', 'TONE', W.map((w) => vec(...TONE[w.key])))}
-${list('vec4', 'SEG', seg)}
-${list('vec3', 'HOW', how)}
-${list('vec4', 'AREA', area)}
-${list('int', 'WHAT', what)}
-${list('vec4', 'ZEB', zeb)}
-${list('float', 'WIDE', wide)}
-${list('int', 'AT', at)}
-${list('int', 'FROM', from)}
-${list('int', 'OVER', over)}
+    // All that goes to the graphics card as a small picture of numbers, a row for each kind: written into the shader itself it took
+    // Windows' compiler minutes to chew, and Edge kills a graphics card that does not answer (black window).
+    const W = TokyoMap.WARDS; const rows = [seg, how, area, what, zeb, wide, W.map((w, i) => [...w.x, at[i]]), W.map((w, i) => [...w.y, at[i + 1]]), W.map((w, i) => [...w.z, from[i]]), W.map((w) => TONE[w.key]), W.map((w, i) => [from[i + 1], over[i], over[i + 1]])]
+    const long = Math.max(...rows.map((r) => r.length)); const data = new Float32Array(long * rows.length * 4); rows.forEach((r, y) => r.forEach((v, x) => data.set(v, (y * long + x) * 4)))
+    return { data, long, rows: rows.length }
+  }
+  const GLSL = () => { const o = Planet.get('tokyo'); return `
+uniform highp sampler2D plan;
+vec4 at(int row,int i){ return texelFetch(plan,ivec2(i,row),0); }
 vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xb3b7bd),c(0xdadee3),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
 // Ginza: great slabs of pale granite, a strip of brass now and then and small lights in the ground. Roppongi: long bars of basalt, some of them pale, with a thin line of light.
 vec3 rich(vec2 p,int w){
@@ -53,18 +46,18 @@ vec3 rich(vec2 p,int w){
 float bars(float u){ return abs(fract(u*1.65)-.5)/1.65-.16; }
 vec3 ground(vec2 p){
   float r=max(length(p),1e-4), a=r/${o.r.toFixed(1)}; vec3 v=vec3(p.x/r*sin(a),cos(a),p.y/r*sin(a));
-  int w=0; float most=-2.; for(int i=0;i<12;i++){ float d=dot(v,WY[i]); if(d>most){ most=d; w=i; } }
-  vec2 q=vec2(dot(v,WX[w]),dot(v,WZ[w])); q=q/max(length(q),1e-5)*acos(clamp(most,-1.,1.))*${o.r.toFixed(1)};
-  bool fine1=w==8||w==9; vec3 col=fine1?rich(q,w):slabs(q,TONE[w].w)*TONE[w].xyz; float fine=noise(q*7.);
+  int w=0; float most=-2.; for(int i=0;i<12;i++){ float d=dot(v,at(7,i).xyz); if(d>most){ most=d; w=i; } }
+  vec4 east=at(6,w), up=at(7,w), south=at(8,w), tone=at(9,w), more=at(10,w); vec2 q=vec2(dot(v,east.xyz),dot(v,south.xyz)); q=q/max(length(q),1e-5)*acos(clamp(most,-1.,1.))*${o.r.toFixed(1)};
+  bool fine1=w==8||w==9; vec3 col=fine1?rich(q,w):slabs(q,tone.w)*tone.xyz; float fine=noise(q*7.);
   float road=9.,avenue=9.,paved=9.,temple=9.,gravel=9.,pink=9.,rail=9.,way=0.,mid=9.,line1=0.;
-  for(int i=AT[w];i<AT[w+1];i++){
-    vec4 s=SEG[i]; vec3 h=HOW[i]; vec2 d=s.zw-s.xy; float k=clamp(dot(q-s.xy,d)/dot(d,d),0.,1.); float off=length(q-s.xy-d*k); float e=off-h.x;
+  for(int i=int(east.w);i<int(up.w);i++){
+    vec4 s=at(0,i); vec3 h=at(1,i).xyz; vec2 d=s.zw-s.xy; float k=clamp(dot(q-s.xy,d)/dot(d,d),0.,1.); float off=length(q-s.xy-d*k); float e=off-h.x;
     if(h.y<.5){ if(e<road){ road=e; mid=off; line1=h.z+k*length(d); } } else if(h.y<1.5) avenue=min(avenue,e); else if(h.y<2.5) paved=min(paved,e); else if(h.y<3.5) temple=min(temple,e); else if(h.y<4.5) gravel=min(gravel,e); else if(h.y<5.5) pink=min(pink,e); else if(e<rail){ rail=e; way=h.z+k*length(d); }
   }
   // squares, parks and ponds
   float cross1=9.; vec2 mark=vec2(0.);
-  for(int i=FROM[w];i<FROM[w+1];i++){
-    vec4 s=AREA[i]; vec2 u=(q-s.xy)/s.zw; float d=(length(u)-1.)*min(s.z,s.w); int k=WHAT[i];
+  for(int i=int(south.w);i<int(more.x);i++){
+    vec4 s=at(2,i); vec2 u=(q-s.xy)/s.zw; float d=(length(u)-1.)*min(s.z,s.w); int k=int(at(3,i).x);
     if(k==0){ vec3 g=slabs(q*1.2,1.1)*vec3(1.,1.,1.01); if(fine1){ g=rich(q.yx*1.3+3.,17-w); g=mix(g,c(0xc79f58),on(abs(d+.5)-.045,.012)); g=mix(g,c(0xf3f5f8),on(abs(d+1.5)-.3,.015)); } col=mix(col,g,on(d,.04)); }
     else if(k==1) temple=min(temple,d);
     else if(k==2){ d+=.6*(noise(q*.9)-.5); vec3 g=mix(c(0x6ba85a),c(0x9ccb6c),fbm(q*1.2)); vec2 f=dots(q,.4,.05,.6); g=mix(g,mix(c(0xffb7cc),c(0xffeaf0),f.y),f.x); col=mix(col,c(0xb9b2a4),on(d-.2,.04)); col=mix(col,g,on(d,.06)); }
@@ -83,7 +76,7 @@ vec3 ground(vec2 p){
   col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,fine1?mix(c(0x3b4252),c(0x464e60),fine):mix(c(0x565c6d),c(0x666c7e),fine),on(tar,.03)); if(fine1) col=mix(col,c(0xe8ebf0),on(abs(tar+.32)-.035,.012));
   col=mix(col,c(0xf4f1e6),on(abs(avenue+.3)-.045,.015)*on(-road,.05)*step(0.,road)); col=mix(col,c(0xf4f1e6),on(abs(avenue+${n(Sites.AVENUE)})-.05,.015)*step(.45,fract((q.x+q.y)*.4))*step(road,20.)*step(0.,road));
   col=mix(col,c(0xf4f1e6),on(mid-.045,.015)*step(.45,fract(line1*.42))*step(.1,avenue)*step(.1,cross1));
-  float z=9.; for(int i=OVER[w];i<OVER[w+1];i++){ vec4 s=ZEB[i]; vec2 e=q-s.xy; float u=dot(e,s.zw), k=dot(e,vec2(-s.w,s.z)); z=min(z,max(max(abs(u)-.62,abs(k)-WIDE[i]+.2),bars(k))); } col=mix(col,c(0xfaf7ee),on(z,.02));
+  float z=9.; for(int i=int(more.y);i<int(more.z);i++){ vec4 s=at(4,i); vec2 e=q-s.xy; float u=dot(e,s.zw), k=dot(e,vec2(-s.w,s.z)); z=min(z,max(max(abs(u)-.62,abs(k)-at(5,i).x+.2),bars(k))); } col=mix(col,c(0xfaf7ee),on(z,.02));
   // the scramble: a crossing over every one of its five streets, and two slantwise through the middle
   if(cross1<0.){ float b=9.; ${[0, 67, -67, 148, -148].map((g) => { const x = g * Math.PI / 180; return `{ vec2 d=${vec(Math.sin(x), Math.cos(x))}; float u=dot(mark,d),k=dot(mark,vec2(d.y,-d.x)); b=min(b,max(max(abs(u-9.5)-1.05,abs(k)-3.5),bars(k))); }` }).join('')} ${[33, -33].map((g) => { const x = g * Math.PI / 180; return `{ vec2 d=${vec(Math.sin(x), Math.cos(x))}; float u=dot(mark,d),k=dot(mark,vec2(d.y,-d.x)); b=min(b,max(max(abs(k)-1.35,abs(u)-7.7),bars(u))); }` }).join('')} col=mix(mix(c(0x4f5566),c(0x5f6577),fine),c(0xfaf7ee),on(b,.02)); }
   // the railway: ballast and sleepers, planks where a street goes over, the yellow line along the platform
@@ -93,9 +86,8 @@ vec3 ground(vec2 p){
   vec2 o=dots(q,5.1,.2,.5); col=mix(col,c(0x3f4454)*(.8+.4*step(.5,fract(length(q)*9.))),o.x*on(tar+.3,.05)*step(0.,cross1));
   return col*(.955+.078*noise(q*11.));
 }
-vec3 back(vec2 q){ float r=max(length(q),1e-4); return ground(q*(${(Math.PI * o.r).toFixed(5)}-r)/r); }
 `
   }
-  return { zebras, get LAND () { return land() } }
+  return { zebras, sheet, get LAND () { return GLSL() } }
 })()
 window.TokyoGround = TokyoGround

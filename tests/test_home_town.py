@@ -201,6 +201,15 @@ class PlaceTest(unittest.TestCase):
             say([wrong, Object.keys(seen).sort(), A.at(+at(12, 24, 20)).kind, [[4, 1], [7, 20], [11, 20], [12, 23]].map(([m, k]) => [S.of(at(m, k)), S.lights(at(m, k)), S.feast(at(m, k))])])""")
         self.assertEqual(d, [[], ["clear", "cloud", "rain", "snow"], "snow", [["sakura", False, "sakura"], ["summer", False, "matsuri"], ["autumn", True, "autumn"], ["winter", True, "christmas"]]])
 
+    def test_the_paving_is_light_for_the_graphics_card(self):
+        # With all streets written into the shader Windows took minutes over it, and Edge ended the card's process: a black window
+        d = node("""
+            global.window = {}; global.Planet = P; global.Sites = Sites; global.TokyoMap = require('./page/tokyo_map'); global.Town = require('./page/town'); require('./page/tokyo_ground')
+            const G = window.TokyoGround; const { data, long, rows } = G.sheet(); const roads = TokyoMap.WARDS.map((w, i) => data[(7 * long + i) * 4 + 3] - data[(6 * long + i) * 4 + 3])
+            say([G.LAND.length, /const \\w+ \\w+\\[/.test(G.LAND), data.length === long * rows * 4, data.some(Number.isNaN), long <= 4096, Math.min(...roads) > 2])""")
+        self.assertLess(d[0], 12000)
+        self.assertEqual(d[1:], [False, True, False, True, True])
+
     def test_her_outings_have_a_name(self):
         d = node("const O = require('./outings'); say([Object.keys(O.DO), O.WHERE])")
         self.assertLessEqual(set(d[0]), set(home_plan.WHAT))
