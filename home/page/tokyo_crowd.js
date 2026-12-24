@@ -219,7 +219,7 @@ const Crowd = (() => {
         const kind = (fine ? ['coat','long','suit','office','bun','coat'] : kinds)[Math.floor(rand()*(fine ? 6 : 12))]
         const pace = (fine ? 1.07 : rush ? 1.87 : 1.49)*(.85+rand()*.28)*(kind === 'trolley' ? .68 : 1)
         const wait = type && j%3 === 0 ? .9+rand()*1.8 : 0
-        list.push({kind,path,pace,wait,offset:(j+rand()*.6)/count,scale:(kind === 'trolley' ? .7 : .76)+rand()*.13})
+        list.push({kind,path,pace,wait,offset:(j+rand()*.6)/count,scale:(kind === 'trolley' ? .79 : .88)+rand()*.18})
       }
     }
     return list
@@ -258,7 +258,7 @@ const Crowd = (() => {
         const pocket = ['hood','coat','phone'].includes(k)
         const stride = (indoor ? 1.16 : slim ? 1.34 : 1.46) + .14*(p.j*.75487766%1)
         p.gait = [stride,(slim ? .023 : .012)*(pocket ? -1 : 1),.019+.029*(p.j*.41421%1)]
-        p.rate = 2*PI/(stride*(indoor ? (p.scale || .96)*.82 : p.scale))
+        p.rate = 2*PI/(stride*(p.scale || .96))
         if (indoor) {
           const q = p.path || []
           p.route = [[p.x,p.z],...q,[p.x,p.z]]
@@ -303,7 +303,7 @@ const Crowd = (() => {
               }
             }
             base.setXYZ(j,x,(p.y || 0)+(/^(sit|eat)$/.test(p.kind) ? .06 : 0),z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
-            step.setXYZW(j,phase,walk,(p.scale || .96)*.82,1)
+            step.setXYZW(j,phase,walk,p.scale || .96,1)
           } else {
             const {run,len} = p.path, period=len/p.pace+p.wait, elapsed=(time+p.offset*period)%period
             const stop=min(.85,len*.19), s=elapsed*p.pace-min(p.wait,max(0,elapsed-stop/p.pace))*p.pace

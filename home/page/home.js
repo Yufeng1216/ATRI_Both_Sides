@@ -99,7 +99,7 @@ function before (renderer, camera) {
   Whale.tick(scene, t, dt, her, you); const flying = !!(me.on ? you : her).riding // the one the camera is with
   Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
-  for (const who of [her, you]) if (who.placed || who.riding) Measure.grow(who, who.riding || who.pos.x > 5000 ? (Whale.ride ? Whale.ride.to : here) : Planet.of(who.pos.x).key, dt)
+  Measure.fit(you)
   her.update(dt, t); you.update(dt, t)
   over.camera = camera
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it

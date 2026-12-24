@@ -141,7 +141,7 @@ flowchart LR
     GL["globe.js、globe_art.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
-    ME["measure.js<br/>人在每颗星球上多大（东京造得小，人也小）"] --> PE
+    ME["measure.js<br/>你有多大：一个数，所有星球通用，不影响别人"] --> PE
     TA["talk.js<br/>输入框、字幕"] --> HJ
     HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]
     BK["bake.js<br/>按画出来的形状算出：<br/>ground.bin 哪里能走、多高<br/>sight.bin 镜头看不穿哪里"] --> WK

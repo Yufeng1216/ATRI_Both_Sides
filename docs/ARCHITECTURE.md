@@ -141,7 +141,7 @@ flowchart LR
     GL["globe.js, globe_art.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
-    ME["measure.js<br/>how large people are on each planet (Tokyo is built smaller, so are they)"] --> PE
+    ME["measure.js<br/>how large you are: one number for every planet, nobody else is changed by it"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
     HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
     BK["bake.js<br/>worked out from the shapes drawn:<br/>ground.bin where one can stand, how high<br/>sight.bin what the camera cannot see through"] --> WK

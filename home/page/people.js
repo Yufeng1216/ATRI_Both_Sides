@@ -101,9 +101,9 @@ const POSES = {
   think (h, t) { h.rarm.rotation.set(1.95, 0, -0.42); h.larm.rotation.set(0.95, 0, 0.55); h.head.rotation.set(-0.05, 0, 0.14 + Math.sin(t * 0.9) * 0.05) },
   peer (h) { h.root.rotation.x = -0.12; legs(h, 0.12); arms(h, 1.5); h.head.rotation.x = 0.2 },
   hug (h, t) { arms(h, 1.15); h.rarm.rotation.z = -0.55; h.larm.rotation.z = 0.55; h.root.rotation.z = Math.sin(t * 1.4) * 0.06; h.head.rotation.x = -0.2 },
-  // you and she (touch.js): your hand on her head, how she takes it, and a hug from both sides
-  stroke (h, t) { h.rarm.rotation.set(1.75 + Math.sin(t * 5) * 0.05, 0, -0.1 + Math.sin(t * 5) * 0.14); h.head.rotation.x = -0.12 },
-  patted (h, t) { const s = Math.sin(t * 5); if (!/sit|floor|swing|sleep/.test(h.pose)) h.root.position.y = -0.012 - 0.008 * s; h.head.rotation.set(-0.1, 0, 0.07 * s); if (!/sleep/.test(h.pose)) { h.rarm.rotation.set(1.15, 0, -0.4); h.larm.rotation.set(1.15, 0, 0.4) } },
+  // you and she (touch.js): your hand on her head (on tiptoe: she is as tall as you), how she takes it (bowing a little), and a hug from both sides
+  stroke (h, t) { h.root.position.y = 0.12; h.rarm.rotation.set(2.62 + Math.sin(t * 5) * 0.05, 0, -0.1 + Math.sin(t * 5) * 0.14); h.head.rotation.x = -0.12 },
+  patted (h, t) { const s = Math.sin(t * 5); if (!/sit|floor|swing|sleep/.test(h.pose)) { h.root.position.y = -0.09 - 0.008 * s; h.root.rotation.x = -0.26; legs(h, 0.62); knees(h, -0.75); h.head.rotation.x = -0.3 } else h.head.rotation.x = -0.1; h.head.rotation.set(h.head.rotation.x, 0, 0.07 * s); if (!/sleep/.test(h.pose)) { h.rarm.rotation.set(1.15, 0, -0.4); h.larm.rotation.set(1.15, 0, 0.4) } },
   embrace (h, t) { h.rarm.rotation.set(1.3, 0, -0.5); h.larm.rotation.set(1.15, 0, 0.5); h.head.rotation.set(-0.1, 0, 0.18); h.root.rotation.z = Math.sin(t * 1.6) * 0.03 },
   hugged (h, t) { h.rarm.rotation.set(1.35, 0, -0.42); h.larm.rotation.set(1.2, 0, 0.42); h.head.rotation.set(0.05, 0, -0.2); h.root.rotation.z = Math.sin(t * 1.6) * 0.03 },
   blow (h, t) { h.rarm.rotation.set(2 + Math.sin(t) * 0.08, 0, -0.35); h.head.rotation.x = 0.2 },
