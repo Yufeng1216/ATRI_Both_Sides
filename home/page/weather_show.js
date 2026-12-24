@@ -115,11 +115,27 @@ ${body}
       for (let k = 0; k < N; k++) { f.as('small', () => f.tube([0, 0.33, 0.66, 1].map((u) => at(k, u)), 0.004, 0xf4f7fa)); const [a, b] = [at(k, 1), at(k + 1, 1)]; f.as('small', () => f.tube([a, b], 0.007, rim)) }
     })
   }
+  // yours: wide enough for the afro, deep blue as the pajamas, with their stars
+  function yours () {
+    const [N, R, TOP, DEEP] = [8, 0.98, 1.5, 0.36]; const at = (k, u, out = 0) => { const a = (k + 0.5) * 2 * PI / N; const r = R * Math.sin(u * 1.3) / Math.sin(1.3); return [r * Math.cos(a), TOP - DEEP * u * u + out, r * Math.sin(a)] }
+    const mid = (p, q, v) => p.map((c, i) => c + (q[i] - c) * v)
+    const g = Shapes.form((f) => {
+      f.rod(0.013, 0.013, TOP, 0xd9dee6, 0, TOP / 2, 0); f.tube([[0, 0.02, 0], [0, -0.12, 0], [0.045, -0.17, 0], [0.09, -0.12, 0]], 0.021, 0xc99a5b); f.rod(0.005, 0.014, 0.09, 0xffd766, 0, TOP + 0.04, 0)
+      for (let k = 0; k < N; k++) {
+        f.as('small', () => { f.tube([0, 0.33, 0.66, 1].map((u) => at(k, u, -0.01)), 0.006, 0xd9dee6); f.tube([at(k, 0.55, -0.01), [0, TOP - DEEP - 0.12, 0]], 0.005, 0xd9dee6) }); f.tube([at(k, 1), at(k + 1, 1)], 0.011, 0xffd766); f.ball(0.02, 0xffd766, ...at(k, 1))
+        const c = mid(at(k, 0.7), at(k + 1, 0.7), 0.3 + 0.4 * (k % 2)); f.ball(0.034, 0xffe08a, c[0], c[1] + 0.012, c[2]); const d = mid(at(k, 0.38), at(k + 1, 0.38), 0.6); if (k % 2) f.ball(0.022, 0xffe08a, d[0], d[1] + 0.01, d[2])
+      }
+    })
+    const p = []; for (let k = 0; k < N; k++) for (let j = 0; j < 6; j++) { const [a, b, c, d] = [at(k, j / 6), at(k + 1, j / 6), at(k + 1, (j + 1) / 6), at(k, (j + 1) / 6)]; p.push(...a, ...b, ...c, ...a, ...c, ...d) }
+    const cloth = new THREE.BufferGeometry(); cloth.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); cloth.computeVertexNormals()
+    const m = new THREE.Mesh(cloth, new THREE.MeshLambertMaterial({ color: 0x3b50a6, side: THREE.DoubleSide, transparent: true, opacity: 0.86 })); m.renderOrder = 6; m.userData.kind = 'glass'; g.add(m); return g
+  }
   function hold (who, falls, dt) {
-    const up = (who.wants === undefined ? falls : who.wants) && !/scoot/.test(who.pose || '') && who.placed && who.group.visible && !who.pose && !who.item && !who.riding && !who.swing && !(!who.wants && S.dry(spot.setFromMatrixPosition(who.group.matrixWorld).add(step.copy(spot).sub(heart).normalize())))
-    who.brolly = max(0, min(1, (who.brolly || 0) + (up ? dt : -dt) * 3)); if (!who.umbrella) { if (!up) return; who.umbrella = umbrella(who.tall ? 0x5fa8e0 : 0x2b3040); who.group.add(who.umbrella) }
+    const wish = (who.wants === undefined ? falls : who.wants) && !/scoot/.test(who.pose || '') && who.placed && who.group.visible && !who.pose && !who.item && !who.riding && !who.swing && !(!who.wants && S.dry(spot.setFromMatrixPosition(who.group.matrixWorld).add(step.copy(spot).sub(heart).normalize())))
+    if (wish === !!who.up) who.unsure = 0; else if ((who.unsure = (who.unsure || 0) + dt) > (who.wants === undefined ? 0.5 : 0)) { who.up = wish; who.unsure = 0 } // at the edge of a roof one does not open and shut it all the time
+    const up = !!who.up; who.brolly = max(0, min(1, (who.brolly || 0) + (up ? dt : -dt) * 3)); if (!who.umbrella) { if (!up) return; who.umbrella = who.tall ? umbrella(0x5fa8e0) : yours(); who.group.add(who.umbrella) }
     const u = who.umbrella; u.visible = who.brolly > 0.02; if (!u.visible) return; who.rarm.rotation.set(who.rarm.rotation.x * (1 - who.brolly) + 0.62 * who.brolly, 0, who.rarm.rotation.z * (1 - who.brolly)); who.relbow.rotation.x += (1.25 - who.relbow.rotation.x) * who.brolly
-    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); const s = who.brolly; const big = who.tall ? 1 : 1.42; u.rotation.set(who.tall ? -0.1 : 0.13, 0, hand.x > 0 ? 0.1 : -0.1); u.scale.set((0.12 + 0.88 * s) * big, who.tall ? 1 : 1.75, (0.12 + 0.88 * s) * big) // (yours goes over the afro)
+    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); const s = 0.12 + 0.88 * who.brolly; u.rotation.set(who.tall ? -0.1 : 0.05, 0, (who.tall ? 0.1 : 0.2) * (hand.x > 0 ? 1 : -1)); u.scale.set(s, 1, s)
   }
   return S
 })()

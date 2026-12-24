@@ -47,7 +47,7 @@ const Carry = (() => {
   const brolly = icon('brolly', 'Digit1', '伞（1）', '<path d="M12 3.500v1M3.500 12.500a8.500 8 0 0 1 17 0zM12 12.500v6a2 2 0 0 0 4 0"/>'); const scoot = icon('scoot', 'Digit2', '滑板车（2）', '<path d="M14.500 4h3l2.500 13M4.500 17.500h11"/><circle cx="4.500" cy="18.500" r="1.800"/><circle cx="19.500" cy="18.500" r="1.800"/>')
   const lit = () => { brolly.classList.toggle('used', !!you && !!you.wants); scoot.classList.toggle('used', C.scooter) }
   C.key = (code) => {
-    if (code === 'Digit2') { C.scooter = !C.scooter; if (C.scooter && you && you.wants) you.wants = undefined } else if (code === 'Digit1' && you) { const up = you.wants === undefined ? !((you.brolly || 0) > 0.5) : !you.wants; you.wants = up; if (up) C.scooter = false } else return false
+    if (code === 'Digit2') { C.scooter = !C.scooter; if (C.scooter && you && you.wants) you.wants = undefined } else if (code === 'Digit1' && you) { const up = you.wants === undefined ? !you.up : !you.wants; you.wants = up; if (up) C.scooter = false } else return false
     lit(); return true
   }
   return C
