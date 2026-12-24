@@ -85,6 +85,17 @@ const Songs = (() => {
           'a4:3 bb4:.5 a4:.5 | d5:3 r:1 | eb5:1.5 d5:.5 bb4:2 | a4:3 r:1 | g4:1 bb4:1 d5:1.5 c5:.5 | eb5:2 c5:2 | c#5:1 bb4:.5 a4:.5 g4:1 e4:1 | d4:4'],
         lead: ['ney', 0.46, 'oud'], back: [['oud', 0.26, (c) => [[0, c[0] + 12, 0.5], [0.5, c[1], 0.4], [1.5, c[2], 0.5], [2, c[1], 0.4], [2.5, c[2], 0.4], [3.5, c[1], 0.5]]], ['doum', 0.34, beats(0, 2.5)], ['tek', 0.22, beats(1, 1.5, 3)], ['drone', 0.14, every(2, 0, () => [[0, 38, 8]])]] }
     },
+    kyoto: { // a koto and the long flute, in the old scale of the capital; much of it is silence
+      day: { bpm: 66, beats: 4, wet: 0.5, loud: 0.8, open: true,
+        chords: 'd3.a3.d4 g2.d3.a3 g2.d3.g3 d3.a3.d4 g2.d3.g3 d3.a3.d4 eb3.bb3.eb4 a2.d3.a3 d3.a3.d4 g2.d3.g3 eb3.bb3.eb4 g2.d3.g3 d3.a3.d4 a2.d3.a3 eb3.bb3.eb4 d3.a3.d4',
+        tune: ['a4:1.5 bb4:.5 d5:2 | eb5:1 d5:.5 bb4:.5 a4:2 | g4:1 a4:1 bb4:1 a4:1 | d4:3 r:1 | d5:1.5 eb5:.5 g5:2 | a5:1 g5:.5 eb5:.5 d5:2 | bb4:1 d5:1 eb5:1 d5:.5 bb4:.5 | a4:3 r:1 | a5:2 bb5:1 a5:1 | g5:1 eb5:1 d5:2 | eb5:.5 d5:.5 bb4:1 a4:2 | g4:3 r:1 | a4:.5 bb4:.5 d5:1 eb5:1 g5:1 | a5:2 g5:.5 eb5:.5 d5:1 | bb4:1 a4:.5 g4:.5 eb4:1 g4:1 | d4:4',
+          'r:2 a5:2 | bb5:1 a5:3 | g5:2 eb5:2 | d5:3 r:1 | r:1 d5:1 g5:2 | a5:3 r:1 | bb5:2 g5:2 | a5:4 | d6:3 bb5:1 | a5:2 g5:2 | eb5:3 d5:1 | bb4:4 | r:2 d5:2 | eb5:2 d5:2 | bb4:2 g4:2 | a4:4'],
+        lead: ['koto', 0.5, 'shaku'], back: [['koto', 0.22, (c, i) => [[0, c[0], 2], [1.5, c[1], 1.5], [2, c[2], 1.5], ...(i % 4 === 3 ? [[3, c[1] + 12, 0.8], [3.25, c[2] + 12, 0.8]] : [])]], ['pad', 0.16, held(4)], ['wood', 0.1, every(4, 3, () => [[2, 60, 0.1]])]] },
+      pm: { bpm: 50, beats: 4, wet: 0.8, loud: 0.8, open: true,
+        chords: 'd3.a3.d4 g2.d3.a3 g2.d3.g3 d3.a3.d4 g2.d3.g3 d3.a3.d4 eb3.bb3.eb4 a2.d3.a3 d3.a3.d4 g2.d3.g3 eb3.bb3.eb4 g2.d3.g3 d3.a3.d4 a2.d3.a3 eb3.bb3.eb4 d3.a3.d4',
+        tune: ['d4:3 eb4:1 | g4:2 a4:2 | bb4:3 a4:1 | a4:4 | d5:3 eb5:1 | d5:2 bb4:2 | a4:3 g4:1 | d4:4 | r:1 a4:1 bb4:2 | d5:4 | eb5:2 d5:1 bb4:1 | a4:4 | g4:2 bb4:2 | a4:2 g4:1 eb4:1 | d4:4 | r:4'],
+        lead: ['shaku', 0.4, 'koto'], back: [['koto', 0.24, (c, i) => (i % 2 ? [[2, c[2], 2]] : [[0, c[0], 3], [0.5, c[1], 3], [1, c[2], 3]])], ['pad', 0.18, held(4)], ['box', 0.06, every(8, 7, (c) => [[2, c[2] + 24, 2]])]] }
+    },
     tokyo: { // the festival drums and three strings in the morning, the arcade's machines by day, city pop at night
       // a festival somewhere behind the station
       am: { bpm: 126, beats: 4, wet: 0.24, loud: 0.58,
@@ -146,6 +157,7 @@ const Songs = (() => {
         lead: ['erhu', 0.44, 'shaku'], back: [['guzheng', 0.2, spread([0, 1, 2, 3, 4, 3, 2, 1], 0.5, 0.8)], ['gong', 0.13, every(4, 0, beats(0))], ['pad', 0.18, held(4)]] }
     }
   }
+  SONGS.kyoto.am = { ...SONGS.kyoto.day, bpm: 74 }
   const all = {}
   for (const [planet, by] of Object.entries(SONGS)) for (const [when, s] of by.bpm ? [['', by]] : Object.entries(by)) {
     s.chords = chord(s.chords); if (s.open) s.chords = s.chords.map(([n]) => [n, n + 7, n + 12]); s.tune = s.tune.map(line); if (s.tune.length < 2) s.tune.push(thin(s.tune[0], s.beats)); all[when ? `${planet}.${when}` : planet] = s

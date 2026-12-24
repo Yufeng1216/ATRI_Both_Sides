@@ -8,6 +8,7 @@ const { sleep } = require('./sleep')
 const { get, of } = require('./page/planet')
 const Tabby = require('./page/tabby')
 const Train = require('./page/train')
+const Bullet = require('./bullet_ride')
 const Walk = require('./page/walk')
 const NPCS = require('./npcs.json')
 const Trips = require('./outings')
@@ -220,6 +221,7 @@ const DO = {
   async ride (turn, { to, together }) { // there and stay
     const o = get(to); if (!o) return '在大肥鱼巴士站看了看站牌'
     if (o === this.planet()) return `已经在${o.name}了`
+    if (Bullet.pair(this.planet().key) === to && await Bullet.travel(this, turn)) return `坐新干线“ほしわたり”到了${o.name}`
     await this.ride(turn, o, together); return `坐大肥鱼巴士到了${o.name}`
   },
   async neighbor (turn) { // to one of the people who live here, whoever is closest and has a moment; what they say to each other: meetings.js
@@ -244,7 +246,7 @@ const DO = {
     await this.still(turn); return '跑过去抱了抱主人'
   },
   async follow (turn) { // on another planet: she comes after you
-    const you = this.master(); let trip = ''; if (you && of(you.x) !== this.planet()) { const o = of(you.x); await this.ride(turn, o); trip = `坐大肥鱼巴士追到${o.name}，` }
+    const you = this.master(); let trip = ''; if (you && of(you.x) !== this.planet()) { const o = of(you.x); const rail = Bullet.pair(this.planet().key) === o.key && await Bullet.travel(this, turn); if (!rail) await this.ride(turn, o); trip = `${rail ? '坐新干线' : '坐大肥鱼巴士'}追到${o.name}，` }
     await this.emptyHand()
     await this.beside(turn, 2.2, 90, true)
     return trip + '跟着主人在星球上散步'

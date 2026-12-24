@@ -2,10 +2,10 @@
 // to) are put up, a little every frame, and given back some time after everybody has left. All
 // the others are a round disc each, deep at the rim, light within (ink.js), which is all one sees of
 // another planet anyway (ink.js). So it does not matter how many planets there are.
-/* global WeatherShow, THREE, Planet, Props, Stories, Whale */
+/* global Bullet, Ink, WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
-  const W = {}
+  const W = {}; const PEOPLE = () => window.homePeople || []
   const PATIENCE = 6 // seconds a planet is kept after the last one has gone
   const there = {}; const shapes = {}; let root = null
   W.build = (scene) => {
@@ -125,7 +125,7 @@ const Worlds = (() => {
   // who: where people are, the one looked at first. soon: where the whale is taking somebody, in: how
   // many seconds are left for it.
   W.tick = (t, dt, night, here, who, camera, renderer) => {
-    const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
+    const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...Bullet.wants(PEOPLE()), ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
     for (const key of want) if (!there[key]) { open(key); break }
     for (const key in there) { const w = there[key]; w.idle = want.includes(key) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) }
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
@@ -138,12 +138,12 @@ const Worlds = (() => {
         w.done = w.warm.work(veiled ? 180 : w.late ? 14 : flight ? 10.5 : 5, veiled, flight || w.late)
         if (w.done) { w.warm.close(); w.warm = null }
       } else {
-        w.done = w.s.work(veiled ? 180 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
+        w.done = w.s.work(veiled ? 180 : Bullet.dark > 0.01 ? 7 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }
     }
     for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still
     // one that is finished is still only its shape from another planet; on the way there it turns into itself (Ink.others)
-    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98); if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done); if (shapes[key]) shapes[key].visible = !real })
+    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98) && Ink.seen[i] > 0.995; if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done); if (shapes[key]) shapes[key].visible = !real && Ink.seen[i] > 0.995 })
   }
   return W
 })()

@@ -1,12 +1,13 @@
 // The people who live in Tokyo and Kyoto, in the window: where each is (../residents.js says what they are at, stroll.js and
 // train.js where that has them by now), and talking with one of them. Their words are over their head, yours are typed below;
 // who walks away, or presses Esc, has ended it. Bodies: resident_body.js, fetched when one comes near.
-/* global Pad, THREE, Person, Planet, Walk, Stroll, Train, Stories, Talk, ResidentBody */
+/* global Pad, THREE, Person, Planet, Walk, Stroll, Train, Shinkansen, Bullet, Stories, Talk, ResidentBody */
 'use strict'
 const Residents = (() => {
   const R = { all: {}, talk: null }; const SEE = 46; const DONE = 58; let send = () => {}
   const $ = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e }
   const form = $('form', ''); form.id = 'with'; const name = $('span', ''); const words = $('input', ''); words.maxLength = 300; form.append(name, words); document.body.appendChild(form)
+  let typed = 0; words.addEventListener('input', () => { if (performance.now() - typed > 2000) { typed = performance.now(); send('resident_types') } }) // they do not go on talking while you write
 
   R.start = (socket) => {
     send = (kind, d) => socket.emit(kind, d)
@@ -14,8 +15,10 @@ const Residents = (() => {
     socket.on('resident', state)
     socket.on('resident_talk', (d) => { if (!d) { end(); return } const anew = !R.talk; R.talk = d.id; name.textContent = d.name; if (!anew) return; form.classList.add('on'); document.body.classList.add('with'); words.value = ''; words.placeholder = Pad.on ? 'LB 说话，B 离开' : ''; if (!Pad.on) { if (document.pointerLockElement) document.exitPointerLock(); words.focus() } wait(d.id) })
     socket.on('resident_heard', ({ text }) => say(text)) // what you said aloud
-    socket.on('resident_line', ({ id, text }) => speak(id, text, 0)) // to one another
-    socket.on('resident_say', ({ id, text, end: last }) => { if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } speak(id, text, last ? 0 : Infinity); if (last) { form.classList.remove('on'); words.blur() } })
+    socket.on('resident_line', ({ id, text, you: at }) => { speak(id, text, 0); if (at && R.all[id]) R.all[id].look = performance.now() + 3200 + text.length * 170 }) // to one another
+    socket.on('resident_voice', (d) => ResidentVoice.got(d)); Sound.aside = ResidentVoice.on
+    socket.on('resident_act', ({ id, act, you: at }) => { const p = R.all[id]; if (!p || !p.who) return; ResidentAlive.play(p.who, act); if (at) p.look = performance.now() + 2600 })
+    socket.on('resident_say', ({ id, text, act, end: last }) => { if (act && R.all[id] && R.all[id].who) ResidentAlive.play(R.all[id].who, act); if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } speak(id, text, last ? 0 : Infinity); if (last) { form.classList.remove('on'); words.blur() } })
     socket.on('resident_nod', ({ id, stage, text }) => { const p = R.all[id]; if (!p) return; p.nod = performance.now() + 2600; p.waves = stage > 1; if (text) speak(id, text, 0) })
   }
   const end = () => { const p = R.all[R.talk]; R.talk = null; form.classList.remove('on'); document.body.classList.remove('with'); words.blur(); if (p && p.until === Infinity) p.until = performance.now() + 1500 }
@@ -36,6 +39,7 @@ const Residents = (() => {
 
   const at = (p, now) => {
     const s = p.s; if (s.kind === 'walk') { const q = Stroll.at(s.leg, now); return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, pace: q.there ? 0 : s.leg.pace } }
+    if (s.line === 'bullet') { const q = Shinkansen.sits(now, s.train, s.car, s.seat); return { ...q.pos, yaw: q.yaw, pace: 0, pose: `sit+cab0+shin${Shinkansen.code(s.train, s.car, s.seat)}`, world: q.world } }
     if (s.kind === 'ride') { const q = Train.sits(now, s.train, s.car, s.seat); return { ...q.pos, yaw: q.yaw, pace: 0, pose: 'sit' } }
     const on = !s.secs || ((now - s.t0) / 1000) % (s.secs + 7) < s.secs // what takes a moment is done now and then, with a pause
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pace: 0, pose: on ? s.pose : '', item: on ? s.item : '' }
@@ -46,21 +50,27 @@ const Residents = (() => {
   // a camera that has got into somebody sees through them, as with the passers-by
   const line = new THREE.Line3(); const close = new THREE.Vector3()
   const inside = (camera, q) => { Planet.bend(line.start.set(q.x, q.y, q.z)); Planet.bend(line.end.set(q.x, q.y + 1.6, q.z)); return line.closestPointToPoint(camera.position, true, close).distanceTo(camera.position) < 0.55 }
+  // in the bullet train: seen from the seats of the same train, and from outside through its windows
+  const bullet = (q, p, viewer, camera) => { const m = /shin(\d+)/.exec((viewer && viewer.pose) || ''); if (m) return Math.floor(m[1] / 36) === p.s.train ? 0 : Infinity; return camera ? spot.set(...q.world).add(seat.set(Planet.SKY, 0, 0)).distanceTo(camera.position) : Infinity }
+  const seat = new THREE.Vector3()
   R.tick = (scene, t, dt, here, viewer, you, camera) => {
     const now = Date.now(); const clock = performance.now(); const o = Planet.get(here)
     for (const p of Object.values(R.all)) {
-      const q = p.s.kind === 'in' ? null : at(p, now); const far = q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
+      const q = p.s.kind === 'in' ? null : at(p, now); const far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
       if (far > DONE) { leave(p); p.b.style.opacity = 0; continue }
       if (!p.who) { if (far > SEE) continue; p.who = new Person(); p.who.size = 0.74; ResidentBody.wear(p.who, p.model, p.s.outfit); scene.add(p.who.group); p.who.yaw = q.yaw || 0 } // (size: how their steps go with their pace)
+      if (ResidentVoice.who === p.id) { ResidentVoice.tick(far); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
       const w = p.who; w.group.visible = far < SEE && !(camera && inside(camera, q)); if (!w.group.visible) continue
       // sitting down and getting up: over there within half a second
       const k = Math.min(1, (clock - p.since) / 450); if (k < 1 && p.was && w.placed && p.s.kind !== 'ride' && w.pos.distanceTo(spot.set(q.x, q.y, q.z)) < 3) w.pos.lerp(spot, 1 - Math.exp(-dt * 9)); else w.pos.set(q.x, q.y, q.z)
-      w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ''); w.pitch = 0
-      const eye = you && (R.talk === p.id || clock < (p.nod || 0)); const to = eye ? Walk.toward(o, q, you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
+      if (!q.world && w.riding) w.riding = null; w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ResidentAlive.item(w)); w.pitch = 0
+      const eye = you && (R.talk === p.id || clock < (p.nod || 0) || clock < (p.look || 0)); const to = eye ? Walk.toward(o, q, you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
       if (R.talk === p.id && !/sit|floor/.test(w.pose)) { w.toYaw = to; w.pose = clock < p.says ? 'talk' : ''; w.hold('') } else { if (q.yaw !== null) w.toYaw = q.yaw; if (clock < p.says && !w.pose && !q.pace) w.pose = 'talk' }
       if (clock < (p.nod || 0) && p.waves && !w.pose && !q.pace) w.pose = 'wave'
-      w.glance = (w.glance || 0) + (Math.max(-1, Math.min(1, off)) - (w.glance || 0)) * (1 - Math.exp(-dt * 5)); w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
-      w.update(dt, t); w.settle()
+      const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
+      const alive = ResidentAlive.tick(w, t, { acts: p.s.acts, you: by < 6 ? [by, Math.atan2(Math.sin(turn), Math.cos(turn))] : null, waits: R.talk === p.id && p.waits, busy: !!eye || clock < p.says, walking: q.pace > 0 })
+      const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : 0) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off)) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
+      if (q.world) Bullet.hold([w]); w.update(dt, t); w.settle()
       const hears = clock < p.until && far < 11; p.b.style.opacity = hears ? 1 : 0; if (hears) Stories.over(p.b, spot.set(w.pos.x, w.pos.y + (/sit/.test(w.pose) ? 1.42 : /floor/.test(w.pose) ? 1.2 : 1.98), w.pos.z))
     }
   }

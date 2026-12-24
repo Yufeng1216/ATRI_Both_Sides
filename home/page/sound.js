@@ -30,10 +30,11 @@ const Sound = (() => {
   const away = () => document.hidden || !document.hasFocus()
   const leave = () => { if (S.ctx && away()) { level = 0; S.out.gain.cancelScheduledValues(0); S.out.gain.setTargetAtTime(0, S.ctx.currentTime, 0.12) } }
   window.addEventListener('blur', leave); document.addEventListener('visibilitychange', leave)
+  S.open = () => !off && !away(); S.loud = () => loud; S.aside = () => false // aside: somebody else speaks (resident_voice.js)
   S.tick = (dt) => {
     if (!S.ctx) { if (document.body.classList.contains('ready')) S.start(); return false }
     if (S.ctx.state === 'suspended' && !document.hidden) S.ctx.resume().catch(() => {}) // till the first click, where the browser wants one
-    const want = off || away() ? 0 : Talk.speaking() || Talk.listening ? 0.35 : 1
+    const want = off || away() ? 0 : Talk.speaking() || Talk.listening ? 0.35 : S.aside() ? 0.45 : 1
     level += (want - level) * (1 - Math.exp(-dt * (want < level ? 7 : 1.2))); S.out.gain.setTargetAtTime(level * (loud / 60) ** 1.6, S.ctx.currentTime, 0.04); return level > 0.01
   }
   window.addEventListener('pointerdown', () => { if (S.ctx) S.ctx.resume().catch(() => {}) })

@@ -45,6 +45,7 @@ data/
 # Voice corpus used to pick reference clips (not ours to publish)
 ref/corpus/
 models/asr/
+models/voices/
 
 # Her Minecraft home: npm packages (home/package.json)
 node_modules/

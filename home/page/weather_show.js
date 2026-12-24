@@ -61,6 +61,7 @@ void main() { vec3 v = normalize(way); vec2 at = vec2(atan(v.z, v.x) * .15915494
 
   // ----- what falls -----
   const BOX = [26, 15, 26]; let rain = null; let flakes = null; const shift = new THREE.Vector3(); let was = null
+  S.like = () => flakes && flakes.U // where the eye is and how it moved, for what falls on other planets (kyoto_air.js)
   S.particles = () => [rain, flakes].filter(Boolean)
   const FALL = (body) => `attribute vec3 seed; attribute vec2 corner; uniform vec3 shift; uniform vec3 eye; uniform mat3 frame; uniform float t, much, light; varying vec2 q; varying float a; uniform vec4 heart; uniform sampler2D roofs; ${WeatherCars.GLSL}
 float roofOver(vec3 v) { vec2 r = texture2D(roofs, vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5)).rg; return (r.x + r.y / 255.) * ${TALL}. + (${LOW}.); }

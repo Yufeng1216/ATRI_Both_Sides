@@ -27,11 +27,11 @@ window.Far = (() => {
       if (near(x, z, [[0, 7, 1.8 + r], [-4, 10, 1.4 + r], [-1, 11.5, 3.4 + r], [4, 6, 1.7 + r], [4, 8, 1.3 + r]])) return false
       return PLACES.every(([a, b]) => line(x, z, [0, 4, a, b]) > 0.8 + r) // the ways to its places
     }])),
-    tokyo: () => true, // all of it is set out by tokyo_plan.js
+    kyoto: () => true, tokyo: () => true, // all of it is set out by tokyo_plan.js
     home (x, z, far, r) { return far > 33 + r && Math.hypot(x - 36, z - 5) > 11.5 + r && Math.hypot(x - 3, z - 18) > 9 + r }
   }
   const PLACES = [[-9, -5], [9, -4], [1, -11], [8, 6], [-12, 4], [-10, 10], [-15, 0], [16, 0], [6, 13], [-3, 15]]
-  const SEEDS = { prince: 5, sponge: 9, wars: 12, home: 4, tokyo: 23, bamboo: 24 }
+  const SEEDS = { prince: 5, sponge: 9, wars: 12, home: 4, tokyo: 23, bamboo: 24, kyoto: 31 }
   const SEA = -1.15 // what is on her home's far side swims
   return { fill (key, scene, things) { scene.scatter(key === 'home' ? things.map((t) => ({ ...t, y: (t.y || 0) + SEA })) : things, { seed: SEEDS[key], free: OPEN[key] }) } }
 })()

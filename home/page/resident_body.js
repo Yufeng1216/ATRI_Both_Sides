@@ -102,7 +102,7 @@ window.ResidentBody = (() => {
         if (now === mood) return; mood = now
         for (const { p, g } of meshes) { if (!p.still) continue; const a = g.attributes.position; a.array.set(p.still); if (p.moods[now]) { const [at, by] = p.moods[now]; for (let i = 0; i < at.length; i++) for (let c = 0; c < 3; c++) a.array[at[i] * 3 + c] += by[i * 3 + c] * SIZE } a.needsUpdate = true }
       }
-      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.here = true; Shapes.carry(who.group)
+      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.girth = ResidentAlive.girth(bone, meshes); who.here = true; Shapes.carry(who.group)
     }).catch((err) => {
       if (closed) return
       console.warn('resident', keys, String(err))
@@ -110,7 +110,7 @@ window.ResidentBody = (() => {
       if (keys.length > 1 && !who.gone) return wear(who, name)
     })
     who.finish = (t) => { // after people.js has set the pose
-      shade.visible = !/sit|floor|sleep/.test(who.pose); if (!who.here) return; who.head.rotation.y += who.glance || 0
+      shade.visible = !/sit|floor|sleep/.test(who.pose); if (!who.here) return; who.head.rotation.y += who.glance || 0; ResidentAlive.show(who, t)
       const b = who.bones; const set = (j, from) => j.quaternion.setFromEuler(from.rotation); const sits = /sit|floor/.test(who.pose)
       set(b.head, who.head); b.head.quaternion.slerp(q.identity(), 0.35); b.neck.quaternion.setFromEuler(who.head.rotation).slerp(q.identity(), 0.65) // the neck does its part
       for (const [n, side] of [['r', 'right'], ['l', 'left']]) {
@@ -118,10 +118,10 @@ window.ResidentBody = (() => {
         b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n])
         set(b[side + 'UpperLeg'], who[n + 'leg']); set(b[side + 'LowerLeg'], who[n + 'knee']); b[side + 'Foot'].rotation.x = sits ? 0.1 : -0.35 * Math.min(0, who[n + 'leg'].rotation.x) * who.speed
       }
-      b.hips.position.y = who.rest.y - (sits ? 0 : 0.03 * who.speed * Math.abs(Math.sin(who.walk))); b.spine.rotation.set(sits ? 0 : -0.05 * who.speed, 0.1 * who.speed * Math.sin(who.walk), 0); b.chest.rotation.x = 0.012 * Math.sin(t * 1.7 + who.seed)
+      b.hips.position.y = who.rest.y - (sits ? 0 : 0.03 * who.speed * Math.abs(Math.sin(who.walk))); b.spine.rotation.set((sits ? 0 : -0.05 * who.speed) - (who.bow || 0), 0.1 * who.speed * Math.sin(who.walk), who.lean || 0); b.chest.rotation.x = 0.012 * Math.sin(t * 1.7 + who.seed)
       b.hips.rotation.set(0, 0, 0); const steps = window.ResidentGait(who, b, t) // walking: people.js's plain swings give way
-      if (steps && !who.item) for (const [n, side, k] of [['r', 'right', 1], ['l', 'left', -1]]) { b[side + 'UpperArm'].quaternion.setFromEuler(who[n + 'arm'].rotation.set(-0.3 * k * steps.s * (1 + steps.run) + 0.04, 0, 0.05 * k)).multiply(drop[n]); who[n + 'elbow'].rotation.x = 0.24 - 0.14 * k * steps.s + 1.1 * steps.run; b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n]) }
-      const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0.2; who.face(/sleep/.test(who.pose) || (t + who.seed) % 4.7 < 0.13 ? 'shut' : talks ? 'talk' : /wave|dance|tea|hug/.test(who.pose) || who.glad ? 'glad' : '')
+      if (steps && !who.item) for (const [n, side, k] of [['r', 'right', 1], ['l', 'left', -1]]) { b[side + 'UpperArm'].quaternion.setFromEuler(who[n + 'arm'].rotation.set(-0.3 * k * steps.s * (1 + steps.run) + 0.04, 0, Math.max(0.05, ResidentAlive.hang(who)) * k)).multiply(drop[n]); who[n + 'elbow'].rotation.x = 0.24 - 0.14 * k * steps.s + 1.1 * steps.run; b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n]) }
+      const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0.2; who.face(/sleep/.test(who.pose) || (t + who.seed) % 4.7 < 0.13 || who.mood === 'shut' ? 'shut' : talks ? 'talk' : /wave|dance|tea|hug/.test(who.pose) || who.glad || who.mood === 'glad' ? 'glad' : '')
       who.sway(t); if (who.cloth) who.cloth.tick(t, sits)
     }
     who.seed = [...name].reduce((n, c) => n * 7 % 97 + c.charCodeAt(0), 0) % 40 / 10

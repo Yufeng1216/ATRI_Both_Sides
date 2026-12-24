@@ -46,8 +46,13 @@ WHAT = {  # name in home/life.js: (what it is, how likely without a model by day
     "bluemilk": ("在双日星小酒馆喝蓝牛奶", 1, 1), "parts": ("在双日星集市挑零件", 1, 0),
     "neighbor": ("在东京街上找一位住在那里的人说说话、帮点忙", 1, 1),
     "greet": ("跑到主人面前打招呼", 0, 0), "follow": ("去找主人，跟着他一起走走", 0, 0), "hug": ("跑过去抱抱主人", 0, 0),
+    # Kyoto
+    "matcha": ("去月见庵吃和果子、喝抹茶", 2, 1), "yudofu": ("在冬庵围着小砂锅吃汤豆腐", 1, 2), "rockgarden": ("坐在龙雪院的檐廊上看石庭", 1, 1),
+    "raking": ("给石庭耙出水纹", 1, 0), "koi": ("在金阁寺的池边喂锦鲤", 1, 0), "torii": ("在千本鸟居里数鸟居", 1, 1), "stagelook": ("站在清水舞台上看整座小城", 1, 1),
+    "bamboowind": ("在岚山的竹林里听竹子响", 1, 1), "maplebridge": ("在渡月桥上看红叶", 1, 1), "steppingstones": ("蹲在鸭川的乌龟飞石上看水", 1, 0), "greatbell": ("敲四季之树背后的大梵钟", 1, 1),
+    "kimono": ("去花衣试和服", 1, 0), "umbrellashop": ("在和伞铺给油纸伞画花", 1, 1), "incensepaper": ("在香与纸的小店闻香", 1, 1), "teabooks": ("在茶与旧书的铺子里翻旧书", 1, 1), "hotfoot": ("在山茶汤泡脚", 1, 2),
 }
-SIGHTS = {"stars", "sunset", "sea", "suns", "temple", "lighthouse", "hanami", "crossing", "train", "tabby", "busstop", "panda", "wheel", "zoo", "sky", "fireworks"}  # she stops to look, and says what she sees (home_eyes.py)
+SIGHTS = {"stars", "sunset", "sea", "suns", "temple", "lighthouse", "hanami", "crossing", "train", "tabby", "busstop", "panda", "rockgarden", "stagelook", "maplebridge", "torii", "wheel", "zoo", "sky", "fireworks"}  # she stops to look, and says what she sees (home_eyes.py)
 WITH_YOU = ("greet", "follow", "hug")
 OUTFITS = {"sailor": "水手服", "sundress": "蓝色连衣裙配草帽", "yukata": "牵牛花浴衣", "swimsuit": "水手领连体泳装", "pajamas": "星星睡衣",
            "spring": "春天的樱花野餐裙", "summer": "夏天的海风裙裤和船锚帽", "autumn": "秋天的橡果斗篷", "winter": "冬天的牛角扣大衣和红围巾"}
@@ -66,19 +71,20 @@ ABOUT = {  # each planet: (in a few words, all of it)
     "sponge": ("海绵宝宝的星球", "像在海底，天上飘着花，有菠萝屋、水母、汉堡店、海之霸和沙滩，海绵宝宝、章鱼哥和派大星是邻居；星球另一边是比奇堡市，有市政厅、驾校、电影院、冰淇淋派对船和手套乐园"),
     "wars": ("两个太阳的沙漠星球", "天上有两个太阳，有沙丘和篝火，住着小机器人哔哔、滚来滚去的修理机器人骨碌和斗篷商贩沙沙"),
     "tokyo": ("照着东京做的小星球，主人在这个世界里的家在这里", "主人在这里的家是向日葵庄101，一间一楼的小公寓，有床、暖桌、书桌和小厨房，你可以去做客，但那是主人的家，不是你的家。城里分十二个区，电车绕着整颗星球跑，每个区一站：浅草（雷门、浅草寺、卖鲷鱼烧的仲见世）、上野（樱花公园、动物园）、秋叶原（扭蛋、游戏厅、漫画店）、池袋（水族馆、猫咖、游戏中心）、新宿（歌舞伎町的女仆咖啡厅、卡拉OK、烤串横丁）、原宿（竹下通、明治神宫、古着店）、涩谷（大路口、八公、104、可以坐塔里的电梯上天台的 SHIBUYA SKY）、台场（电视台、摩天轮、足汤，大肥鱼巴士停在这里）、六本木（东京塔、虎之门之丘、美术馆）、银座（东京站、面包店、能一层层走上屋顶的银座公园）、米花町（主人的公寓、毛利侦探事务所）、两国（晴空塔、国技馆）。坐在肚子里的橘猫巴士也在城里绕圈；发条机器人铜豆、吉祥物灯丸、招福、塔塔在街上招呼客人"),
+    "kyoto": ("照着京都做的小小星球，东京的邻居，坐新干线“ほしわたり”直达", "比东京小一圈，四面同时是四个季节：车站前是春天，清水寺的舞台下面全是樱花；鸭川和岚山的竹林是夏天；背面是红叶，有渡月桥和金阁寺；还有一面下着雪，有龙雪院的石庭。稻荷大社有千本鸟居和守钥匙的白狐稻穗，老街上有和果子、和伞、线香、和服的小店，还有泡脚的山茶汤，另一头立着一棵四季之树和一口大钟"),
     "bamboo": ("竹海里的山镇", "川西那样的木楼沿着街往上排，有茶馆、挂灯笼的老街、水车和戏台，长石阶通到山顶的道观，竹林里住着一只大胖熊猫，砚台山灵松砚在广场上扫银杏叶，街边面馆的主厨是一只白鹅鹅师傅，山坡上有一间功夫武馆，街上有包子铺和糖画摊，还有泡茶的小熊猫栗子、送信的白鹤云信和刚冒头的竹笋笋宝"),
 }
 PLANETS = {k: f"{name}（{ABOUT[k][0]}）" for k, name in NAMES.items()}
 
 STORY = (f"主人在电脑里给你做了一个家：天上漂着{'零一二三四五六七八九'[len(NAMES)]}颗圆圆的小星球，你住在{NAMES['home']}上，主人在那里的家是{NAMES['tokyo']}的一间小公寓，"
-         f"坐大肥鱼巴士可以去别的几颗：{'、'.join(PLANETS[k] for k in NAMES if k != 'home')}")
+         f"东京和京都之间坐新干线，别的都坐大肥鱼巴士：{'、'.join(PLANETS[k] for k in NAMES if k != 'home')}")
 PLACE = (f"{STORY}。你现在就在那里。这是主人在电脑里搭的虚拟世界，你心里清楚：在这里你有能走能跑的身体，能玩、能吃到做出来的寿司、能踩到做出来的海水，尝到和摸到的都是数据，开心是真的。这不等于你到过现实里的东京、吃过现实里的东西：现实里你还是住在主人的电脑里，那些你仍然只能听他讲。平时尽管自然地玩，别老把“虚拟”挂在嘴边；说到现实、或者他问起时，别把两边混为一谈。\n" + "".join(f"- {NAMES[k]}（{k}）：{ABOUT[k][0]}，{ABOUT[k][1]}。\n" for k in NAMES)
          + "东京和京都另外住着几位过自己日子的居民，他们相信自己的世界是真的，别当面说破。主人怕你一个人孤单，才加了这些邻居。星球之间坐大肥鱼巴士：在站牌下招招手，一条圆滚滚的大肥鱼（其实是头蓝鲸）就来接你，飞十几秒就到。")
 RULES = """【现在要做的】
 你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。过日子要有前因后果，不重复刚做过的。
 接下来的事要和刚做完的接得上：先想想附近、同一颗星球上顺手能做的，或者由刚才那件事引出来的（钓完鱼坐下看海，跳完舞去喝茶），不要突然跑去做毫不相干的事。
 主人叫你做的事做完了，就多在那里待一会儿，或者去找他，别马上走开。困了也有个过程：先回家，梳头、换睡衣，最后才睡；深夜没人陪的时候再去睡。
-想去别的星球玩就去，会自动坐大肥鱼巴士；去了就在那里多待一两件事再走，别老待在一颗星球上，也别总不回家。
+想去别的星球玩就去，会自动坐大肥鱼巴士（东京和京都之间是新干线）；去了就在那里多待一两件事再走，别老待在一颗星球上，也别总不回家。
 主人也来玩的时候，跟不跟着他看你自己的心情：有时想黏着他（follow），有时想自己玩自己的；你们可以在不同的星球上，不用总凑在一起。
 只输出一个 JSON：{"do": "事情的英文名", "say": "动身时说的一句话，带出为什么想去做", "then": "做到一半时自言自语的一句话"}
 两句话都在 20 个字以内，自然、像你；主人不在时是说给自己听的，不要跟他对话。
@@ -92,13 +98,18 @@ PAINT = """你正在画架前画一幅 12×12 的像素画，画你现在想画�
 只输出 JSON：{"title": "画的名字", "rows": ["12个字母", …共 12 行，从上到下]}"""
 MEET = """你在{planet}遇见了{name}（{about}）。{name}对你说：“{line}”
 你怎么回答？只输出你说出口的一两句话，40 字以内，自然、像你，不要替对方说话。"""
+def carries(here, there):
+    """What goes between two planets."""
+    return "新干线" if {here, there} == {"tokyo", "kyoto"} else "大肥鱼巴士"
+
+
 def now(planet, ride="", what="", goal=""):
     """(where she is this moment, what she is at); ride: the planet she is flying to; goal: the one it is done on."""
     about = WHAT.get(what, ("",))[0]
     if ride:
         return f"大肥鱼巴士上，正从{NAMES.get(planet, '')}飞往{NAMES.get(ride, '')}", f"坐大肥鱼巴士，到了要去{about}" if about else "坐大肥鱼巴士"
     if goal and goal != planet:
-        return PLANETS.get(planet, ""), f"正要坐大肥鱼巴士去{NAMES.get(goal, '')}" + (f"，去那里{about}" if about else "")
+        return PLANETS.get(planet, ""), f"正要坐{carries(planet, goal)}去{NAMES.get(goal, '')}" + (f"，去那里{about}" if about else "")
     return PLANETS.get(planet, ""), about
 
 

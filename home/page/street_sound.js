@@ -60,6 +60,7 @@ const StreetSound = (() => {
     gates = gates || TokyoMap.WARDS.map((_, i) => Sites.station(i)); const through = gates.find((p) => far(p) < 0.85); if (through && through !== gate) S.beep(); gate = through
     const h = Math.floor(hour); if (h !== bell) { const d = far(Sites.at('hall', 0, 'asakusa')); if (bell >= 0 && between(h, 6, 19) && hour - h < 0.05 && d < 24) strike(from(0.6 * (1 - d / 24) ** 1.2, d / 30, 0.5), t + 0.05); bell = h }
   }
+  S.tools = { from, slide, puff, noise } // for the sounds of other planets
   S.beep = () => { if (Sound.ctx) slide(from(0.3, 0), Sound.ctx.currentTime + 0.02, 'sine', [2000, 2000], 0.13, 0.4) } // a ticket gate
   return S
 })()

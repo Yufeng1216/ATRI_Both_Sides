@@ -224,17 +224,17 @@ const Crowd = (() => {
     }
     return list
   }
-  function batch (list,indoor) {
+  function batch (list,indoor,town = 'tokyo') {
     const root = new THREE.Group(), room = new THREE.Matrix4(), groups = new Map()
     if (!player.value) player.value = new THREE.Vector3(1e5,0,0)
     const uniforms = {night:Shapes.night,clockTime:{value:0},brolly,room:{value:room},player}
     const mat = new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms,vertexColors:true,side:THREE.DoubleSide,defines:indoor ? {CARRIED:''} : {STRAIGHT:''}})
-    const o = Planet.get('tokyo'), r = o.r+1
+    const o = Planet.get(town), r = o.r+1, dry = town !== 'tokyo' // Tokyo's weather is its own
     list.forEach((p,j) => {
       const k = p.figure || (kinds.includes(p.kind) ? p.kind : p.kind === 'eat' ? 'pack' : ['suit','office','pack','long','hood'][j%5])
       if (!groups.has(k)) groups.set(k,[])
       groups.get(k).push({...p,j})
-      if (!indoor && p.kind !== 'rain' && j%7) { if (!groups.has('brolly')) groups.set('brolly',[]); groups.get('brolly').push({...p,j}) }
+      if (!indoor && p.kind !== 'rain' && j%7 && !dry) { if (!groups.has('brolly')) groups.set('brolly',[]); groups.get('brolly').push({...p,j}) }
     })
     const batches = []
     for (const [k,people] of groups) {
@@ -312,7 +312,7 @@ const Crowd = (() => {
             const x=a[0]+u*(c[0]-a[0]),y=a[1]+u*(c[1]-a[1]),z=a[2]+u*(c[2]-a[2])
             const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2], l=1/Math.sqrt(dx*dx+dy*dy+dz*dz)
             if (sight && !sight.stands(x,y,z,4,least)) continue
-            base.setXYZ(j,o.space[0]+x*r,o.space[1]+y*r,o.space[2]+z*r)
+            const R=r+(run[i].h || 0)+u*((run[i+1].h || 0)-(run[i].h || 0)); base.setXYZ(j,o.space[0]+x*R,o.space[1]+y*R,o.space[2]+z*R)
             up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
             step.setXYZW(j,s*p.rate+p.j*2.37,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
           }
@@ -327,7 +327,7 @@ const Crowd = (() => {
     return root
   }
   function outdoors () { return batch(cast(paths()),false) }
-  const walkers = (list) => batch(list,false)
+  const walkers = (list,town) => batch(list,false,town)
   function indoors (list) { return batch(list,true) }
   function follow (pos) {
     if (!player.value) player.value = new THREE.Vector3()

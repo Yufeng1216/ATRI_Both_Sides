@@ -9,6 +9,7 @@ const Sites = require('./page/tokyo_sites')
 const Hotel = require('./page/tokyo_hotel_up')
 const Mansion = require('./page/tokyo_mansion')
 const Cellars = require('./page/cellars')
+const KyotoSpots = require('./page/kyoto_spots')
 const Family = require('./page/tokyo_family')
 // in the shops: what one does on most of their seats, instead of only sitting there (page/tokyo_inside.js)
 const SHOPS = {
@@ -78,6 +79,7 @@ const SEATS = {
     ...Train.STOPS.map((s, i) => inside('tokyo', Sites.station(i), [2.6, 0.25, 1.72], PI, { say: '坐下等电车', does: `坐在${s.name}站的长椅上等电车`, pose: 'sit' })),
     ...[-1, 1].map((s) => inside('tokyo', Spots.tokyo.owl, [s * 1.75, 0.32, 0.1], PI - s * 0.25, { say: '坐会儿', does: '坐在池袋猫头鹰像旁边的长椅上', pose: 'sit' }))
   ],
+  kyoto: KyotoSpots.seats(),
   bamboo: [
     ...[-5.3, -4.3, -3.3].map((z) => ({ say: '坐下吃面', does: '坐在面馆的柜台前吃汤面', at: [-2.85, 64.42, z], yaw: PI / 2, pose: 'sit+tea', item: 'noodles' })),
     ...[[-1.2, 0.5], [1.25, 0.6], [0, -0.7]].flatMap(([x, z]) => [-1, 1].map((s) => inside('bamboo', Spots.bamboo.tea, [x + s * 0.6, 0.47, z], s * PI / 2, { say: '坐下喝茶', does: '坐在茶馆里喝盖碗茶', pose: 'sit+tea', item: 'cup' }))),

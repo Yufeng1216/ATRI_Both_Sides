@@ -6,7 +6,7 @@
 window.GlobeArt = (() => {
   const INK = '#2b3648'; const PAPER = '#f4f8fc'; const RED = '#f0654a'
   const WARD = { asakusa: '#c9ced9', ueno: '#b7c8c9', akihabara: '#b3c6d8', ikebukuro: '#c0c3d6', shinjuku: '#a9b6cf', harajuku: '#cfd2dc', shibuya: '#c3d0dc', odaiba: '#a9c5d1', roppongi: '#aab3c3', ginza: '#d3dae2', beika: '#bcc5cf', ryogoku: '#a7b9d2' }
-  const PLANET = { home: '#b9cfd6', prince: '#a9b2cc', sponge: '#b0cbd8', wars: '#c6c9d2', bamboo: '#b3c7c6' }
+  const PLANET = { home: '#b9cfd6', prince: '#a9b2cc', sponge: '#b0cbd8', wars: '#c6c9d2', bamboo: '#b3c7c6', kyoto: '#c9b9c2' }
   const ROAD = '#ffffff'; const SIDE = '#6d7d9266'; const GRASS = '#9dbab4'; const POND = '#86aec6'
   const icon = (box, body) => `<svg viewBox="${box}">${body}</svg>`; const line = `stroke="${INK}" stroke-linejoin="round" stroke-linecap="round"`
   const A = { icons: {

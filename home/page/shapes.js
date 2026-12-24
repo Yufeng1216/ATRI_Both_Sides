@@ -13,7 +13,7 @@ const Shapes = (() => {
     small: new THREE.MeshLambertMaterial({ ...white, opacity: 0.15 }), // little plants and pebbles: hardly any ink (ink.js goes by the opacity), or they would be black blots
     glow: new THREE.MeshBasicMaterial(white),
     glass: new THREE.MeshLambertMaterial({ ...white, transparent: true, opacity: 0.3, depthWrite: false }),
-    shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })
+    shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2 })
   }
   // 'pane': a window. By day it is glass; at night its colour is what one sees behind it: a lit room, or a dark one.
   S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [], room: [] })

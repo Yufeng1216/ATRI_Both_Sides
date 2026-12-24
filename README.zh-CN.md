@@ -21,7 +21,7 @@
 - **手机通话**：在外面也能给她打电话、发照片
 - **工具**：上网、查天气、看屏幕和摄像头、打开程序、陪你玩小游戏
 - **陪伴**：主动找你说话，记着你的心事和一起经历的事，有心情和好感度
-- **Home**：她住在六颗小星球上，你可以走进去陪她逛街、坐车、串门
+- **Home**：她住在七颗小星球上，你可以走进去陪她逛街、坐车、串门
 
 ## 快速开始
 
@@ -38,6 +38,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 1. 声音模型放进 `onnx_model/`，参考音频放进 `ref/`，在 `config.yaml` 填好路径。
 2. 语音输入（可选）：把 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) 解压到 `models/asr/`。
 3. Home（可选）：装好 Node.js 18+ 和 Java 17+，运行一次 `setup_home.bat`。
+4. Home 居民的声音（可选）：把 [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) 解压到 `models/voices/`；没有它就只显示气泡。
 
 [所有配置项](config.example.yaml) · [代码结构和流程图](docs/ARCHITECTURE.zh-CN.md)
 

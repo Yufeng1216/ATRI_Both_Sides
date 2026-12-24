@@ -5,7 +5,7 @@
 const Shelters = (() => {
   const { sin, cos, PI } = Math; const H = PI / 2; const both = [-1, 1]
   const each = (n, fn) => Array.from({ length: n }, (_, i) => fn(i, i * 2 * PI / n))
-  const AT = { prince: [-6.9, 7.6, 1.9], sponge: [-6.9, 10, H], wars: [-5.4, 13.9, PI - 0.35], tokyo: (typeof module !== 'undefined' ? require('./tokyo_sites') : window.Sites).spot('odaiba', ...[-9.1, -0.5, H]), bamboo: [-6.9, 10, H] }
+  const AT = { prince: [-6.9, 7.6, 1.9], sponge: [-6.9, 10, H], wars: [-5.4, 13.9, PI - 0.35], tokyo: (typeof module !== 'undefined' ? require('./tokyo_sites') : window.Sites).spot('odaiba', ...[-9.1, -0.5, H]), bamboo: [-6.9, 10, H], kyoto: [5.9, 9.9, H] }
   const HIGH = 0.5 // the seat
   const GOLD = [0xd9a33a, 0xffe08a]
   // a wall with round holes
@@ -74,12 +74,15 @@ const Shelters = (() => {
       lantern(f, -1.0, 1.72, 0.66, 0.72); f.box(0.02, 0.2, 0.02, beam, -1.0, 2.08, 0.66); lantern(f, 1.0, 1.72, 0.66, 0.72); f.box(0.02, 0.2, 0.02, beam, 1.0, 2.08, 0.66); f.box(1.02, 0.34, 0.06, beam, 0, 2.62, 1.2, -0.3); f.box(0.9, 0.24, 0.05, red, 0, 2.62, 1.225, -0.3)
     }
   }
+  // Kyoto's: a waiting arbour of a tea garden, thatch over crooked posts, a round window of bamboo
+  DRAW.kyoto = (f) => window.KyotoKit.arbour(f, HIGH)
   const BOARDS = {
+    kyoto: [{ t: '鯨待合', at: [0, 2.02, 0.86], w: 0.9, h: 0.26, bg: '#3a2a22', fg: '#f3dfae', dim: true }],
     tokyo: [{ t: 'バスのりば', at: [0, 2.42, 0.67], w: 1.5, h: 0.2, bg: '#1f4f86', fg: '#ffffff', dim: true }, { t: '時刻表\n朝 6 18 40\n昼 5 25 45\n夜 10 30', at: [-1.62, 1.5, 0.452], w: 0.42, h: 0.54, bg: '#fbf6e6', dim: true }, { t: '大肥鱼', at: [-0.78, 1.55, -0.59], w: 0.62, h: 0.36, bg: '#c8352a', fg: '#fff2c0', rim: '#fff2c0', dim: true }, { t: 'お茶', at: [0.02, 1.62, -0.59], w: 0.3, h: 0.52, down: true, bg: '#2f7a4a', fg: '#ffffff', rim: '#ffffff', dim: true }, { t: 'ラムネ', at: [0.74, 1.55, -0.59], w: 0.66, h: 0.34, bg: '#2f86c4', fg: '#ffffff', rim: '#ffe14a', dim: true }],
     bamboo: [{ t: '候鲸亭', at: [0, 2.62, 1.262], w: 0.84, h: 0.21, rx: -0.3, bg: '#a3261f', fg: '#ffe08a', dim: true }]
   }
   const turned = (key, x, z) => { const [a, b, r] = AT[key]; return [a + x * cos(r) + z * sin(r), b - x * sin(r) + z * cos(r)] }
-  const DEEP = { prince: -0.2, sponge: -0.22, wars: -0.36, tokyo: -0.2, bamboo: -0.26 }
+  const DEEP = { prince: -0.2, sponge: -0.22, wars: -0.36, tokyo: -0.2, bamboo: -0.26, kyoto: -0.4 }
   const SIT = (key) => [-0.55, 0.55].map((x) => { const [a, b] = turned(key, x, DEEP[key]); return { at: [a, 64 + HIGH - 0.25, b], yaw: AT[key][2] + PI, look: AT[key][2] + PI + 2.5 } }) // (seen from the front: the wall is right behind one)
   // the scene's jobs: the shelter, and its boards
   const build = (key, scene) => { if (!AT[key]) return; const [x, z, r] = AT[key]; scene.put(x, z, r, (f) => { DRAW[key](f); for (const b of BOARDS[key] || []) f.sign({ dots: 160, ...b }) }) }

@@ -65,7 +65,7 @@ flowchart TD
     N --> SV["server.js<br/>Minecraft 1.19 服务器，只在本机"]
     N --> BD["body.js、life.js<br/>她的身体和会做的事"]
     N --> GU["guest.js<br/>你走进来：不占 Minecraft 玩家，只记你在哪"]
-    N --> VW["view.js、page/<br/>窗口：把平的世界弯成六颗小星球"]
+    N --> VW["view.js、page/<br/>窗口：把平的世界弯成七颗小星球"]
     SV --- IS["island.js、planets.js<br/>地形，和看不见的障碍"]
     H -- "下一步做什么？<br/>写信、画画、回答邻居" --> PL["home_plan.py<br/>设定、选项、习惯"]
     PL <-- "选中的模型" --> B["brain.py"]
@@ -89,7 +89,7 @@ flowchart TD
 
 你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。`hush.js`：你们说话时和说完后的一阵子她不自己开口，你安静久了才恢复。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
 
-六颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京（你的公寓在这里）、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
+七颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京（你的公寓在这里）、旁边的京都、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
 
 ### 她和你能做什么
 
@@ -142,6 +142,9 @@ flowchart LR
 ```
 
 - **决定**：日程是底子，天气、心情、烟花、刚聊过的话会让他们改主意。模型只能从 `places.js` 里现在真的能做的事里挑一件，挑完照样一步一步走过去。次数有上限（`settings.json`），用量记在 `data/home/residents/usage.json`。没有网络或模型时按日程过，只是不能聊天。
+- **主动**：`app/resident_will.py` 给每人记着最多三件“心里的打算”（记忆里的“打算”），几天里一步步做下去；决定下一步去哪的同一次提问会推进它。`residents_will.js`：看见你时可能走过来先开口，带你去一个地方、你落后了就停下等，你沉默时多说一句。都有次数限制，不会缠人。
+- **做事的间隙**：`page/resident_alive.js`：小动作和眼神。由模型按此刻挑选，没有时用文件里的 `habits`；手臂按衣服的厚度让开身体。
+- **声音**：`app/resident_voice.py`（Kokoro，CPU，三句同时合成）只说对你说的话；`page/resident_voice.js` 从人站的地方放出来。
 - **记忆**：`memories.py` 是 ATRI 和每个居民共用的一种记忆，各有各的文件，互相看不见。一件事只有真的发生完才由程序记进 `happenings.py`，在场的人再各自记住自己的那一份；不在场的人只能听说。想起什么看当时的话、人、地点和天气，没有合适的就什么也不想起。改正过的旧说法不再用。
 - **熟起来**：一开始是陌生人，不知道名字。一天只能近一点点，沉默和话少不扣分。
 - **住处**：塔楼高层（坐电梯）、研修生宿舍、开放走廊的公寓、和爸爸同住的一户建，各不一样（`page/tokyo_family*.js`、`tokyo_home_*.js`）。
@@ -159,7 +162,7 @@ flowchart LR
 flowchart LR
     SH["shapes.js<br/>造型工具，把东西贴着球面放好"] --> CR["crafts、sculpt、signs、shelters<br/>单车和雕像、人物造型、招牌、候车亭"]
     CR --> HM["props.js<br/>家：home_house、garden、shore、meadow、kite、mirror"]
-    CR --> ST["stories.js<br/>另外五颗星球"]
+    CR --> ST["stories.js<br/>另外六颗星球"]
     TW["town.js<br/>沿街一栋挨一栋排房子"] --> TK["东京（见下）"] --> ST
     TW --> BA["和平谷<br/>bamboo_town、noodles（鹅面馆）、<br/>bamboo_shops（武馆等）、bamboo_yard"] --> ST
     SG["比奇堡<br/>sponge、bikini_city（市区）、boatcar"] --> ST
@@ -212,6 +215,24 @@ flowchart LR
 夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
+
+### 京都和新干线
+
+京都是东京的小邻居，宽度大约一半，四面同时是四个季节。
+
+```mermaid
+flowchart LR
+    KM["kyoto_map.js、kyoto_land.js<br/>东西摆在哪，山、河、季节"] --> KY["kyoto.js"]
+    KK["kyoto_kit.js<br/>屋顶、纸门、灯笼、门帘"] --> KH["kyoto_houses、kyoto_sights、kyoto_inside、kyoto_station"] --> KY
+    KG["kyoto_ground、kyoto_green、kyoto_air<br/>石板路、树、天上飘的东西"] --> KY
+    KF["kyoto_folk.js、kyoto_fox.js<br/>几个灰色路人、守神社的白狐"] --> KY
+    KS["kyoto_spots.js<br/>在那里能做什么，两个家"] --> PLC["../seats.js、../uses.js、../kyoto_homes.js"]
+    SK["shinkansen.js<br/>两列车，只由时间决定"] --> SC["shinkansen_car.js、shinkansen_station.js<br/>车、铁路、两边的站台"]
+    SK --> BR["../bullet_ride.js<br/>你和 ATRI：走着上车、走着下车"]
+    SK --> RR["../residents_rail.js<br/>居民：走去站台、等车、坐车、逛逛、回家"]
+```
+
+两列车同时从两头出发，半路交会。站在一颗上看不到另一颗，也看不到铁路；路上离开的那颗先消失，快到时另一颗才出现（`ink.js` 的 `seen`）。镜头近的时候坐在你的座位上，拉远就在车外跟着飞。店门口的帘子下沿要高过地板 1.6，不然谁都走不进去。
 
 ### 又大又不卡
 

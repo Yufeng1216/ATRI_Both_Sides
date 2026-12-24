@@ -407,7 +407,7 @@ class Home(Behavior):
         if self.at_home:
             can = {w: about for w, (about, *_) in home_plan.WHAT.items() if w != "dress"}
             can.update({f"dress_{o}": f"换上{name}" for o, name in home_plan.OUTFITS.items()})
-            can.update({f"ride_{k}": f"坐大肥鱼巴士去{name}" for k, name in home_plan.PLANETS.items()})
+            can.update({f"ride_{k}": f"坐{home_plan.carries(self.planet, k)}去{name}" for k, name in home_plan.PLANETS.items()})
             fn["description"] = "在小星球上真的去做一件事，马上动身。主人叫你做什么、约你一起做什么或去哪颗星球时就用。"
             fn["parameters"]["properties"]["what"] = {"type": "string", "enum": list(can),
                                                       "description": "；".join(f"{w} {about}" for w, about in can.items())}
@@ -551,7 +551,7 @@ class Home(Behavior):
                 self.life.made(msg["what"], more)
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
                 self.did.append(msg["text"])
-                self.host.engine.lived(re.sub(r"^坐大肥鱼巴士去了[^，]*，", "", msg["text"]))
+                self.host.engine.lived(re.sub(r"^坐(大肥鱼巴士|新干线)去了[^，]*，", "", msg["text"]))
         elif kind.startswith("resident"):
             self.residents.heard(msg)
         elif kind == "seen":
@@ -559,7 +559,11 @@ class Home(Behavior):
         elif kind in ("chat", "voice", "call") and self.visiting:
             self._on_talk(kind, msg.get("text", ""))
         elif kind == "ride" and self.at_home:  # you, at the whale stop
-            if msg.get("along"):  # she gets on too
+            if msg.get("rail"):  # the bullet train: she walks to it herself and takes the seat beside you, or the next one
+                self.heard = [*self.heard, f"主人坐上了去{home_plan.PLANETS.get(msg.get('to'), '那边')}的新干线"][-3:]
+                if msg.get("along"):
+                    self._on_asked(f"ride_{msg.get('to')}")
+            elif msg.get("along"):  # she gets on too
                 self.you.asked = "一起"
                 self._on_asked(f"ride_{msg.get('to')}")
             else:
@@ -567,11 +571,12 @@ class Home(Behavior):
         elif kind == "her":
             if msg["planet"] != self.planet:
                 self.there_at = time.time()
+            was = self.planet
             moved, self.planet, self.ride = msg["planet"] != self.planet, msg["planet"], msg.get("ride", "")
             self.walks = bool(msg.get("walks"))
             self.at, self.by = msg.get("place") or "", msg.get("who") or []
             if moved and self.at_home:
-                self.host.engine.lived(f"坐大肥鱼巴士到了{home_plan.NAMES.get(self.planet, '')}")
+                self.host.engine.lived(f"坐{home_plan.carries(was, self.planet)}到了{home_plan.NAMES.get(self.planet, '')}")
         elif kind == "you" and self.visiting:
             if self.you.planet and msg["planet"] != self.you.planet:
                 self.host.engine.lived(f"主人去了{home_plan.NAMES.get(msg['planet'], '')}")

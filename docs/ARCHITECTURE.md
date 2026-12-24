@@ -65,7 +65,7 @@ flowchart TD
     N --> SV["server.js<br/>Minecraft 1.19 server, this computer only"]
     N --> BD["body.js, life.js<br/>her body and what she can do"]
     N --> GU["guest.js<br/>you, walking in: no Minecraft player, only where you are"]
-    N --> VW["view.js, page/<br/>the window: bends the flat world into six planets"]
+    N --> VW["view.js, page/<br/>the window: bends the flat world into seven planets"]
     SV --- IS["island.js, planets.js<br/>the ground, and unseen barriers"]
     H -- "what next? letters, pictures,<br/>answers to neighbours" --> PL["home_plan.py<br/>the story, the choices, habits"]
     PL <-- "the chosen model" --> B["brain.py"]
@@ -89,7 +89,7 @@ Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `H` puts
 
 While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. `hush.js`: while you two talk, and for a while after, she does not start by herself. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
 
-The six planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat) and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
+The seven planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat), 京都 beside it and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
 
 ### What she and you can do
 
@@ -142,6 +142,9 @@ flowchart LR
 ```
 
 - **Deciding**: the day in their file is the ground; weather, mood, fireworks or something just said can change their mind. The model may only pick one of the things in `places.js` that can really be done now, and they still walk there. How often is limited (`settings.json`), the use is counted in `data/home/residents/usage.json`. Without a network or a model they keep to their day and only cannot talk.
+- **Of their own accord**: `app/resident_will.py` keeps up to three wants of each (memories of the kind 打算) that they carry on with over the days; the same question that decides what comes next moves them on. `residents_will.js`: when you come into sight they may walk over and speak first, lead you somewhere and wait when you fall behind, or say one more thing when you are silent. All of it is limited, so nobody is pestered.
+- **Between deeds**: `page/resident_alive.js`: small acts and glances. The model picks which suit the moment, `habits` in their file stand in for it; arms keep off by the thickness of what they wear.
+- **Voice**: `app/resident_voice.py` (Kokoro, CPU, three parts at once) speaks only what is said to you; `page/resident_voice.js` plays it from where they stand.
 - **Memory**: `memories.py` is one kind of memory for ATRI and every resident, each in a file of their own that nobody else reads. Only what is really over is written down (`happenings.py`), by the program; those who were there then keep their own view of it, the others can only hear of it. What comes to mind depends on the words, the person, the place and the weather, and is nothing when nothing fits. What has been put right is not used again.
 - **Getting to know you**: strangers at first, without a name. A day brings only a little; silence and short answers cost nothing.
 - **Homes**: a flat high in a tower (by lift), a trainees' dormitory, flats along an open corridor, a house shared with a father (`page/tokyo_family*.js`, `tokyo_home_*.js`).
@@ -159,7 +162,7 @@ All one sees in the window is drawn by `home/page/`; the world itself has only t
 flowchart LR
     SH["shapes.js<br/>the drawing kit, lays things on the ball"] --> CR["crafts, sculpt, signs, shelters<br/>bicycles and statues, figures, boards, bus shelters"]
     CR --> HM["props.js<br/>home: home_house, garden, shore, meadow, kite, mirror"]
-    CR --> ST["stories.js<br/>the other five planets"]
+    CR --> ST["stories.js<br/>the other six planets"]
     TW["town.js<br/>lines the streets with houses, wall to wall"] --> TK["东京 (see below)"] --> ST
     TW --> BA["和平谷<br/>bamboo_town, noodles (the goose's noodle house),<br/>bamboo_shops (kung fu hall and more), bamboo_yard"] --> ST
     SG["比奇堡<br/>sponge, bikini_city (downtown), boatcar"] --> ST
@@ -212,6 +215,24 @@ flowchart LR
 By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
+
+### Kyoto and the bullet train
+
+Kyoto is Tokyo's small neighbour: half as wide, and its four sides lie in four seasons at once.
+
+```mermaid
+flowchart LR
+    KM["kyoto_map.js, kyoto_land.js<br/>where everything stands, hills, river, seasons"] --> KY["kyoto.js"]
+    KK["kyoto_kit.js<br/>roofs, screens, lanterns, curtains"] --> KH["kyoto_houses, kyoto_sights, kyoto_inside, kyoto_station"] --> KY
+    KG["kyoto_ground, kyoto_green, kyoto_air<br/>paving, trees, what falls from the sky"] --> KY
+    KF["kyoto_folk.js, kyoto_fox.js<br/>a few grey passers-by, the fox of the shrine"] --> KY
+    KS["kyoto_spots.js<br/>what one can do there, the two homes"] --> PLC["../seats.js, ../uses.js, ../kyoto_homes.js"]
+    SK["shinkansen.js<br/>two trains, by the clock alone"] --> SC["shinkansen_car.js, shinkansen_station.js<br/>the train, the line, both platforms"]
+    SK --> BR["../bullet_ride.js<br/>you and ATRI: aboard and off again on foot"]
+    SK --> RR["../residents_rail.js<br/>the residents: to the platform, wait, ride, look around, home"]
+```
+
+Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind goes and the other appears shortly before arrival (`ink.js`: `seen`). Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
 
 ### Large, and still light
 

@@ -3,8 +3,11 @@
   "model": "gemini-helium-low",
   "effort": "low",
   "decisions_per_hour": 24,
-  "think_every_minutes": 12,
+  "think_every_minutes": 8,
   "talk_replies_per_hour": 120,
   "think_every_minutes_alone": 40,
-  "meetings_per_hour": 6
+  "meetings_per_hour": 6,
+  "notices_per_hour": 12,
+  "voices": true,
+  "voice_threads": 2
 }

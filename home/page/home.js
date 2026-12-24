@@ -2,12 +2,12 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, Manual, Residents, io */
+/* global Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
 const cam = { yaw: 0.6, pitch: -0.32, far: 9, now: 66, intro: true, at: new THREE.Vector3(), turn: new THREE.Quaternion(), ready: false, ease: null }
-const her = new Person(); const you = new Person()
+const her = new Person(); const you = new Person(); window.homePeople = [her, you]
 const NIGHTLY = new THREE.Color(0xcfc4ff); const BLUE_HOUR = new THREE.Color(0x8ea6e2); const LOW_SUN = new THREE.Color(0xffc48a)
 let scene = null; let hour = 12; let youHere = false; let lamps = []; let picture = null
 
@@ -97,7 +97,7 @@ function before (renderer, camera) {
   const now = performance.now(); const t = now / 1000; const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (!lamps.length) furnish(renderer)
   her.group.visible = her.placed && (me.on || cam.now > 0.9); you.here = youHere; you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
-  Whale.tick(scene, t, dt, her, you); const flying = !!(me.on ? you : her).riding // the one the camera is with
+  Whale.tick(scene, t, dt, her, you); Bullet.hold([her, you]); const flying = !!(me.on ? you : her).riding; const rail = flying && (me.on ? you : her).riding.rail || 0 // the one the camera is with; rail: in the bullet train
   Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d))
   Measure.fit(you)
@@ -114,22 +114,22 @@ function before (renderer, camera) {
 
   const who = me.on ? you : her
   if (who.placed) {
-    const was = here; if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
+    const was = here; if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (rail) here = Planet.of(Shinkansen.seat(Date.now(), 0, +/shin(\d+)/.exec(who.pose)[1]).pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
     if (here !== was && !flying && !Worlds.ready(here)) { document.body.classList.remove('ready'); cam.intro = true; cam.now = 66 } // set down where nothing is yet: the white cover, till it is there
     const look = me.on ? me : cam; const pitch = look.pitch
     const eye = who.pos.clone(); const cab = /cab/.test(who.pose); eye.y += (who.size || 1) * (cab ? (/wheel/.test(who.pose) ? 0.95 : /lift/.test(who.pose) ? 1.55 : 1.2) : me.on ? (/sleep/.test(who.pose) ? 0.6 : /sit|floor|swing/.test(who.pose) ? 1.1 : 1.55) : (/sleep/.test(who.pose) ? 0.6 : 1.15 * (who.tall || 1)))
     const reset = !cam.ready || cam.at.distanceTo(eye) > 60 || cam.who !== who
     const third = !cab && !flying && cam.far >= 1.3
-    if (reset || flying) cam.at.copy(flying ? who.pos : eye)
+    if (reset || flying) { cam.at.copy(flying ? who.pos : eye); if (rail) cam.at.addScaledVector(who.riding.up, (who.size || 1) * 1.12) }
     else if (!me.on) cam.at.lerp(eye, 1 - Math.exp(-dt * 5))
     else cam.at.set(eye.x, third ? CameraEase.height(cam.at.y, eye.y, dt) : eye.y, eye.z)
-    const at = Planet.bend(cam.at.clone()); const up = flying ? Whale.up : Planet.bend(cam.at.clone().add(UP)).sub(at).normalize()
+    const at = Planet.bend(cam.at.clone()); const up = rail ? who.riding.up : flying ? Whale.up : Planet.bend(cam.at.clone().add(UP)).sub(at).normalize()
     cam.turn.setFromUnitVectors(UP, up)
     Sky.follow(cam.turn, dt, flying)
     if (flying) {
       const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(who.riding.turn).applyQuaternion(cam.turn.clone().invert())
       const bearing = Math.atan2(nose.x, nose.z)
-      if (!reset) look.yaw += CameraEase.bearing(cam.bearing, bearing)
+      if (cam.bearing !== null && cam.bearing !== undefined && (!reset || rail)) look.yaw += CameraEase.bearing(cam.bearing, bearing); else if (rail) { look.yaw = Math.atan2(-nose.x, -nose.z) + Math.PI; look.pitch = 0 }
       cam.bearing = bearing
     } else cam.bearing = null
     const yaw = look.yaw
@@ -144,7 +144,7 @@ function before (renderer, camera) {
         cam.intro = Math.abs(cam.now - cam.far) > 0.01
       }
     } else {
-      cam.ease = CameraEase.follow(cam.ease, cam.far, third, cab, flying, me.on, hit, dt)
+      cam.ease = CameraEase.follow(cam.ease, cam.far, third, cab, flying && !(rail && me.on && cam.far < 6), me.on, hit, dt) // near: from your seat in the bullet train; far: beside it
       cam.now = cam.ease.now
     }
     cam.ready = true; cam.who = who
@@ -154,17 +154,19 @@ function before (renderer, camera) {
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) // a wide window must not pull things at its sides apart
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); Sky.tick(t, dt, hour, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
-  Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); q.set(middle.x, middle.y, middle.z, q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * (1 - Math.exp(-dt * 2.5))); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
-  { const i = Planet.LIST.findIndex((o) => o.key === 'tokyo'); const q = Ink.others[i]; Ink.street.set(q.x, q.y, q.z, StreetGlow.wet.value) }
+  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, hour, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
+  Planet.LIST.forEach((o, i) => { const q = Ink.others[i]; const [x, y, z] = o.space; middle.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const pair = o.key === 'tokyo' ? 'kyoto' : o.key === 'kyoto' ? 'tokyo' : ''; const sight = rail && pair ? Bullet.view(o.key, camera.position) : null; const soft = 1 - Math.exp(-dt * 2.5)
+    const gone = Whale.ride && Whale.ride.gone; const hide = pair && (here === pair || (Whale.ride && !gone && Whale.ride.to === pair)); if (sight) Ink.seen[i] = sight.seen; else { Ink.seen[i] += ((hide ? 0 : 1) - Ink.seen[i]) * soft; if (Math.abs(Ink.seen[i] - (hide ? 0 : 1)) < 0.006) Ink.seen[i] = hide ? 0 : 1; if (o.key === here) Ink.seen[i] = 1 } // Tokyo and Kyoto do not see one another
+    q.set(middle.x, middle.y, middle.z, sight ? (Worlds.ready(o.key) ? sight.shape : Math.max(q.w - dt, 1)) : q.w + ((o.key === here && Worlds.ready(here) ? 0 : 1) - q.w) * soft); Ink.rounds[i] = o.r + 1; Ink.tints[i].setHex(o.tint).lerp(Sky.air, 0.08 + 0.12 * Sky.night) }) // the planet one is on is itself, the others are discs
+  { const i = Planet.LIST.findIndex((o) => o.key === (here === 'kyoto' ? here : 'tokyo')); const q = Ink.others[i]; Ink.street.set(q.x, q.y, q.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) } // wet streets, still ponds
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) o.updateMatrixWorld(true)
-  if (Sound.tick(dt)) { Music.tick(flying ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { flying, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour) }
+  if (Sound.tick(dt)) { Music.tick(flying && !rail ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { flying: flying && !rail, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1) * (her.size || 1))
-  Crowd.follow(youHere && here === 'tokyo' && you.placed && !you.riding ? you.pos : null) // passers-by fade where you stand
+  Crowd.follow(youHere && /tokyo|kyoto/.test(here) && you.placed && !you.riding ? you.pos : null) // passers-by fade where you stand
   const mine = me.on && youHere && you.placed && !you.riding && you.pos.x < 5000 ? Planet.of(you.pos.x) : null
   Globe.tick(mine, you.pos.x, you.pos.z, me.yaw, mine && her.placed && !her.riding && her.pos.x < 5000 && Planet.of(her.pos.x) === mine ? her.pos : null)
   Guide.tick(scene, t, dt, mine, mine && you)

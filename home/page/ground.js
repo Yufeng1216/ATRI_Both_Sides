@@ -101,6 +101,7 @@ vec3 back(vec2 q){ // black rock with lava in its cracks, ash, and a lake of it
 
   const VERTEX = 'varying vec3 vP; varying vec3 vN; varying vec3 vE; void main(){ vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vE = -m.xyz; gl_Position = projectionMatrix * m; }'
   function build (scene, o, U) { // U: { t, light }
+    if (o.key === 'kyoto') return window.Kyoto.ground(scene, o, U, TOOLS) // it has hills (kyoto_ground.js)
     const glow = o.key === 'tokyo' && window.StreetGlow; if (glow) Object.assign(U, glow.UNIFORMS()) // its street lamps, and the weather over it (tokyo_glow.js)
     const holes = o.key === 'tokyo' && window.Cellars ? window.Cellars.holes() : []; const vec = (a) => `vec3(${a.map((q) => q.toFixed(6)).join()})` // where a stair goes down
     const whole = o.key === 'tokyo' // one map all round; each function is called once only, since every call is compiled anew

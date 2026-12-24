@@ -50,6 +50,18 @@ const Music = (() => {
     'tokyo.am': 0.1995,
     'tokyo.day': 0.3350,
     'tokyo.pm': 0.1928,
+    'tokyo.am.2': 0.3589,
+    'tokyo.am.3': 0.3020,
+    'tokyo.day.2': 0.1059,
+    'tokyo.day.3': 0.1334,
+    'tokyo.dusk.2': 0.2786,
+    'tokyo.late.2': 0.5433,
+    'tokyo.late.3': 0.3090,
+    'tokyo.pm.2': 0.4266,
+    'tokyo.pm.3': 0.2138,
+    'tokyo.pm.4': 0.1334,
+    'tokyo.rain.2': 0.2042,
+    'tokyo.rain.3': 0.2427,
     'tokyo.live': 0.2723,
     'tokyo.bar': 0.3162,
     'tokyo.food': 0.3589,
@@ -76,9 +88,12 @@ const Music = (() => {
   }
   const unavailable = new Set()
   const positions = new Map()
-  // Alternate the two recordings in Tokyo's six original slots.
-  const stockTurn = new Set()
-  const paired = key => levels[key] !== undefined && trims[key] !== undefined
+  // What there is for one moment, one after the other: the private recording, tokyo.day.mp3, tokyo.day.2.mp3 …
+  const turns = new Map()
+  M.shelf = key => [
+    ...(levels[key] === undefined ? [] : [{ id: key + '.local.m4a', trim: 10 ** ((-27 - levels[key]) / 20) }]),
+    ...[key, key + '.2', key + '.3', key + '.4'].filter(k => trims[k] !== undefined).map(k => ({ id: k + '.mp3', trim: trims[k] }))
+  ].filter(q => !unavailable.has(q.id))
   const fadeSeconds = 8
   let current = null
   let pending = ''
@@ -141,17 +156,15 @@ const Music = (() => {
     setTimeout(release, seconds * 1000 + 100)
   }
 
-  function open (key, local) {
-    const id = key + (local ? '.local.m4a' : '.mp3')
+  function open (key, { id, trim }, alone) {
     const audio = new Audio('bgm/' + id)
-    audio.loop = !paired(key) || unavailable.has(key + (local ? '.mp3' : '.local.m4a'))
+    audio.loop = alone
     if (positions.has(id)) audio.currentTime = positions.get(id)
     const source = Sound.ctx.createMediaElementSource(audio)
     const gain = Sound.ctx.createGain()
     gain.gain.value = 0
     source.connect(gain)
     gain.connect(Sound.out)
-    const trim = local ? 10 ** ((-27 - levels[key]) / 20) : trims[key]
     const track = { key, id, audio, source, gain, trim, near: null, failed: false }
     const play = () => audio.play().catch(err => {
       if (current !== track) return
@@ -170,18 +183,16 @@ const Music = (() => {
     if (!planet && pending) for (const gain of fading) ramp(gain, 0, 0.3)
     const base = planet && Songs.at(planet, hour)
     const scene = M.scene(planet, hour, state)
-    const pair = paired(scene) && !unavailable.has(scene + '.local.m4a') && !unavailable.has(scene + '.mp3')
-    const advance = pair && current && current.key === scene && !current.failed &&
+    const key = M.shelf(scene).length ? scene : base
+    const shelf = key ? M.shelf(key) : []
+    const advance = shelf.length > 1 && current && current.key === key && !current.failed &&
       (current.audio.ended || current.audio.duration - current.audio.currentTime <= fadeSeconds)
     if (advance) {
       current.finished = true
-      if (current.id.endsWith('.mp3')) stockTurn.delete(scene)
-      else stockTurn.add(scene)
+      turns.set(key, (shelf.findIndex(q => q.id === current.id) + 1) % shelf.length)
     }
-    const local = levels[scene] !== undefined && !unavailable.has(scene + '.local.m4a') &&
-      !(pair && stockTurn.has(scene))
-    const key = local ? scene : base
-    const id = key + (local ? '.local.m4a' : '.mp3')
+    const next = shelf[(turns.get(key) || 0) % Math.max(1, shelf.length)]
+    const id = next ? next.id : ''
     if (current && current.failed) {
       unavailable.add(current.id)
       retire(current)
@@ -196,9 +207,9 @@ const Music = (() => {
       current = null
       M.playing = ''
     }
-    if (!key || unavailable.has(id)) return fallback(planet, hour, near)
+    if (!id) return fallback(planet, hour, near)
     if (part) fallback('', hour, near)
-    if (!current) current = open(key, local)
+    if (!current) current = open(key, next, shelf.length < 2)
     M.playing = key
     if (near !== current.near) {
       current.near = near

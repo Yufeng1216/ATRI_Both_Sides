@@ -21,7 +21,7 @@
 - **Phone calls**: call her from anywhere and send her photos
 - **Tools**: web, weather, your screen or camera, opening programs, a small game to play together
 - **Companion**: talks first, remembers what is on your mind and what you lived through together, has moods and affection
-- **Home**: she lives on six little planets; walk in to stroll, ride and visit the neighbours with her
+- **Home**: she lives on seven little planets; walk in to stroll, ride and visit the neighbours with her
 
 ## Quick start
 
@@ -38,6 +38,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.y
 1. Put the voice model in `onnx_model/` and a reference clip in `ref/`, then set their paths in `config.yaml`.
 2. Voice input (optional): unpack [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) into `models/asr/`.
 3. Home (optional): install Node.js 18+ and Java 17+, then run `setup_home.bat` once.
+4. Voices for the residents of Home (optional): unpack [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) into `models/voices/`; without it they are read, not heard.
 
 [All settings](config.example.yaml) · [Architecture and flowcharts](docs/ARCHITECTURE.md)
 

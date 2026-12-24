@@ -1,6 +1,6 @@
 // What hangs in the sky of each story planet: hollow flowers over the town under the sea, yellow
 // stars and a crescent over B-612, two suns and a grey station over the desert, a white mountain behind
-// Tokyo's roofs, hills in the mist. sky.js shows
+// Tokyo's roofs, hills in the mist, the low blue hills round Kyoto. sky.js shows
 // them as much as one is there, and turns them with the ground.
 /* global THREE, Planet, Shapes, Skyline */
 'use strict'
@@ -122,10 +122,19 @@ window.Heavens = (() => {
     for (let i = 0; i < 16; i++) s.at(0.28 + random() * 0.3, 0.5 + random() * 1.4, 5 + random() * 4, random() - 0.5, 0x35536e, 0, (line, fill) => { fill([[1, 0.45], [0.35, 0.2], [0, -0.08], [-0.35, 0.2], [-1, 0.45], [-0.3, 0.02], [-0.18, -0.5], [0, -0.22], [0.18, -0.5], [0.3, 0.02]]) })
     return s.mesh(true)
   }
+  // ranges of hills all round, one behind the other
+  const ranges = (s, random, tints, high = 1) => {
+    for (const [n, tint] of tints.entries()) for (let i = 0; i < 14; i++) s.at(LOW + (0.16 - n * 0.045) * high, i * 0.449 + n * 0.2, 125, 0, tint, 0, (line, fill, put) => { const N = 26; const h = Array.from({ length: N + 1 }, (_, k) => (0.32 + 0.3 * Math.sin(k * 0.5 + i * 2.1 + n) * Math.sin(k * 0.23 + i) + random() * 0.03 - n * 0.07) * Math.pow(Math.sin(Math.min(1, Math.max(0, k / N)) * Math.PI), 0.35)); for (let k = 0; k < N; k++) { const x = (q) => (q / N * 2 - 1) * 1.05; for (const p of [[x(k), -4], [x(k + 1), -4], [x(k), h[k]], [x(k), h[k]], [x(k + 1), -4], [x(k + 1), h[k + 1]]]) put(...p, tint) } })
+  }
+  function kyoto () { // the low blue hills on three sides of the old capital, geese
+    const s = new Sheet(); const random = Shapes.random(65); ranges(s, random, [0xc3cede, 0xa3b4c8, 0x8499ac], 0.72)
+    for (let i = 0; i < 7; i++) s.at(0.24 + Math.abs(i - 3) * 0.018, 2.2 + i * 0.035, 5, 0.1, 0x4a5a70, 0, (line, fill) => fill([[1, 0.3], [0.3, 0.16], [0, -0.1], [-0.3, 0.16], [-1, 0.3], [-0.2, 0.02], [0, -0.3], [0.2, 0.02]]))
+    return s.mesh()
+  }
   function bamboo () { // ranges of hills in the mist, a large moon, cranes
     const s = new Sheet(); const random = Shapes.random(64)
     s.at(0.42, -1.9, 52, 0, 0xfdf6dc, 0, (line, fill) => { fill(circle(1.16), 0xc4d0c8); fill(circle(1), 0xfdf6dc); fill(circle(0.2, 0.7, 0.3, 0.2), 0xf0e6c8); fill(circle(0.13, 0.7, -0.35, -0.3), 0xf0e6c8) })
-    for (const [n, tint] of [0xb9ccc8, 0x9ab6b4, 0x7c9f9f].entries()) for (let i = 0; i < 14; i++) s.at(LOW + 0.16 - n * 0.045, i * 0.449 + n * 0.2, 125, 0, tint, 0, (line, fill, put) => { const N = 26; const h = Array.from({ length: N + 1 }, (_, k) => (0.32 + 0.3 * Math.sin(k * 0.5 + i * 2.1 + n) * Math.sin(k * 0.23 + i) + random() * 0.03 - n * 0.07) * Math.pow(Math.sin(Math.min(1, Math.max(0, k / N)) * Math.PI), 0.35)); for (let k = 0; k < N; k++) { const x = (q) => (q / N * 2 - 1) * 1.05; for (const p of [[x(k), -4], [x(k + 1), -4], [x(k), h[k]], [x(k), h[k]], [x(k + 1), -4], [x(k + 1), h[k + 1]]]) put(...p, tint) } })
+    ranges(s, random, [0xb9ccc8, 0x9ab6b4, 0x7c9f9f])
     for (let i = 0; i < 16; i++) s.at(0.03 + random() * 0.4, random() * 6.28, 60 + random() * 60, 0, 0xf4f4ea, 0, (line, fill) => { fill(circle(1, 0.05), 0xe6ece4); fill(circle(0.6, 0.045, 0.2, 0.03), 0xf6f6ee) })
     for (let i = 0; i < 9; i++) s.at(0.34 + random() * 0.18, -1.3 + random() * 0.9, 7 + random() * 3, random() * 0.4, 0xffffff, 0, (line, fill) => { fill([[1.1, 0.5], [0.3, 0.12], [0.1, -0.15], [-0.3, 0.12], [-1.1, 0.42], [-0.25, 0.3], [0, 0.12], [0.35, 0.34]], 0xffffff); fill([[0.1, -0.1], [0.04, -0.7], [-0.04, -0.1]], 0x4a5a5a) })
     return s.mesh()
@@ -134,8 +143,8 @@ window.Heavens = (() => {
   // What stands on the horizon goes when one rises far above the ground (on the whale), higher than any roof.
   const low = (key, eye) => { const o = Planet.get(key); const up = Math.hypot(eye.x - o.space[0], eye.y - o.space[1], eye.z - o.space[2]) - o.r; return Math.max(0, Math.min(1, (70 - up) / 30)) }
   return {
-    build (scene) { Object.assign(sheets, { sponge: sponge(), prince: prince(), wars: wars(), tokyo: tokyo(), bamboo: bamboo() }); for (const k in sheets) scene.add(sheets[k]) },
+    build (scene) { Object.assign(sheets, { sponge: sponge(), prince: prince(), wars: wars(), tokyo: tokyo(), bamboo: bamboo(), kyoto: kyoto() }); for (const k in sheets) scene.add(sheets[k]) },
     // much: how much of each is seen, 0..1; dim, air: at night what is filled in fades into the sky's own colour (not see-through: one would see how it is laid); up: the turn of the ground; eye: where one looks from
-    tick (t, much, up, eye, dim, air) { for (const k in sheets) { const m = sheets[k]; const v = (much[k] || 0) * (k === 'tokyo' || k === 'bamboo' ? low(k, eye) : 1); m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
+    tick (t, much, up, eye, dim, air) { for (const k in sheets) { const m = sheets[k]; const v = (much[k] || 0) * (/tokyo|bamboo|kyoto/.test(k) ? low(k, eye) : 1); m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
   }
 })()

@@ -323,7 +323,7 @@ const Tabby = (() => {
   // you look; it turns with the cat, and at first is straight ahead.
   const seats = new WeakMap()
   R.hold = (who, look) => {
-    const m = who.pose.match(/cab(\d)/); if (!m) { seats.delete(who); return look }
+    const m = who.pose.match(/cab(\d)/); if (!m || /shin/.test(who.pose)) { seats.delete(who); return look } // (the bullet train takes its own along: shinkansen_car.js)
     const up = who.pose.match(/wheel(\d+)/); const rail = who.pose.match(/rail(\d)/); const s = /lift/.test(who.pose) ? Lookout.seat(Date.now(), +m[1]) : up ? Wheel.seat(Date.now(), +m[1], +up[1]) : rail ? Train.seat(Date.now(), +m[1], +rail[1]) : R.seat(Date.now(), +m[1]); who.pos.set(s.pos.x, s.pos.y, s.pos.z); who.to.copy(who.pos); who.group.position.copy(who.pos)
     const was = seats.get(who); seats.set(who, s.yaw)
     const turn = was === undefined ? 0 : Math.atan2(Math.sin(s.yaw - was), Math.cos(s.yaw - was))

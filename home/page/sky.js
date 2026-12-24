@@ -22,7 +22,8 @@ const Sky = (() => {
     sponge: { dawn: [0x6fb8c4, 0x8fd0c4, 0xffd0a8, 0x4f9fc8], day: [0x5cc6ae, 0x50bcbc, 0x369fdf, 0x2478c8], dusk: [0x4a7fb0, 0xc58ab0, 0xffa878, 0x2f6aa8], night: [0x123a5c, 0x1c5a78, 0x2f86a0, 0x0d2a4a] },
     wars: { dawn: [0xa0a0b8, 0xe0b8a8, 0xffd8a8, 0x8f7068], day: [0x8fa0ae, 0xcdb9a2, 0xf7dcb0, 0x86685f], dusk: [0x6a5878, 0xd07858, 0xffb060, 0x5a3c48], night: [0x1c2036, 0x3a3450, 0x7a5a58, 0x1c1a2c] },
     tokyo: { dawn: [0x5c82aa, 0xa9bccd, 0xf0dccb, 0x8d9db0], day: [0x4f82b0, 0x92b6d2, 0xdbe7ef, 0x9db0c0], dusk: [0x2b3d6c, 0x6b7aa6, 0xe6ab92, 0x3b4964], night: [0x070f25, 0x14274a, 0x39568a, 0x0c172e] },
-    bamboo: { dawn: [0x7088a8, 0xc0bcc0, 0xf8dcc8, 0x98b0a8], day: [0x4f6f92, 0x93b3bd, 0xeeeedd, 0x8cb0a6], dusk: [0x40507c, 0xa87c90, 0xf0b090, 0x587080], night: [0x101c30, 0x203a4c, 0x4c6c74, 0x142830], stars: 0.05 }
+    bamboo: { dawn: [0x7088a8, 0xc0bcc0, 0xf8dcc8, 0x98b0a8], day: [0x4f6f92, 0x93b3bd, 0xeeeedd, 0x8cb0a6], dusk: [0x40507c, 0xa87c90, 0xf0b090, 0x587080], night: [0x101c30, 0x203a4c, 0x4c6c74, 0x142830], stars: 0.05 },
+    kyoto: { dawn: [0x8a9ac8, 0xd8bcd0, 0xfbe0cc, 0xa8a4b8], day: [0x5b92c8, 0xa6c8e2, 0xf6ecdf, 0xb4bcc4], dusk: [0x3a3a78, 0xb0688c, 0xffa868, 0x5a4a6c], night: [0x0c1230, 0x232a5a, 0x5a4a7c, 0x12142c], stars: 0.06 }
   }
   const TIMES = [[0, 'night'], [4.8, 'night'], [6.5, 'dawn'], [8.5, 'day'], [16, 'day'], [18.2, 'dusk'], [20.5, 'night'], [24, 'night']]
   function part (h) { // which two times of day it is between, and how far
@@ -149,12 +150,13 @@ const Sky = (() => {
     const dim = (0.32 + 0.68 * Math.min(1, Math.max(0, (l - 0.36) / 0.5))) * (1 - 0.25 * S.glow)
     for (const key in SKIES) { const q = SKIES[key]; if (mix[key] < 0.003) continue; out += mix[key] * (q.stars || 0); tints.forEach((col, i) => col.lerp(c((q[from] || q.day)[i]).lerp(c((q[to] || q.day)[i]), far), mix[key])) }
     const grey = (window.WeatherShow && WeatherShow.cover) || 0; if (grey > 0.01) for (const [i, col] of tints.entries()) { const v = (col.r * 0.35 + col.g * 0.5 + col.b * 0.15) * (i === 2 ? 0.96 : 1.02); col.lerp(new THREE.Color(v * 0.93, v * 0.98, v * 1.08), grey * 0.82) } // clouds from edge to edge
+    const space = Bullet.dark; if (space > 0) { [0x070a1e, 0x0b1030, 0x131a44, 0x060818].forEach((h, i) => tints[i].lerp(c(h), space)); out = Math.max(out, space) } // between Tokyo and Kyoto
     const u = S.dome.material.uniforms; u.a.value = tints[0]; u.b.value = tints[1]; u.d.value = tints[2]; u.e.value = tints[3]
     S.air = S.air || new THREE.Color(); S.air.copy(tints[2]).lerp(tints[1], 0.5)
     S.light = l * (1 - 0.2 * grey); S.night = Math.max(0, Math.min(1, (0.85 - S.light) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)
     S.white.color.copy(c(0xffffff)).lerp(tints[1], S.night * (0.6 + 0.22 * (mix.tokyo || 0)))
     const starry = Math.max(S.night, out) * (1 - grey); stars.material.opacity = starry; stars.visible = starry > 0.02
-    for (const key in SKIES) much[key] = mix[key]; window.Heavens.tick(t, much, sky, eye, dim, tints[1])
+    for (const key in SKIES) much[key] = mix[key] * (1 - space); window.Heavens.tick(t, much, sky, eye, dim, tints[1])
     time.value = window.Ground.home.t.value = t % 1000; S.dome.quaternion.copy(sky); S.dome.position.copy(eye); stars.quaternion.copy(sky); stars.position.copy(eye); for (const p of clouds) { p.visible = here === p.userData.key; if (p.visible) p.rotation.y += dt * 0.012; upright(p, eye) }
   }
   // For one picture from somewhere else (her_eyes.js): the sky over planet `key` (none: as it is), the ground lying like `ground`.

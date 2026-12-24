@@ -151,7 +151,7 @@ class Person {
 
   update (dt, t) {
     const ride = this.riding
-    if (ride) { this.to.copy(ride.pos); this.pos.copy(ride.pos); this.pose = 'sit'; this.hold(''); this.placed = true } else if (this.rode) this.placed = false // set down: wait for where she really is
+    if (ride) { this.to.copy(ride.pos); this.pos.copy(ride.pos); this.pose = ride.pose || 'sit'; this.hold(''); this.placed = true } else if (this.rode) this.placed = false // set down: wait for where she really is
     this.rode = !!ride
     const k = 1 - Math.exp(-dt * 14)
     const before = this.pos.clone()

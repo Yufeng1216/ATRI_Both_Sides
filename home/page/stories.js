@@ -1,12 +1,12 @@
 // The other planets: puts their scenery up (prince.js, tokyo.js and so on, *_far.js for the far
 // sides, tokyo_plan.js for all of Tokyo; the ground is ground.js) and lets the ones who live there live (friends.js, ../npcs.json). Those only have
 // their lines, and speak when you come close.
-/* global THREE, Folk, Planet, Shapes, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar */
+/* global THREE, Folk, Planet, Shapes, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar, Kyoto, KyotoFar */
 'use strict'
 const Stories = (() => {
   const S = { friends: {}, scenes: {} }
   // what draws each planet: its front, its far side
-  S.WORLDS = { prince: [() => Prince, () => PrinceFar], sponge: [() => Sponge, () => SpongeFar], wars: [() => Wars, () => WarsFar], tokyo: [() => Tokyo, () => ({ THINGS: TokyoPlan.things() })], bamboo: [() => Bamboo, () => BambooFar] }
+  S.WORLDS = { prince: [() => Prince, () => PrinceFar], sponge: [() => Sponge, () => SpongeFar], wars: [() => Wars, () => WarsFar], tokyo: [() => Tokyo, () => ({ THINGS: TokyoPlan.things() })], bamboo: [() => Bamboo, () => BambooFar], kyoto: [() => Kyoto, () => KyotoFar] }
   S.scenery = (key) => { const [front, far] = S.WORLDS[key]; const s = new Shapes.Scene(key); s.later(() => front().build(s)); stop(key, s); Shelters.build(key, s); Far.fill(key, s, far().THINGS); return s }
   function friend (root, key, { at, planet, yaw = Math.PI, up = 0 }) { // yaw: how they stand with nobody about; up: on what they stand
     const x = at[0] + 0.5; const z = at[2] + 0.5; const y = 64 + up
@@ -14,7 +14,7 @@ const Stories = (() => {
     const b = document.createElement('div'); b.className = 'soft bubble'; document.body.appendChild(b)
     S.friends[key] = { g, b, x, y, z, idle: yaw, yaw, tall: g.tall, until: 0, planet }
   }
-  const BUS = { home: '大肥鱼\n巴士', bamboo: '大肥鱼\n巴士', tokyo: '大肥鱼\nバス', sponge: 'WHALE\nBUS', wars: 'WHALE\nBUS', prince: 'Bus\nBaleine' }
+  const BUS = { home: '大肥鱼\n巴士', bamboo: '大肥鱼\n巴士', tokyo: '大肥鱼\nバス', kyoto: '大肥鱼\nバス', sponge: 'WHALE\nBUS', wars: 'WHALE\nBUS', prince: 'Bus\nBaleine' }
   function stop (key, scene) { // the sign of the whale bus, with a bench to wait on
     const { stop, berth } = Planet.get(key); const mid = scene.mid
     scene.put(stop[0] - 0.5 - mid[0], stop[2] - 0.5 - mid[1], berth[3], (f) => {

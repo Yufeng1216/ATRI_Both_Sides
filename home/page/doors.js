@@ -9,6 +9,7 @@ const Doors = (() => {
     hers: { key: 'home', house: [8.5, -2.2, 0], hinge: [0.48, 0], wide: 0.96, turn: -Math.PI / 2 },
     yours: { key: 'tokyo', get house () { return Sites.at('flat') }, hinge: [2.18, 2.02], wide: 0.86, turn: Math.PI / 2 }
   }
+  const Kyoto = () => (node ? require('./kyoto_spots') : window.KyotoSpots); for (const id of ['shino', 'a']) ALL[id] = { key: 'kyoto', get house () { return Kyoto().house(id) }, get hinge () { return Kyoto().HOMES[id].door.hinge }, get wide () { return Kyoto().HOMES[id].door.wide }, get slide () { return Kyoto().HOMES[id].door.slide }, turn: 0 } // the two homes in Kyoto
   for (const [key, door] of Object.entries(Family.DOORS)) ALL[key] = { key: 'tokyo', get house () { return Family.place(door.home) }, turn: 0, slide: 0, ...door }
   const D = { ALL, open: {} }; const kept = {}
   const spot = (d, x, z = 0) => { const [hx, hz] = d.hinge; const a = d.face || 0; if (d.key === 'home') return { x: d.house[0] + hx + x, z: d.house[1] + hz + z }; return Walk.on(Planet.get(d.key), d.house, [hx + x * Math.cos(a) + z * Math.sin(a), d.y || 0, hz - x * Math.sin(a) + z * Math.cos(a)]) } // (hers stands on straight ground)

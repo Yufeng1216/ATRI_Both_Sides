@@ -86,6 +86,7 @@ function aim ({ key, x, z }) { // count the steps back from the place
 }
 // Only residents request a whole route. The public guide never gets private destinations.
 function way (from) {
+  if (from.whole && field && field.o.key === 'kyoto') return small(from)
   if (!from.whole || !field || field.o.key !== 'tokyo') return streetWay(from)
   const Homes = require('./homes'); const { tower } = require('./page/storeys')
   const up = tower.of(from) === 1
@@ -126,6 +127,17 @@ function way (from) {
   }
   if (!out.length) out.push([start.x, start.z])
   return { out, long: require('./page/stroll').long({ key: 'tokyo', out: [[from.x, from.z], ...out] }) }
+}
+// Kyoto is small and its rooms are narrow: the whole way by the fine steps she takes herself (route.js).
+function small (from) {
+  const { o } = field; const { route } = require('./route'); const Homes = require('./kyoto_homes'); const high = (p) => Walk.high(Walk.at(o, Walk.way(o, p.x, p.z)))
+  const out = []; let start = from; const home = Homes.at(from.x, from.z)
+  if (!Walk.free(o, from.x, from.z)) { // up from a chair or a bed: to where one comes to from the door
+    start = home ? route(o, { ...Homes.of(home).step, y: high(Homes.of(home).step) }, from).at(-1) : Walk.open(o, from); if (!start) return null; out.push([start.x, start.z])
+  }
+  const road = route(o, { ...start, y: high(start) }, target); if (!road.length && Walk.apart(o, start, target) > 0.6) return null
+  out.push(...road.map(({ x, z }) => [x, z])); if (!out.length) out.push([start.x, start.z])
+  return { out, long: require('./page/stroll').long({ key: 'kyoto', out: [[from.x, from.z], ...out] }) }
 }
 function streetWay ({ x, z, whole }) { // from where you are: the corners of the way, and how far it is in all; whole: exactly to its end (residents.js)
   if (!field) return null; const { o, N, far, on } = field; const R = o.r + 1; const me = Walk.way(o, x, z); let k = N.cell(me)

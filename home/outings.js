@@ -65,6 +65,11 @@ const TRIPS = {
   aquarium: sit('tokyo', '坐下看企鹅', 40, '在池袋的水族馆坐着数企鹅'), glowtank: use('tokyo', '数水母', 26, '在池袋的水族馆看了会儿发光的水母'), gallery: sit('tokyo', '坐下赏画', 36, '在六本木的美术馆坐着看画'),
   weather: use('tokyo', '报天气', 24, '在台场的电视台站到天气图前，假装播了一次天气预报'), photobooth: use('tokyo', '拍大头贴', 18, '在涩谷 104 拍了大头贴'), latte: use('tokyo', '喝拿铁', 26, '在虎之门之丘的咖啡吧喝了拿铁'),
   bento: use('tokyo', '挑份便当', 20, '在东京站挑了一份便当'), towers: use('tokyo', '投币望远', 22, '在东京塔用望远镜看了东京'), arena: sit('tokyo', '坐下观战', 36, '在两国国技馆看了一场相扑'),
+  // in Kyoto (page/kyoto_spots.js)
+  matcha: sit('kyoto', '坐下吃和果子', 40, '在京都的月见庵吃了和果子、喝了抹茶'), yudofu: sit('kyoto', '坐下吃汤豆腐', 40, '在京都的冬庵围着小砂锅吃了汤豆腐'), rockgarden: sit('kyoto', '坐下看石庭', 40, '在京都的龙雪院檐廊上看了石庭'),
+  raking: use('kyoto', '耙沙', 26, '在京都的龙雪院给石庭耙了水纹'), koi: use('kyoto', '喂锦鲤', 20, '在京都的金阁寺池边喂了锦鲤'), torii: use('kyoto', '数鸟居', 24, '在京都的千本鸟居里数了鸟居'), stagelook: use('kyoto', '从舞台上往下看', 26, '在京都的清水舞台上看了整座小城'),
+  bamboowind: use('kyoto', '听竹子', 26, '在京都岚山的竹林里听了竹子响'), maplebridge: use('kyoto', '在桥上看红叶', 26, '在京都的渡月桥上看了红叶'), steppingstones: use('kyoto', '蹲在飞石上看水', 24, '在京都鸭川的乌龟飞石上看了水'), greatbell: use('kyoto', '敲钟', 16, '在京都的四季之树背后敲了大梵钟'),
+  kimono: use('kyoto', '试和服', 26, '在京都的花衣试穿了和服'), umbrellashop: sit('kyoto', '画一把伞', 40, '在京都的和伞铺画了一把油纸伞'), incensepaper: use('kyoto', '闻香', 24, '在京都的香与纸小店闻了香'), teabooks: sit('kyoto', '坐下翻旧书', 40, '在京都的茶与旧书铺里翻了旧书'), hotfoot: sit('kyoto', '坐到池边泡脚', 40, '在京都的山茶汤泡了脚'),
   // in the valley
   buns: use('bamboo', '买个包子', 20, '在包子铺吃了热包子'), candy: use('bamboo', '买糖画', 20, '买了一支糖画'), incense: use('bamboo', '上炷香', 14, '在山顶的道观前上了一炷香'), drum: use('bamboo', '敲大鼓', 10, '在武馆敲了大鼓'),
   kungfu: use('bamboo', '练功', 26, '在武馆的院子里跟着练了一套功夫'),

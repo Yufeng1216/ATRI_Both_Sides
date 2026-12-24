@@ -68,6 +68,7 @@ const USES = {
     { say: '敲敲侦探社的门', does: '在毛利侦探事务所门口', at: of(tokyo, Wards.office, 1.35, 1.6), from: 1.2, pose: 'wave', secs: 4, told: ['楼上传来呼噜声……名侦探又睡着了。', '“委托请上二楼！咖啡请在一楼！”', '有个戴眼镜的小孩从窗口探头看了看你。'] },
     { say: '在镜头前挥手', does: '在台场电视台的直播镜头前挥手', at: of(tokyo, Wards.studio, 0, 3), from: 1.8, pose: 'wave', secs: 5, told: ['大屏幕上出现了一个圆圆的爆炸头！', '主持人念道：“今天的观众睡衣很好看。”'] }
   ],
+  kyoto: require('./page/kyoto_spots').uses(),
   bamboo: [
     eat('买个包子', '在包子铺门口吃热包子', of(bamboo, Valley.bao, 0, 1.2), 1.7, 'baozi', ['猪肉大葱，一口汤汁。', '豆沙的！甜的。', '笼屉一掀，眼镜全白了。']),
     eat('买糖画', '在糖画摊前吃糖画', of(bamboo, Valley.sugar, 0, 0.6), 1.6, 'sugar', ['转盘停在了龙上！最大的那个！', '转到了小兔子，耳朵先咬哪只？', '转到了蝴蝶，薄得能透光。']),

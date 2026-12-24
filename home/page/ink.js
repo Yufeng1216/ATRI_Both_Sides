@@ -38,6 +38,7 @@ void main() {`)
 
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
+uniform float seen[8]; // how much there is to be seen of each planet: less than all of it, and it is only painted over the sky here
 uniform vec4 street; // the planet whose streets are wet, as the camera sees its middle; w: how wet
 #define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
 varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much. others: the planets as the camera sees them, w: how far each is only a shape
@@ -48,6 +49,10 @@ float lum(vec3 k) { return dot(k, vec3(.35, .5, .15)); }
 vec4 shape(vec2 at, float z) {
   vec3 p = vec3((at * 2. - 1.) * wide * z, -z); for (int i = 0; i < 8; i++) if (distance(p, others[i].xyz) < rounds[i] + 18. + z * .004) { float out1 = length(cross(normalize(p), others[i].xyz)) / rounds[i]; return vec4(mix(mix(tints[i], vec3(1.), .24), pow(tints[i], vec3(1.4)) * .97, smoothstep(.735, .75, out1)), others[i].w); }
   return vec4(0.);
+}
+vec3 ghosts(vec3 k, vec2 at, float w0) {
+  vec3 p = normalize(vec3((at * 2. - 1.) * wide, -1.)); for (int i = 0; i < 8; i++) if (seen[i] > .001 && seen[i] < .996) { float out1 = length(cross(p, others[i].xyz)) / rounds[i]; float d = dot(p, others[i].xyz); if (out1 < 1. && d > 0. && w0 * d < 1.) k = mix(k, mix(mix(tints[i], vec3(1.), .24), pow(tints[i], vec3(1.4)) * .97, smoothstep(.735, .75, out1)), seen[i]); }
+  return k;
 }
 vec3 press(vec2 at) {
   float w0 = w(at); vec4 mine = texture2D(picture, at); vec3 k = mine.rgb; float sky = step(w0, SKY);
@@ -67,7 +72,7 @@ vec3 press(vec2 at) {
   // fuller, flatter colours
   vec3 own = k; float v = lum(k); float s = v * 9.; float f = (floor(s) + smoothstep(.3, .7, fract(s))) / 9.; k *= mix(1., f / max(v, .05), .5 * (1. - sky)); k = mix(vec3(lum(k)), k, 1.26); k = mix(k, k * k * (3. - 2. * k), .34); k = mix(k, own, max(body, pane));
   float haze = w0 > SKY ? air.w * smoothstep(15., 78., 1. / w0) * (1. - smoothstep(140., 300., 1. / w0)) * (1. - body) : 0.; k = mix(k, air.rgb, haze); // further off everything is paler and quieter, its lines as well; no blur, which would smear them
-  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
+  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); k = ghosts(k, at, w0); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
 }
 // What a wet street throws back: from that spot on along the mirrored look, until it runs into something in the picture. rgb, how much.
 vec4 glance(vec2 at) {
@@ -88,10 +93,10 @@ vec4 glance(vec2 at) {
 void main() { // four looks at every spot, for smooth lines
   vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a);
 }`
-  I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1)
+  I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1); I.seen = Array.from({ length: 8 }, () => 1)
   I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, wide: { value: new THREE.Vector2() } }
+    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, seen: { value: I.seen }, wide: { value: new THREE.Vector2() } }
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }

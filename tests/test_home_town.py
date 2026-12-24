@@ -100,7 +100,7 @@ class PlaceTest(unittest.TestCase):
               if (roof && D.near(o, { ...m, y: 64 }, 1)) throw Error('door on the wrong floor')
               const all = [free()]; D.set({ [name]: false }); all.push(free(), D.through(free), free(), D.near(o, m, 1)[1] === name); D.set({ [name]: true }); out.push([...all, before === Buffer.from(W.data[a.key]).toString('hex')]) }
             say(out)""")
-        self.assertEqual(d, [[True, False, True, False, True, True]] * 8)  # hers, yours, four front doors and two inner doors
+        self.assertEqual(d, [[True, False, True, False, True, True]] * 10)  # hers, yours, six front doors and two inner doors
 
     def test_the_homes_of_the_residents(self):  # one walks in from the street, the door knows who lives there, nobody else is sent in
         d = node("""

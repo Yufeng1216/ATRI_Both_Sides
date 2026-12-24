@@ -88,7 +88,7 @@ class Body {
 
   planet () { return Planet.of(this.at ? this.at.pos.x : 0) }
   place () { return this.at ? new Vec3(this.at.pos.x, this.at.pos.y, this.at.pos.z) : null }
-  _set (x, z, yaw) { const o = Planet.of(x); const p = Walk.data[o.key] ? Walk.open(o, { x, z }) : { x, z }; this.at = { pos: { x: p.x, y: 64, z: p.z, yaw, fall: 0 }, yaw } } // only where the whale sets her down, and at the start
+  _set (x, z, yaw) { const o = Planet.of(x); const p = Walk.data[o.key] ? Walk.open(o, { x, z }) : { x, z }; this.at = { pos: { x: p.x, y: Walk.data[o.key] ? Walk.high(Walk.at(o, Walk.way(o, p.x, p.z)) || Walk.level(64)) : 64, z: p.z, yaw, fall: 0 }, yaw } } // only where the whale sets her down, and at the start
 
   // She has come in together with you: beside you, before anybody can see it.
   arrive (you) { const o = Planet.of(you.x); this.stop(); const p = Walk.open(o, { x: you.x + 0.9, z: you.z + 0.5 }); this._set(p.x, p.z, Walk.toward(o, p, you)); this.server.run(`tp ${this.name} ${o.spawn.join(' ')}`) }

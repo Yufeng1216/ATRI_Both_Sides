@@ -7,12 +7,12 @@ const EARLY = 10 * 60000; const WAIT = 25 * 60000; const THERE = 6
 
 class Dates {
   constructor (residents, tell) { this.all = residents; this.tell = tell }
-  set (c) { const p = this.all.get(c.id); if (p) p.dates = (Array.isArray(c.all) ? c.all : []).filter((d) => places(p.key).some((q) => q.id === d.place)) }
+  set (c) { const p = this.all.get(c.id); if (p) p.dates = (Array.isArray(c.all) ? c.all : []).filter((d) => places(p.who.home.city).some((q) => q.id === d.place)) }
 
   // true: they are at it now, nothing else is thought of
   live (p, now) {
     const d = p.date || (p.dates || []).find((d) => now > d.due - EARLY && now < d.due + WAIT); if (!d) return false
-    if (!p.date) { p.date = d; const place = places(p.key).find((q) => q.id === d.place); p.extra = null; this.all.leave(p); this.all.go(p, place, 60, false); return true }
+    if (!p.date) { p.date = d; const place = places(p.who.home.city).find((q) => q.id === d.place); p.extra = null; this.all.leave(p); this.all.go(p, place, 60, false); return true }
     const g = this.all.guest; const near = !p.trip && g.pos && g.planet() === Planet.get(p.key) && Walk.apart(g.planet(), g.pos, this.all.where(p)) < THERE
     if (near && now > d.due - EARLY) { this._over(p, d, true); return true }
     if (now > d.due + WAIT) { this._over(p, d, false); return false }
