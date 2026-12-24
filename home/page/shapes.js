@@ -50,8 +50,8 @@ const Shapes = (() => {
       const n = g.attributes.position.count; const c = new Float32Array(n * 3)
       if (Array.isArray(color)) {
         g.computeBoundingBox(); const { min, max } = g.boundingBox; const p = g.attributes.position
-        for (let i = 0; i < n; i++) { col.set(color[0]).lerp(col2.set(color[1]), (p.getY(i) - min.y) / (max.y - min.y || 1)); col.toArray(c, i * 3) }
-      } else { col.set(color); for (let i = 0; i < n; i++) col.toArray(c, i * 3) }
+        for (let i = 0; i < n; i++) { col.set(color[0]).lerp(col2.set(color[1]), (p.getY(i) - min.y) / (max.y - min.y || 1)); c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b }
+      } else { col.set(color); for (let i = 0; i < c.length; i += 3) { c[i] = col.r; c[i + 1] = col.g; c[i + 2] = col.b } }
       if (g === geo) g = geo.clone()
       g.setAttribute('color', new THREE.BufferAttribute(c, 3))
       const s = scale ? new THREE.Vector3(...scale) : new THREE.Vector3(1, 1, 1)
@@ -242,24 +242,40 @@ const Shapes = (() => {
     // Everything that stands still becomes a few big meshes, one for each part of the ball, so that what lies beyond the
     // horizon need not be drawn; whatever has more than `few` corners. Once with the graphics card they are not kept here as well.
     finish (few = 0) {
-      for (const [lists, to] of [[this.list, this.root], [this.fine, this.small]]) for (const kind in lists) {
-        if (!lists[kind].length) continue; const parts = PARTS[this.o.r > 50 ? (/body|small|pane/.test(kind) ? 2 : 1) : kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
-        for (const g of lists[kind]) { const v = this.up(g); let best = 0; let most = -2; parts.forEach((p, i) => { const d = p.dot(v); if (d > most) { most = d; best = i } }); some[best].push(g) }
-        for (const all of some) {
-          if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
-          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null })
-        }
-        lists[kind] = left
-      }
-      if (!few && this.signs.length) { this.root.add(...Signs.sheet(this.signs, true)); this.signs = [] }
+      const parts = this.merge(few); while (!parts.next().done) {}
       return this.root
     }
 
-    up (g) { const a = g.attributes.position.array; const k = Math.floor(a.length / 6) * 3; const [x, y, z] = this.o.space; return new THREE.Vector3(a[k] - x, a[k + 1] - y, a[k + 2] - z).normalize() } // over which spot it stands, more or less
+    * merge (few = 0) {
+      for (const [lists, to] of [[this.list, this.root], [this.fine, this.small]]) for (const kind in lists) {
+        if (!lists[kind].length) continue; const parts = PARTS[this.o.r > 50 ? (/body|small|pane/.test(kind) ? 2 : 1) : kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
+        let scanned = 0
+        for (const g of lists[kind]) {
+          if (++scanned % 256 === 0) yield
+          if (g.userData.parts !== parts) {
+            const v = this.up(g); let best = 0; let most = -2
+            for (let i = 0; i < parts.length; i++) { const d = parts[i].dot(v); if (d > most) { most = d; best = i } }
+            g.userData.parts = parts; g.userData.part = best
+          }
+          some[g.userData.part].push(g)
+        }
+        if (this.stop) some.sort((a, b) => this.distance(a[0]) - this.distance(b[0]))
+        for (const all of some) {
+          if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
+          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; yield; yield * this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null }); yield m
+        }
+        lists[kind] = left
+      }
+      if (!few && this.signs.length) { const boards = yield * Signs.pages(this.signs, true, this.berth); this.root.add(...boards); this.signs = [] }
+      return this.root
+    }
+
+    distance (g) { return g ? this.up(g).distanceToSquared(this.stop) : Infinity }
+    up (g) { if (g.userData.up) return g.userData.up; const a = g.attributes.position.array; const k = Math.floor(a.length / 6) * 3; const [x, y, z] = this.o.space; return (g.userData.up = new THREE.Vector3(a[k] - x, a[k + 1] - y, a[k + 2] - z).normalize()) } // over which spot it stands, more or less
     // m.userData.lies: [over which spot, from how far round the ball one can see some of it]
-    reach (m) {
+    * reach (m) {
       m.geometry.computeBoundingSphere(); const a = m.geometry.attributes.position.array; const [x, y, z] = this.o.space; const v = m.geometry.boundingSphere.center.clone().sub(Scene.v.set(x, y, z)).normalize(); let far = 0
-      for (let i = 0; i < a.length; i += 3) { const p = a[i] - x; const q = a[i + 1] - y; const r = a[i + 2] - z; const l = Math.sqrt(p * p + q * q + r * r); far = Math.max(far, Math.acos(Math.max(-1, Math.min(1, (p * v.x + q * v.y + r * v.z) / l))) + Math.acos(Math.min(1, this.o.r / l))) }
+      for (let i = 0; i < a.length; i += 3) { if (i % 24576 === 0) yield; const p = a[i] - x; const q = a[i + 1] - y; const r = a[i + 2] - z; const l = Math.sqrt(p * p + q * q + r * r); far = Math.max(far, Math.acos(Math.max(-1, Math.min(1, (p * v.x + q * v.y + r * v.z) / l))) + Math.acos(Math.min(1, this.o.r / l))) }
       m.userData.lies = [v, far]
     }
 

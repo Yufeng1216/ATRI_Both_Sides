@@ -17,23 +17,51 @@ void main() { vec3 p = position - heart.xyz; float l = length(p); way = p / l; h
     fragmentShader: `varying vec3 way; varying float high;
 void main() { vec3 v = normalize(way); vec2 at = vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5) - gl_FragCoord.xy / vec2(${W}., ${H}.); at.x = fract(at.x + .5) - .5; if (abs(at.x) * max(.02, sqrt(1. - v.y * v.y)) > .003 || abs(at.y) > .004) discard; // a corner beyond the seam
   float h = clamp(high, 0., .9999) * 255.; gl_FragColor = vec4(floor(h) / 255., fract(h), 0., 1.); }` })
-  function survey (renderer, draw) {
-    if (target || !Worlds.scene('tokyo')) return
-    target = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping }); const mat = above(); const all = new THREE.Scene(); all.onBeforeRender = () => {}; const eye = new THREE.Camera()
-    for (const m of Worlds.scene('tokyo').root.children) if (/^(body|room|pane|glass)$/.test(m.userData.what || '')) { const q = new THREE.Mesh(m.geometry, mat); q.frustumCulled = false; q.matrixAutoUpdate = false; all.add(q) }
-    const clear = new THREE.Color(); renderer.getClearColor(clear); const a = renderer.getClearAlpha(); const auto = renderer.autoClear; renderer.setClearColor(0, 1); renderer.setRenderTarget(target); renderer.autoClear = false; renderer.clear()
-    for (const [turn, back] of [[0, 1], [0.5, -1], [-0.5, -1]]) { mat.uniforms.turn.value = turn; mat.uniforms.back.value = back; draw(all, eye) } // three times, so that nothing is cut in two where the picture's ends meet
-    const read = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(target, 0, 0, W, H, read); renderer.setRenderTarget(null); renderer.autoClear = auto; renderer.setClearColor(clear, a); mat.dispose()
-    roofs = new Uint8Array(W * H); for (let i = 0; i < roofs.length; i++) roofs[i] = read[i * 4]; StreetGlow.roofs.value = target.texture; S.surveyed = true
+  S.survey = function * (renderer, draw, city) {
+    if (S.surveyed) return
+    const atlas = new THREE.WebGLRenderTarget(W, H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, wrapS: THREE.RepeatWrapping })
+    const mat = above(); const all = new THREE.Scene(); all.onBeforeRender = () => {}; const eye = new THREE.Camera()
+    const blocks = city.children.filter((m) => /^(body|room|pane|glass)$/.test(m.userData.what || ''))
+    const clear = new THREE.Color(); let first = true
+    try {
+      for (const [turn, back] of [[0, 1], [0.5, -1], [-0.5, -1]]) {
+        mat.uniforms.turn.value = turn; mat.uniforms.back.value = back
+        for (let i = 0; i < blocks.length;) {
+          all.clear()
+          for (let n = 0; i < blocks.length && n < 180000;) {
+            const g = blocks[i++].geometry; const q = new THREE.Mesh(g, mat); q.frustumCulled = false; all.add(q); n += g.attributes.position.count
+          }
+          const prev = renderer.getRenderTarget(); const auto = renderer.autoClear
+          try {
+            renderer.setRenderTarget(atlas); renderer.autoClear = false
+            if (first) { first = false; renderer.getClearColor(clear); const a = renderer.getClearAlpha(); renderer.setClearColor(0, 1); renderer.clear(); renderer.setClearColor(clear, a) }
+            draw(all, eye)
+          } finally { renderer.autoClear = auto; renderer.setRenderTarget(prev) }
+          yield
+        }
+      }
+      const gl = renderer.getContext()
+      if (gl.fenceSync) {
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        try { while (fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) yield true } finally { if (fence) gl.deleteSync(fence) }
+      }
+      const data = new Uint8Array(W * H); const read = new Uint8Array(W * 64 * 4)
+      for (let y = 0; y < H; y += 64) {
+        renderer.readRenderTargetPixels(atlas, 0, y, W, 64, read)
+        for (let i = 0; i < read.length; i += 4) data[y * W + i / 4] = read[i]
+        yield
+      }
+      roofs = data; target = atlas; StreetGlow.roofs.value = target.texture; S.surveyed = true
+    } finally { mat.dispose(); if (target !== atlas) atlas.dispose() }
   }
   const v = new THREE.Vector3()
   // [how high p (a spot of the bent world) is over the ground, how high what is over it reaches]
   S.over = (p) => { v.copy(p).sub(heart); const l = v.length(); v.divideScalar(l); const x = floor((atan2(v.z, v.x) / (2 * PI) + 0.5) * W) % W; const y = min(H - 1, floor((asin(max(-1, min(1, v.y))) / PI + 0.5) * H)); return [l - tokyo.r - 1, roofs ? roofs[y * W + x] / 255 * TALL + LOW + 0.13 : 99] }
   S.dry = (p) => { const [h, roof] = S.over(p); return h < roof - 0.35 } // whether something is over it
-  S.after = (renderer, draw) => survey(renderer, draw)
 
   // ----- what falls -----
   const BOX = [26, 15, 26]; let rain = null; let flakes = null; const shift = new THREE.Vector3(); let was = null
+  S.particles = () => [rain, flakes].filter(Boolean)
   const FALL = (body) => `attribute vec3 seed; attribute vec2 corner; uniform vec3 shift; uniform vec3 eye; uniform mat3 frame; uniform float t, much, light; varying vec2 q; varying float a; uniform vec4 heart; uniform sampler2D roofs;
 float roofOver(vec3 v) { vec2 r = texture2D(roofs, vec2(atan(v.z, v.x) * .15915494 + .5, asin(clamp(v.y, -1., 1.)) * .31830989 + .5)).rg; return (r.x + r.y / 255.) * ${TALL}. + (${LOW}.); }
 void main() { const vec3 box = vec3(${BOX.map((n) => n.toFixed(1)).join()}); q = corner; a = step(fract(seed.x * 7.31 + seed.z * 3.7), much);

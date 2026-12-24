@@ -63,6 +63,15 @@ const Whale = (() => {
     if (!g) build(scene)
     const r = W.ride; if (!r) { g.visible = false; for (const m of parts.trail) m.visible = false; return false }
     const real = (performance.now() - r.since) / 1000; r.t = r.t < COME && real >= COME ? COME : r.t + dt + Math.max(0, Math.min(real - r.t - dt, dt * 0.3)); g.visible = true; const { a, b } = r; let flying = false
+    if (r.to === 'tokyo' && !Worlds.ready(r.to)) {
+      const hold = COME + FLY * 0.84
+      if (r.t > hold) {
+        const now = performance.now()
+        if (!r.waiting) r.waiting = now
+        if (now - r.waiting < 6000) { r.t = hold; r.since = now - hold * 1000 }
+        else r.late = true
+      }
+    }
     if (r.t < COME) { const k = 1 - smooth(r.t / COME); place(a.at.clone().addScaledVector(a.up, k * 22).addScaledVector(a.ahead, -Math.pow(k, 1.7) * 26), a.ahead.clone().addScaledVector(a.up, -k * 0.6), a.up) } else if (r.t < COME + FLY) {
       flying = true; const u = (r.t - COME) / FLY; const k = (a.at.distanceTo(b.at) > 900 ? gentle : smooth)(u); const over = (o) => ({ ...o, at: o.at.clone().addScaledVector(o.up, HOVER) })
       const path = r.path || (r.path = W.route(over(a), over(b))); const off = 1 - smooth(Math.min(1, u / 0.25)); const on = smooth(Math.max(0, (u - 0.68) / 0.32)) // how far it is still down at one stop, already down at the other

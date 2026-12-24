@@ -2,7 +2,7 @@
 // to) are put up, a little every frame, and given back some time after everybody has left. All
 // the others are a round disc each, deep at the rim, light within (ink.js), which is all one sees of
 // another planet anyway (ink.js). So it does not matter how many planets there are.
-/* global THREE, Planet, Props, Stories, Whale */
+/* global WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
   const W = {}
@@ -18,23 +18,132 @@ const Worlds = (() => {
   W.ready = (key) => !!there[key] && there[key].done
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {
-    const { s } = there[key]; delete there[key]; if (key === 'home') Props.close(); else Stories.close(key)
+    const { s, warm } = there[key]; if (warm) warm.close(); delete there[key]; if (key === 'home') Props.close(); else Stories.close(key)
     root.remove(s.root); s.root.traverse((o) => { if (!o.geometry) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.map) m.map.dispose() }) // (the materials themselves are next to nothing, and their programs are needed again)
   }
+  // Draw a triangle with the real buffers and lights, even for things out of sight.
+  function prepare (s, renderer, camera) {
+    const scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.autoUpdate = false
+    const main = root.parent; scene.fog = main.fog; scene.environment = main.environment
+    const lights = []; main.traverseVisible((m) => { if (m.isLight) lights.push(m) })
+    const target = new THREE.WebGLRenderTarget(1, 1); target.texture.encoding = renderer.outputEncoding
+    s.berth = Planet.bend(new THREE.Vector3(...s.o.stop)); s.stop = s.berth.clone().sub(new THREE.Vector3(...s.o.space)).normalize()
+    const next = [0, 0]; const queue = WeatherShow.particles().map((m) => ({ m, near: 0 })); const waiting = []; const painting = []; const compiled = new Set()
+    let survey = null; let merge = null; let built = false; let finished = false; let lastMerge = performance.now()
+    function collect () {
+      const old = queue.length
+      for (const [i, group] of [s.root, s.small].entries()) while (next[i] < group.children.length) {
+        const g = group.children[next[i]++]; if (g === s.small) continue
+        const p = g.children[0] && g.children[0].position
+        const distance = g.userData.carry && p ? s.way(p.x, p.z).distanceToSquared(s.stop) : 0
+        g.traverse((m) => {
+          if (!m.geometry || !m.material) return
+          const near = m.userData.lies ? m.userData.lies[0].distanceToSquared(s.stop) : m.userData.stopDistance ?? distance
+          queue.push({ m, near })
+        })
+      }
+      if (old !== queue.length) queue.sort((a, b) => b.near - a.near)
+    }
+    function upload (end, veiled) {
+      if (!queue.length) return
+      let bytes = 0; let draws = 0
+      const prev = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(target)
+        while (queue.length && performance.now() < end && (veiled || (bytes < 5000000 && draws < 40))) {
+          const job = queue.pop(); const m = job.m; const map = m.material.map
+          if (map && map.pending) {
+            if (!map.paint) { waiting.push(job); continue }
+            painting.push(job); continue
+          }
+          const g = m.geometry; const count = g.drawRange.count
+          const q = m.isPoints ? new THREE.Points(g, m.material) : new THREE.Mesh(g, m.material); q.frustumCulled = false
+          scene.children = [...lights, q]
+          if (!compiled.has(m.material)) { renderer.compile(scene, camera); compiled.add(m.material) }
+          if (map && map.image) { bytes += map.image.width * map.image.height * 4; renderer.initTexture(map) }
+          for (const a of Object.values(g.attributes)) if (a.array) bytes += a.array.byteLength
+          draws++
+          g.drawRange.count = 3
+          try { W.draw(scene, camera) } finally { g.drawRange.count = count }
+        }
+      } finally { renderer.setRenderTarget(prev) }
+    }
+    // Only the animation frame touches WebGL. Between frames keep feeding it.
+    function script (end) {
+      while (!finished && performance.now() < end) {
+        if (merge) {
+          if (merge.next().done) { merge = null; finished = built; lastMerge = performance.now() }
+        } else if (built || performance.now() - lastMerge >= 100) {
+          merge = s.merge(built ? 0 : 45000)
+        } else {
+          const left = end - performance.now()
+          if (left <= 0) break
+          built = s.work(left)
+        }
+      }
+      while (painting.length && performance.now() < end) {
+        const job = painting[painting.length - 1]; const map = job.m.material.map
+        if (!map.pending) { queue.push(painting.pop()); continue }
+        map.paint()
+      }
+    }
+    const channel = new MessageChannel()
+    let queued = false
+    function schedule () {
+      if (queued || (finished && !painting.length)) return
+      queued = true
+      channel.port2.postMessage(0)
+    }
+    channel.port1.onmessage = () => {
+      queued = false
+      script(performance.now() + 4)
+      schedule()
+    }
+    function work (ms, veiled, flight) {
+      const end = performance.now() + ms
+      script(end - (queue.length ? ms * 0.4 : 0.6))
+      collect()
+      for (let i = waiting.length - 1; i >= 0; i--) {
+        const map = waiting[i].m.material.map
+        if (!map.pending || map.paint) queue.push(waiting.splice(i, 1)[0])
+      }
+      const check = renderer.debug.checkShaderErrors
+      renderer.debug.checkShaderErrors = false
+      try { upload(end, veiled) } finally { renderer.debug.checkShaderErrors = check }
+      if (flight) schedule()
+      if (!finished || queue.length || waiting.length || painting.length) return false
+      if (!survey) survey = WeatherShow.survey(renderer, W.draw, s.root)
+      for (let n = 0; performance.now() < end && (veiled || n < 5); n++) {
+        const step = survey.next(); if (step.done) return true
+        if (step.value) break
+      }
+      return false
+    }
+    return { work, close () { channel.port1.close(); channel.port2.close(); if (survey) survey.return(); target.dispose() } }
+  }
+
   // who: where people are, the one looked at first. soon: where the whale is taking somebody, in: how
   // many seconds are left for it.
-  W.tick = (t, dt, night, here, who, camera) => {
-    const r = Whale.ride; const want = [...new Set([here, ...who, ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
+  W.tick = (t, dt, night, here, who, camera, renderer) => {
+    const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
     for (const key of want) if (!there[key]) { open(key); break }
     for (const key in there) { const w = there[key]; w.idle = want.includes(key) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) }
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
     if (next) {
       const w = there[next]; const veiled = !document.body.classList.contains('ready')
-      w.done = w.s.work(veiled ? 180 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
+      if (next === 'tokyo') {
+        if (!w.warm) w.warm = prepare(w.s, renderer, camera)
+        const flight = r && r.to === next
+        if (flight && r.late) w.late = true
+        w.done = w.warm.work(veiled ? 180 : w.late ? 14 : flight ? 10.5 : 5, veiled, flight || w.late)
+        if (w.done) { w.warm.close(); w.warm = null }
+      } else {
+        w.done = w.s.work(veiled ? 180 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
+      }
     }
     for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still
     // one that is finished is still only its shape from another planet; on the way there it turns into itself (Ink.others)
-    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98); if (there[key]) there[key].s.root.visible = real || !there[key].done; if (shapes[key]) shapes[key].visible = !real })
+    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98); if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done); if (shapes[key]) shapes[key].visible = !real })
   }
   return W
 })()

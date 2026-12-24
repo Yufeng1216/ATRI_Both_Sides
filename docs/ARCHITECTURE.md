@@ -175,6 +175,8 @@ The railway winds between the wards and parts them into two rows; the tabby bus 
 
 A whole city is heavy; a few rules keep it from choking the graphics card. Streets, squares and crossings go to the paving's shader as a small picture of numbers (`sheet` in `tokyo_ground.js`), never as code: written out, Windows compiles them for minutes, Edge takes the card for dead and ends it, and the window is black. `sight.js` hands over only the houses, people and cars the camera can see, the nearest first and the paving last. Boards are spread over pictures no taller than 4096 and painted once, when the letters and pictures are there. Should the card start anew all the same, `revive.js` goes back to the white start screen and loads the page again.
 
+How far back the camera stands is up to `camera_ease.js`: only a real wall or house in between draws it in, softly, and once that has been gone for a moment it goes slowly back; small things and walls one walks along do not move it, and it holds still when nobody steers. On the way to Tokyo `worlds.js` hands houses, boards and shaders to the graphics card bit by bit during the flight; if something is missing the bus waits in the air for six seconds at most, so that the landing does not stutter.
+
 ### Hour, weather, season
 
 The world's hour is the computer's own unless you turn it with the little sun in the top right corner (`dial.js`, or the [ ] keys); a click or \ brings the real one back. The shift lives in `world_clock.js` only and moves light, shops, fireworks and music. What she does and what she knows of the time come from the desktop and stay real; she is only told that it looks like another hour.

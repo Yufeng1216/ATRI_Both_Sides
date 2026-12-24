@@ -321,12 +321,14 @@ const Tabby = (() => {
   }
   // Whoever rides (pose cab0, cab1; with rail1: in that train, train.js; with wheel7: in cabin 7 of the big wheel, wheel.js; with lift: lookout.js) sits exactly where the seat is in this picture. look: which way
   // you look; it turns with the cat, and at first is straight ahead.
-  let was = null
+  const seats = new WeakMap()
   R.hold = (who, look) => {
-    const m = who.pose.match(/cab(\d)/); if (!m) { if (look !== undefined) was = null; return look }
+    const m = who.pose.match(/cab(\d)/); if (!m) { seats.delete(who); return look }
     const up = who.pose.match(/wheel(\d+)/); const rail = who.pose.match(/rail(\d)/); const s = /lift/.test(who.pose) ? Lookout.seat(Date.now(), +m[1]) : up ? Wheel.seat(Date.now(), +m[1], +up[1]) : rail ? Train.seat(Date.now(), +m[1], +rail[1]) : R.seat(Date.now(), +m[1]); who.pos.set(s.pos.x, s.pos.y, s.pos.z); who.to.copy(who.pos); who.group.position.copy(who.pos)
-    if (look !== undefined) { look = was === null ? s.yaw : look + Math.atan2(Math.sin(s.yaw - was), Math.cos(s.yaw - was)); was = s.yaw }
-    who.yaw = who.toYaw = look === undefined ? s.yaw : look; who.group.rotation.y = s.yaw; who.group.updateMatrixWorld(true); return look
+    const was = seats.get(who); seats.set(who, s.yaw)
+    const turn = was === undefined ? 0 : Math.atan2(Math.sin(s.yaw - was), Math.cos(s.yaw - was))
+    if (look !== undefined) look = was === undefined ? s.yaw : look + turn
+    who.yaw = who.toYaw = look === undefined ? s.yaw : look; who.group.rotation.y = s.yaw; who.group.updateMatrixWorld(true); return look === undefined ? turn : look
   }
   return R
 })()

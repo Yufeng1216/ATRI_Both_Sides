@@ -28,7 +28,8 @@ const Folk = (() => {
   const made = new Map(); const F = { eye: null, WHO } // eye: where one looks from, out in the sky's numbers (stories.js)
   function paper (who) {
     if (made.has(who)) return made.get(who)
-    const t = new THREE.TextureLoader().load(`folk/${who}.webp`); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); made.set(who, m); return m
+    const done = () => { t.pending = false }
+    const t = new THREE.TextureLoader().load(`folk/${who}.webp`, done, undefined, done); t.pending = true; t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; const m = new THREE.MeshBasicMaterial({ map: t, alphaTest: 0.5, side: THREE.DoubleSide }); made.set(who, m); return m
   }
   F.close = () => made.clear() // the planet has been given back (worlds.js), its pictures with it
 

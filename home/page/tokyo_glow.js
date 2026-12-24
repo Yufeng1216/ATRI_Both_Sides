@@ -16,32 +16,41 @@ const StreetGlow = (() => {
   roofs.value.needsUpdate = true
   const heart = { value: new THREE.Vector4(0, 0, 0, 1e6) } // the middle of the ball, and how far from it the ground is
 
-  function fill (things) {
+  let filled = false
+  function * fill (things) {
+    if (filled) return
     const o = Planet.get('tokyo'); const sum = new Float32Array(WIDE * TALL * 3); heart.value.set(...o.space, o.r + 1)
+    const cosLon = new Float64Array(WIDE); const sinLon = new Float64Array(WIDE)
+    for (let i = 0; i < WIDE; i++) {
+      const w = ((i + 0.5) / WIDE - 0.5) * 2 * PI
+      cosLon[i] = cos(w); sinLon[i] = sin(w)
+    }
     const pool = (v, r, power, [red, green, blue]) => { // r: how far it reaches, in metres
       const a = r / (o.r + 1); const lat = asin(max(-1, min(1, v[1]))); const lon = atan2(v[2], v[0]); const least = cos(a)
       for (let j = max(0, floor(((lat - a) / PI + 0.5) * TALL)); j <= min(TALL - 1, ceil(((lat + a) / PI + 0.5) * TALL)); j++) {
         const h = ((j + 0.5) / TALL - 0.5) * PI; const y = sin(h); const c = cos(h); const half = c > sin(a) ? min(PI, 1.6 * a / c) : PI; const n = min(WIDE / 2, ceil(half / (2 * PI) * WIDE)); const mid = floor((lon / (2 * PI) + 0.5) * WIDE)
         for (let k = -n; k < n; k++) {
-          const i = (mid + k + WIDE * 2) % WIDE; const w = ((i + 0.5) / WIDE - 0.5) * 2 * PI; const d = v[0] * c * cos(w) + v[1] * y + v[2] * c * sin(w); if (d <= least) continue
+          const i = (mid + k + WIDE * 2) % WIDE; const d = v[0] * c * cosLon[i] + v[1] * y + v[2] * c * sinLon[i]; if (d <= least) continue
           const f = (d - least) / (1 - least); const s = power * f * f * (3 - 2 * f); const at = (j * WIDE + i) * 3; sum[at] += red * s; sum[at + 1] += green * s; sum[at + 2] += blue * s
         }
       }
     }
-    for (const kind of ['lamp', 'street.gaslamp', 'street.lightposts']) for (const [, i, p] of things[kind] || []) pool(TokyoMap.way(i, p[0], p[1]), 5.2, WARDS[TokyoMap.WARDS[i].key][0], WARM)
-    TokyoMap.WARDS.forEach((w, i) => {
+    for (const kind of ['lamp', 'street.gaslamp', 'street.lightposts']) for (const [, i, p] of things[kind] || []) { yield; pool(TokyoMap.way(i, p[0], p[1]), 5.2, WARDS[TokyoMap.WARDS[i].key][0], WARM) }
+    for (const [i, w] of TokyoMap.WARDS.entries()) {
       const t = Sites.WARDS[w.key]; const [, power, colours] = WARDS[w.key]; let n = 0
       for (const [l, , what] of [...t.streets, ...(t.avenue ? [[t.avenue, 0, 'avenue']] : [])]) {
         if (what === 'gravel') continue; const far = l.slice(1).reduce((s, p, k) => s + hypot(p[0] - l[k][0], p[1] - l[k][1]), 0)
-        for (let s = 1; s < far; s += 2.6) { const [x, z] = Sites.beside(l, s, 0); pool(TokyoMap.way(i, x, z), 5.6, power * 0.5, colours[n++ % colours.length]) }
+        for (let s = 1; s < far; s += 2.6) { yield; const [x, z] = Sites.beside(l, s, 0); pool(TokyoMap.way(i, x, z), 5.6, power * 0.5, colours[n++ % colours.length]) }
       }
       for (const [what, x, z, a, b] of t.squares) { // the great crossing and the squares: all over
         if (what !== 'scramble' && what !== 'slabs') continue
-        for (let u = -a; u <= a; u += 3) for (let v = -b; v <= b; v += 3) if (hypot(u / a, v / b) < 0.95) pool(TokyoMap.way(i, x + u, z + v), 5.6, power * (what === 'scramble' ? 0.42 : 0.3), colours[n++ % colours.length])
+        for (let u = -a; u <= a; u += 3) for (let v = -b; v <= b; v += 3) if (hypot(u / a, v / b) < 0.95) {
+          yield; pool(TokyoMap.way(i, x + u, z + v), 5.6, power * (what === 'scramble' ? 0.42 : 0.3), colours[n++ % colours.length])
+        }
       }
-    })
-    const to = map.image.data; for (let i = 0; i < WIDE * TALL; i++) { for (let k = 0; k < 3; k++) to[i * 4 + k] = 255 * (1 - Math.exp(-sum[i * 3 + k] * 1.9)); to[i * 4 + 3] = 255 } // never more than all of it, however many lamps
-    map.needsUpdate = true
+    }
+    const to = map.image.data; for (let i = 0; i < WIDE * TALL; i++) { if (!(i % 32768)) yield; for (let k = 0; k < 3; k++) to[i * 4 + k] = 255 * (1 - Math.exp(-sum[i * 3 + k] * 1.9)); to[i * 4 + 3] = 255 } // never more than all of it, however many lamps
+    map.needsUpdate = true; filled = true
   }
   const GLSL = `
 uniform sampler2D glowMap;

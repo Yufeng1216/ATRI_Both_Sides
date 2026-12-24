@@ -387,6 +387,67 @@ class HomeTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
 class WorldTest(unittest.TestCase):
+    def test_camera_ease(self):
+        result = node("""
+        const C = require('./page/camera_ease'), assert = require('node:assert/strict')
+        const E = require('./page/eye'), o = require('./page/planet').get('home')
+        const wall = (width, high) => {
+          const field = E.field(o), p = (x, y) => ({x, y: o.r + 1 + y, z: 3})
+          const a = p(-width/2, 0), b = p(width/2, high)
+          field.fill(a, b, p(a.x, high)); field.fill(a, b, p(b.x, 0))
+          E.data.home = field.done()
+          const at = {x: 2, y: 65.55, z: 3}, dir = {x: 0, y: 0, z: 1}
+          return E.clear('home', at, dir, 6, () => 64).limit
+        }
+        assert.equal(wall(.2, 4), 99); assert.equal(wall(.8, 1.7), 99)
+        assert(wall(3, 4) < 3)
+        const walk = fps => {
+          const dt = 1 / fps
+          let s = C.step(null, 5, 99, 99, dt)
+          const move = (hit, side = 99, far = 5) => {
+            s = C.step(s, far, hit, side, dt)
+            assert(s.now <= hit && s.now <= far)
+            return s.now
+          }
+          for (let i = 0; i < fps * 25; i++) assert.equal(move(99), 5)
+          let along = null
+          for (let i = 0; i < fps; i++) {
+            const at = {x: 2 + i / fps, y: 65.55, z: 5.5}
+            const hit = E.clear('home', at, {x: 1, y: 0, z: 0}, 5, () => 64)
+            along = C.follow(along, 5, true, false, false, true, hit, dt)
+            assert.equal(along.now, 5)
+          }
+          const wheel = far => {
+            along = C.follow(along, far, true, false, false, true, {limit: 2}, dt)
+            return along.now
+          }
+          assert.equal(wheel(16), 2)
+          assert(wheel(17) > 2 && along.now < 17)
+          for (let i = 0; i < fps * 3; i++) wheel(17)
+          assert.equal(along.now, 17)
+          assert(wheel(15) < 17 && along.now > 2)
+          for (let i = 0; i < fps * 3; i++) wheel(15)
+          assert.equal(along.now, 2)
+          for (let i = 0; i < fps; i++) move(5 - 2 * i / fps)
+          move(3)
+          const held = s.now
+          for (let i = 0; i < fps; i++) assert(Math.abs(move(i % 3 ? 3.08 : 99) - held) < .13)
+          const before = s.now
+          for (let i = 0; i < fps; i++) { move(99); if (i < fps * .25) assert.equal(s.now, before) }
+          for (let i = 0; i < fps * 3; i++) {
+            const last = s.now
+            assert(move(99) - last <= 7.2 * dt)
+          }
+          const out = s.now
+          assert(out > 4 && out < 5)
+          assert.equal(move(99, 99, 2), 2)
+          assert.equal(move(3, 99, 7), 3)
+          return out
+        }
+        console.log(JSON.stringify([30, 60, 144].map(walk)))
+        """)
+        self.assertLess(max(result) - min(result), 0.04)
+
     def test_both_sides_know_the_same_things(self):
         if not os.path.isdir(os.path.join(ROOT, "home", "node_modules")):
             self.skipTest("run setup_home.bat")

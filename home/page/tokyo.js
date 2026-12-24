@@ -312,7 +312,7 @@ window.Tokyo = (() => {
   }
   // what moves by itself: the tabby bus, blossoms over the park. All that stands still is in tokyo_plan.js
   function build (S) {
-    Tabby.build(S); Bustle.build(S); if (window.StreetGlow) window.StreetGlow.fill(window.TokyoPlan.plan.things)
+    Tabby.build(S); Bustle.build(S); if (window.StreetGlow) S.later(() => window.StreetGlow.fill(window.TokyoPlan.plan.things))
     live(S, ...Sites.spot('ueno', -5.6, -1.6), g => {
       const petals = Shapes.form(f => f.as('glass', () => each(60, j => f.box(.09, .012, .06, j % 3 ? 0xffc4d4 : 0xffe9ef, 4.4 * sin(j * 2.4) * ((j * 7 % 13) / 13), (j * 5 % 17) * .24, 4.4 * cos(j * 2.4) * ((j * 7 % 13) / 13), j, j * 2))))
       g.add(petals)

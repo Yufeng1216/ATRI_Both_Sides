@@ -6,9 +6,11 @@
 const Steer = (() => {
   const S = { put: -1 }; const at = { x: 2.5, y: 64, z: 6.5, yaw: 0, fall: 0 }; const told = {}; let state = null; let sent = 0; let mine = -9e9; let rose = 0; let face = 0
   S.heard = (s, me, id) => {
+    const leaving = state && /cab/.test(state.pose) && s && !/cab/.test(s.pose)
     state = s; if (!s) return
     const set = s.put !== S.put; if (!set && (!s.by || s.by === id || performance.now() - mine < 400)) return
-    S.put = s.put; at.x = s.pos.x; at.y = s.pos.y; at.z = s.pos.z; at.fall = 0; me.yaw = s.yaw; if (s.tilt !== undefined) me.pitch = s.tilt; face = s.face === undefined ? s.yaw : s.face; Object.assign(told, { x: at.x, y: at.y, z: at.z, yaw: s.yaw, face, pitch: me.pitch })
+    if (!me.on || S.put === -1 || (!leaving && s.by && s.by !== id)) { me.yaw = s.yaw; if (s.tilt !== undefined) me.pitch = s.tilt }
+    S.put = s.put; at.x = s.pos.x; at.y = s.pos.y; at.z = s.pos.z; at.fall = 0; face = s.face === undefined ? s.yaw : s.face; Object.assign(told, { x: at.x, y: at.y, z: at.z, yaw: s.yaw, face, pitch: me.pitch })
   }
   // first: through your own eyes. Otherwise you turn to where you go: back is towards the camera.
   S.tick = (dt, me, keys, you, away, first, emit) => {

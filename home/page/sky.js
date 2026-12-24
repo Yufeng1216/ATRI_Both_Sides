@@ -121,14 +121,13 @@ const Sky = (() => {
 
   // The sky goes along with whoever is watched, as over flat land: walking straight on it holds
   // still, and it turns only when one turns to look. ground: the turn of the ground under them;
-  // flying: with the whale, where it comes back to how it was painted. Returns how far that place
-  // turned on the map, for a camera that nobody steers.
+  // flying: with the whale, where it comes back to how it was painted.
   let last = null; let round = 0; const sky = new THREE.Quaternion(); const spin = new THREE.Quaternion(); const high = new THREE.Vector3(); const Y = new THREE.Vector3(0, 1, 0)
   S.follow = (ground, dt, flying) => {
-    const now = high.copy(Y).applyQuaternion(ground).toArray(); let by = 0
-    if (!last || now[0] * last[0] + now[1] * last[1] + now[2] * last[2] < 0.94) round = 0; else round += by = Walk.veer(last, now)
+    const now = high.copy(Y).applyQuaternion(ground).toArray()
+    if (!last || now[0] * last[0] + now[1] * last[1] + now[2] * last[2] < 0.94) round = 0; else round += Walk.veer(last, now)
     if (flying) round = Math.atan2(Math.sin(round), Math.cos(round)) * Math.exp(-dt * 0.4)
-    last = now; sky.copy(ground).multiply(spin.setFromAxisAngle(Y, round)); return by
+    last = now; sky.copy(ground).multiply(spin.setFromAxisAngle(Y, round))
   }
 
   // the clouds stand level for whoever looks, broad side on, wherever on the ball they are

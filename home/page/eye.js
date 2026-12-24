@@ -36,21 +36,65 @@ const Eye = (() => {
 
   // ----- in the window -----
   E.load = (bytes) => { let i = 0; for (const o of P.LIST) { E.data[o.key] = bytes.subarray(i, i + E.size(o)); i += E.size(o) } }
-  const NEAR = [[0, 0, 0], [0.22, 0, 0], [-0.22, 0, 0], [0, 0.22, 0], [0, -0.22, 0], [0, 0, 0.22], [0, 0, -0.22]]
-  // from `at` along `dir` (both as things are drawn); not further than `far`. low(way): how high the ground is there; high(way): how high a ceiling is
+  // Check the height and span of the surface, not just one occupied cell.
   E.clear = (key, at, dir, far, low, high = null) => {
-    const o = P.get(key); const d = E.data[key]; if (!d) return 99
-    const n = edge(o); const [cx, cy, cz] = o.space; const x = at.x - cx; const y = at.y - cy; const z = at.z - cz
-    const is = (a, b, c) => { const h = floor(o, Math.hypot(a, b, c)); if (h < 0 || h >= FLOORS) return false; const k = cell(n, a, b, c) * FLOORS + h; return !!(d[k >> 3] & (1 << (k & 7))) }
-    let out = false // close to a wall already: that part of it does not count
-    for (let s = 0.1; s <= far; s += 0.15) {
-      const a = x + dir.x * s; const b = y + dir.y * s; const c = z + dir.z * s; const l = Math.hypot(a, b, c)
-      if (l - o.r + 63 < low([a / l, b / l, c / l]) + 0.18) return Math.max(0.5, s - 0.25)
-      if (high && l - o.r + 63 > high([a / l, b / l, c / l]) - 0.1) return Math.max(0.5, s - 0.25)
-      const hit = is(a, b, c); if (!out && s < 0.9) { if (!hit) out = true; continue }
-      if (hit || (s > 0.8 && NEAR.some(([p, q, r]) => is(a + p, b + q, c + r)))) return Math.max(0.5, s - 0.25)
+    const o = P.get(key); const d = E.data[key]; const n = edge(o)
+    const [cx, cy, cz] = o.space; const x = at.x - cx; const y = at.y - cy; const z = at.z - cz
+    const full = (a, b, c) => {
+      const h = floor(o, Math.hypot(a, b, c)); if (!d || h < 0 || h >= FLOORS) return false
+      const k = cell(n, a, b, c) * FLOORS + h; return !!(d[k >> 3] & (1 << (k & 7)))
     }
-    return 99
+    const wall = (a, b, c) => {
+      if (!full(a, b, c)) return false
+      const l = Math.hypot(a, b, c); const u = a / l; const v = b / l; const w = c / l
+      const across = (p, q, r) => {
+        let span = 0
+        for (const sign of [-1, 1]) for (let i = 1; i <= 7; i++) {
+          const k = sign * i * 0.36
+          if (!full(a + k * p, b + k * q, c + k * r)) break
+          span++
+        }
+        return span
+      }
+      const tall = across(u, v, w)
+      const h = Math.hypot(u, w); const p = h ? w / h : 1; const r = h ? -u / h : 0
+      let wide = 0; let broad = 0
+      for (let i = 0; i < 8; i++) {
+        const t = i * Math.PI / 8; const m = Math.cos(t); const k = Math.sin(t)
+        const span = across(p * m + v * r * k, h * k, r * m - v * p * k)
+        if (span >= 5) broad++
+        wide = Math.max(wide, span)
+      }
+      return (tall >= 6 && wide >= 5) || (l > o.r + 3 && broad >= 6)
+    }
+    function trace (x, y, z, dir, distance, padding = 0.3) {
+      for (let s = 0.18; s <= distance + 0.32; s += 0.14) {
+        const a = x + dir.x * s; const b = y + dir.y * s; const c = z + dir.z * s; const l = Math.hypot(a, b, c)
+        const way = [a / l, b / l, c / l]; const level = l - o.r + 63; const limit = Math.max(0.1, s - padding)
+        if (level < low(way) + 0.18 || (high && level > high(way) - 0.1) || wall(a, b, c)) return limit
+      }
+      return 99
+    }
+    // Leave a little more room when braking than at the hard stop.
+    const limit = trace(x, y, z, dir, far, 0.24)
+    // Only brake for a crossing on the projected sight line.
+    function forecast (prev, dt, now) {
+      if (!prev || prev.key !== key || dt <= 0 || limit < now) return 99
+      const dx = (x - prev.x) / dt; const dy = (y - prev.y) / dt; const dz = (z - prev.z) / dt
+      const u = (dir.x - prev.dir.x) / dt; const v = (dir.y - prev.dir.y) / dt; const w = (dir.z - prev.dir.z) / dt
+      if (Math.abs(Math.hypot(x, y, z) - Math.hypot(prev.x, prev.y, prev.z)) > 0.4 * dt) return 99
+      const speed = Math.hypot(dx, dy, dz) + now * Math.hypot(u, v, w)
+      if (speed < 0.1 || speed > 14) return 99
+      let cap = 99
+      for (let t = 0.025; t < Math.min(0.6, now / 5); t += 0.04) {
+        const ray = { x: dir.x + u * t, y: dir.y + v * t, z: dir.z + w * t }
+        const lead = Math.max(0, 4.3 * t - 0.24)
+        const hit = trace(x + dx * t, y + dy * t, z + dz * t, ray, now - lead)
+        cap = Math.min(cap, hit + lead)
+      }
+      return cap
+    }
+    return { key, x, y, z, dir, limit, forecast }
   }
   return E
 })()
