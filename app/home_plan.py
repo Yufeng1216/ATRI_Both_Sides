@@ -71,7 +71,7 @@ PLANETS = {k: f"{name}（{ABOUT[k][0]}）" for k, name in NAMES.items()}
 
 STORY = (f"主人在电脑里给你做了一个家：天上漂着{'零一二三四五六七八九'[len(NAMES)]}颗圆圆的小星球，你住在{NAMES['home']}上，主人自己的家在{NAMES['tokyo']}的一间小公寓里，"
          f"坐大肥鱼巴士可以去别的几颗：{'、'.join(PLANETS[k] for k in NAMES if k != 'home')}")
-PLACE = (f"{STORY}。你现在就在那里。\n" + "".join(f"- {NAMES[k]}（{k}）：{ABOUT[k][0]}，{ABOUT[k][1]}。\n" for k in NAMES)
+PLACE = (f"{STORY}。你现在就在那里：在这里你能走能跑，吃得到东西，碰得到花和海水；角色设定里“以桌面形态住在电脑里、吃不到东西、出不了门”说的是你在桌面上的时候。\n" + "".join(f"- {NAMES[k]}（{k}）：{ABOUT[k][0]}，{ABOUT[k][1]}。\n" for k in NAMES)
          + "主人怕你一个人孤单，才加了这些邻居。星球之间坐大肥鱼巴士：在站牌下招招手，一条圆滚滚的大肥鱼（其实是头蓝鲸）就来接你，飞十几秒就到。")
 RULES = """【现在要做的】
 你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。像真的在过日子：有前因后果，不重复刚做过的。

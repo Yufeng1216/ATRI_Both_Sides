@@ -276,16 +276,13 @@ def resolve_tag(tag):
 
 def prompt_section():
     from outfits import OUTFITS
-    exprs = " ".join(f"[{n}]" for n in EXPRESSIONS)
-    acts = " ".join(f"[{n}]" for n in ACTIONS)
+    named = lambda table: "；".join(n if h == n else f"{n}={h}" for n, (h, _, _) in table.items())  # each once, with what it means
+    exprs, acts = named(EXPRESSIONS), named(ACTIONS)
     outfits = "、".join(OUTFITS)
-    expr_hints = "；".join(f"{n}={h}" for n, (h, _, _) in EXPRESSIONS.items() if n not in ("平静",))
-    act_hints = "；".join(f"{n}={h}" for n, (h, _, _) in ACTIONS.items())
     return f"""【表情与动作标签】
-你在屏幕上的样子（桌面形态）是一个 Live2D 形象，用方括号标签控制。标签不会被显示或念出来。
+你在屏幕上的样子（桌面形态）是一个 Live2D 形象，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
 表情（会一直保持，直到换另一个）：{exprs}
 动作（做一次就结束）：{acts}
-含义：{expr_hints}；{act_hints}
 换衣服：写 [换装:衣服名]，衣服有：{outfits}。只在主人让你换、或者场景很合适时才换（比如要睡觉了换睡衣）。
 规则：
 1. 每次回复的最开头必须先写一个表情标签。
