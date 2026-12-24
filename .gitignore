@@ -51,3 +51,5 @@ node_modules/
 
 # Recordings of the real Yamanote line (home/page/voice/CREDITS.md): not ours to publish
 home/page/voice/real/
+
+/home/page/bgm/*.local.m4a

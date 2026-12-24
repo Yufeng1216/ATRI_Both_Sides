@@ -1,0 +1,25 @@
+FreePD public domain recordings (CC0 1.0), unchanged MP3 files.
+https://github.com/0lhi/FreePD/tree/cf011c7016595833b550a88ff127f089188b25f8
+https://creativecommons.org/publicdomain/zero/1.0/
+Local filename | Original path | Integrated loudness (LUFS)
+home.am.mp3 | Upbeat/Ukulele Song.mp3 | -17.7
+home.day.mp3 | Romance/Pina Colada.mp3 | -21.4
+home.pm.mp3 | Zoned/Chill Urban.mp3 | -10.1
+prince.mp3 | Romance/Shining Stars.mp3 | -21.2
+sponge.am.mp3 | World/Be Jammin.mp3 | -16.3
+sponge.day.mp3 | World/Sunny Rasta.mp3 | -14.9
+sponge.pm.mp3 | Miscellaneous/Sunday Dub.mp3 | -8.6
+wars.am.mp3 | Miscellaneous/Soundtrack From the Starcourt Mall.mp3 | -11.2
+wars.day.mp3 | Miscellaneous/Planeteer Reaction.mp3 | -9.3
+wars.pm.mp3 | Miscellaneous/Adding the Sun.mp3 | -16.5
+tokyo.am.mp3 | Upbeat/City Sunshine.mp3 | -13
+tokyo.day.mp3 | Upbeat/Be Chillin.mp3 | -17.5
+tokyo.pm.mp3 | Zoned/Chill Cool NIght.mp3 | -12.7
+tokyo.live.mp3 | Miscellaneous/Groovin.mp3 | -15.7
+tokyo.bar.mp3 | Miscellaneous/Martini Sunset.mp3 | -17
+tokyo.food.mp3 | Miscellaneous/Flutey Jazz.mp3 | -18.1
+bamboo.am.mp3 | World/Coy Koi.mp3 | -15.9
+bamboo.day.mp3 | Zoned/Chill China Glitter.mp3 | -14.6
+bamboo.pm.mp3 | Zoned/Chill China Love.mp3 | -15.3
+
+Local override (outside FreePD, not CC0): tokyo.pm.local.m4a | user recording Stay With Me | -23.2 LUFS. Keep private.

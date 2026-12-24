@@ -1,6 +1,5 @@
-// The planets' tunes (songs.js), played on instruments made of plain waves (instruments.js): nothing is loaded. A song comes round with
-// parts left out or changed, so that it does not wear thin.
-/* global Instruments, Sound, Songs */
+// Local recordings with FreePD fallback. The original score remains available for missing files and tests.
+/* global Instruments, Sound, Songs, Planet, Lookout, Walk, Sites, HanabiTime */
 'use strict'
 const Music = (() => {
   const pitch = (n) => 440 * 2 ** ((n - 69) / 12)
@@ -20,7 +19,7 @@ const Music = (() => {
   let part = null // { key, gain, from: when its round began, round, beat: up to where it has been put down }
   function stage ({ ctx, out, hall }, s, at) { const gain = ctx.createGain(); gain.gain.setValueAtTime(0, at); gain.connect(out); const wet = ctx.createGain(); wet.gain.value = s.wet; gain.connect(wet); wet.connect(hall); return gain }
   // key: the planet, "" in the air; near: you are in there yourself, not looking on
-  M.tick = (planet, hour, near) => {
+  function fallback (planet, hour, near) {
     const { ctx } = Sound; const now = ctx.currentTime; const key = planet && Songs.at(planet, hour)
     if (part && part.key !== key) { const g = part.gain; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.8); setTimeout(() => g.disconnect(), 6000); part = null; M.playing = '' }
     if (!key) return
@@ -35,6 +34,192 @@ const Music = (() => {
   }
   // the same into a context that is only reckoned out, to look at how it sounds
   M.draft = (wired, key, seconds, round = 0) => { const s = Songs.get(key); const g = stage(wired, s, 0); g.gain.setValueAtTime(s.loud * 0.42, 0); const one = 60 / s.bpm; for (const [t, who, n, long, loud] of score(key, round, 0, Math.min(seconds / one, s.chords.length * s.beats))) V[who](wired.ctx, g, 0.05 + t * one, pitch(n), long * one, loud) }
+  // Stream the current local recording through the same mix as speech ducking and mute.
+  // Gain trims target -27 LUFS before the master volume. See bgm/SOURCES.txt.
+  const trims = {
+    'home.am': 0.3428,
+    'home.day': 0.5248,
+    'home.pm': 0.1429,
+    'prince': 0.5129,
+    'sponge.am': 0.2917,
+    'sponge.day': 0.2483,
+    'sponge.pm': 0.1202,
+    'wars.am': 0.1622,
+    'wars.day': 0.1303,
+    'wars.pm': 0.2985,
+    'tokyo.am': 0.1995,
+    'tokyo.day': 0.3350,
+    'tokyo.pm': 0.6457,
+    'tokyo.live': 0.2723,
+    'tokyo.bar': 0.3162,
+    'tokyo.food': 0.3589,
+    'bamboo.am': 0.2786,
+    'bamboo.day': 0.2399,
+    'bamboo.pm': 0.2600
+  }
+  // Private recordings are optional. Values are integrated LUFS measured over each file.
+  const levels = {
+    'home.am': -19.2,
+    'home.day': -30.8,
+    'home.pm': -19.7,
+    'home.rain': -34.7,
+    'home.room': -34.6,
+    'home.sleep': -36.4,
+    'tokyo.am': -31.7,
+    'tokyo.day': -27.5,
+    'tokyo.pm': -23.2,
+    'tokyo.late': -32.7,
+    'tokyo.rain': -27.5,
+    'tokyo.dusk': -32.9,
+    'tokyo.bar': -32.9,
+    'tokyo.live': -27.8,
+    'tokyo.food': -26.7,
+    'tokyo.fireworks': -26.4,
+    'tokyo.wheel': -27.8,
+    'tokyo.roof': -25.9,
+    'tokyo.flat': -23.2,
+    'tokyo.rail': -29.3,
+    'sponge.am': -25.3,
+    'sponge.day': -28.1,
+    'sponge.pm': -29,
+    'sponge.beach': -28.1,
+    'sponge.food': -26.6,
+    'wars.am': -26.8,
+    'wars.day': -26,
+    'wars.pm': -25.7,
+    'wars.dusk': -42.5,
+    'wars.wild': -27.2,
+    'bamboo.am': -27.9,
+    'bamboo.day': -30,
+    'bamboo.pm': -30.7,
+    'bamboo.grove': -27.9,
+    'bamboo.market': -28,
+    'prince.rose': -28.6,
+    'prince.sky': -26.9,
+    'flight.day': -27.6,
+    'flight.night': -29.1
+  }
+  const unavailable = new Set()
+  const positions = new Map()
+  let current = null
+  let pending = ''
+  let since = 0
+
+  // Resolve special locations before the normal planet/time schedule.
+  M.scene = (planet, hour, state) => {
+    const base = planet && Songs.at(planet, hour)
+    if (!state) return base
+    const { flying, who, pitch, rain } = state
+    if (flying) return hour >= 5 && hour < 18 ? 'flight.day' : 'flight.night'
+    if (!who || !who.placed || !base || planet.includes('.')) return base
+    const p = who.pos
+    const pose = who.pose || ''
+    const o = Planet.get(planet)
+    const x = p.x - o.mid[0]; const z = p.z - o.mid[1]
+    const around = (a, b, r) => Math.hypot(x - a, z - b) < r
+    if (planet === 'home') {
+      if (/sleep/.test(pose)) return 'home.sleep'
+      if (p.x > 4 && p.x < 13 && p.z > -9 && p.z < -2.2) return 'home.room'
+      if (rain) return 'home.rain'
+    } else if (planet === 'tokyo') {
+      if (/rail/.test(pose)) return 'tokyo.rail'
+      if (/wheel/.test(pose)) return 'tokyo.wheel'
+      if (Lookout.up(p) && Lookout.over(Walk.way(o, p.x, p.z))) return 'tokyo.roof'
+      const close = (name, r) => {
+        const site = Sites.at(name)
+        return Walk.apart(o, p, { x: site[0] + o.mid[0], z: site[1] + o.mid[1] }) < r
+      }
+      if (p.y < 66 && close('flat', 3.2)) return 'tokyo.flat'
+      if (HanabiTime.at() >= 0 && close('hanabi', 35)) return 'tokyo.fireworks'
+      if (rain) return 'tokyo.rain'
+      if (hour >= 23 || hour < 5) return 'tokyo.late'
+      if (hour >= 17 && hour < 18) return 'tokyo.dusk'
+    } else if (planet === 'sponge') {
+      if (around(11, 11.4, 6)) return 'sponge.food'
+      if (around(4, 25, 8)) return 'sponge.beach'
+    } else if (planet === 'wars') {
+      if (hour >= 17 && hour < 18.5) return 'wars.dusk'
+      if (!around(0, 0, 21)) return 'wars.wild'
+    } else if (planet === 'bamboo') {
+      if (around(-9.1, -5.2, 5)) return 'bamboo.grove'
+      if (around(4.05, 0.05, 3) || around(-3.35, 0.2, 3)) return 'bamboo.market'
+    } else if (planet === 'prince') {
+      if (pitch > 0.45) return 'prince.sky'
+      if (around(0, -0.6, 3)) return 'prince.rose'
+    }
+    return base
+  }
+
+  function retire (track) {
+    const { audio, source, gain, id } = track
+    if (!track.failed) positions.set(id, audio.currentTime)
+    const release = () => {
+      audio.onerror = null
+      audio.pause()
+      source.disconnect()
+      gain.disconnect()
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    if (audio.paused) return release()
+    gain.gain.setTargetAtTime(0, Sound.ctx.currentTime, 0.48)
+    setTimeout(release, 3300)
+  }
+
+  function open (key, local) {
+    const id = key + (local ? '.local.m4a' : '.mp3')
+    const audio = new Audio('bgm/' + id)
+    audio.loop = true
+    if (positions.has(id)) audio.currentTime = positions.get(id)
+    const source = Sound.ctx.createMediaElementSource(audio)
+    const gain = Sound.ctx.createGain()
+    gain.gain.value = 0
+    source.connect(gain)
+    gain.connect(Sound.out)
+    const trim = local ? 10 ** ((-27 - levels[key]) / 20) : trims[key]
+    const track = { key, id, audio, source, gain, trim, near: null, failed: false }
+    const play = () => audio.play().catch(err => {
+      if (current !== track) return
+      if (err.name === 'NotAllowedError') {
+        window.addEventListener('pointerdown', () => { if (current === track) play() }, { once: true })
+      } else track.failed = true
+    })
+    audio.onerror = () => { track.failed = true }
+    play()
+    return track
+  }
+
+  M.tick = (planet, hour, near, state) => {
+    const now = Sound.ctx.currentTime
+    const base = planet && Songs.at(planet, hour)
+    const scene = M.scene(planet, hour, state)
+    const local = levels[scene] !== undefined && !unavailable.has(scene + '.local.m4a')
+    const key = local ? scene : base
+    const id = key + (local ? '.local.m4a' : '.mp3')
+    if (current && current.failed) {
+      unavailable.add(current.id)
+      retire(current)
+      current = null
+      M.playing = ''
+      return
+    }
+    if (pending !== id) { pending = id; since = now }
+    if (current && current.id !== id) {
+      const travel = !key || key.startsWith('flight.') || current.key.startsWith('flight.')
+      if (!travel && now - since < 1.25) return
+      retire(current)
+      current = null
+      M.playing = ''
+    }
+    if (!key || unavailable.has(id)) return fallback(planet, hour, near)
+    if (part) fallback('', hour, near)
+    if (!current) current = open(key, local)
+    M.playing = key
+    if (near !== current.near) {
+      current.near = near
+      current.gain.gain.setTargetAtTime(current.trim * (near ? 1 : 0.62), now, 0.8)
+    }
+  }
   return M
 })()
 if (typeof module !== 'undefined') module.exports = Music; else window.Music = Music
