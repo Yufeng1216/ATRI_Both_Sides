@@ -42,7 +42,7 @@ pet_width: 360
 pet_height: 480
 chat_robot_name: "ATRI"
 user_name: "You"
-window_name: "ATRI Chatbot"
+window_name: "ATRI"
 
 # Talking on her own when you are quiet
 greet_on_start: true
