@@ -15,6 +15,10 @@ import sys
 import threading
 import time
 
+for _out in (sys.stdout, sys.stderr):  # her log (app/launch.pyw) takes every character there is
+    if hasattr(_out, "reconfigure"):
+        _out.reconfigure(encoding="utf-8", errors="replace")
+
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "1"
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the project folder
 
