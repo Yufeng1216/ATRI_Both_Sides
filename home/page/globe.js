@@ -81,7 +81,7 @@ const Globe = (() => {
   box.addEventListener('pointermove', (e) => { if (!big) return; if (mouse) { const [dx, dy] = [e.clientX - mouse.x, e.clientY - mouse.y]; mouse.far += Math.hypot(dx, dy); mouse.x = e.clientX; mouse.y = e.clientY; if (mouse.far > 4) roll(-dx, dy) } else G.hover(...place(e)) })
   box.addEventListener('pointerup', (e) => { const m = mouse; mouse = null; if (big && m && m.far <= 4) G.choose(...place(e)) })
   document.addEventListener('pointerdown', (e) => { if (big && !box.contains(e.target)) { e.stopPropagation(); G.open(false) } }, true)
-  window.addEventListener('wheel', (e) => { if (big) { e.stopImmediatePropagation(); G.zoom(e.deltaY) } }, { capture: true, passive: true })
+  window.addEventListener('wheel', (e) => { if (big) e.stopImmediatePropagation() }, { capture: true, passive: true })
   G.hover = (x, y) => { const m = G.under(x, y); if (m !== over) { if (over) over.e.classList.remove('hot'); over = m; if (m) m.e.classList.add('hot') } box.style.cursor = m ? 'pointer' : '' }
 
   // o: the planet you are on, or null in the air; at: where she is, if she is on it too.

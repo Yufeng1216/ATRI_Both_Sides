@@ -30,9 +30,9 @@ const BulletFolk = (() => {
     if (out < 0) return sit; const l = long(outward); const d = out * PACE; if (d > l) return null; const a = at(outward, d); return { ...a, walk: 1, seen: smooth(l, l - 1.4, d) }
   }
   const B = { person, SEATS }; let all = null; const Q = new THREE.Quaternion()
-  function build (scene) {
+  function build (scene) { // (carry: a crowd is drawn where it says, without the sky's own x (planet.js), so that is taken off again)
     all = []; for (const train of [0, 1]) for (const dir of [0, 1]) for (const car of [0, 1, 2]) {
-      const box = { train, dir, car, T: 0 }; const list = SEATS[car].map((seat, n) => ({ x: S.SEATS[seat][0], z: S.SEATS[seat][1], y: 0, kind: 'stand', figure: KINDS[(car + dir) % 3][n % 2], scale: 0.9 + 0.017 * ((n * 5 + car) % 5), move: () => person(car, n, dir, box.T) })); box.root = Crowd.indoors(list); box.root.traverse((m) => { m.userData.far = true }); scene.add(box.root); all.push(box)
+      const box = { train, dir, car, T: 0 }; const list = SEATS[car].map((seat, n) => ({ x: S.SEATS[seat][0], z: S.SEATS[seat][1], y: 0, kind: 'stand', figure: KINDS[(car + dir) % 3][n % 2], scale: 0.9 + 0.017 * ((n * 5 + car) % 5), move: () => person(car, n, dir, box.T) })); box.root = Crowd.indoors(list); box.root.userData.carry = new THREE.Matrix4().makeTranslation(-Planet.SKY, 0, 0); box.root.traverse((m) => { m.userData.far = true }); scene.add(box.root); all.push(box)
     }
   }
   // camera: where one looks from; near: how close it has to be

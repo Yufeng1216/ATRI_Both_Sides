@@ -82,7 +82,7 @@ const Sky = (() => {
     const puffs = new THREE.Group(); puffs.position.set(...o.space); puffs.userData.key = o.key
     for (let i = 0; i < count; i++) {
       const y = 0.78 - 1.7 * (i + 0.5) / count; const a = i * 2.4 + from; const r = Math.sqrt(1 - y * y); const h = o.r + high + (i * 5 % 9); const p = new THREE.Mesh(heaps[i % heaps.length], white)
-      p.position.set(Math.cos(a) * r * h, y * h, Math.sin(a) * r * h); p.scale.setScalar(big + (i * 7 % 5) * 0.14 * big / 0.8); puffs.add(p)
+      p.position.set(Math.cos(a) * r * h, y * h, Math.sin(a) * r * h); p.userData.big = big + (i * 7 % 5) * 0.14 * big / 0.8; p.scale.setScalar(p.userData.big); puffs.add(p)
     }
     scene.add(puffs); clouds.push(puffs); (about[o.key] = about[o.key] || []).push(puffs)
   }
@@ -135,7 +135,10 @@ const Sky = (() => {
   const Z = new THREE.Vector3(); const X = new THREE.Vector3(); const up = new THREE.Vector3(); const face = new THREE.Matrix4(); const undo = new THREE.Quaternion()
   function upright (puffs, eye) {
     up.copy(Y).applyQuaternion(sky); puffs.updateMatrixWorld(); undo.copy(puffs.quaternion).invert()
-    for (const p of puffs.children) { Z.copy(eye).sub(p.getWorldPosition(X)); X.crossVectors(up, Z); if (X.lengthSq() < 1) continue; X.normalize(); Z.crossVectors(X, up); p.quaternion.setFromRotationMatrix(face.makeBasis(X, up, Z)).premultiply(undo) }
+    for (const p of puffs.children) {
+      Z.copy(eye).sub(p.getWorldPosition(X)); if (p.userData.big) { const full = p.userData.big; const d = Bullet.from ? Z.length() / full : 99; p.scale.setScalar(full * Math.max(0.001, Math.min(1, (d - 4.5) / 6))) } // the train comes through: it makes way, none floats into the carriage
+      X.crossVectors(up, Z); if (X.lengthSq() < 1) continue; X.normalize(); Z.crossVectors(X, up); p.quaternion.setFromRotationMatrix(face.makeBasis(X, up, Z)).premultiply(undo)
+    }
   }
 
   // here: on which planet; eye: the camera, so
