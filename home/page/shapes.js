@@ -16,13 +16,16 @@ const Shapes = (() => {
     shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2 })
   }
   // 'pane': a window. By day it is glass; at night its colour is what one sees behind it: a lit room, or a dark one.
-  S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [], room: [] })
+  S.night = { value: 0 }; const empty = () => ({ body: [], small: [], glow: [], glass: [], shade: [], pane: [], room: [], flood: [] })
   const lit = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	float room = dot(vColor, vec3(.3, .5, .2)); diffuseColor.rgb = mix(mix(vec3(.045, .085, .14), vec3(.3, .43, .54), smoothstep(.1, 1., room)), vColor, smoothstep(.1, .8, night));`) }; m.customProgramCacheKey = () => 'pane'; return m }
   MATS.pane = lit(new THREE.MeshBasicMaterial(white)); if (LIVE && window.Depths) window.Depths.lit(MATS.pane)
   // 'room': like body, but inside a house whose lamps are on: at night it keeps its own colours (tokyo_flank.js)
   const warm = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vec3(.74, .66, .54) * night;') }; m.customProgramCacheKey = () => 'room'; return m }
   MATS.room = warm(new THREE.MeshLambertMaterial(white))
+  // 'flood': what has floodlights on it (the red tower, the great dome). By day its own colour; at night the hue in that colour comes out, pure: orange burns, cream turns to gold, a breath of lilac to violet.
+  const flood = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float most = max(vColor.r, max(vColor.g, vColor.b)), least = min(vColor.r, min(vColor.g, vColor.b)) * .9; totalEmissiveRadiance += (vColor - least) / max(most - least, .02) * most * .92 * night; diffuseColor.rgb *= 1. - .6 * night;') }; m.customProgramCacheKey = () => 'flood'; return m }
+  MATS.flood = flood(new THREE.MeshLambertMaterial(white))
   // Something alive that carries its own lamps: street light does not reach what moves (tokyo_glow.js), so it is lit from here
   const own = {}
   S.lamplit = (g) => { g.traverse((m) => { const kind = ['body', 'small'].find((k) => m.material === MATS[k]); if (kind) { if (!own[kind]) { own[kind] = warm(MATS[kind].clone()); own[kind].userData.lamplit = true } m.material = own[kind] } }); return g }
@@ -143,7 +146,7 @@ const Shapes = (() => {
 
   const LOW = 1.3; const follow = (h) => { const k = Math.max(0, Math.min(1, (h - 0.3) / (LOW - 0.3))); return 1 - k * k * (3 - 2 * k) }
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
-  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') { lit(LAID[k]); if (LIVE && window.Depths) window.Depths.lit(LAID[k]) } if (k === 'room') warm(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
+  for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') { lit(LAID[k]); if (LIVE && window.Depths) window.Depths.lit(LAID[k]) } if (k === 'room') warm(LAID[k]); if (k === 'flood') flood(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
   const PARTS = [spread(12), spread(42), spread(96)] // parts of a ball, evenly spread

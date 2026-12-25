@@ -487,7 +487,7 @@
       b(.088,.96,.088,orange,0,15.39,0)
       lit(.18,.18,.18,red,0,15.9,0)
     }
-    f.at(0,0,0,0,2.025,()=>truss(false))
+    f.at(0,0,0,0,2.025,()=>f.as('flood',()=>truss(false))) // at night it burns orange and white from its feet to its tip
     room(4.4,4.4,4.4,3.74,milk,null,white)
     b(8.69,3.76,8.69,white,0,5.78,0)
     row(4,(_,i,a)=>f.at(0,0,0,a,()=>{

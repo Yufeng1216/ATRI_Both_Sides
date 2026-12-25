@@ -6,6 +6,7 @@
   "think_every_minutes": 8,
   "talk_replies_per_hour": 120,
   "think_every_minutes_alone": 40,
+  "cross_every_minutes": 5,
   "meetings_per_hour": 6,
   "notices_per_hour": 12,
   "voices": true,

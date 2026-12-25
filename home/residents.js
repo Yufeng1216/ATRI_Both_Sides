@@ -26,6 +26,7 @@ const Kyoto = require('./kyoto_words')
 const Alive = require('./page/resident_alive')
 const { Notice } = require('./residents_notice')
 const { Will, YOU } = require('./residents_will')
+const { Paths } = require('./residents_paths')
 
 const DIR = path.join(__dirname, 'residents'); const WALK = 1.9; const RUN = 3.6
 const NEAR = 2.6; const LEFT = 6 // blocks: to begin a talk, and to have walked away from it
@@ -40,7 +41,7 @@ class Residents {
     for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'settings.json').sort()) {
       try { const who = read(f); who.id = f.slice(0, -5); if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
     }
-    this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this)
+    this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this)
     view.residents = () => this.all.map((p) => this._shown(p)); guest.residents = this
     this.air = Weather.at(Date.now()).kind; this.fire = shows(Clock.real()); for (const p of this.all) { p.block = this._block(p); this._place(p) }
   }
@@ -83,7 +84,7 @@ class Residents {
   }
 
   // ----- each half second -----
-  tick () { this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now) }
+  tick () { this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now); this.paths.tick(now) }
   about (p, at) { return Home.about(p) && Home.together(at, this.where(p)) }
   ask (p, kind, text, more) { this._ask(p, kind, text, more) }
   _here (p) { const g = this.guest; return !!g.pos && g.planet().key === p.key && !(g.inCab && g.pos.y > 72) } // whether you are on their planet

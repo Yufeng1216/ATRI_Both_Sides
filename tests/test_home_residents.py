@@ -245,16 +245,30 @@ class DayTest(unittest.TestCase):
     def test_they_walk_every_step(self):  # half an hour of all of them, no jump, and back to the day when nobody answers
         out = subprocess.run(["node", "-e", """
             require('./bake').load('ground.bin'); const { Residents } = require('./residents'); const Planet = require('./page/planet'); const Walk = require('./page/walk'); const Clock = require('./world_clock')
-            const real = Date.now; let extra = 0; Date.now = () => real() + extra; const t0 = real(); Clock.real = () => 15.8 + (Date.now() - t0) / 36e5; const o = Planet.get('tokyo')
+            const t0 = Date.now(); let extra = 0; Date.now = () => t0 + extra; Clock.real = () => 15.8 + (Date.now() - t0) / 36e5; const o = Planet.get('tokyo')
             const R = new Residents({ tell () {} }, { pos: { x: 1141, y: 64, z: -20 }, planet: () => o }, () => {}); const last = {}; let jumps = 0; let went = 0
             ;(async () => {
               for (let i = 0; i < 3600; i++) {
-                extra += 500; R.tick(); if (i % 5 === 0) await new Promise((r) => setImmediate(r)); while (R.ways.busy) { extra -= 2; await new Promise((r) => setTimeout(r, 2)) }
+                extra += 500; R.tick(); if (i % 5 === 0) await new Promise((r) => setImmediate(r)); while (R.ways.busy) await new Promise((r) => setTimeout(r, 2))
                 for (const p of R.all) { const q = R.where(p); const l = last[p.id]; const rides = p.state.kind === 'ride' || (l && l.k === 'ride'); if (l && l.k !== 'in' && Walk.apart(o, l, q) > (rides ? 4.6 : 3.4)) jumps++; if (p.state.kind === 'walk') went++; last[p.id] = { x: q.x, z: q.z, k: p.state.kind } }
               }
               process.stdout.write(JSON.stringify({ jumps, went: went > 200, n: R.all.length >= 4 })); process.exit()
             })()"""], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
         self.assertEqual(json.loads(out.stdout or "null"), {"jumps": 0, "went": True, "n": True}, out.stderr)
+
+    def test_paths_cross_now_and_then(self):  # you stand before your door: somebody comes by on an errand of their own, and only if wished
+        out = subprocess.run(["node", "-e", """
+            require('./bake').load('ground.bin'); const { Residents } = require('./residents'); const Planet = require('./page/planet'); const Walk = require('./page/walk'); const Clock = require('./world_clock'); const Doors = require('./page/doors')
+            const t0 = Date.now(); let extra = 0; Date.now = () => t0 + extra; Clock.real = () => 14 + (Date.now() - t0) / 36e5; const o = Planet.get('tokyo'); const at = Doors.before('yours', 1.7)
+            const all = [0, 5].map((every) => { const R = new Residents({ tell () {} }, { pos: { x: at.x, y: 64, z: at.z }, planet: () => o }, () => {}); R.set.cross_every_minutes = every; return R })
+            ;(async () => {
+              const sent = [0, 0]; const near = [99, 99]
+              for (let i = 0; i < 1800; i++) {
+                extra += 500; for (const [k, R] of all.entries()) { R.tick(); while (R.ways.busy) await new Promise((r) => setTimeout(r, 2)); sent[k] = R.paths.sent.length; for (const [p, , t] of R.paths.sent) near[k] = Math.min(near[k], Walk.apart(o, R.guest.pos, R.where(p))) }
+              }
+              process.stdout.write(JSON.stringify([sent[0], sent[1] > 0, near[1] < 26 && near[1] > 1])); process.exit()
+            })()"""], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        self.assertEqual(json.loads(out.stdout or "null"), [0, True, True], out.stderr)
 
     def test_what_you_say_aloud_reaches_the_one_you_talk_with(self):
         """A pad has no keyboard: the voice button types for you, to the resident and not to ATRI."""

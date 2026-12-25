@@ -71,7 +71,7 @@ class ResidentsTest(unittest.TestCase):
 
     def test_a_day_out_by_train_and_home_again(self):
         node("""
-        const { places } = require('./places'); const { Residents } = require('./residents'); const R = new Residents({ tell () {} }, { pos: null, planet: () => P.get('tokyo'), inCab: false }, () => {}); R.set.think_every_minutes_alone = 1e9
+        require('./world_clock').real = () => 11; const { places } = require('./places'); const { Residents } = require('./residents'); const R = new Residents({ tell () {} }, { pos: null, planet: () => P.get('tokyo'), inCab: false }, () => {}); R.set.think_every_minutes_alone = 1e9
         ;(async () => {
           const p = R.get('maya'); p.asked = Date.now(); p.extra = null; const kinds = []; const beat = setInterval(() => { R.tick(); const d = R.doing(p); if (kinds[kinds.length - 1] !== d) kinds.push(d) }, 12)
           R.go(p, places('tokyo').find((q) => q.travel), 5, false); assert(await until(() => p.key === 'kyoto' && p.state.kind === 'at' && !p.trip && p.place, 25), kinds.join('|'))

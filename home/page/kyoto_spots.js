@@ -48,12 +48,12 @@ const KyotoSpots = (() => {
     ...[-2.6, -1.3, 1.3].map((x) => seat('tsubaki', x, -1.5, [0, -1], 0.36, '坐到池边泡脚', '坐在山茶汤的池边泡着脚看墙上的山', 'sit')), seat('tsubaki', 1.35, 1.4, [0, -1], 0.24, '泡完歇会儿', '坐在山茶汤的长凳上吹风', 'sit'),
     ...all([[-1.72, 1.05], [-1.55, 2.35]], ([x, z]) => both.map((k) => seat('satsuki', x + k * 0.62, z + T, [-k, 0], 0.33, '坐下翻旧书', '坐在茶与旧书的铺子里喝焙茶、翻旧书', 'sit+read', 'book'))),
     // ----- at home -----
-    seat('shino', -0.3, -4.5, [0, 1], UP + 0.09, '躺下睡觉', HOMES.shino.bed, 'sleep', '', own('shino')),
+    seat('shino', -0.3, -3.72, [0, 1], UP + 0.09, '躺下睡觉', HOMES.shino.bed, 'sleep', '', own('shino')),
     seat('shino', -2.15, -4.1, [-1, 0], mat, '写作业', '在老町屋后屋的书桌前写作业', 'floor+write', 'pen', own('shino')),
     seat('shino', -1.95, 3.98, [0, -1], UP + 0.24, '织布', '坐在老町屋的织机前织一段腰带', 'sit+piano', '', own('shino')),
     seat('shino', 0.2, 2.02, [0, 1], mat, '坐进被炉', '坐在老町屋的被炉边吃橘子', 'floor+tea', 'orange', guest('shino')), seat('shino', 1, 2.75, [-1, 0], mat, '坐进被炉', '坐在老町屋的被炉边吃橘子', 'floor+tea', 'orange', guest('shino')),
     ...[-1.7, -0.9].map((x) => seat('shino', x, -1.5, [0, 1], UP - 0.2, '坐到檐廊上', '坐在老町屋的檐廊上看小庭院', 'sit', '', guest('shino'))),
-    seat('satsuki', -2.35, -5.15 + T, [0, 1], UP + 0.09, '躺下睡觉', HOMES.a.bed, 'sleep', '', own('a')),
+    seat('satsuki', -2.35, -4.38 + T, [0, 1], UP + 0.09, '躺下睡觉', HOMES.a.bed, 'sleep', '', own('a')),
     seat('satsuki', -0.25, -5.37 + T, [0, -1], mat, '坐到矮桌前', '在茶铺后面小房间的矮桌前记账、写信', 'floor+write', 'pen', own('a')),
     seat('satsuki', -0.9, -2.8 + T, [0, 1], mat, '坐下吃晚饭', '在茶铺后面的客厅里吃晚饭', 'floor+tea', 'noodles', own('a')),
     seat('satsuki', 0, -2.1 + T, [-1, 0], mat, '坐下看电视', '在茶铺后面的客厅里看电视', 'floor', '', guest('a')), seat('satsuki', -0.9, -1.4 + T, [0, -1], mat, '坐到矮桌边', '在茶铺后面客厅的矮桌边喝茶', 'floor+tea', 'cup', guest('a'))
