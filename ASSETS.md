@@ -1,0 +1,17 @@
+# What the MIT license does not cover
+
+The [license](LICENSE) is for the source code and its documentation. These belong to others, or have terms of their own.
+[许可](LICENSE)只管代码和文档；下面这些归别人所有，或者另有条款。
+
+| Where | What | Terms |
+|---|---|---|
+| `assets/`, `docs/assets/`, `home/page/*.png` | ATRI's Live2D model, icons, banner | the character belongs to the makers of *ATRI -My Dear Moments-*; no license is given |
+| `home/page/voice/`, `home/residents/voices/` | voices made with AI models | no license is given; more in [CREDITS](home/page/voice/CREDITS.md) |
+| `home/page/folk/` | pictures of people and characters | fan art; the characters belong to their owners; no license is given |
+| `home/page/residents/` | the residents, after VRoid's sample models | Shibu, Shino, Victoria and Vivi CC0; AvatarSample A and B under VRoid's own terms; more in the [notes](home/residents/说明.md) |
+| `home/page/bgm/` | music from FreePD | CC0, [sources](home/page/bgm/SOURCES.txt) |
+| `home/page/font/` | Xiaolai, the handwriting | [SIL OFL 1.1](home/page/font/OFL.txt) |
+
+Characters, places and names from other works stay their owners', also where they are drawn by code.
+
+The programs it is built on keep their own licenses. PyQt5 is GPL v3: whoever passes on a packaged version with it inside has to follow the GPL.
