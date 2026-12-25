@@ -1,6 +1,7 @@
 """Fast checks that need no model, microphone, camera or network.
 Run from the project folder:  venv\\Scripts\\python.exe -m unittest discover tests"""
 import os
+import re
 import sys
 import time
 import unittest
@@ -179,6 +180,23 @@ class PhoneCallTest(unittest.TestCase):
         self.assertFalse(self._over_her(keys, 0.001))  # typing does not
         self.assertFalse(self._over_her(lambda i, t, rng: 0, 0.001))
         self.assertFalse(self._over_her(lambda i, t, rng: 0, 0.3))  # nor does she herself, out of the speakers
+
+    def test_a_new_icon_has_a_new_address(self):  # or the phone keeps the old one
+        import asyncio
+        import tempfile
+
+        import phone
+        with tempfile.TemporaryDirectory() as d:
+            icon, pages = os.path.join(d, "icon.png"), []
+            server = phone.PhoneServer.__new__(phone.PhoneServer)
+            server.config, server.image = {"phone_icon": icon}, icon
+            for picture in (b"one", b"one", b"two"):
+                with open(icon, "wb") as f:
+                    f.write(picture)
+                pages.append(re.findall(r'"(/icon\.png[^"]*)"', asyncio.run(server._index(None)).text))
+        self.assertEqual([len(p) for p in pages], [2, 2, 2])
+        self.assertEqual(pages[0], pages[1])
+        self.assertNotEqual(pages[1], pages[2])
 
     def test_phone_line_waits_for_the_start_up_question(self):
         from types import SimpleNamespace

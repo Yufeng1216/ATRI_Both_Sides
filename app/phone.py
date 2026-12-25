@@ -18,6 +18,7 @@ binary frames are 16 kHz mono int16 audio.
 Here -> phone: JSON "pin" (ok), "state" (call: idle / active / held, note), "said",
 "heard", "stop", "modes" (list of name + label, now, state: ready / switching / failed, note), "photo" (ok, note: only when it could not be used); binary frames are a clip: 4-byte id (little-endian), then the wav."""
 import asyncio
+import hashlib
 import json
 import os
 import random
@@ -45,6 +46,12 @@ def pairing_code():
     with open(PIN_FILE, "w", encoding="utf-8") as f:
         f.write(pin)
     return pin
+
+
+def icon_mark(path):
+    """A few letters that change when the picture does."""
+    with open(path, "rb") as f:
+        return hashlib.md5(f.read()).hexdigest()[:8]
 
 
 class PhoneServer:
@@ -149,7 +156,11 @@ class PhoneServer:
 
     async def _index(self, _request):
         from aiohttp import web
-        return web.FileResponse(os.path.join(WEB_DIR, "index.html"), headers={"Cache-Control": "no-cache"})
+        with open(os.path.join(WEB_DIR, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        # A new picture gets a new address: Safari and Cloudflare keep the one they have seen.
+        page = page.replace("/icon.png", f"/icon.png?v={icon_mark(self._icon_path())}")
+        return web.Response(text=page, content_type="text/html", headers={"Cache-Control": "no-cache"})
 
     async def _image(self, _request):
         from aiohttp import web
@@ -158,8 +169,11 @@ class PhoneServer:
     async def _icon(self, _request):
         """What the page looks like once it is put on the phone's home screen."""
         from aiohttp import web
+        return web.FileResponse(self._icon_path(), headers={"Cache-Control": "no-cache"})
+
+    def _icon_path(self):
         path = self.config.get("phone_icon") or ""
-        return web.FileResponse(path if os.path.exists(path) else self.image, headers={"Cache-Control": "no-cache"})
+        return path if os.path.exists(path) else self.image
 
     async def _check_pin(self, pin):
         """True when right; wrong ones wait longer each time, and too many lock pairing."""
