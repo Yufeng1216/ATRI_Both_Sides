@@ -166,7 +166,7 @@ function before (renderer, camera) {
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) o.updateMatrixWorld(true)
-  if (Sound.tick(dt)) { Music.tick(flying && !rail ? '' : (here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { flying: flying && !rail, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
+  if (Sound.tick(dt)) { Music.tick((here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { space: flying && (!rail || Bullet.dark > 0.35), who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1) * (her.size || 1))

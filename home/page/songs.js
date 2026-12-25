@@ -1,4 +1,4 @@
-// What the planets sound like: a tune for the morning (up and about), one for the day and a quiet one for the evening
+// What the planets, and the way from one to the next, sound like: a tune for the morning (up and about), one for the day and a quiet one for the evening
 // each; the little prince has one, it is always night there. Each planet has its own instruments (instruments.js), scale and beat, whatever the hour. Chords bar by bar, a melody, who plays what. music.js plays.
 'use strict'
 const Songs = (() => {
@@ -85,6 +85,11 @@ const Songs = (() => {
           'a4:3 bb4:.5 a4:.5 | d5:3 r:1 | eb5:1.5 d5:.5 bb4:2 | a4:3 r:1 | g4:1 bb4:1 d5:1.5 c5:.5 | eb5:2 c5:2 | c#5:1 bb4:.5 a4:.5 g4:1 e4:1 | d4:4'],
         lead: ['ney', 0.46, 'oud'], back: [['oud', 0.26, (c) => [[0, c[0] + 12, 0.5], [0.5, c[1], 0.4], [1.5, c[2], 0.5], [2, c[1], 0.4], [2.5, c[2], 0.4], [3.5, c[1], 0.5]]], ['doum', 0.34, beats(0, 2.5)], ['tek', 0.22, beats(1, 1.5, 3)], ['drone', 0.14, every(2, 0, () => [[0, 38, 8]])]] }
     },
+    // among the stars, on the whale bus or in the bullet train: soft, nothing beats, everything has time
+    space: { bpm: 66, beats: 4, wet: 0.5, loud: 0.8,
+      chords: 'f3.a3.c4.e4 c3.g3.b3.e4 d3.a3.c4.f4 g3.b3.d4.e4 e3.g3.b3.d4 a2.e3.g3.c4 d3.f3.a3.c4 g2.d3.g3.b3 f3.a3.c4.e4 e3.g3.b3.d4 a2.e3.g3.c4 f3.a3.c4.g4 d3.f3.a3.c4 g3.b3.d4.g4 c3.g3.c4.e4 c3.g3.c4.e4',
+      tune: ['r:1 e5:1 g5:2 | g5:1.5 e5:.5 d5:2 | c5:1 d5:1 a5:2 | g5:3 r:1 | r:1 d5:1 g5:1 b5:1 | a5:2 g5:1 e5:1 | d5:1 e5:1 a4:2 | d5:3 r:1 | r:1 c5:1 g5:2 | b5:2 g5:1 d5:1 | e5:2 a5:1 g5:1 | c5:3 r:1 | d5:1 e5:1 a5:2 | g5:2 d5:2 | e5:4 | r:4'],
+      lead: ['electric', 0.4, 'vibes'], back: [['pad', 0.24, held(4)], ['electric', 0.13, spread([0, 1, 2, 3, 2, 1], 0.66, 1.4)], ['bass', 0.16, (c) => [[0, low(c[0], 48), 3.4]]], ['vibes', 0.09, every(2, 1, (c) => [[1, c[2] + 12, 1], [2, c[3] + 12, 1.6]])]] },
     kyoto: { // a koto over warm chords, five notes and no half steps between them, a stroll by the river
       day: { bpm: 92, beats: 4, swing: 0.56, wet: 0.28, loud: 0.85,
         chords: 'g3.b3.d4.f#4 e3.g3.b3.d4 c3.e3.g3.b3 d3.a3.d4.f#4 g3.b3.d4.g4 e3.g3.b3.d4 a2.e3.g3.c4 d3.a3.d4.f#4 c3.e3.g3.b3 d3.f#3.a3.d4 b2.f#3.a3.d4 e3.g3.b3.d4 c3.e3.g3.b3 a2.e3.g3.c4 d3.a3.d4.f#4 g3.b3.d4.g4',

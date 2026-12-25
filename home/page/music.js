@@ -21,7 +21,7 @@ const Music = (() => {
   // key: the planet, "" in the air; near: you are in there yourself, not looking on
   function fallback (planet, hour, near) {
     const { ctx } = Sound; const now = ctx.currentTime; const key = planet && Songs.at(planet, hour)
-    if (part && part.key !== key) { const g = part.gain; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.8); setTimeout(() => g.disconnect(), 6000); part = null; M.playing = '' }
+    if (part && part.key !== key) { const g = part.gain; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 1.8); setTimeout(() => g.disconnect(), 12000); part = null; M.playing = '' }
     if (!key) return
     const s = Songs.get(key); const one = 60 / s.bpm
     if (!part) { part = { key, gain: stage(Sound, s, now), from: now + 1.2, round: 0, beat: 0 }; M.playing = key }
@@ -102,7 +102,7 @@ const Music = (() => {
   // Resolve special locations before the normal planet/time schedule.
   M.scene = (planet, hour, state) => {
     const base = planet && Songs.at(planet, hour)
-    if (state && state.flying) return ''
+    if (state && state.space) return 'space'
     if (!state || planet !== 'tokyo' || !state.who || !state.who.placed) return base
     const { who, rain } = state
     const p = who.pos
@@ -178,9 +178,9 @@ const Music = (() => {
   }
 
   M.tick = (planet, hour, near, state) => {
-    if (state && state.flying) planet = ''
+    const space = !!(state && state.space)
+    if (space) planet = 'space' // on the way: never silent, never cut off
     const now = Sound.ctx.currentTime
-    if (!planet && pending) for (const gain of fading) ramp(gain, 0, 0.3)
     const base = planet && Songs.at(planet, hour)
     const scene = M.scene(planet, hour, state)
     const key = M.shelf(scene).length ? scene : base
@@ -202,18 +202,19 @@ const Music = (() => {
     }
     if (pending !== id) { pending = id; since = now }
     if (current && current.id !== id) {
-      if (key && !advance && now - since < 2) return
-      retire(current, key ? fadeSeconds : 0.3)
+      if (key && !advance && !space && now - since < 2) return
+      retire(current, space ? 5 : fadeSeconds)
       current = null
       M.playing = ''
     }
     if (!id) return fallback(planet, hour, near)
+    const landed = !!part && part.key === 'space'
     if (part) fallback('', hour, near)
     if (!current) current = open(key, next, shelf.length < 2)
     M.playing = key
     if (near !== current.near) {
       current.near = near
-      ramp(current.gain, current.trim * (near ? 1 : 0.62), fadeSeconds)
+      ramp(current.gain, current.trim * (near ? 1 : 0.62), landed ? 4 : fadeSeconds)
     }
   }
   return M

@@ -259,7 +259,7 @@ Tokyo has weather: `weather.js` works out three hours at a time, alike in the wi
 
 ### Sound
 
-`street_sound.js` has the sounds of Tokyo's streets (crossings, pachinko, shop doors, crows, the bell, level crossings, rain), all reckoned out and heard only close by. `sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
+`street_sound.js` has the sounds of Tokyo's streets (crossings, pachinko, shop doors, crows, the bell, level crossings, rain), all reckoned out and heard only close by. `sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: a soft one for the way between the planets, one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
 
 ### After changing a planet
 
