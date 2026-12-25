@@ -1,12 +1,13 @@
 // Your own little car: a black electric family car with a round back, as one sees them all over Tokyo. No maker's name on it. It looks
 // to -z, the ground is y = 0, the seat at the wheel is on the right as in Japan. The whole skin is one sum, body(z, v): lamps, seams and
-// trims are cut out of it and lie on it. What it is made of: car_paint.js; what is inside: car_cabin.js.
+// trims are cut out of it and lie on it. What it is made of: car_paint.js; what holds its roof up, and its wing: car_frame.js; what is
+// inside: car_cabin.js.
 // The parts that move or light up are handed out with it.
-/* global CarCabin, CarPaint, THREE, POSES, Shapes */
+/* global CarCabin, CarFrame, CarPaint, THREE, POSES, Shapes */
 'use strict'
 const CarModel = (() => {
   const C = { SIZE: Drive.SIZE, SEAT: [0.27, 0.06, 0.2], YOU: 0.85, LIFT: 0.07, EYE: [0.27, 1.06, 0.14] }; const { sin, cos, PI, min, max, abs, sqrt, hypot, sign, floor } = Math; const H = PI / 2
-  const PAINT = 0x0d0f14; const BLACK = 0x08090c; const TRIM = 0x181a1f; const RUBBER = 0x15161a; const STEEL = 0x9aa3ad; const DARK = 0x2b2f37; const CHROME = 0xc4ccd6
+  const PAINT = 0x20232a; const BLACK = 0x171920; const TRIM = 0x2c2f38; const RUBBER = 0x282a32; const STEEL = 0x9aa3ad; const DARK = 0x2b2f37; const CHROME = 0xc4ccd6
   const WHEEL = 0.232; const FRONT = -0.925; const BACK = 0.925; const ARCH = 0.274
   const mix = (a, b, k) => a + (b - a) * k; const soft = (a, b, x) => { const k = min(1, max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
   const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => mix(a, b, i / n))
@@ -28,8 +29,8 @@ const CarModel = (() => {
     const nose = soft(-1.0, -1.5, z); const tail = soft(1.1, 1.5, z); const lean = nose * 0.1 * ((y - 0.4) / 0.25) ** 2 - tail * (0.07 * max(0, (y - 0.5) / 0.3) ** 1.5 + 0.09 * max(0, (0.36 - y) / 0.16) ** 2)
     return [x, y, z + lean]
   }
-  const ROOF = [[-0.8, 0.768, 0.52], [-0.6, 0.905, 0.485], [-0.36, 1.075, 0.45], [-0.12, 1.2, 0.425], [0.14, 1.256, 0.418], [0.42, 1.25, 0.412], [0.78, 1.18, 0.405], [1.08, 1.05, 0.42], [1.37, 0.88, 0.47]] // z: how high, how wide it is up there
-  const PANE = (z) => { const [wide, , belt] = along(SIDE, z); const top = wide * 0.925 * round(z); const [high, w] = along(ROOF, z); const h = max(0.004, high - belt); return [[0, top - 0.004, belt], [1, mix(top, w, 0.4), belt + h * 0.42], [2, mix(top, w, 0.83), belt + h * 0.8], [3, w * 0.88, belt + h * 0.945], [4, w * 0.5, high - 0.006], [5, 0, high]] }
+  const ROOF = [[-0.8, 0.768, 0.52], [-0.6, 0.905, 0.485], [-0.36, 1.075, 0.45], [-0.12, 1.2, 0.425], [0.14, 1.256, 0.418], [0.42, 1.25, 0.412], [0.78, 1.196, 0.408], [1.08, 1.076, 0.425], [1.37, 0.898, 0.47]] // z: how high, how wide it is up there
+  const PANE = (z) => { const [wide, , belt] = along(SIDE, z); const top = wide * 0.925 * round(z + 0.1 * soft(1.02, 1.4, z)); const [high, w0] = along(ROOF, z); const w = min(w0, top * 0.98); /* round the corners of the tail as the body below it */ const h = max(0.004, high - belt); return [[0, top - 0.004, belt], [1, mix(top, w, 0.4), belt + h * 0.42], [2, mix(top, w, 0.83), belt + h * 0.8], [3, w * 0.88, belt + h * 0.945], [4, w * 0.5, high - 0.006], [5, 0, high]] }
   // u: 0 the sill of the windows, 3 the edge of the roof, 5 its middle
   const glass = (z, u) => { const [x, y] = along(PANE(z), u); return [x, y, z] }
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; const unit = (a) => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
@@ -52,9 +53,11 @@ const CarModel = (() => {
   // at the wheel: legs stretched out, both hands on it. (YOU: a hand's breadth smaller in there, or your hair would be through the roof)
   C.turned = 0
   // your eyes in there: the glass is clear from inside, and one looks through it; from outside it is dark and smooth
-  C.inside = (parts, on, night = 0) => { for (const [m, a, b] of [[parts.glass, 0.05, 0.62], [parts.roof, 0.3, 0.95]]) { m.material.opacity = on ? a : b; m.material.depthWrite = !on } CarPaint.lamp.value = on ? night : 0.25 * night }
+  C.inside = (parts, on, night = 0) => { for (const [m, a, b] of [[parts.glass, 0.05, 0.4], [parts.roof, 0.3, 1]]) { m.material.opacity = on ? a : b; m.material.depthWrite = !on } CarPaint.clear.value = on ? 1 : 0; CarPaint.lamp.value = on ? night : 0.25 * night }
+  // beside you: up on the cushion, the legs stretched into the room before it, both feet on the floor
+  POSES.car = (h) => { h.root.position.y = 0.4 - h.hip; h.root.rotation.x = 0.1; h.lleg.rotation.set(1.62, 0, 0.02); h.rleg.rotation.set(1.62, 0, -0.02); h.lknee.rotation.x = h.rknee.rotation.x = -0.62; h.larm.rotation.set(0.62, 0, 0.1); h.rarm.rotation.set(0.62, 0, -0.1) }
   POSES.drive = (h) => {
-    const a = max(-0.5, min(0.5, C.turned * 0.4)); h.root.position.y = 0.21 - h.hip; h.root.rotation.x = 0.16; h.lleg.rotation.set(1.42, 0, 0.03); h.rleg.rotation.set(1.42, 0, -0.03); h.lknee.rotation.x = h.rknee.rotation.x = -0.12
+    const a = max(-0.5, min(0.5, C.turned * 0.4)); h.root.position.y = 0.3 - h.hip; h.root.rotation.x = 0.16; h.lleg.rotation.set(1.5, 0, 0.03); h.rleg.rotation.set(1.5, 0, -0.03); h.lknee.rotation.x = h.rknee.rotation.x = -0.3
     h.larm.rotation.set(1.05 - a, 0, -0.06); h.rarm.rotation.set(1.05 + a, 0, 0.06); h.head.rotation.x -= 0.08; h.head.rotation.y += a * 0.6
   }
 
@@ -66,13 +69,8 @@ const CarModel = (() => {
     const zs = uniq([...nose.filter((z) => z < FRONT - ARCH - 0.01), ...edges(FRONT), ...steps(FRONT + ARCH + 0.02, BACK - ARCH - 0.02, 26), ...edges(BACK), ...tail.filter((z) => z > BACK + ARCH + 0.01)])
     coat(1, () => {
       lay(zs, 0, 1, 20); lay(uniq([...nose.filter((z) => z < -1.29), ...steps(-1.28, -0.68, 12)]), 1, 2, 12); lay(uniq([...steps(1.2, 1.36, 4), ...tail.filter((z) => z > 1.37)]), 1, 2, 12)
-      f.add(sheet(glass, (i, j) => [mix(1.03, 1.37, i), mix(0, 3, j)], 8, 10, 0.003), PAINT); f.add(band(glass, [[1.0, 3], [1.2, 3], [1.37, 3]], [0.05, 0.08], 0.004), PAINT) // the last post, painted
     })
-    // what is black and shines: posts between the windows, edge of the roof, sill of the windows
-    coat(0.7, () => {
-      f.add(sheet(glass, (i, j) => [mix(-0.79, 1.37, i), mix(0, 0.22, j)], 30, 2, 0.002), BLACK); f.add(band(glass, [[-0.785, 2.75], [-0.6, 2.95], [-0.36, 3], [-0.12, 3]], [0.05, 0.042], 0.005, 8), BLACK); f.add(band(glass, [[-0.12, 3], [0.4, 3], [0.78, 3], [1.05, 3]], 0.042, 0.005, 9), BLACK); f.add(band(glass, [[0.2, 0], [0.2, 3]], [0.09, 0.062], 0.004, 9), BLACK); f.add(band(glass, [[0.86, 0], [0.9, 1.5], [0.95, 2.95]], 0.03, 0.004, 6), BLACK)
-      f.add(band(glass, [[-0.12, 3], [-0.13, 4], [-0.14, 5]], 0.04, 0.003, 8), BLACK); f.add(band(glass, [[0.8, 3], [0.8, 4], [0.8, 5]], 0.055, 0.003, 8), BLACK); f.add(band(glass, [[-0.785, 0.16], [0.2, 0.1], [1.36, 0.16]], 0.03, 0.007, 22), BLACK); f.add(band(glass, [[-0.52, 0], [-0.52, 1], [-0.535, 2.1]], 0.014, 0.005, 6), BLACK)
-    })
+    CarFrame.build(f, coat, { body, glass, out }) // what holds the roof up, and the small wing
     // seams: bonnet, doors, tail, the flap over the plug
     const seam = (points, on = body, wide = 0.0065) => f.add(band(on, points, wide, 0.0015, 7), 0x020203)
     coat(0, () => {
@@ -96,20 +94,19 @@ const CarModel = (() => {
         f.tube([[s * 0.575, 0.78, -0.535], [s * 0.62, 0.795, -0.545], [s * 0.665, 0.818, -0.548]], 0.018, BLACK, 0.014)
         f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => { const g = new THREE.SphereGeometry(1, 20, 14); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, sign(x) * abs(x) ** 0.72 * 0.083, sign(y) * abs(y) ** 0.7 * 0.05, z > 0 ? z * 0.012 : z * 0.05) } g.computeVertexNormals(); f.add(g, PAINT, 0, 0, 0) })
         f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => { f.add(CarMirrors.frame(), BLACK, 0, 0, 0.004); coat(1.75, () => f.soft(...CarMirrors.SIZE, 0.006, 0.003, 0x7e8b9c, 0, 0, 0.0105)) }) // the glass lies deep in its frame
-        f.add(sheet(body, (i, j) => [mix(-0.66, -0.6, i), mix(0.74, 0.79, j)], 3, 2, 0.006), 0x11141a)
       }
       f.soft(0.06, 0.026, 0.02, 0.008, BLACK, 0, 0.62, body(1.4992, 0.72)[2] + 0.004)
       for (const [x, r] of [[0.13, -0.05], [-0.25, -0.02]]) f.tube([[x, 0.79, -0.775], [x - 0.17, 0.815, -0.765], [x - 0.34, 0.803, -0.77]], 0.006, 0x0a0b0d) // wipers, folded away
     })
     // housings of the lamps: black glass
-    coat(1.15, () => { f.add(sheet(body, HEAD, 18, 8, 0.0035), 0x0a0c11); f.add(sheet(body, TAIL, 22, 7, 0.0035), 0x35070d) })
+    coat(0.5, () => { f.add(sheet(body, HEAD, 18, 8, 0.0035), 0x0a0c11); f.add(sheet(body, TAIL, 22, 7, 0.0035), 0x35070d) })
     coat(1.7, () => { for (const [i, j, r] of [[0.3, 0.45, 0.021], [0.5, 0.5, 0.018]]) { const [z, v] = HEAD(i, j); const p = body(z, v); const o = out(body, z, v); for (const s of [1, -1]) f.ball(r, 0xaebccb, (p[0] - o[0] * r * 0.55) * s, p[1] - o[1] * r * 0.55, p[2] - o[2] * r * 0.55) } })
     // plates, in a frame each
     coat(0.4, () => { const [, y, z] = PLATES[0]; f.soft(0.285, 0.145, 0.014, 0.006, 0x101217, 0, y, z + 0.006); const [, y2, z2] = PLATES[1]; f.soft(0.36, 0.17, 0.02, 0.009, 0x0c0d11, 0, y2 + 0.004, z2 - 0.013) })
     // inside the arches: dark, so that nobody looks through
     coat(0, () => { for (const w of [FRONT, BACK]) for (const s of [1, -1]) { f.add(new THREE.CylinderGeometry(ARCH + 0.004, ARCH + 0.004, 0.3, 26, 1, true, 0, PI).rotateZ(H), 0x060709, s * 0.47, WHEEL, w); f.add(new THREE.CircleGeometry(ARCH + 0.004, 26, 0, PI).rotateY(H), 0x060709, s * 0.325, WHEEL, w) } })
   }
-  const HEAD = (i, j) => { const z = mix(-1.476, -1.13, i ** 0.85); const mid = mix(0.93, 1.0, i ** 0.7); const half = mix(0.1, 0.115, sin(min(1, i * 1.25) * PI)) * (1 - i ** 5) + 0.004; return [z, min(1.35, mid + mix(-half, half * 0.8, j))] } // from the nose back over the shoulder
+  const HEAD = (i, j) => { const z = mix(-1.476, -1.13, i ** 0.85); const mid = mix(0.93, 1.0, i ** 0.7); const half = mix(0.07, 0.085, sin(min(1, i * 1.25) * PI)) * (1 - i ** 5) + 0.004; return [z, min(1.35, mid + mix(-half, half * 0.8, j))] } // from the nose back over the shoulder
   const TAIL = (i, j) => { const z = i < 0.55 ? mix(1.4965, 1.44, i / 0.55) : mix(1.44, 1.235, (i - 0.55) / 0.45); const half = mix(0.055, 0.085, min(1, i * 2)) * (1 - max(0, (i - 0.55) / 0.45) ** 3) + 0.003; return [z, mix(0.845, 0.87, i) + mix(-half, half, j)] }
   const PLATES = [[0, 0.325, body(-1.4992, 0.4)[2] - 0.012], [0, 0.5, body(1.4992, 0.5)[2] + 0.008]]
 
@@ -126,13 +123,19 @@ const CarModel = (() => {
     coat(1.2, () => { for (let k = 0; k < 5; k++) for (const q of [-1, 1]) f.add(blade(k * PI * 0.4 + q * 0.13, q * 0.1), q > 0 ? 0xaab3bd : 0x8d96a1); ring([[0, 0.046], [0.02, 0.046], [0.03, 0.04], [0.034, 0.026]], 0x3a3f47, 24); for (let k = 0; k < 5; k++) { const a = k * PI * 0.4 + 0.63; f.add(new THREE.CylinderGeometry(0.0045, 0.0045, 0.01, 7).rotateZ(H), 0x15171b, s * 0.041, 0.024 * cos(a), 0.024 * sin(a)) } })
   }
 
+  // what ties it to the street: the dark patch it stands on, as solid as everybody's in this town, a narrow paler rim round it, darkest where the tyres touch
+  function shadow (g) {
+    const patch = (w, h, r, much, y, x = 0, z = 0) => { const m = new THREE.Mesh(CarRear.card(w, h, r).rotateX(-H), new THREE.MeshBasicMaterial({ color: 0x15121f, transparent: true, opacity: much, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.set(x, y, z); m.userData.kind = 'shade'; m.renderOrder = y * 100; g.add(m) }
+    patch(1.46, 3.12, 0.42, 0.3, 0.012); patch(1.26, 2.9, 0.36, 0.72, 0.016); for (const [x, z] of [[1, FRONT], [-1, FRONT], [1, BACK], [-1, BACK]]) patch(0.2, 0.26, 0.07, 0.85, 0.02, x * 0.548, z)
+  }
+
   C.build = () => {
     const g = new THREE.Group(); const parts = { group: g, wheels: [], fronts: [] }
-    const lacquer = CarPaint.make(); g.add(CarPaint.mesh(lacquer, skin)); g.add(Shapes.form((f) => { for (const [a, b] of [[0.66, 1.5], [0.72, 1.62]]) f.as('shade', () => f.add(new THREE.PlaneGeometry(1, 1), 0xffffff, 0, 0.018, 0, -H, 0, 0, { scale: [a * 2, b * 2, 1] })) }))
+    const lacquer = CarPaint.make('', { opacity: 1 }); g.add(CarPaint.mesh(lacquer, skin)); shadow(g)
     // ----- glass: from the bonnet over your heads to the tail in one sweep; it lets through what is inside, and no ink -----
     const pane = (more) => CarPaint.make('PANE', { transparent: true, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, ...more })
     const sheets = (list) => (f, coat) => coat(1, () => { for (const [z0, z1, u0, u1, n, m] of list) f.add(sheet(glass, (i, j) => [mix(z0, z1, i), mix(u0, u1, j)], n, m), 0x0b1016) })
-    parts.glass = CarPaint.mesh(pane({ opacity: 0.62 }), sheets([[-0.8, -0.12, 0, 5, 14, 16], [-0.12, 0.8, 0, 3, 16, 10], [0.8, 1.37, 0, 5, 12, 16]])); parts.roof = CarPaint.mesh(pane({ opacity: 0.95 }), sheets([[-0.12, 0.8, 3, 5, 16, 8]])); for (const m of [parts.glass, parts.roof]) { m.userData.kind = 'glass'; m.renderOrder = 6; g.add(m) }
+    parts.glass = CarPaint.mesh(pane({ opacity: 0.4 }), sheets([[-0.8, 1.12, 0, 3, 38, 10], [-0.8, -0.12, 3, 5, 14, 8], [0.8, 1.37, 3, 5, 12, 8]])); parts.roof = CarPaint.mesh(pane({ opacity: 1 }), sheets([[-0.12, 0.8, 3, 5, 16, 8]])); for (const m of [parts.glass, parts.roof]) { m.userData.kind = 'glass'; m.renderOrder = 6; g.add(m) }
     CarCabin.build(g, parts)
     for (const [x, z] of [[1, FRONT], [-1, FRONT], [1, BACK], [-1, BACK]]) { const w = CarPaint.mesh(lacquer, (f, coat) => wheel(f, coat, x)); const turn = new THREE.Group(); turn.position.set(x * 0.548, WHEEL, z); turn.add(w); g.add(turn); parts.wheels.push(w); if (z < 0) parts.fronts.push(turn) }
     // ----- lamps: lines of light under the glass -----
@@ -140,7 +143,7 @@ const CarModel = (() => {
     const white = 0xffffff; const strip = (f, on, i0, i1, j0, j1, n = 14, lift = 0.006, sides) => f.add(sheet(body, (i, j) => on(mix(i0, i1, i), mix(j0, j1, j)), n, 2, lift, sides), white)
     parts.shell = lamp(0x39414f, (f) => strip(f, HEAD, 0.25, 0.62, 0.2, 0.26)); parts.head = lamp(0xf4f8ff, (f) => { strip(f, HEAD, 0.04, 0.9, 0.78, 0.94, 18) })
     parts.tail = lamp(0x7d0f18, (f) => { strip(f, TAIL, 0.02, 0.93, 0.7, 0.9, 20); strip(f, TAIL, 0.02, 0.8, 0.1, 0.24, 20); strip(f, TAIL, 0.86, 0.92, 0.1, 0.9, 4) })
-    const wink = (s) => lamp(0xffa02e, (f) => { strip(f, HEAD, 0.66, 0.9, 0.3, 0.48, 8, 0.006, [s]); strip(f, TAIL, 0.3, 0.72, 0.4, 0.56, 10, 0.006, [s]); f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => f.box(0.07, 0.007, 0.006, white, s * 0.02, -0.004, -0.05)) }); parts.right = wink(1); parts.left = wink(-1)
+    const wink = (s) => lamp(0xffa02e, (f) => { strip(f, HEAD, 0.66, 0.9, 0.3, 0.48, 8, 0.006, [s]); strip(f, TAIL, 0.3, 0.72, 0.4, 0.56, 16, 0.009, [s]); f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => f.box(0.07, 0.007, 0.006, white, s * 0.02, -0.004, -0.05)) }); parts.right = wink(1); parts.left = wink(-1)
     // ----- written things: the plate, and what is on the screen -----
     const written = (w, h, W, H1, draw, x, y, z, rx, ry, live) => { const c = document.createElement('canvas'); c.width = W; c.height = H1; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; draw(c.getContext('2d'), W, H1); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), live ? new THREE.MeshBasicMaterial({ map: t, opacity: 0.92 }) : new THREE.MeshLambertMaterial({ map: t, emissive: 0x5a5a5a, emissiveMap: t, opacity: 0.8 })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); g.add(m); m.redraw = (fn) => { fn(c.getContext('2d'), W, H1); t.needsUpdate = true }; return m }
     const plate = (x, W, H1) => { x.fillStyle = '#f6f6f1'; x.fillRect(0, 0, W, H1); x.fillStyle = x.strokeStyle = '#14532f'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeRect(8, 8, W - 16, H1 - 16); x.font = '600 68px "Yu Gothic", sans-serif'; x.fillText('練馬 330', W / 2, 88); x.font = '700 60px "Yu Gothic", sans-serif'; x.fillText('ひ', 60, 200); x.font = '700 132px "Arial Narrow", Arial, sans-serif'; x.fillText('10-17', W / 2 + 44, 224); for (const q of [100, 412]) { x.beginPath(); x.arc(q, 30, 9, 0, 7); x.fillStyle = '#9aa3ad'; x.fill() } }

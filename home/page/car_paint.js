@@ -1,11 +1,11 @@
 // What your car is made of, for the graphics card: one lacquer for everything on it. How much of the town it mirrors is told point by
 // point (`coat`: 0 cloth, 0.3 plastic, 1 paint, 2 chrome), and the town is a sum: a sky, a row of houses with lit windows at night, a
 // street. The houses stand still while the car turns and stream past while it drives. No lines of ink inside it (its alpha, ink.js).
-/* global Planet, Shapes, THREE */
+/* global Ink, Planet, Shapes, THREE */
 'use strict'
 const CarPaint = (() => {
-  const NONE = { value: 0 }; const C = { way: { value: 0 }, yaw: { value: 0 }, lamp: { value: 0 } } // how far it has gone, where it looks, whether its lamps inside are on
-  const VERTEX = `attribute float coat; varying float vCoat; varying vec3 vUp1, vAt1, vRight1, vAhead1, vSkin1;
+  const NONE = { value: 0 }; const C = { way: { value: 0 }, yaw: { value: 0 }, lamp: { value: 0 }, clear: { value: 0 } } // clear: you look out from inside; how far it has gone, where it looks, whether its lamps inside are on
+  const VERTEX = `attribute float coat; varying float vCoat; varying vec3 vUp1, vAt1, vRight1, vAhead1, vSkin1, vSpot1;
 void main() {`
   const MOVED = `#include <project_vertex>
 	#ifdef CARRIED
@@ -13,9 +13,9 @@ void main() {`
 	#else
 	mat3 whole = mat3( viewMatrix * modelMatrix );
 	#endif
-	vCoat = coat; vSkin1 = whole * objectNormal; vUp1 = whole * vec3( 0., 1., 0. ); vRight1 = whole * vec3( 1., 0., 0. ); vAhead1 = whole * vec3( 0., 0., -1. ); vAt1 = - mvPosition.xyz;`
+	vCoat = coat; vSpot1 = position; vSkin1 = whole * objectNormal; vUp1 = whole * vec3( 0., 1., 0. ); vRight1 = whole * vec3( 1., 0., 0. ); vAhead1 = whole * vec3( 0., 0., -1. ); vAt1 = - mvPosition.xyz;`
   const TOWN = `
-uniform float night, way, yaw, lamp, empty; varying float vCoat; varying vec3 vUp1, vAt1, vRight1, vAhead1, vSkin1;
+uniform float night, way, yaw, lamp, empty, clear; uniform vec2 inkDot; varying float vCoat; varying vec3 vUp1, vAt1, vRight1, vAhead1, vSkin1, vSpot1;
 float one( float n ) { return fract( sin( n * 91.7 ) * 4375.5 ); }
 vec3 town( vec3 d ) { // d: right, up, ahead of the car
 	float a = atan( d.x, d.z ) - yaw; float side = way * .16 * sign( d.x ) * smoothstep( .25, .9, abs( d.x ) ); float x = ( a * 3.2 + side ) * 2.4; float n = floor( x ); float high = .07 + .27 * one( n ) * one( n + 7. );
@@ -37,19 +37,44 @@ void main() {`
 	#ifdef CABIN
 	light = mix( .66 + .26 * up, mix( .2, .74, lamp ) + .12 * up, night );
 	#endif
-	float edge = pow( 1. - max( 0., dot( skin, look ) ), 4. ); float much = min( 1., vCoat ) * ( .085 + .78 * edge ) + max( 0., vCoat - 1. ) * .62; vec3 seen = vCoat > .02 ? town( d ) : vec3( 0. );
+	float edge = pow( 1. - max( 0., dot( skin, look ) ), 4. ); float much = min( 1., vCoat ) * ( .085 + .78 * edge ) + max( 0., vCoat - 1. ) * .62; 
+	#ifdef COMIC
+	vec3 seen = vec3( 0. );
+	#else
+	vec3 seen = vCoat > .02 ? town( d ) : vec3( 0. );
+	#endif
 	vec3 sun = normalize( vec3( .45, .8, .4 ) ); float spark = pow( max( 0., dot( d, sun ) ), 90. ) * min( 1., vCoat ) * ( 1. - night ) * .35;
 	outgoingLight = own * light * mix( 1.12, 1., min( 1., vCoat ) ) * ( 1. - .5 * much ) + seen * much + spark;
 	#ifdef PANE
 	diffuseColor.a = min( .98, diffuseColor.a + much * .6 );
 	#endif
+	#ifdef COMIC
+	{ // drawn, not photographed: a dark, a middle and a light tone with an edge between them, dots of ink into the light, and hard white strokes where it shines
+		vec3 s = vec3( dot( skin, normalize( vRight1 ) ), dot( skin, normalize( vUp1 ) ), dot( skin, normalize( vAhead1 ) ) ); float turn = atan( s.x, s.z ) - yaw; float key = s.y * .8 + length( s.xz ) * cos( turn - .7 ) * .5; float day = 1. - night;
+		vec2 q = mat2( .707, .707, -.707, .707 ) * gl_FragCoord.xy / inkDot; float dot_ = length( fract( q ) - .5 ); float gloss = min( 1., vCoat ); float a = fwidth( key ) + .004;
+		float dark = smoothstep( -.06 - a, -.06 + a, key ); float lit = smoothstep( .52 - a, .52 + a, key ); float dots = ( 1. - smoothstep( -.08, .08, dot_ - .62 * smoothstep( .3, .52, key ) ) ) * step( .3, key );
+		vec3 pale = mix( min( own * 1.3, own + .12 ), own + vec3( .1, .11, .135 ), gloss ); vec3 k = mix( own * mix( .66, .6, gloss ), own, dark ); k = mix( k, pale, max( lit, dots * .55 ) );
+		if ( vCoat > 1. ) { float e = fwidth( d.y ) + .01; k = mix( own * .42, own * .92, smoothstep( -.12 - e, -.12 + e, d.y ) ); k = mix( k, vec3( .96, .98, 1. ), smoothstep( .3 - e, .3 + e, d.y ) * .8 ); }
+		else if ( vCoat > .55 ) { float e = fwidth( d.y ) * 1.2 + .004; float w = .05; float one1 = smoothstep( .3 - e, .3 + e, d.y ) * ( 1. - smoothstep( .3 + w - e, .3 + w + e, d.y ) ); float two = smoothstep( .4 - e, .4 + e, d.y ) * ( 1. - smoothstep( .416 - e, .416 + e, d.y ) ); k = mix( k, vec3( .88, .94, 1. ), ( one1 + two ) * .8 * smoothstep( .02, .05, w / ( e + .001 ) * .01 ) ); }
+		#ifdef PANE
+		float along1 = ( abs( s.x ) > .55 ? vSpot1.z : vSpot1.x ) - vSpot1.y * .8 + d.z * .08; float g = fract( along1 * 1.45 + .18 ); float e1 = fwidth( along1 ) * 1.45 + .004; float stroke = smoothstep( .3 - e1, .3 + e1, g ) * ( 1. - smoothstep( .42 - e1, .42 + e1, g ) ) + smoothstep( .47 - e1, .47 + e1, g ) * ( 1. - smoothstep( .5 - e1, .5 + e1, g ) ); stroke *= 1. - clear;
+		k = mix( mix( own, vec3( .3, .42, .56 ), .5 ), vec3( .9, .96, 1. ), stroke ); diffuseColor.a = mix( opacity, .62, stroke );
+		#endif
+		#ifdef CABIN
+		k *= mix( 1.04, mix( .36, .86, lamp ), night );
+		#else
+		k *= mix( 1., .56, night ); k += night * vec3( .006, .008, .02 );
+		#endif
+		outgoingLight = k;
+	}
+	#endif
 	gl_FragColor = vec4( outgoingLight, diffuseColor.a );`
   // kind: '' the outside, 'PANE' glass, 'CABIN' what is inside
-  C.make = (kind = '', more = {}, feel = C) => { // 'BRIGHT': the outside of something white; feel: other uniforms than the car's own (bullet_model.js)
-    const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, opacity: 0.92, ...more }); m.defines = { ...m.defines, LACQUER: '' }; if (kind) m.defines[kind] = ''
+  C.make = (kind = '', more = {}, feel = C, comic = feel === C) => { // comic: flat tones and strokes, your own car; 'BRIGHT': the outside of something white; feel: other uniforms than the car's own (bullet_model.js)
+    const m = new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, opacity: 0.92, ...more }); m.defines = { ...m.defines, LACQUER: '' }; if (kind) m.defines[kind] = ''; if (comic) m.defines.COMIC = ''
     m.userData.lamplit = true // so that its own sums go along when it is carried (planet.js)
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { night: Shapes.night, way: feel.way, yaw: feel.yaw, lamp: feel.lamp, empty: feel.open || NONE })
+      Object.assign(s.uniforms, { night: Shapes.night, way: feel.way, yaw: feel.yaw, lamp: feel.lamp, empty: feel.open || NONE, inkDot: Ink.dot, clear: C.clear })
       s.vertexShader = s.vertexShader.replace('void main() {', VERTEX).replace('#include <project_vertex>', MOVED); s.fragmentShader = s.fragmentShader.replace('void main() {', TOWN).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', END)
     }
     return m
