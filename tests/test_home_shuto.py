@@ -53,6 +53,16 @@ class ShutoTest(unittest.TestCase):
         self.assertIn("首都高", got["doing"])
         self.assertTrue(got["still"] and got["fast"] == 20 and got["high"] > 68, got)
 
+    def test_walls_stand_only_where_houses_are_and_leave_the_view(self):
+        got, err = world("""
+            const N = require('./page/shuto_walls'); let walls = 0; let grey = 0; const meets = []
+            for (const side of [1, -1]) for (let s = 0; s < S.loop.long; s += 0.5) { const r = N.at(s, side); if (!r) continue; walls++; if (r[3].some(([a, b]) => s > a && s < b)) grey++; if (r[3].some(([a, b]) => a < r[2] && b > r[2] + 0.01 || a < r[1] - 0.01)) meets.push(r) }
+            out({ share: walls / (S.loop.long * 4), grey: grey / walls, meets })""")
+        self.assertTrue(got, err)
+        self.assertLess(got["share"], 0.35, "most of the ring stays open")
+        self.assertLess(got["grey"], 0.5, "more clear panes than louvres")
+        self.assertEqual(got["meets"], [])
+
     def test_those_who_drive_there_keep_apart_and_pass_you(self):
         got, err = world("""
             global.Shuto = S; global.window = global; global.Traffic = { half: { taxi: 1.29, kei: 1.05, truck: 1.45, post: 1.09, family: 1.19, limo: 1.54 } }; const C = require('./page/shuto_cars'); const list = C.list(); const p = S.spot(S.loop, 100, -0.95); const mine = { v: p.v, t: p.t, h: p.h, speed: 0 }

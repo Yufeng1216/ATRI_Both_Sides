@@ -25,7 +25,7 @@ class View {
     const app = express()
     app.use(express.static(path.join(__dirname, 'page')))
     app.get('/land.js', (req, res) => res.type('js').send(`window.LAND = ${JSON.stringify(maps())}`))
-    for (const name of ['ground', 'sight']) app.get('/' + name, (req, res) => { res.type('bin').set('Cache-Control', 'no-cache').send(zlib.inflateSync(fs.readFileSync(path.join(__dirname, name + '.bin')))) }) // page/walk.js, page/worlds.js
+    for (const name of ['ground', 'sight']) { const file = path.join(__dirname, name + '.bin'); let since = 0; let all = null; app.get('/' + name, (req, res) => { const now = fs.statSync(file).mtimeMs; if (now !== since) { all = zlib.inflateSync(fs.readFileSync(file)); since = now } res.type('bin').set('Cache-Control', 'no-cache').send(all) }) } // page/walk.js, page/worlds.js
     app.get('/npcs.js', (req, res) => res.type('js').send(`const NPCS = ${JSON.stringify(Object.fromEntries(Object.entries(NPCS).map(([key, { planet, at, yaw, up }]) => [key, { planet, at, yaw, up }])))}`))
     app.use(express.static(path.join(viewer, 'public'), { maxAge: '7d' }))
     this.http = http.createServer(app)

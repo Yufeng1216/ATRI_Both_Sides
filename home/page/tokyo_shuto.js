@@ -1,7 +1,7 @@
 // The expressway as one sees it (shuto.js says where it runs): a slim deck above the roofs with rails one looks through, its piers,
 // its ramps down to the streets with a gate for the toll, green boards that say where it goes, lamps, and arrows in the bends.
 // Everything is drawn in short pieces, each laid out on the spot below it, and bends with the road.
-/* global THREE, Shapes, Shuto, TokyoMap, Walk, Planet */
+/* global THREE, Shapes, Shuto, ShutoWalls, TokyoMap, Walk, Planet */
 'use strict'
 const ShutoArt = (() => {
   const { PI, max, min, abs, hypot, floor, round, sqrt } = Math; const R = TokyoMap.R + 1; const S = Shuto
@@ -44,7 +44,7 @@ const ShutoArt = (() => {
     for (const side of [1, -1]) {
       for (const [c, d] of runs(q, a, b, side)) {
         const part = steps(c, d); const p = [[side * (w + 0.13), -0.02], [side * (w + 0.11), 0.27], [side * (w - 0.01), 0.27], [side * (w - 0.08), 0]]; band(f, on, part, side > 0 ? p.reverse() : p, SIDE)
-        f.as('small', () => { f.tube(part.map((s) => on(s, side * (w + 0.05), 0.54)), 0.022, STEEL); for (let s = Math.ceil(c / 2.4) * 2.4; s < d; s += 2.4) { const [x, y, z] = on(s, side * (w + 0.05), 0.4); f.box(0.035, 0.32, 0.035, STEEL, x, y, z) } })
+        f.as('small', () => { f.tube(part.map((s) => on(s, side * (w + 0.05), 0.54)), 0.022, STEEL); if (q.kind === 'loop') ShutoWalls.draw(f, on, band, c, d, side, w); for (let s = Math.ceil(c / 2.4) * 2.4; s < d; s += 2.4) if (q.kind !== 'loop' || !ShutoWalls.at(s, side)) { const [x, y, z] = on(s, side * (w + 0.05), 0.4); f.box(0.035, 0.32, 0.035, STEEL, x, y, z) } })
         f.as('glow', () => { for (let s = Math.ceil(c / 3) * 3; s < d; s += 3) { const [x, y, z] = on(s, side * (w - 0.035), 0.19); f.box(0.09, 0.035, 0.02, side > 0 ? 0xffb35a : 0xfff0d0, x, y, z) } })
         if (d - c > 0.6) band(f, on, part, [[side * (w - 0.2) - 0.03, 0.012], [side * (w - 0.2) + 0.03, 0.012]], WHITE)
       }
@@ -75,19 +75,19 @@ const ShutoArt = (() => {
 
   // the gate of the toll, over a ramp up; the bar is alive (add)
   function toll (f, h) {
-    const w = S.RAMP; f.at(0, h, 0, () => {
+    const w = S.RAMP; f.as('small', () => f.at(0, h, 0, () => { // thin enough for the camera behind you to pass
       for (const k of [1, -1]) { f.box(0.34, 2.2, 0.13, [0xc9cdd8, 0xf0f2f6], 0, 1.0, k * (w + 0.1)); f.box(0.36, 0.3, 0.15, SUN, 0, 0.42, k * (w + 0.1)) }
       f.box(1.2, 0.09, 2 * w + 0.9, [0xe8ebf2, 0xffffff], 0, 2.14, 0); f.box(1.24, 0.05, 2 * w + 0.94, 0x6a5bd0, 0, 2.2, 0); f.as('glow', () => { for (const x of [-0.3, 0.3]) f.box(0.06, 0.02, 1.7, 0xfdf6ff, x, 2.085, 0); f.box(0.05, 0.05, 2 * w + 0.9, 0xb59cff, -0.62, 2.12, 0) })
       f.box(0.08, 0.5, 1.96, 0xe9eef0, -0.5, 2.5, 0); f.at(-0.55, 2.5, 0, -PI / 2, () => f.sign({ t: 'ETC　専用', at: [0, 0, 0.002], w: 1.86, h: 0.42, bg: '#5a48c0', fg: '#ffffff', dots: 130 }))
       f.box(0.1, 0.3, 0.12, DARK, -0.1, 1.5, w - 0.02); f.as('glow', () => f.rod(0.045, 0.045, 0.02, MINT, -0.16, 1.56, w - 0.02, 0, 0, PI / 2))
-    })
+    }))
   }
   const bar = (h) => (g) => { // it goes up for whoever comes
     const arm = Shapes.form((f) => { f.box(0.05, 0.05, 1.9, 0xf4f4f6, 0, 0, -0.98); for (let k = 0; k < 4; k++) f.box(0.054, 0.054, 0.2, 0xe2574c, 0, 0, -0.3 - k * 0.44) }); arm.position.set(0.1, h + 0.62, S.RAMP - 0.06); g.add(arm); let up = 0
     const v = new THREE.Vector3(); return (t, dt) => { const m = window.Traffic && window.Traffic.mine && window.Traffic.mine(); let near = false; if (m) { const o = Planet.get('tokyo'); arm.getWorldPosition(v); near = v.lengthSq() > 0 && hypot(o.space[0] + m.v[0] * (R + (m.h || 0)) - v.x, o.space[1] + m.v[1] * (R + (m.h || 0)) - v.y, o.space[2] + m.v[2] * (R + (m.h || 0)) - v.z) < 6 } up += max(-dt * 1.4, min(dt * 3.2, (near ? 1 : 0) - up)); arm.rotation.x = up * 1.42 }
   }
 
-  const lamps = () => { const all = []; for (const q of S.strips) for (let s = 6, k = 1; s < q.long - 5; s += q.kind === 'loop' ? 13 : 15, k = -k) { if (S.spot(q, s).h < 1.2) continue; const side = [k, -k].find((e) => !beside(q, s, e)); if (side) all.push({ q, s, side }) } return all }
+  const lamps = () => { const all = []; for (const q of S.strips) for (let s = 6, k = 1; s < q.long - 5; s += q.kind === 'loop' ? 13 : 15, k = -k) { if (S.spot(q, s).h < 1.2) continue; const side = [k, -k].find((e) => !beside(q, s, e) && !(q.kind === 'loop' && ShutoWalls.arched(s, e))); if (side) all.push({ q, s, side }) } return all }
   A.lights = () => lamps().map(({ q, s, side }) => S.spot(q, s, side * (q.half - 0.7)).v) // for tokyo_glow.js
 
   A.add = (put, live) => {
