@@ -16,7 +16,7 @@ window.ResidentBody = (() => {
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(get(KINDS.nor, p.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(get(KINDS.uv, p.uv), 2, true))
       g.setAttribute('skinIndex', new THREE.BufferAttribute(get(head.keep ? Uint16Array : KINDS.bone, p.bone), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(get(KINDS.much, p.much), 4, true))
       const Index = p.wide === 2 ? Uint16Array : Uint32Array; g.setIndex(new THREE.BufferAttribute(get(Index, p.tri), 1))
-      const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''
+      const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''; if (!name.includes('.')) ResidentSkin.on(m, name)
       const moods = Object.fromEntries(Object.entries(p.moods).map(([mood, [at, by]]) => [mood, [get(Index, at), get(Float32Array, by)]])); return { g, m, moods, still: Object.keys(moods).length ? pos.slice() : null }
     })
     if (head.keep) return { parts, keep: head.keep, cloth: head.cloth }
@@ -94,7 +94,7 @@ window.ResidentBody = (() => {
           const indices = p.g.index.array
           g.setIndex(dress.keep.flatMap(([start, count]) => Array.from(indices.subarray(start, start + count))))
         }
-        let paint = p.m; if (dyed) { paint = p.m.clone(); paint.map = dyed; paint.defines = { ...p.m.defines } }
+        let paint = p.m; if (dyed) { paint = p.m.clone(); paint.map = dyed; paint.defines = { ...p.m.defines }; ResidentSkin.on(paint, name) }
         const m = new THREE.SkinnedMesh(g, paint); m.frustumCulled = false; who.root.add(m); m.bind(bones, new THREE.Matrix4()); return { m, p, g }
       })
       added.push(...meshes.map(({ m }) => m))
