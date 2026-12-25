@@ -4,12 +4,13 @@ cd /d %~dp0
 echo ============================================
 echo   Her home (Minecraft planets) - Setup
 echo ============================================
-echo Needs Node.js 18+ (https://nodejs.org) and Java 17+ (https://adoptium.net).
+echo Needs Node.js 22+ (https://nodejs.org) and Java 17+ (https://adoptium.net).
 echo It gets the official Minecraft 1.19 server from Mojang and three npm packages.
 echo Everything stays in this folder; your own Minecraft is not touched.
 echo.
 
 where node >nul 2>&1 || (echo [ERROR] Node.js not found. & pause & exit /b 1)
+node -e "process.exit(parseInt(process.versions.node) < 22 ? 1 : 0)" || (echo [ERROR] This Node.js is too old, 22 or newer is needed. & pause & exit /b 1)
 where java >nul 2>&1 || (echo [ERROR] Java not found. & pause & exit /b 1)
 
 echo The server needs your agreement to the Minecraft EULA: https://aka.ms/MinecraftEULA

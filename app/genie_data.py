@@ -18,6 +18,16 @@ def there(root=ROOT):
     return all(os.path.isfile(os.path.join(root, "GenieData", p)) for p in NEEDED)
 
 
+def words():
+    """Genie cuts Chinese into words with jieba_fast, which needs a C++ compiler to install; jieba finds the same words."""
+    try:
+        import jieba_fast  # noqa: F401
+    except ImportError:
+        import jieba
+        import jieba.posseg
+        sys.modules["jieba_fast"], sys.modules["jieba_fast.posseg"] = jieba, jieba.posseg
+
+
 def wanted(get):
     """(address, place, size, sha256 or "") of every file."""
     r = get(f"{SITE}/api/models/{REPO}/tree/{VERSION}?recursive=true", timeout=30)

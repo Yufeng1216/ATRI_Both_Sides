@@ -42,7 +42,7 @@ ATRI 也有自己的家，在一颗叫萝卜星的小星球上。没事的时候
 git clone https://github.com/Yufeng1216/ATRI_Both_Sides.git
 cd ATRI_Both_Sides
 ./setup.bat                                   # 创建 venv、装依赖、下载语音数据（约 1 GB）、生成 config.yaml
-ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_api_key
+ollama create ATRI -f ollama/ATRI.Modelfile   # 或者用 API key，见安装说明
 ./gui.bat
 ```
 

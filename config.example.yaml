@@ -17,6 +17,7 @@ search_region: "cn-zh"
 persona_file: "personas/persona.md"
 
 # Performance modes (switch from the right-click menu → 设置 → 模式; the choice is remembered).
+# 只有 API key、没装 Ollama：把下面这行改成 mode: cloud，再填 cloud_api_key。
 mode: high
 modes:
   high: {label: 高性能, chat_model: "ATRI:latest", persona_file: personas/persona.md, num_ctx: 8192, history_max_messages: 30}
@@ -63,6 +64,7 @@ home_icon: assets/icons/1.jpg   # her face in the small icon while she is there 
 
 # Genie-TTS
 tts_enabled: true
+# 声音模型用 app/convert_voice.py 从 GPT-SoVITS 转换（见 docs/SETUP.zh-CN.md）
 character_name: "your-character"
 onnx_model_dir: "onnx_model/your-character"
 ref_audio_path: "ref/your-reference.wav"
@@ -123,7 +125,7 @@ apps:
   # 记事本: {open: notepad.exe}
   # UU远程: {open: "D:\\path\\to\\GameViewer.exe", aliases: [uu远程, 远程]}
 
-# 语音输入：SenseVoice 模型目录（见 README），以及多大声才算在说话
+# 语音输入：SenseVoice 模型目录（见 docs/SETUP.zh-CN.md），以及多大声才算在说话
 asr_model_dir: models/asr
 asr_threshold: 0.02
 asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)

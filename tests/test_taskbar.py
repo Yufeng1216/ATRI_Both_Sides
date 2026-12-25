@@ -13,9 +13,9 @@ import browser  # noqa: E402
 import taskbar  # noqa: E402
 
 OTHER = r'''
-import sys, time, win32api, win32gui
+import os, sys, time, win32api, win32gui
 c = win32gui.WNDCLASS(); c.lpszClassName = "ATRITest"; c.lpfnWndProc = {}; c.hInstance = win32api.GetModuleHandle(None); win32gui.RegisterClass(c)
-h = win32gui.CreateWindowEx(0, "ATRITest", "Home", 0x00CF0000, -3000, -3000, 200, 50, 0, 0, c.hInstance, None); win32gui.ShowWindow(h, 4); print(h, flush=True)
+h = win32gui.CreateWindowEx(0, "ATRITest", "Home", 0x00CF0000, -3000, -3000, 200, 50, 0, 0, c.hInstance, None); win32gui.ShowWindow(h, 4); print(h, os.getpid(), flush=True)
 end = time.time() + 20
 while time.time() < end: win32gui.PumpWaitingMessages(); time.sleep(0.01)
 '''
@@ -30,8 +30,10 @@ class Taskbar(unittest.TestCase):
     def test_joins_and_forgets(self):
         p = subprocess.Popen([sys.executable, "-c", OTHER], stdout=subprocess.PIPE, text=True)
         try:
-            hwnd = int(p.stdout.readline())
-            taskbar.join(browser.Browser(p))
+            hwnd, pid = map(int, p.stdout.readline().split())
+            b = browser.Browser(p)
+            b.pid = pid  # the python.exe of a venv only starts the real one
+            taskbar.join(b)
             end = time.time() + 6
             while not taskbar.found and time.time() < end:
                 time.sleep(0.05)

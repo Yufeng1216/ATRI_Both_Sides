@@ -11,7 +11,8 @@ import quiet_window  # noqa: E402
 
 # another program with three windows: a big one, a note like the browser's, and one that asks something
 OTHER = r'''
-import sys, time, win32api, win32gui
+import os, sys, time, win32api, win32gui
+print(os.getpid(), flush=True)
 c = win32gui.WNDCLASS(); c.lpszClassName = "Chrome_WidgetWin_1"; c.lpfnWndProc = {}; c.hInstance = win32api.GetModuleHandle(None); win32gui.RegisterClass(c)
 make = lambda looks, style, title, owner: win32gui.CreateWindowEx(looks, "Chrome_WidgetWin_1", title, style, -3000, -3000, 200, 50, owner, 0, c.hInstance, None)
 big = make(0, 0x00CF0000, "Home", 0); note = make(0x082000A8, 0x80000000, "", big); asks = make(0x88, 0x80000000, "", big)
@@ -35,7 +36,9 @@ class Quiet(unittest.TestCase):
     def test_hidden_as_it_comes_up(self):
         p = subprocess.Popen([sys.executable, "-c", OTHER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         time.sleep(0.7)
-        quiet_window.watch(browser.Browser(p))
+        b = browser.Browser(p)
+        b.pid = int(p.stdout.readline())  # the python.exe of a venv only starts the real one
+        quiet_window.watch(b)
         time.sleep(0.3)
         self.assertEqual(p.communicate("go\n", timeout=15)[0].split(), ["1", "0", "1"])
 

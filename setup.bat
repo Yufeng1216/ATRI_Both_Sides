@@ -6,14 +6,7 @@ echo   ATRI: Both Sides - Setup
 echo ============================================
 echo.
 
-echo [Prerequisites - Install these first:]
-echo   1. Python 3.9  https://www.python.org/downloads/
-echo   2. Ollama      https://ollama.com/download
-echo.
-echo   After installing Ollama, create the ATRI model:
-echo     ollama create ATRI -f ollama/ATRI.Modelfile
-echo.
-echo ============================================
+echo Needs Python 3.9. What else to install, and why: docs\SETUP.md
 echo.
 
 REM ---- Check Python ----
@@ -48,7 +41,7 @@ if exist venv\ (
 
 REM ---- Install deps ----
 echo [2/4] Installing Python dependencies...
-venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python -m pip install --no-deps -r requirements.txt
 if %errorlevel% neq 0 (
     echo [ERROR] pip install failed
     pause
@@ -72,27 +65,17 @@ if not exist config.yaml (
     echo   [SKIP] config.yaml already exists
 )
 
-if not exist onnx_model\your-character\ (
-    echo   [INFO] ONNX model not found. To convert your GPT-SoVITS models:
-    echo     venv\Scripts\python -c "import genie_tts as genie; genie.convert_to_onnx('GPT_weights_v2/your_model.ckpt', 'SoVITS_weights_v2/your_model.pth', 'onnx_model/your-character')"
-)
-if not exist ref\*.wav (
-    echo   [INFO] No .wav found in ref/.
-    echo   - Place your TTS reference audio in ref/
-)
 echo   Done.
 
 echo.
 echo ============================================
-echo   Setup complete! Before running, check:
+echo   Setup complete. What is left (docs\SETUP.md):
 echo.
-echo   1. config.yaml      - matches your model and audio paths
-echo   2. ref/             - contains your reference audio (.wav)
-echo   3. onnx_model/      - contains converted ONNX model
-echo   4. GenieData/       - what the voice needs, fetched above
-echo   5. Make sure Ollama is running
-echo   6. ollama create ATRI -f ollama/ATRI.Modelfile   (first time only)
-echo   7. gui.bat                        (launch the app)
+echo   1. A mind:   ollama create ATRI -f ollama/ATRI.Modelfile
+echo      or, with an API key, cloud_api_key and "mode: cloud" in config.yaml
+echo   2. A voice:  a Genie-TTS model in onnx_model/, a reference clip in ref/,
+echo      their paths in config.yaml. Without them she only writes.
+echo   3. gui.bat starts her. preview.bat only shows her, without mind or voice.
 echo ============================================
 echo.
 pause

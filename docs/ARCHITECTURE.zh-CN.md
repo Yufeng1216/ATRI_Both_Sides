@@ -2,6 +2,46 @@
 
 [English](ARCHITECTURE.md) · [返回 README](../README.zh-CN.md)
 
+## 整体怎么运行
+
+项目分两半，共用同一个 ATRI、同一份聊天记录和记忆：
+
+- **表 · 桌面**：一个 Python 程序（`app/`），用 PyQt5 和 Live2D 把她画在桌面上。
+- **里 · Home**：一个 3D 世界（`home/`），由 Node.js、一个只在本机的 Minecraft 服务器和一个 Edge 窗口组成。你或她进去时才启动。
+
+**你说一句话，会发生什么**
+
+1. 打字直接送出；说话先由 SenseVoice 在本机转成文字。
+2. `brain.py` 把人设、她记得的事、最近的对话和这句话拼在一起，交给选中的模型：本地 Ollama、云端 API 或订阅的命令行。
+3. 模型需要时会调用工具，比如查天气、看屏幕、打开程序，拿到结果再继续回答。
+4. 回答边生成边切成句子：Genie-TTS 一句句合成语音，句子里的标签变成表情和动作。
+5. 这一轮存进聊天记录；每隔几轮，值得记的事整理进长期记忆。
+
+**你进入 Home，会发生什么**
+
+1. 桌面程序启动 `home/main.js`，它再启动 Minecraft 服务器，并打开窗口。桌面上的她随后走进去。
+2. 服务器只管地面和碰撞；你看到的星球、城市和人，都是网页用 three.js 画的。
+3. 她和居民下一步做什么，由模型从“现在真的能做的事”里挑；怎么一步步走过去，由程序算。
+4. 关掉窗口，她可以继续待在里面；退出程序，世界就停下。
+
+**文件都在哪**
+
+| 位置 | 内容 |
+|---|---|
+| `app/` | 桌面程序。`gui.py` 是入口，`features/` 是她主动做的事 |
+| `home/` | 里世界。`*.js` 是世界里的规则，`page/` 是窗口里的画面，`residents/` 是居民 |
+| `personas/` | 她的人设，改完重启就生效 |
+| `ollama/` | 本地模型的配方 |
+| `assets/` | Live2D 模型和图标 |
+| `tests/` | 测试：`venv\Scripts\python -m unittest discover tests` |
+| `config.yaml` | 你的设置，从 `config.example.yaml` 复制而来 |
+| `data/` | 运行时产生的一切：聊天记录、记忆、日志，还有 Home 的服务器 |
+| `onnx_model/`、`ref/`、`models/`、`GenieData/` | 声音和语音识别的模型，自己准备或由安装脚本下载 |
+
+最后三行都不在仓库里。下面是每一块的细节，按需要看。
+
+## 桌面
+
 ```mermaid
 flowchart TD
     subgraph In["你"]
@@ -53,7 +93,7 @@ flowchart TD
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]
 ```
 
-`gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。`genie_data.py` 在安装时下载语音要用的数据；`moved.py` 让整个文件夹换了位置也能启动。
+`gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。`genie_data.py` 在安装时下载语音要用的数据；`convert_voice.py` 把 GPT-SoVITS 的声音模型转换成她用的格式；`moved.py` 让整个文件夹换了位置也能启动。
 
 ## Home
 

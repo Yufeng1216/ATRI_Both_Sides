@@ -33,7 +33,7 @@ def problems():
                 continue
             if not req.specifier.contains(numpy, prereleases=True):
                 found.append(f"{feature}可能用不了：{dist} 需要 numpy{req.specifier}，但现在装的是 {numpy}。"
-                             f"在 venv 里运行 pip install -r requirements.txt 可以恢复。")
+                             f"在 venv 里运行 pip install --no-deps -r requirements.txt 可以恢复。")
     return found
 
 

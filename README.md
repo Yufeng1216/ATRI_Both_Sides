@@ -40,7 +40,7 @@ You will meet six residents along the way. Nobody knows anybody at first, but a 
 git clone https://github.com/Yufeng1216/ATRI_Both_Sides.git
 cd ATRI_Both_Sides
 ./setup.bat                                   # venv, dependencies, voice data (about 1 GB), config.yaml
-ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.yaml
+ollama create ATRI -f ollama/ATRI.Modelfile   # or an API key, see Setup
 ./gui.bat
 ```
 

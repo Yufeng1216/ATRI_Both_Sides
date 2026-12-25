@@ -26,7 +26,7 @@ PATIENCE = 20  # seconds the world has to save itself
 def missing():
     """What has to be installed first, or ""."""
     if not shutil.which("node"):
-        return "Node.js"
+        return "Node.js 22 或更新的版本"
     if not shutil.which("java"):
         return "Java 17 或更新的版本"
     if not os.path.isdir(os.path.join(CODE, "node_modules", "mineflayer")):

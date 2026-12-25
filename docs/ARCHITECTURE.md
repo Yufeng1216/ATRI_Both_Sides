@@ -2,10 +2,50 @@
 
 [中文](ARCHITECTURE.zh-CN.md) · [Back to README](../README.md)
 
+## How it runs
+
+There are two halves, with one ATRI, one conversation and one memory between them:
+
+- **This side, the desktop**: a Python program (`app/`) that draws her on your desktop with PyQt5 and Live2D.
+- **The other side, Home**: a 3D world (`home/`) made of Node.js, a Minecraft server for this computer only, and an Edge window. It does not run until somebody goes there.
+
+**When you say something**
+
+1. Typed words go straight on; spoken ones are turned into text on this computer by SenseVoice.
+2. `brain.py` puts together her persona, what she remembers, the latest conversation and your words, and hands them to the chosen model: local Ollama, a cloud API, or a subscription's command line.
+3. The model may call tools, such as the weather, a look at the screen or opening a program, and goes on with what they bring.
+4. The reply is cut into sentences while it is written: Genie-TTS speaks them one by one, and the tags in them become expressions and gestures.
+5. The exchange is saved to the history; every few turns what is worth keeping goes into her long-term memory.
+
+**When you enter Home**
+
+1. The desktop program starts `home/main.js`, which starts the Minecraft server and opens the window. She walks in from the desktop.
+2. The server only keeps the ground and what is in the way; the planets, cities and people you see are drawn by the page with three.js.
+3. What she and the residents do next is picked by a model from what can really be done at that moment; how to walk there is worked out by the program.
+4. Close the window and she may stay inside; quit the program and the world stops.
+
+**Where things are**
+
+| Place | What |
+|---|---|
+| `app/` | the desktop program. `gui.py` is the way in, `features/` what she does of her own accord |
+| `home/` | the other side. `*.js` are the rules of the world, `page/` what the window shows, `residents/` the residents |
+| `personas/` | who she is; edit and restart |
+| `ollama/` | recipes for the local models |
+| `assets/` | the Live2D model and icons |
+| `tests/` | the tests: `venv\Scripts\python -m unittest discover tests` |
+| `config.yaml` | your settings, copied from `config.example.yaml` |
+| `data/` | all that comes with use: conversation, memory, logs, and the server of Home |
+| `onnx_model/`, `ref/`, `models/`, `GenieData/` | models for her voice and hearing, yours or fetched by setup |
+
+The last three rows are not in the repository. What follows is the detail of each part, to look up when needed.
+
+## The desktop
+
 ```mermaid
 flowchart TD
     subgraph In["You"]
-        P["iPhone page<br/>phone_web/"]
+        P["phone page<br/>phone_web/"]
         M["microphone<br/>ears.py"]
         T["text box<br/>widgets.py"]
     end
@@ -53,7 +93,7 @@ flowchart TD
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
 ```
 
-`gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`. `genie_data.py` fetches what the voice needs during setup; `moved.py` keeps everything starting after the folder has been moved.
+`gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`. `genie_data.py` fetches what the voice needs during setup; `convert_voice.py` turns a GPT-SoVITS voice into the form she speaks with; `moved.py` keeps everything starting after the folder has been moved.
 
 ## Home
 

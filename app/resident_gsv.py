@@ -11,6 +11,8 @@ import threading
 
 import numpy as np
 
+import genie_data
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL = os.path.join(ROOT, "models", "voices", "residents-gsv")
 CLIPS = os.path.join(ROOT, "home", "residents", "voices")
@@ -61,6 +63,7 @@ class Gsv:
 
     def load(self):
         import onnxruntime as ort
+        genie_data.words()
         from genie_tts.Core.Inference import GENIE
         from genie_tts.ModelManager import GSVModelFile as F, load_session_with_fp16_conversion
         import voice
@@ -154,6 +157,9 @@ class Gsv:
 
 if __name__ == "__main__":  # once: python app/resident_gsv.py s1v3.ckpt s2Gv2ProPlus.pth (both from huggingface.co/lj1995/GPT-SoVITS)
     import sys
-    import genie_tts
-    os.makedirs(MODEL, exist_ok=True)
-    genie_tts.convert_to_onnx(*sys.argv[1:3], MODEL)
+    import convert_voice
+    args = [*sys.argv[1:3], MODEL]
+    wrong = convert_voice.problem(args)
+    if wrong:
+        sys.exit(wrong)
+    convert_voice.convert(*args)

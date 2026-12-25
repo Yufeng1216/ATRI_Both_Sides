@@ -1,3 +1,8 @@
+# Install with:  pip install --no-deps -r requirements.txt   (setup.bat does)
+# The list is complete, and the versions are the ones she runs on. Without --no-deps pip refuses it:
+# some packages ask for versions that do not exist for Python 3.9, or that contradict each other.
+# Keep this file in plain ASCII: on a Chinese Windows pip reads it as GBK.
+
 # GUI
 PyQt5==5.15.11
 PyQt5-Qt5==5.15.2
@@ -5,9 +10,12 @@ PyQt5_sip==12.17.1
 PyOpenGL==3.1.10
 pygame==2.6.1
 live2d-py==0.6.1.1
+pywin32==305  # her one icon in the taskbar
 
 # TTS
 genie-tts==2.0.2
+onnxruntime==1.18.1  # genie-tts asks for 1.22, which does not exist for Python 3.9
+jieba==0.42.1  # in place of jieba_fast, which needs a C++ compiler (app/genie_data.py)
 
 # Shared numerics: onnxruntime 1.18 (TTS) needs numpy 1.x; selfcheck.py warns if this drifts
 numpy==1.25.2
@@ -15,7 +23,7 @@ numpy==1.25.2
 # HTTP / Config
 requests==2.32.5
 
-# 手机通话 (phone.py)
+# Phone calls (phone.py)
 aiohttp==3.8.3
 PyYAML==6.0
 
@@ -26,10 +34,85 @@ huggingface-hub==0.20.2
 sherpa-onnx==2.0.3
 sounddevice==0.4.6
 
-# 偶尔用摄像头看看我 (optional)
+# A look through the camera now and then (optional)
 opencv-python==4.10.0.84  # newer builds pull in numpy 2, which breaks onnxruntime 1.18 (TTS)
 
 # Web tools: search, reading pages
 ddgs==9.8.0
 trafilatura==2.0.0
 lxml_html_clean==0.4.7
+
+# What the packages above need
+aiosignal==1.3.1
+annotated-types==0.7.0
+anyio==3.6.2
+async-timeout==4.0.2
+attrs==21.4.0
+babel==2.19.0
+brotli==1.2.1
+certifi==2022.12.7
+cffi==1.15.1
+charset-normalizer==3.5.3
+click==8.1.8
+colorama==0.4.6
+coloredlogs==15.0.1
+courlan==1.3.2
+dateparser==1.2.2
+fastapi==0.112.1
+filelock==3.19.1
+flatbuffers==23.5.9
+frozenlist==1.3.3
+fsspec==2023.10.0
+g2pm==0.1.2.5
+h11==0.14.0
+h2==4.3.0
+hpack==4.1.0
+htmldate==1.9.4
+httpcore==1.0.5
+httptools==0.7.1
+httpx==0.28.1
+humanfriendly==10.0
+hyperframe==6.1.0
+idna==3.4
+joblib==1.2.0
+justext==3.0.2
+lxml==6.2.1
+mpmath==1.2.1
+multidict==6.0.3
+nltk==3.8.1
+onnx==1.14.0
+packaging==22.0
+pillow==9.3.0
+primp==0.15.0
+protobuf==4.22.1
+pycparser==2.21
+pydantic==2.8.2
+pydantic-core==2.20.1
+pyopenjtalk-plus==0.4.1.post8
+pypinyin==0.50.0
+pyreadline3==3.4.1
+python-dateutil==3.0.0
+python-dotenv==1.0.0
+pytz==2026.6
+regex==2026.1.15
+sherpa-onnx-core==2.0.3
+six==1.16.0
+sniffio==1.3.0
+socksio==1.0.0
+soundfile==0.12.1
+soxr==1.1.0
+starlette==0.38.2
+sudachidict-core==20260428
+sudachipy==0.6.11
+sympy==1.11.1
+tld==0.13.2
+tokenizers==0.15.0
+tqdm==4.64.1
+typing-extensions==4.15.0
+tzdata==2026.6
+tzlocal==5.3.1
+urllib3==1.26.13
+uvicorn==0.20.0
+watchfiles==1.1.1
+websockets==10.4
+yarl==1.8.2
