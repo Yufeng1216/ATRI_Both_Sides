@@ -1,6 +1,6 @@
 """手机通话: calling her from the phone. Owns the phone server (phone.py), the
 optional Cloudflare Tunnel (tunnel.py), the clips sent to the phone, and what she is
-told about the call; the pet (gui.py) only wires it in.
+told about the call; the controller (gui.py) only wires it in.
 
 拍照分享: the page can send a photo mid-call (phone_photo.py); she sees it with that turn.
 
@@ -11,8 +11,8 @@ something. Only after that is it hung up, and next time she knows the line dropp
 
 While you are in Home with her there are no calls (together); while she is there alone they work as at the desk.
 
-The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
-hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
+The host (the Atri controller) is used through: call (call.Call), toggle_call(remote),
+hush(), busy(), reply_text, send(...), animate(expression, actions), avatar, state,
 save_state(), system_line(text), show_history(), on_status(text), quit(), trace (latency.py),
 modes (modes.py: the page can change the model)."""
 import os

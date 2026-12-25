@@ -1,7 +1,7 @@
 """A cartoon puff of smoke over her while she changes clothes: the cloud bursts out, the
 outfit changes while she is hidden, then it drifts apart with a few sparkles.
 
-A transparent, click-through window laid over the pet's window; it follows her if she is
+A transparent, click-through window laid over ATRI's window; it follows her if she is
 dragged meanwhile. Drawn with QPainter only, so it never touches the Live2D GL context."""
 import math
 import random

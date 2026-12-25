@@ -9,11 +9,11 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
-from PyQt5.QtWidgets import QApplication
+import moved  # noqa: E402
 
 import modes
 
-app = QApplication.instance() or QApplication([])
+app = moved.application()
 
 
 def config():

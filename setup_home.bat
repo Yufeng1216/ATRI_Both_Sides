@@ -32,5 +32,5 @@ if errorlevel 1 (del %DIR%\server.jar & echo [ERROR] The download is broken, run
 echo eula=true> %DIR%\eula.txt
 
 echo.
-echo Done. Restart the pet; the way in is in her right-click menu.
+echo Done. Restart ATRI; the way in is in her right-click menu.
 pause

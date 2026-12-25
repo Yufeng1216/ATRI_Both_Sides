@@ -2,10 +2,10 @@
 Antigravity (agy). It uses that program's own login, never an API key.
 
 These programs are agents that can run commands and edit files. Here they get none of that:
-their own tools are switched off or blocked, and the only useful ones are the pet's (search,
+their own tools are switched off or blocked, and the only useful ones are ATRI's (search,
 weather, 看屏幕…). Each call comes back to brain.py, which applies its usual checks.
 
-One reply = one fresh conversation. The pet's own history stays the only record, so a
+One reply = one fresh conversation. ATRI's own history stays the only record, so a
 cut-off sentence or a deleted memory is never remembered by the CLI. To answer quickly, the
 next process is started ahead of time and waits with the persona already loaded.
 
@@ -24,13 +24,13 @@ import subprocess
 import threading
 import time
 
-from pet_mcp import PetMcp
+from atri_mcp import AtriMcp
 
 WORK_DIR = os.path.abspath("data/cli")  # gitignored
 AGY_KEPT = os.path.join(os.path.expanduser("~"), ".gemini", "antigravity-cli", "brain")
 SILENCE = 120  # s without a word from the CLI before giving up
 INFO_MARK = "【当前信息】"  # brain.system_prompt(): what changes every minute starts here
-# So that the login is used and never a paid key, and so that a pet started from inside one
+# So that the login is used and never a paid key, and so that ATRI started from inside one
 # of these agents does not look like part of it.
 _DROP_ENV = ("ANTHROPIC_", "OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
              "CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_AGENT")
@@ -70,7 +70,7 @@ def forget_folders(ids):
 
 
 def split_prompt(messages):
-    """The pet's messages -> (fixed system prompt, this turn as text, its pictures)."""
+    """ATRI's messages -> (fixed system prompt, this turn as text, its pictures)."""
     fixed, mark, info = messages[0]["content"].partition(INFO_MARK)
     last, images = messages[-1]["content"], list(messages[-1].get("images") or [])
     if isinstance(last, list):  # already in OpenAI form (brain._openai_messages)
@@ -171,11 +171,11 @@ class _Backend:
 
 
 class _PerReply(_Backend):
-    """One process per reply; the next one is already waiting. Tools go through PetMcp."""
+    """One process per reply; the next one is already waiting. Tools go through AtriMcp."""
     def __init__(self, *args):
         super().__init__(*args)
         self.spare = None  # (system, process)
-        self.mcp = PetMcp(self.offered)
+        self.mcp = AtriMcp(self.offered)
 
     def offered(self):
         return self.schemas()
@@ -279,10 +279,10 @@ class ClaudeCode(_PerReply):
     def command(self, system):
         prompt = self._write("system.md", system)
         servers = self._write("mcp.json", json.dumps({"mcpServers": {
-            "pet": {"type": "http", "url": self.mcp.url, "headers": self.mcp.headers}}}))
+            "atri": {"type": "http", "url": self.mcp.url, "headers": self.mcp.headers}}}))
         return [self.exe, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
                 "--verbose", "--include-partial-messages", "--model", self.model, "--effort", self.effort,
-                "--tools", "", "--allowedTools", "mcp__pet", "--mcp-config", servers, "--strict-mcp-config",
+                "--tools", "", "--allowedTools", "mcp__atri", "--mcp-config", servers, "--strict-mcp-config",
                 "--setting-sources", "", "--disable-slash-commands", "--no-session-persistence",
                 "--system-prompt-file", prompt]
 
@@ -310,7 +310,7 @@ class Antigravity(_PerReply):
     Replies with pictures therefore go another way: agy_pictures.py."""
     kind = "agy"
     # Its own tools are left out of the agent file; these rules refuse them as well.
-    SETTINGS = {"permissions": {"allow": ["mcp(pet/*)"], "deny": [
+    SETTINGS = {"permissions": {"allow": ["mcp(atri/*)"], "deny": [
         "command(*)", "write_file(*)", "read_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)"]}}
 
     def __init__(self, *args):
@@ -326,18 +326,18 @@ class Antigravity(_PerReply):
         self.eyes.close()
 
     def servers(self):
-        """The pet's tools for agy's mcp_config.json. "eager": offered to the model directly, instead
+        """ATRI's tools for agy's mcp_config.json. "eager": offered to the model directly, instead
         of through files it would have to read."""
         eager = {s["function"]["name"]: {"eager": True} for s in self.offered()}
         return json.dumps({"mcpServers": {
-            "pet": {"serverUrl": self.mcp.url, "headers": self.mcp.headers, "tools": eager}}})
+            "atri": {"serverUrl": self.mcp.url, "headers": self.mcp.headers, "tools": eager}}})
 
     def command(self, system):
-        self._write(".agents/agents/pet.md", "---\nname: pet\ndescription: desktop pet\ntools: []\n"
+        self._write(".agents/agents/atri.md", "---\nname: atri\ndescription: desktop companion\ntools: []\n"
                     f"excludeDefaultComponents: true\nmainAgent: true\n---\n{system}\n")
         self._write(".agents/mcp_config.json", self.servers())
         return [self.exe, "--input-format", "stream-json", "--output-format", "stream-json",
-                "--model", self.model, "--effort", self.effort, "--agent", "pet", "--no-server",
+                "--model", self.model, "--effort", self.effort, "--agent", "atri", "--no-server",
                 "--disable-slash-commands", "--settings", json.dumps(self.SETTINGS)]
 
     def message(self, text, images):
@@ -395,7 +395,7 @@ class Codex(_Backend):
             return
         off = [part for name in self.OFF for part in ("--disable", name)]
         self.process = _Process([self.exe, "app-server"] + off, self.dir)
-        self._call("initialize", {"clientInfo": {"name": "atri_pet", "title": "ATRI", "version": "1"},
+        self._call("initialize", {"clientInfo": {"name": "atri", "title": "ATRI", "version": "1"},
                                   "capabilities": {"experimentalApi": True}})
         self.process.send({"method": "initialized"})
         self.settings = {"project_doc_max_bytes": 0, "web_search": "disabled", "include_environment_context": False,

@@ -14,14 +14,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "app")]
 
-from PyQt5.QtWidgets import QApplication  # noqa: E402
+import moved  # noqa: E402
 
 import home_residents  # noqa: E402
 import resident_model  # noqa: E402
 import resident_sight  # noqa: E402
 from cli_backend import CliError  # noqa: E402
 
-app = QApplication.instance() or QApplication([])
+app = moved.application()
 WHO = {"id": "vivi", "name": "薇薇", "nick": "薇薇", "age": 19, "about": "甜点学徒。", "character": "爱撒娇。", "likes": "草莓。", "speech": "软软的。", "home": {"city": "tokyo"}, "looks": "穿绿围裙的女孩",
        "past": [{"when": "十一岁", "what": "给妈妈做的蛋糕，晚上在垃圾桶里看见了它", "felt": "脸很烫", "weight": 5, "trust": 3}]}
 MAYA = {**WHO, "id": "maya", "name": "玛雅", "nick": "玛雅", "looks": "紫色长发的女孩", "past": []}

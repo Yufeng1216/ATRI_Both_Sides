@@ -152,7 +152,7 @@ class Confirmer(QObject):
 
 
 def attach(host):
-    """Wire the pet's hands to the GUI (called once on the GUI thread): the window you were
+    """Wire ATRI's hands to the GUI (called once on the GUI thread): the window you were
     last in, and the yes/no dialog. On a phone call nobody is at the computer to say yes."""
     h = host.engine.tools.hands if host.engine.tools else None
     if not h:

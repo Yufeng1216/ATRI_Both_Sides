@@ -35,11 +35,11 @@ modes:
            chat_url: "https://api.deepseek.com/chat/completions", persona_file: personas/persona.md, history_max_messages: 30}
 cloud_api_key: ""        # 或 cloud_api_key_file: "path/to/key.txt"
 
-# Desktop pet
+# Her window
 icon_image: "assets/icons/atri.ico"
 live2d_model: "atri/atri.model3.json"
-pet_width: 360
-pet_height: 480
+avatar_width: 360
+avatar_height: 480
 chat_robot_name: "ATRI"
 user_name: "You"
 window_name: "ATRI"

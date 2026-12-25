@@ -219,15 +219,15 @@ class Home(Behavior):
         self.ride = ""
         self.host.engine.lived("主人和你一起去了你的小星球" if visit else "回自己的小星球待着")
         self._offer()
-        pet = self.host.pet.geometry()
+        avatar = self.host.avatar.geometry()
         if self.icon is None:
             self.icon = HomeIcon(self.config.get("home_icon", "assets/icons/1.jpg"),
                                  [("进入世界", self.visit), ("退出", self.shut)])
             self.icon.clicked.connect(self.come_back)
         if self.host.visible():
-            self.host.toggle_pet()
-        spot = pet.center()
-        spot.setY(pet.bottom() - 60)
+            self.host.toggle_avatar()
+        spot = avatar.center()
+        spot.setY(avatar.bottom() - 60)
         self.icon.put(spot)  # seen only once the window is closed (_window_gone)
         self.host.system_line("你去了 Home" if visit else "很久没人理她，她回 Home 了")
         self.world.start()
@@ -282,7 +282,7 @@ class Home(Behavior):
         self.unused_since = self.user_at = time.time()  # the world stays a little, in case you go again
         self.icon.hide()
         if not self.host.visible():
-            self.host.toggle_pet()
+            self.host.toggle_avatar()
         self.back_at, self.told = time.time(), "；".join(self.did[-8:])
         self.host.engine.lived("从小星球回到了主人的桌面上")
         minutes = int((time.time() - self.left_at) // 60)

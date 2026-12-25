@@ -270,12 +270,12 @@ class RunnerPlay(Behavior):
         self.rounds_left = random.randint(2, 3) if requested else random.randint(1, 3)
         self.session_best = 0
         self._place()
-        self.host.pet.set_expression("认真", hold=8.0, flourish=False)
+        self.host.avatar.set_expression("认真", hold=8.0, flourish=False)
         self.window.start("her")
 
     def _place(self):
         """Beside her, at about her waist, on whichever side has room."""
-        pg = self.host.pet.geometry()
+        pg = self.host.avatar.geometry()
         screen = QApplication.screenAt(pg.center()) or QApplication.primaryScreen()
         area = screen.availableGeometry()
         x = pg.left() - WIDTH + int(pg.width() * 0.25)
@@ -292,7 +292,7 @@ class RunnerPlay(Behavior):
 
     @guarded
     def _on_finished(self, who, score):
-        pet, state = self.host.pet, self.host.state
+        avatar, state = self.host.avatar, self.host.state
         key = "runner_best_her" if who == "her" else "runner_best_you"
         record = score > int(state.get(key, 0))
         if record:
@@ -304,11 +304,11 @@ class RunnerPlay(Behavior):
             return
         self.session_best = max(self.session_best, score)
         if record:
-            pet.set_expression("得意", hold=6.0, flourish=False)
-            pet.play("蹦跳")
+            avatar.set_expression("得意", hold=6.0, flourish=False)
+            avatar.play("蹦跳")
         else:
-            pet.set_expression(random.choice(["气鼓鼓", "委屈", "无语"]), hold=5.0, flourish=False)
-            pet.play(random.choice(["跺脚", "叹气", "摇头"]))
+            avatar.set_expression(random.choice(["气鼓鼓", "委屈", "无语"]), hold=5.0, flourish=False)
+            avatar.play(random.choice(["跺脚", "叹气", "摇头"]))
         self.rounds_left -= 1
         if self.rounds_left > 0:
             QTimer.singleShot(1800, self._next_round)
@@ -347,10 +347,10 @@ class RunnerPlay(Behavior):
         self.rounds_left = 0
         self.host.last_activity = time.time()
         self.window.start("you")
-        self.host.pet.set_expression("期待", hold=6.0, flourish=False)
+        self.host.avatar.set_expression("期待", hold=6.0, flourish=False)
 
     def _your_round(self, score, record):
-        pet = self.host.pet
+        avatar = self.host.avatar
         hers = int(self.host.state.get("runner_best_her", 0))
         self.host.last_activity = time.time()
         if score > hers and record and time.time() - self.last_brag > 120 and not self.host.busy():
@@ -359,9 +359,9 @@ class RunnerPlay(Behavior):
                                "用一两句话反应：不服气、嘴硬或者偷偷佩服都可以。不要提到“系统提示”。）",
                            record_as=f"（主人跑酷拿了 {score} 分，超过了萝卜子的 {hers} 分）", from_user=False)
         elif score < hers // 3:
-            pet.set_expression("坏笑", hold=4.0, flourish=False)
+            avatar.set_expression("坏笑", hold=4.0, flourish=False)
         else:
-            pet.set_expression("惊讶" if score > hers else "微笑", hold=4.0, flourish=False)
+            avatar.set_expression("惊讶" if score > hers else "微笑", hold=4.0, flourish=False)
 
     def _on_closed(self):
         self.rounds_left = 0

@@ -24,7 +24,7 @@ def _spoken(text):
 
 def measure(asked, history=(), dice=random.random):
     """asked: your own words; history: what was said before, oldest first. "" = no measure."""
-    if not asked or asked.startswith("（"):  # the pet's own prompts say themselves how long
+    if not asked or asked.startswith("（"):  # ATRI's own prompts say themselves how long
         return ""
     if TELL.search(asked) or len(asked) > 80:
         return FULL

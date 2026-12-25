@@ -1,5 +1,5 @@
 // Talking with her in the window: her words over her head, and, while you are in there yourself, your
-// keyboard and the two voice buttons at the bottom; when you only watch, she talks to herself. What you say goes to the pet, which answers as it does on the desktop.
+// keyboard and the two voice buttons at the bottom; when you only watch, she talks to herself. What you say goes to ATRI, who answers as it does on the desktop.
 'use strict'
 const Talk = (() => {
   const $ = (id) => document.getElementById(id)

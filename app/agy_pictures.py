@@ -22,7 +22,7 @@ IDLE = 600  # s after which the program is closed; the next picture starts it ag
 
 
 class Seeing(Agy):
-    """agy over ACP with the pet's own tools, and only those."""
+    """agy over ACP with ATRI's own tools, and only those."""
     silence = 120  # a tool may take its time (操作电脑)
     keep = 1       # pictures of your screen: thrown away at once
 
@@ -46,7 +46,7 @@ class Seeing(Agy):
         """Yes to exactly her own tools; brain.py still checks each call."""
         name = (asked.get("toolCall") or {}).get("name")
         yes = next((o.get("optionId") for o in asked.get("options") or [] if o.get("kind") == "allow_once"), None)
-        if yes and name in {f"mcp_pet_{s['function']['name']}" for s in self.backend.offered()}:
+        if yes and name in {f"mcp_atri_{s['function']['name']}" for s in self.backend.offered()}:
             return {"outcome": "selected", "optionId": yes}
         return super()._permit(asked)
 

@@ -3,7 +3,7 @@
 A behaviour is one thing she does on her own (talk when you are quiet, peek at your
 screen, glance through the camera, play a game when bored). Each lives in its own module
 with its own switch, timer and state, and talks to the rest of the program only through
-the host (the AtriPet controller), using this small interface:
+the host (the Atri controller), using this small interface:
 
     host.state, host.save_state()       saved settings (data/state.json)
     host.floor                          the Floor below: whether she may speak up now
@@ -17,7 +17,7 @@ the host (the AtriPet controller), using this small interface:
     host.system_line(text)              a line in the history window
     host.show_history()                 open the history window
     host.quick_note(text, ms)           a short line in her bubble
-    host.pet                            the Live2D widget (expressions, actions, geometry)
+    host.avatar                         the Live2D widget (expressions, actions, geometry)
     host.engine                         the chat engine: ask(), memory, tools, review_hooks
 
 A behaviour that fails only stops itself: its errors are printed, not raised into Qt
@@ -105,7 +105,7 @@ class Behavior(QObject):
     def __init__(self, host):
         super().__init__()
         self.host = host
-        self.actions = []  # its menu items (the pet menu and the tray menu)
+        self.actions = []  # its menu items (her menu and the tray menu)
         saved = host.state.get(self.key, self.default) if self.key else self.default
         self.enabled = bool(saved) and self.available()
         self.timer = QTimer(self)

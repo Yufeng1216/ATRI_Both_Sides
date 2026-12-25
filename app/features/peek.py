@@ -98,7 +98,7 @@ class Peek(Behavior):
         """看屏幕 (Ctrl+Alt+S): she reads the window you were using and talks about it."""
         self.tracker.tick()
         if not self.host.visible():
-            self.host.pet.show()
+            self.host.avatar.show()
         self.host.quick_note("让萝卜子看看~", 0)
         self._read()
 

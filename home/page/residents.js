@@ -27,7 +27,7 @@ const Residents = (() => {
   const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }
   form.addEventListener('submit', (e) => { e.preventDefault(); if (say(words.value.trim())) words.value = '' })
   const bye = () => { send('resident_bye'); end() }
-  // without a keyboard: spoken instead of typed (the pet writes it down: app/features/home.py), and a button to leave
+  // without a keyboard: spoken instead of typed (ATRI writes it down: app/features/home.py), and a button to leave
   R.key = (code) => { if (!R.talk) return false; if (code === 'KeyV') Talk.emit('voice', { text: 'resident' }); else if (code === 'KeyF' || code === 'Escape') bye(); else return false; return true }
   R.listening = (on) => form.classList.toggle('hot', on)
   for (const kind of ['keydown', 'keyup', 'keypress']) words.addEventListener(kind, (e) => { e.stopPropagation(); if (kind === 'keydown' && e.code === 'Escape') { e.preventDefault(); bye() } })

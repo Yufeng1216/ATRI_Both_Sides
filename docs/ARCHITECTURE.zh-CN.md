@@ -16,7 +16,7 @@ flowchart TD
     C --> VC["voice_chat.py<br/>通话时宠物的样子"]
     M -- "说一句" --> G
     T --> G
-    VC --> G(("gui.py<br/>AtriPet"))
+    VC --> G(("gui.py<br/>Atri"))
     F["features/<br/>主动聊天、窥屏、摄像头、<br/>逛网页、玩游戏、<br/>回自己的家（见下）"] -- "Floor：现在能开口吗" --> G
     G --- MN["menus.py"]
     MN -- "记忆 → 她的记忆" --> TV["memory_view.py<br/>关于你、经历、约定和心事：<br/>查看、改正、删除"]
@@ -30,7 +30,7 @@ flowchart TD
     G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话<br/>reply_length.py：这次说多长"]
     B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
-    CB -- "要用工具<br/>pet_mcp.py" --> B
+    CB -- "要用工具<br/>atri_mcp.py" --> B
     CB -- "agy 遇到图片时<br/>（你发的，或工具截的）" --> AP["agy_pictures.py、agy_acp.py<br/>图片走 ACP，只能用她自己的工具"]
     AP -- "要用工具" --> B
     AP -- "回答完：留一小段文字描述，<br/>再删掉图片" --> PN["picture_notes.py"]

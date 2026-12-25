@@ -7,9 +7,9 @@ Three sets, and which one shows depends on where things stand:
   how she runs (设置).
 When that changes, a menu still open from before is closed (sync()).
 
-The host (the AtriPet controller) is used through: gated, on_phone(), call, ears, pet,
+The host (the Atri controller) is used through: gated, on_phone(), call, ears, avatar,
 phone, home, desk, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
-toggle_input(), toggle_call(), toggle_pet(), show_mood(), edit_anniversaries(),
+toggle_input(), toggle_call(), toggle_avatar(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), memory_view (memory_view.py), clear_memory(),
 show_preview(), quit(), status (status.py)."""
 from PyQt5.QtGui import QIcon
@@ -27,7 +27,7 @@ class Menus:
         self.call_actions = []  # 语音聊天 / 结束语音聊天, in every menu
         self.mode_actions = []  # (mode name, menu item) in every menu
         host.modes.changed.connect(lambda name, *_: self.check_mode(name))
-        self.pet = self._full()
+        self.avatar = self._full()
         self.phone = host.phone.call_menu()
         self.gate = self._gate()
         self.tray = None
@@ -41,14 +41,14 @@ class Menus:
         self.tray_gate = self._gate()
         self.tray.setContextMenu(self.tray_gate if h.gated else self.tray_full)
         self.tray.activated.connect(
-            lambda reason: h.toggle_pet() if reason == QSystemTrayIcon.Trigger else None)
+            lambda reason: h.toggle_avatar() if reason == QSystemTrayIcon.Trigger else None)
         self.tray.show()
 
     def now(self):
         """Right-click: the quiz menu, the phone-call menu, or the full one."""
         if self.host.gated:
             return self.gate
-        return self.phone if self.host.on_phone() else self.pet
+        return self.phone if self.host.on_phone() else self.avatar
 
     def sync(self):
         """Which menus apply changed (a phone call began or ended, the start-up question was
@@ -118,7 +118,7 @@ class Menus:
         settings_menu.addMenu(self._mic_menu(settings_menu))
         settings_menu.addMenu(h.phone.menu(settings_menu))
 
-        menu.addAction("显示 / 隐藏亚托莉", h.toggle_pet)
+        menu.addAction("显示 / 隐藏亚托莉", h.toggle_avatar)
         menu.addAction("退出", h.quit)
         return menu
 
@@ -165,7 +165,7 @@ class Menus:
     # ----- 换装 -----
     def _outfit_menu(self, parent):
         menu = QMenu("换装", parent)
-        current = self.host.pet.outfit.name
+        current = self.host.avatar.outfit.name
         for name, info in OUTFITS.items():
             act = QAction(name, menu, checkable=True)  # the same tick as the 陪伴 switches
             act.setChecked(name == current)
@@ -178,12 +178,12 @@ class Menus:
         return menu
 
     def _refresh_outfit_menu(self, menu):
-        current = self.host.pet.outfit.name
+        current = self.host.avatar.outfit.name
         for act, name in zip(menu.actions(), OUTFITS):
             act.setChecked(name == current)
 
     def _choose_outfit(self, name):
-        pet = self.host.pet
+        avatar = self.host.avatar
         self.host.set_outfit(name)
-        pet.play("摇摆")
-        pet.set_expression("开心", hold=4.0, flourish=False)
+        avatar.play("摇摆")
+        avatar.set_expression("开心", hold=4.0, flourish=False)

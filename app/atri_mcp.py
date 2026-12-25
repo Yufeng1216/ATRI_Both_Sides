@@ -1,18 +1,18 @@
-"""The pet's own tools, offered to a command-line agent (cli_backend.py) over MCP.
+"""ATRI's own tools, offered to a command-line agent (cli_backend.py) over MCP.
 
 A tiny MCP server (JSON-RPC over HTTP) on 127.0.0.1, on a free port, behind a random token
 made at each start. It holds no tools and decides nothing: every call goes to `run`, which
-brain.py sets for the length of one reply, so the pet's own checks still apply there.
+brain.py sets for the length of one reply, so ATRI's own checks still apply there.
 Between replies `run` is None and every call is refused."""
 import json
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-NAME = "pet"
+NAME = "atri"
 
 
-class PetMcp:
+class AtriMcp:
     def __init__(self, schemas):
         self.schemas = schemas  # function returning the tools in OpenAI form
         self.run = None         # run(name, args) -> (text, [base64 JPEG]) during a reply

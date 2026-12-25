@@ -10,13 +10,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
 from PyQt5.QtCore import QObject, pyqtSignal  # noqa: E402
-from PyQt5.QtWidgets import QApplication, QMenu  # noqa: E402
+from PyQt5.QtWidgets import QMenu  # noqa: E402
+import moved  # noqa: E402
 
 import at_desk  # noqa: E402
 from features import Browse, CameraGlance, Floor, IdleTalk, Peek, RunnerPlay, Thoughts  # noqa: E402
 from tools import Tools  # noqa: E402
 
-app = QApplication.instance() or QApplication([])
+app = moved.application()
 
 
 class FakeHome(QObject):

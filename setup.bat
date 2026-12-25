@@ -2,7 +2,7 @@
 cd /d %~dp0
 
 echo ============================================
-echo   ATRI Chat - Environment Setup
+echo   ATRI: Both Sides - Setup
 echo ============================================
 echo.
 
@@ -40,7 +40,7 @@ if exist venv\ (
 
 REM ---- Install deps ----
 echo [2/3] Installing Python dependencies...
-venv\Scripts\pip install -r requirements.txt
+venv\Scripts\python -m pip install -r requirements.txt
 if %errorlevel% neq 0 (
     echo [ERROR] pip install failed
     pause

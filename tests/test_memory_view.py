@@ -12,13 +12,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
-from PyQt5.QtWidgets import QApplication, QLineEdit, QMessageBox
+from PyQt5.QtWidgets import QLineEdit, QMessageBox  # noqa: E402
+import moved  # noqa: E402
 
 from her_memory import HerMemory
 from intentions import Intentions
 from memory_view import MemoryView
 
-app = QApplication.instance() or QApplication([])
+app = moved.application()
 
 
 class MemoryViewTest(unittest.TestCase):

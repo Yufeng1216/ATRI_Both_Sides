@@ -61,7 +61,7 @@ _ASKS_TO_OPERATE = re.compile(
 
 def tool_allowed(name, asked):
     """Whether a tool call may run for the user message `asked`."""
-    own = bool(asked) and not asked.startswith("（")  # "（…" turns are written by the pet itself
+    own = bool(asked) and not asked.startswith("（")  # "（…" turns are written by ATRI herself
     if name == "open_app":
         return own and bool(_ASKS_TO_OPEN.search(asked))
     if name == "look_at_screen":
@@ -656,7 +656,7 @@ class ChatEngine:
                 continue
             content = strip_tags(m["content"]).strip()
             # Touches, proactive talk, clipboard requests, window comments... are all
-            # written as "（…）" by the pet itself: they are not things the user said.
+            # written as "（…）" by ATRI herself: they are not things the user said.
             if not content or (content.startswith("（") and content.endswith("）")):
                 continue
             lines.append(f"- {content}")
@@ -1007,9 +1007,9 @@ class ChatEngine:
         sources = []
         rounds = 0
         # Whether tools are needed, and allowed, is judged by your own words only
-        # (history_entry), not by the hints the pet adds: the phone hint says "在哪", and
+        # (history_entry), not by the hints ATRI adds: the phone hint says "在哪", and
         # that alone used to send every phone sentence through the tool planner first.
-        # Turns the pet writes itself — touches, proactive talk, clipboard — start with "（".
+        # Turns ATRI writes herself — touches, proactive talk, clipboard — start with "（".
         asked = history_entry or ""
         answered = False
         if self.cli.ready():

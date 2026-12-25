@@ -47,7 +47,7 @@ class GameTest(unittest.TestCase):
         self.assertIn("dead", g.step(1 / 60))
 
 
-class FakePet:
+class FakeAvatar:
     def __init__(self):
         from PyQt5.QtCore import QRect
         self.faces, self.actions, self.rect = [], [], QRect(800, 300, 300, 400)
@@ -66,7 +66,7 @@ class FakeHost:
     def __init__(self):
         from features.base import Floor
         self.state, self.sent, self.saved = {}, [], 0
-        self.pet = FakePet()
+        self.avatar = FakeAvatar()
         self.last_activity = time.time() - 3600
         self.floor = Floor(self, 3)
 
@@ -86,8 +86,8 @@ class FakeHost:
 class BehaviourTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from PyQt5.QtWidgets import QApplication
-        cls.app = QApplication.instance() or QApplication(sys.argv)
+        import moved  # noqa: E402
+        cls.app = moved.application(sys.argv)
 
     def test_session_records_reacts_and_talks(self):
         from features.runner import RunnerPlay
@@ -101,7 +101,7 @@ class BehaviourTest(unittest.TestCase):
         r.rounds_left = 1
         r._on_finished("her", 420)                    # her first record
         self.assertEqual(host.state["runner_best_her"], 420)
-        self.assertIn("得意", host.pet.faces)
+        self.assertIn("得意", host.avatar.faces)
         r._session_over()
         self.assertTrue(host.sent and "420" in host.sent[-1])
         r.stop()

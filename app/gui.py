@@ -1,10 +1,10 @@
-"""ATRI desktop pet: a transparent Live2D window; click her to open the chat panel.
+"""ATRI on the desktop: a transparent Live2D window; click her to open the chat panel.
 
-This file holds her window (PetWidget) and the controller (AtriPet) that wires the parts
+This file holds her window (AtriWidget) and the controller (Atri) that wires the parts
 together; the parts live in their own modules:
     brain.py         the chat model, memory, tools        voice.py      her voice (TTS)
     playback.py      playing her clips (speakers / phone)  ears.py       voice input
-    voice_chat.py    语音聊天 and 手机通话 on the pet       call.py       the call's listening
+    voice_chat.py    语音聊天 and 手机通话 on the desktop       call.py       the call's listening
     phone_call.py    the phone's side of a call            menus.py      right-click and tray menus
     features/        things she does on her own (陪伴)      widgets.py    bubble, input bar, history"""
 
@@ -88,6 +88,7 @@ from PyQt5.QtWidgets import (
 )
 
 import modes
+import moved
 from at_desk import AtDesk
 from brain import ChatEngine, strip_tags
 import selfcheck
@@ -114,7 +115,7 @@ from widgets import (
 )
 
 LIVE2D_DIRECTORY = os.path.join("assets", "live2d")
-FEET_CENTER_X = 0.545  # where her feet are, as a fraction of the pet window's width
+FEET_CENTER_X = 0.545  # where her feet are, as a fraction of her window's width
 
 # Icon path used before the assets/ reorganization; keeps old config.yaml files working.
 LEGACY_ASSET_PATHS = {"icon_image/": "assets/icons/"}
@@ -142,8 +143,8 @@ DEFAULTS = {
     "phone_host": "",
     "phone_tunnel_credentials": "",
     "phone_tunnel_token_file": "",
-    "pet_width": 360,
-    "pet_height": 480,
+    "avatar_width": 360,
+    "avatar_height": 480,
     "lip_sync_strength": 2.5,
     "tts_enabled": True,
     "greet_on_start": True,
@@ -211,7 +212,7 @@ config["mode"], _settings = modes.settings_of(config, _saved_mode or config.get(
 config.update(_settings)
 if PREVIEW_ONLY:
     config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
-                  idle_animations=False, pet_width=760, pet_height=1013)
+                  idle_animations=False, avatar_width=760, avatar_height=1013)
 
 
 # 剪贴板助手: what each task asks her to do with the copied text.
@@ -237,8 +238,7 @@ class Bridge(QObject):
     call_text = pyqtSignal(str)
 
 
-# ---------------------------------------------------------------- Live2D pet
-# Where things are on the model, as fractions of the window (measured from renders).
+# ---------------------------------------------------------------- her Live2D window# Where things are on the model, as fractions of the window (measured from renders).
 def body_region(fx, fy):
     if fy < 0.17:
         return "head"
@@ -255,10 +255,10 @@ def body_region(fx, fy):
     return "body"
 
 
-class PetWidget(QOpenGLWidget):
+class AtriWidget(QOpenGLWidget):
     clicked = pyqtSignal()
     double_clicked = pyqtSignal(str)  # body region
-    petted = pyqtSignal()             # mouse rubbed back and forth over her head
+    stroked = pyqtSignal()             # mouse rubbed back and forth over her head
     menu_requested = pyqtSignal(QPoint)
     moved = pyqtSignal()
 
@@ -268,7 +268,7 @@ class PetWidget(QOpenGLWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle(config["window_name"])
         self.setWindowIcon(QIcon(config["icon_image"]))
-        self.resize(int(config["pet_width"]), int(config["pet_height"]))
+        self.resize(int(config["avatar_width"]), int(config["avatar_height"]))
 
         self.model = None
         self.wav = WavHandler()
@@ -425,7 +425,7 @@ class PetWidget(QOpenGLWidget):
                     self._rub_turns = [t for t in self._rub_turns if now - t < 1.8] + [now]
                     if len(self._rub_turns) >= 4:
                         self._rub_turns = []
-                        self.petted.emit()
+                        self.stroked.emit()
                 self._rub_dir = direction
                 self._rub_x = pos.x()
         else:
@@ -458,7 +458,7 @@ class PetWidget(QOpenGLWidget):
 
 
 # ---------------------------------------------------------------- controller
-class AtriPet(QObject):
+class Atri(QObject):
     def __init__(self, app):
         super().__init__()
         self.app = app
@@ -484,18 +484,18 @@ class AtriPet(QObject):
                            on_audio=lambda *a: self.bridge.audio_ready.emit(*a),
                            on_status=self.bridge.status.emit)
 
-        self.pet = PetWidget()
+        self.avatar = AtriWidget()
         self.bubble = SpeechBubble()
         self.input_bar = InputBar()
         self.history = HistoryWindow(config["window_name"])
-        self.pet.clicked.connect(self.toggle_input)
-        self.pet.double_clicked.connect(self._on_poke)
-        self.pet.petted.connect(self._on_petted)
-        self.pet.drag_started.connect(self._on_drag_started)
-        self.pet.drag_finished.connect(self._on_drag_finished)
-        self.pet.shaken.connect(self._on_shaken)
-        self.pet.menu_requested.connect(lambda pos: self.menus.now().exec_(pos))
-        self.pet.moved.connect(self._reposition)
+        self.avatar.clicked.connect(self.toggle_input)
+        self.avatar.double_clicked.connect(self._on_poke)
+        self.avatar.stroked.connect(self._on_stroked)
+        self.avatar.drag_started.connect(self._on_drag_started)
+        self.avatar.drag_finished.connect(self._on_drag_finished)
+        self.avatar.shaken.connect(self._on_shaken)
+        self.avatar.menu_requested.connect(lambda pos: self.menus.now().exec_(pos))
+        self.avatar.moved.connect(self._reposition)
         self.input_bar.send.connect(self.send)
         self.island = VoiceIsland()
         self.island.clicked.connect(self.toggle_voice)
@@ -507,7 +507,7 @@ class AtriPet(QObject):
         self.bridge.voice_text.connect(self._on_voice_text)
         self.call = Call(config, on_level=self.bridge.call_level.emit, on_speech=self.bridge.call_speech.emit,
                          on_text=self.bridge.call_text.emit, on_error=self.bridge.status.emit)
-        self.voice_chat = VoiceChat(self)  # 语音聊天 / 手机通话 on the pet (voice_chat.py)
+        self.voice_chat = VoiceChat(self)  # 语音聊天 / 手机通话 on the desktop (voice_chat.py)
         self.bridge.call_level.connect(self.island.push_level)
         self.bridge.call_speech.connect(self.voice_chat.on_speech)
         self.bridge.call_text.connect(self.voice_chat.on_text)
@@ -537,8 +537,8 @@ class AtriPet(QObject):
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
         screen = self.app.primaryScreen().availableGeometry()
-        self.pet.move(screen.right() - self.pet.width() - 40, screen.bottom() - self.pet.height())
-        self.pet.show()
+        self.avatar.move(screen.right() - self.avatar.width() - 40, screen.bottom() - self.avatar.height())
+        self.avatar.show()
         self.smoke = SmokeCloud()  # 换衣服时的烟雾
 
         for m in self.engine.history[-10:]:
@@ -614,7 +614,7 @@ class AtriPet(QObject):
         self.interrupt()
         self.reply_text = text
         self._show_bubble(text)
-        self.pet.set_expression(expression, hold=6.0, flourish=False)
+        self.avatar.set_expression(expression, hold=6.0, flourish=False)
         self.voice.say(self.gen_id, text, expression, [action] if action else [], keep=True)
         if not self.voice.enabled:
             self.bubble.hide_later(6000)
@@ -629,8 +629,8 @@ class AtriPet(QObject):
         if waiting and time.time() - since < 30:
             QTimer.singleShot(300, lambda: self._ask_gate(since))
             return
-        if not self.pet.isVisible():
-            self.pet.show()
+        if not self.avatar.isVisible():
+            self.avatar.show()
         if self.ears.listening:
             self.ears.cancel()  # the mic must not take her question for your answer
         self._say_line(str(config["start_question"]).strip(), "期待", "歪头")
@@ -687,22 +687,22 @@ class AtriPet(QObject):
     def hush(self):
         """Stop talking right now — voice, mouth, bubble and the reply in progress."""
         self.interrupt()
-        self.pet.stop_lipsync()
+        self.avatar.stop_lipsync()
         self.bubble.hide_timer.stop()
         self.bubble.hide()
         self.reply_text = ""
         self.last_activity = time.time()
 
-    def toggle_pet(self):
-        if self.pet.isVisible():
-            self.pet.hide()
+    def toggle_avatar(self):
+        if self.avatar.isVisible():
+            self.avatar.hide()
             self.input_bar.hide()
             self.island.hide()
             self.ears.cancel()
             self.history.hide()
             self.bubble.hide()
         else:
-            self.pet.show()
+            self.avatar.show()
 
     def come_forward(self):
         """Her icon in the taskbar: the Home window if there is one, else she herself."""
@@ -710,8 +710,8 @@ class AtriPet(QObject):
             return
         if self.home.at_home:
             self.home.visit()
-        elif not self.pet.isVisible():
-            self.toggle_pet()
+        elif not self.avatar.isVisible():
+            self.toggle_avatar()
 
     def toggle_input(self):
         self.last_activity = time.time()
@@ -738,7 +738,7 @@ class AtriPet(QObject):
         if self.gated:
             return
         if not self.history.isVisible():
-            area, pg = self._screen_area(), self.pet.geometry()
+            area, pg = self._screen_area(), self.avatar.geometry()
             frame = self.history.frameGeometry()  # includes the title bar
             x = pg.left() - frame.width() - 6
             if x < area.left():
@@ -750,7 +750,7 @@ class AtriPet(QObject):
         self.history.log.verticalScrollBar().setValue(self.history.log.verticalScrollBar().maximum())
 
     def _screen_area(self):
-        screen = self.app.screenAt(self.pet.geometry().center()) or self.app.primaryScreen()
+        screen = self.app.screenAt(self.avatar.geometry().center()) or self.app.primaryScreen()
         return screen.availableGeometry()
 
     def _reposition(self):
@@ -761,7 +761,7 @@ class AtriPet(QObject):
 
     def place_input(self):
         """Centre the bar under her feet; if that is off screen, overlap her feet instead."""
-        area, pg = self._screen_area(), self.pet.geometry()
+        area, pg = self._screen_area(), self.avatar.geometry()
         if self.call.active:  # on a call the phone pill sits alone, centred under her feet
             w = VoiceIsland.WIDTHS["call"]
             cx = pg.left() + int(pg.width() * FEET_CENTER_X)
@@ -784,7 +784,7 @@ class AtriPet(QObject):
             self.island.place(x - 6, iy, anchor_left=False)
 
     def _place_bubble(self):
-        area, pg = self._screen_area(), self.pet.geometry()
+        area, pg = self._screen_area(), self.avatar.geometry()
         bx = pg.center().x() - self.bubble.width() // 2
         by = pg.top() + int(pg.height() * 0.05) - self.bubble.height()
         bx = min(max(bx, area.left()), area.right() - self.bubble.width())
@@ -797,7 +797,7 @@ class AtriPet(QObject):
             if note or not self.on_phone():
                 self.home.said(text)
             return
-        if not self.pet.isVisible() or (self.on_phone() and not note):
+        if not self.avatar.isVisible() or (self.on_phone() and not note):
             return
         self.bubble.set_text(text)
         self._place_bubble()
@@ -819,8 +819,8 @@ class AtriPet(QObject):
         if not self.ears.available():
             self._on_status("还没有语音识别模型：把 SenseVoice 模型放进 models/asr（见 README）。")
             return
-        if not self.pet.isVisible():
-            self.pet.show()
+        if not self.avatar.isVisible():
+            self.avatar.show()
         self.hush()  # she must not hear herself
         self.place_input()
         self.island.show()
@@ -834,8 +834,8 @@ class AtriPet(QObject):
             return
         self.island.set_state(state)
         if state == "listening":
-            self.pet.set_expression("期待", hold=20.0, flourish=False)
-            self.pet.play("凑近")
+            self.avatar.set_expression("期待", hold=20.0, flourish=False)
+            self.avatar.play("凑近")
         elif state == "idle":
             QTimer.singleShot(2500, self._maybe_hide_island)
 
@@ -862,7 +862,7 @@ class AtriPet(QObject):
             if self.home.at_home:
                 self.home.said("没听清呢…")
             QTimer.singleShot(2600, self._maybe_hide_island)
-            self.pet.set_expression("疑惑", hold=3.0, flourish=False)
+            self.avatar.set_expression("疑惑", hold=3.0, flourish=False)
 
     # ----- conversation -----
     def send(self, display, prompt, record_as=None, from_user=True, images=None):
@@ -886,7 +886,7 @@ class AtriPet(QObject):
         if from_user:
             self.floor.user_spoke()
             self.history.add_line(config["user_name"], display)
-            # "（摸了摸你的头）", "（翻译剪贴板：…）": things the pet writes itself, not words.
+            # "（摸了摸你的头）", "（翻译剪贴板：…）": things ATRI writes herself, not words.
             if display and not display.startswith("（"):
                 self._danmaku(display)
                 self.home.heard_you(display)
@@ -910,7 +910,7 @@ class AtriPet(QObject):
         self.voice.cancel_before(self.gen_id)
         self.generating = False
         self.playback.clear()
-        self.pet.stop_lipsync()
+        self.avatar.stop_lipsync()
 
     def _on_llm_event(self, gen, kind, args):
         if kind == "greet":
@@ -926,15 +926,15 @@ class AtriPet(QObject):
             self.phone.said(self.reply_text, fresh)
         elif kind == "expression":
             if not self.playback.busy():
-                self.pet.set_expression(args[0], flourish=False)  # instant feedback while thinking
+                self.avatar.set_expression(args[0], flourish=False)  # instant feedback while thinking
         elif kind == "sentence":
             self.trace.mark("first_sentence")
             self.voice.say(gen, args[0], args[1], args[2])
         elif kind == "tool":
             # args: (tool name, status text). Look busy while the tool runs.
             if not self.playback.busy():
-                self.pet.set_expression("思考", hold=20.0, flourish=False)
-                self.pet.play("东张西望")
+                self.avatar.set_expression("思考", hold=20.0, flourish=False)
+                self.avatar.play("东张西望")
             if not self.reply_text.strip() and not self.filler_played:
                 self.filler_played = self.voice.filler(self.gen_id)
             status = f"（{args[1]}）"
@@ -972,7 +972,7 @@ class AtriPet(QObject):
         flourish = None
         if expression:
             # A flourish (e.g. 害羞 -> 扭捏) only plays when the model gave no action itself.
-            flourish = self.pet.set_expression(expression, hold=14.0, flourish=not actions)
+            flourish = self.avatar.set_expression(expression, hold=14.0, flourish=not actions)
         for name in actions:
             if name.startswith(OUTFIT_TAG_PREFIX):
                 self.set_outfit(name[len(OUTFIT_TAG_PREFIX):])
@@ -981,7 +981,7 @@ class AtriPet(QObject):
             elif name == "换回衣服":
                 self.set_outfit(self.state.get("day_outfit", DEFAULT_OUTFIT))
             else:
-                self.pet.play(name)
+                self.avatar.play(name)
         if flourish or actions:
             self.next_idle_anim = time.time() + random.uniform(12, 25)
 
@@ -993,7 +993,7 @@ class AtriPet(QObject):
         return self._busy()
 
     def visible(self):
-        return self.pet.isVisible()
+        return self.avatar.isVisible()
 
     def on_call(self):
         """A voice chat at the desk. A phone call is not one: on the phone she goes on
@@ -1078,8 +1078,8 @@ class AtriPet(QObject):
             self.last_way[kind] = entry[4]
             self.reaction = (kind, t, entry)
         expression, actions, display, what, way = entry
-        self.pet.set_expression(expression, hold=6.0, flourish=False)
-        self.pet.play(*actions)
+        self.avatar.set_expression(expression, hold=6.0, flourish=False)
+        self.avatar.play(*actions)
         if reply:
             self.last_touch_reply = t
             if repeats > 1:
@@ -1094,7 +1094,7 @@ class AtriPet(QObject):
             return  # no reactions before the start-up question is answered
         self._touch(region, reply_cooldown=4)
 
-    def _on_petted(self):
+    def _on_stroked(self):
         if self.gated:
             return  # no reactions before the start-up question is answered
         self._touch("head", reply_cooldown=30)
@@ -1122,13 +1122,13 @@ class AtriPet(QObject):
         """Show affection and mood beside her head without touching her speech bubble."""
         text = self.mood.status_line()
         self.history.add_line("系统", text.replace("\n", "；"))
-        pg = self.pet.geometry()
+        pg = self.avatar.geometry()
         self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.32)),
                     rise=60, seconds=4.5, size=13, end_scale=0.9)
 
     def _float(self, text, center, **kw):
         """Fire-and-forget floating text (kept referenced until it closes itself)."""
-        if not self.pet.isVisible():
+        if not self.avatar.isVisible():
             return
         alive = []
         for f in getattr(self, "floaters", []):
@@ -1148,7 +1148,7 @@ class AtriPet(QObject):
     def _note(self, text):
         """A short status line: in the bubble when she is quiet, floating when she talks."""
         if self._busy():
-            pg = self.pet.geometry()
+            pg = self.avatar.geometry()
             self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.35)),
                         rise=50, seconds=3.0, size=13, end_scale=0.9)
         else:
@@ -1163,7 +1163,7 @@ class AtriPet(QObject):
             g = self.input_bar.geometry()
             center = QPoint(g.center().x(), g.top() - 18)
         else:
-            pg = self.pet.geometry()
+            pg = self.avatar.geometry()
             center = QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.bottom() - 30)
         short = text if len(text) <= 30 else text[:29] + "…"
         self._float(short, center, rise=170, seconds=2.8, size=14)
@@ -1172,7 +1172,7 @@ class AtriPet(QObject):
         """♥ +2 / ♥ -1 near her chest when affection moves noticeably."""
         if abs(delta) < 1.5:
             return
-        pg = self.pet.geometry()
+        pg = self.avatar.geometry()
         center = QPoint(pg.left() + int(pg.width() * (FEET_CENTER_X + 0.12)), pg.top() + int(pg.height() * 0.38))
         color = (255, 120, 150) if delta > 0 else (170, 170, 185)
         self._float(f"♥ {delta:+.0f}", center, rise=70, seconds=1.8, size=16, color=color, pill=False, end_scale=0.8)
@@ -1214,13 +1214,13 @@ class AtriPet(QObject):
         names = self._today_anniversaries()
         if not names or self.state.get("celebrated") == today:
             return False
-        if self._busy() or not self.pet.isVisible() or not self.engine_ready or self.gated:
+        if self._busy() or not self.avatar.isVisible() or not self.engine_ready or self.gated:
             return False
         self.state["celebrated"] = today
         self._save_state()
         what = "、".join(names)
-        self.pet.set_expression("开心", hold=10.0, flourish=False)
-        self.pet.play("蹦跳")
+        self.avatar.set_expression("开心", hold=10.0, flourish=False)
+        self.avatar.play("蹦跳")
         self.send("", f"（系统提示：今天是{what}！请你以亚托莉的身份，满怀心意、热热闹闹地为主人庆祝，"
                       "说出你为这一天准备的话。不要提到“系统提示”。）",
                   record_as=f"（今天是{what}，萝卜子来庆祝）", from_user=False)
@@ -1236,8 +1236,8 @@ class AtriPet(QObject):
             self._show_bubble("剪贴板里没有文字哦~ 先复制一段再叫萝卜子吧！")
             self.bubble.hide_later(4000)
             return
-        if not self.pet.isVisible():
-            self.pet.show()
+        if not self.avatar.isVisible():
+            self.avatar.show()
         clipped = text[:1500] + ("……（后面省略）" if len(text) > 1500 else "")
         if kind == "翻译":
             chinese = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
@@ -1266,10 +1266,10 @@ class AtriPet(QObject):
         name = OUTFIT_ALIASES.get(name, name)
         if name not in OUTFITS:
             name = DEFAULT_OUTFIT  # e.g. an outfit saved in state.json that no longer exists
-        if animate and config.get("outfit_smoke", True) and self.pet.isVisible() and name != self.pet.outfit.name:
-            self.smoke.play(self.pet.geometry, lambda: self.pet.outfit.set_outfit(name))  # changes behind the smoke
+        if animate and config.get("outfit_smoke", True) and self.avatar.isVisible() and name != self.avatar.outfit.name:
+            self.smoke.play(self.avatar.geometry, lambda: self.avatar.outfit.set_outfit(name))  # changes behind the smoke
         else:
-            self.pet.outfit.set_outfit(name)
+            self.avatar.outfit.set_outfit(name)
         self.state["outfit"] = name
         if OUTFITS[name]["garment"] != "camisole":
             self.state["day_outfit"] = name
@@ -1285,14 +1285,14 @@ class AtriPet(QObject):
         self.was_shaken = False
         self.carry_now = self._moments(self._repeats("carried"))
         expression, actions = reactions.lifted(self.carry_now)
-        self.pet.set_expression(expression, hold=3.0, flourish=False)
-        self.pet.play(*actions)
+        self.avatar.set_expression(expression, hold=3.0, flourish=False)
+        self.avatar.play(*actions)
         drag = self.drag_count = getattr(self, "drag_count", 0) + 1
         # Only a real carry gets words, not a quick nudge into place.
         QTimer.singleShot(700, lambda: self._still_carried(drag))
 
     def _still_carried(self, drag):
-        if drag == self.drag_count and self.pet._dragged and self.pet._press_global is not None \
+        if drag == self.drag_count and self.avatar._dragged and self.avatar._press_global is not None \
                 and not self.was_shaken:
             self._react("carried", self.carry_now, cooldown=12, repeats=len(self.touch_times["carried"]))
 
@@ -1314,10 +1314,10 @@ class AtriPet(QObject):
         self.last_activity = time.time()
         if self.was_shaken:  # keep the face she reacted with, still dizzy
             if self.reaction and self.reaction[0] == "shaken":
-                self.pet.set_expression(self.reaction[2][0], hold=5.0, flourish=False)
-            self.pet.play("晕")
+                self.avatar.set_expression(self.reaction[2][0], hold=5.0, flourish=False)
+            self.avatar.play("晕")
         else:
-            self.pet.play("晕" if distance > 400 else "歪头")
+            self.avatar.play("晕" if distance > 400 else "歪头")
 
     def _idle_animation(self):
         now = time.time()
@@ -1331,16 +1331,16 @@ class AtriPet(QObject):
                 # Only at the 23:00 / 07:00 boundaries, so a manual choice is kept otherwise.
                 self.set_outfit(NIGHT_OUTFIT if night else self.state.get("day_outfit", DEFAULT_OUTFIT))
             self.pajama_state = night
-        if not config["idle_animations"] or not self.pet.isVisible():
+        if not config["idle_animations"] or not self.avatar.isVisible():
             return
-        if self._busy() or self.pet.anim.busy(now) or now < self.next_idle_anim:
+        if self._busy() or self.avatar.anim.busy(now) or now < self.next_idle_anim:
             return
-        self.pet.play(pick_idle_action(hour))
+        self.avatar.play(pick_idle_action(hour))
         self.next_idle_anim = now + random.uniform(10, 25)
 
     def show_preview(self):
         if self.preview is None:
-            self.preview = PreviewPanel(self.pet, self.set_outfit)
+            self.preview = PreviewPanel(self.avatar, self.set_outfit)
         self.preview.show()
         self.preview.raise_()
 
@@ -1379,7 +1379,7 @@ class AtriPet(QObject):
         self.call.hang_up()
         self.phone.quit()
         self._save_state()
-        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history, self.memory_view, self.taskbar):
+        for w in (self.avatar, self.bubble, self.input_bar, self.island, self.history, self.memory_view, self.taskbar):
             w.hide()
         self.menus.tray.setToolTip("她在整理记忆，马上退出…")
         done = threading.Event()
@@ -1442,7 +1442,7 @@ if __name__ == "__main__":
     fmt.setAlphaBufferSize(8)
     QSurfaceFormat.setDefaultFormat(fmt)
     taskbar.claim()
-    app = QApplication(sys.argv)
+    app = moved.application(sys.argv)
     app.setQuitOnLastWindowClosed(False)
-    pet = AtriPet(app)
+    atri = Atri(app)
     sys.exit(app.exec_())

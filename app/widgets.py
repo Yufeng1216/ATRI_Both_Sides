@@ -1,4 +1,4 @@
-"""The small windows around the pet: speech bubble, input bar, floating text, the voice
+"""The small windows around her: speech bubble, input bar, floating text, the voice
 button, the history and preview windows, and global hotkeys."""
 
 import math
@@ -435,16 +435,16 @@ def _html(text):
 class PreviewPanel(QWidget):
     """Buttons for every expression and action, to check how each one looks."""
 
-    def __init__(self, pet, set_outfit):
+    def __init__(self, avatar, set_outfit):
         super().__init__()
-        self.pet = pet
+        self.avatar = avatar
         self.setWindowTitle("表情动作预览")
         self.setWindowFlags(Qt.WindowStaysOnTopHint | Qt.Tool)
         layout = QVBoxLayout(self)
         actions = [n for n in ACTIONS if ACTIONS[n][2] is not None]
         for title, names, handler in (
-            ("表情（持续 6 秒）", list(EXPRESSIONS), lambda n: pet.set_expression(n, hold=6.0, flourish=False)),
-            ("动作", actions, lambda n: pet.play(n)),
+            ("表情（持续 6 秒）", list(EXPRESSIONS), lambda n: avatar.set_expression(n, hold=6.0, flourish=False)),
+            ("动作", actions, lambda n: avatar.play(n)),
             ("衣服", list(OUTFITS), set_outfit),
         ):
             layout.addWidget(QLabel(f"<b>{title}</b>"))

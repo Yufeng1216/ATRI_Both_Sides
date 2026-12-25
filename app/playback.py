@@ -5,7 +5,7 @@ Clips arrive from voice.py as (gen_id, path, expression, actions); a clip withou
 path only carries tags. Each clip plays with its expression and actions, her mouth
 follows it, and its file is deleted afterwards. A newer reply (gen_id) drops older clips.
 
-The host (the AtriPet controller) is used through: gen_id, generating, pet, bubble,
+The host (the Atri controller) is used through: gen_id, generating, avatar, bubble,
 call, phone, trace, animate(expression, actions)."""
 import os
 import time
@@ -116,7 +116,7 @@ class Playback(QObject):
     def _started(self, gen, path, expression, actions, on_phone):
         h = self.host
         h.trace.mark("play")
-        h.pet.start_lipsync(path)
+        h.avatar.start_lipsync(path)
         h.animate(expression, actions)
         self.playing = (gen, path, on_phone)
         if h.call.active:

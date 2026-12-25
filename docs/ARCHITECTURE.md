@@ -13,10 +13,10 @@ flowchart TD
     PS --> PC["phone_call.py<br/>hold, resume, prompts,<br/>photos: phone_photo.py<br/>off while you are in Home"]
     PC --> C["call.py<br/>listening: VAD + ASR"]
     M -- "voice chat" --> C
-    C --> VC["voice_chat.py<br/>the call on the pet"]
+    C --> VC["voice_chat.py<br/>the call on the desktop"]
     M -- "one sentence" --> G
     T --> G
-    VC --> G(("gui.py<br/>AtriPet"))
+    VC --> G(("gui.py<br/>Atri"))
     F["features/<br/>talks first, peeks, camera,<br/>browses, plays,<br/>goes home (see below)"] -- "Floor: may she speak?" --> G
     G --- MN["menus.py"]
     MN -- "记忆 → 她的记忆" --> TV["memory_view.py<br/>about you, experiences, thoughts:<br/>see, correct, delete"]
@@ -30,7 +30,7 @@ flowchart TD
     G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words<br/>reply_length.py: how long she talks this time"]
     B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
-    CB -- "tool calls<br/>pet_mcp.py" --> B
+    CB -- "tool calls<br/>atri_mcp.py" --> B
     CB -- "agy, once there is a picture<br/>(yours or a tool's)" --> AP["agy_pictures.py, agy_acp.py<br/>pictures over ACP, her own tools only"]
     AP -- "tool calls" --> B
     AP -- "after the reply: a few words of what was on it,<br/>then the picture is deleted" --> PN["picture_notes.py"]

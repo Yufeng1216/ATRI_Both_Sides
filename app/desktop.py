@@ -205,7 +205,7 @@ def look(hwnd):
 
 
 def foreground(skip_pid=None):
-    """The window you are in (not the pet's own)."""
+    """The window you are in (not ATRI's own)."""
     physical()
     hwnd = _user32.GetForegroundWindow()
     pid = wintypes.DWORD()

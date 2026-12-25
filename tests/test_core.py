@@ -27,7 +27,7 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(sorted(new), ["喜欢：下雨天", "喜欢：猫"])
 
     def test_short_delete_does_not_wipe(self):
-        old = self.format(["喜欢：猫", "喜欢：咖啡", "在做：桌宠项目"])
+        old = self.format(["喜欢：猫", "喜欢：咖啡", "在做：ATRI项目"])
         new = self.parse(self.merge(old, "- 删除：主人"))
         self.assertEqual(len(new), 3)
 

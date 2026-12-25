@@ -1,15 +1,15 @@
-"""语音聊天 and 手机通话, as the pet sees them: starting and ending the call, what the
+"""语音聊天 and 手机通话, as the desktop sees them: starting and ending the call, what the
 screen shows meanwhile, and what you say going to her.
 
 call.py does the listening (the microphone here, or the phone's audio for a phone call);
-phone_call.py does the phone's side. This module decides what changes on the pet:
+phone_call.py does the phone's side. This module decides what changes on the desktop:
 - at the desk (语音聊天) the voice pill sits under her and the input bar steps aside;
 - on a phone call you are away, so the screen shows nothing of the call (no pill, no
   bubble), and touches and hotkeys leave the call alone (see gui.py);
 - after hanging up everything is as it was before.
 
-The host (the AtriPet controller) is used through: gated, call, ears, voice, engine,
-pet, phone, menus, history, input_bar, island, bubble, reply_text, last_activity, trace, home,
+The host (the Atri controller) is used through: gated, call, ears, voice, engine,
+avatar, phone, menus, history, input_bar, island, bubble, reply_text, last_activity, trace, home,
 hush(), busy(), send(...), on_status(text), place_input(), gate_needs_typing()."""
 import difflib
 import time
@@ -46,8 +46,8 @@ class VoiceChat:
             return
         if h.ears.listening:
             h.ears.cancel()
-        if not h.pet.isVisible() and not h.home.at_home:  # she stays there, on the phone as well
-            h.pet.show()
+        if not h.avatar.isVisible() and not h.home.at_home:  # she stays there, on the phone as well
+            h.avatar.show()
         if remote:
             h.hush()  # what she was saying started on the computer's speakers
         if not h.call.start(remote=remote):

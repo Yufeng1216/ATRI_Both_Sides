@@ -21,7 +21,7 @@
 const path = require('path')
 const readline = require('readline')
 
-process.stdout.on('error', () => {}) // the pet is gone already
+process.stdout.on('error', () => {}) // ATRI is gone already
 const say = (o) => process.stdout.write(JSON.stringify(o) + '\n')
 console.log = console.info = console.warn = (...a) => process.stderr.write(a.join(' ') + '\n') // the libraries' chatter
 const { Server, PORT } = require('./server')

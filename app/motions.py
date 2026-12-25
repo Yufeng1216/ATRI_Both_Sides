@@ -234,7 +234,7 @@ ACTIONS = {
     "换回衣服": ("换回平时的衣服", 0.0, None),
 }
 
-# Outfit changes are handled by the pet window, not the animator.
+# Outfit changes are handled by her window, not the animator.
 OUTFIT_ACTIONS = {"换睡衣", "换回衣服"}
 OUTFIT_TAG_PREFIX = "换装:"
 

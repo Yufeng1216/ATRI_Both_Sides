@@ -4,7 +4,7 @@ One way in for everybody: the right-click menu and the phone page call Modes.set
 she changes it herself, when you ask, with the switch_model tool (ask()). Modes.changed tells
 the menu and the phone where it stands: "switching", "ready" or "failed".
 
-The host (the AtriPet controller) is used through: engine, generating, state, save_state(),
+The host (the Atri controller) is used through: engine, generating, state, save_state(),
 system_line(text), note(text), on_status(text)."""
 import re
 import threading

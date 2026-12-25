@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import threading
 import unittest
+from unittest import mock
 
 from tests.test_home_residents import ROOT, MindTest as Minds, home_residents  # noqa: F401
 import resident_voice
@@ -60,6 +61,11 @@ class WillTest(unittest.TestCase):
 
 
 class VoiceTest(unittest.TestCase):
+    def setUp(self):  # as on a computer without the residents' own voices
+        off = mock.patch.object(resident_voice.resident_gsv.Gsv, "ready", return_value=False)
+        off.start()
+        self.addCleanup(off.stop)
+
     def test_in_parts_and_only_the_newest(self):
         self.assertEqual(resident_voice.pieces("嗯，这个很好吃的呀，你尝尝嘛！（笑）真的。"), ["嗯，这个很好吃的呀，", "你尝尝嘛！真的。"])
         self.assertEqual(resident_voice.pieces("<点头>……"), [])

@@ -1,4 +1,4 @@
-"""The CLI modes (cli_backend.py, pet_mcp.py) without any CLI or network beyond 127.0.0.1."""
+"""The CLI modes (cli_backend.py, atri_mcp.py) without any CLI or network beyond 127.0.0.1."""
 import os
 import queue
 import sys
@@ -15,7 +15,7 @@ import agy_acp
 import cli_backend
 import picture_notes
 from cli_mode import CliMode
-from pet_mcp import PetMcp
+from atri_mcp import AtriMcp
 
 SCHEMA = {"type": "function", "function": {"name": "get_weather", "description": "天气",
                                            "parameters": {"type": "object", "properties": {}}}}
@@ -43,7 +43,7 @@ class PromptTest(unittest.TestCase):
 
 class McpTest(unittest.TestCase):
     def setUp(self):
-        self.mcp = PetMcp(lambda: [SCHEMA])
+        self.mcp = AtriMcp(lambda: [SCHEMA])
         self.addCleanup(self.mcp.close)
 
     def post(self, method, params=None, headers=None):
@@ -182,7 +182,7 @@ class PictureTest(unittest.TestCase):
 
     def test_only_her_own_tools_are_allowed(self):
         def script(prompt, agy):
-            for tool in ("mcp_pet_get_weather", "mcp_pet_other", "run_command"):
+            for tool in ("mcp_atri_get_weather", "mcp_atri_other", "run_command"):
                 agy.ask(tool)
             return [words("好。")]
         self.script = script

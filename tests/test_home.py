@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "app"), os.path.join(ROOT, "tests")]
 
 from PyQt5.QtCore import QRect  # noqa: E402
-from PyQt5.QtWidgets import QApplication  # noqa: E402
+import moved  # noqa: E402
 
 import home_company  # noqa: E402
 import home_eyes  # noqa: E402
@@ -30,7 +30,7 @@ from features import Home  # noqa: E402
 from shares import SHARES, shares, side_by_side  # noqa: E402
 from status import Status  # noqa: E402
 
-app = QApplication.instance() or QApplication([])
+app = moved.application()
 WHERE = {"sea": "home", "sleep": "home", "rose": "prince", "meet_prince": "prince", "burger": "sponge"}
 CAN = [*WHERE, "dance", "greet", "follow"]
 
@@ -147,11 +147,11 @@ class HomeTest(unittest.TestCase):
                                  asks_tools=[], ask=None, persona="P", lived=self.lived.append)
         h = self.host = SimpleNamespace(
             engine=engine, floor=SimpleNamespace(last=0.0), last_activity=time.time(), state={}, gated=False,
-            pet=SimpleNamespace(geometry=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
+            avatar=SimpleNamespace(geometry=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
             ears=SimpleNamespace(listening=False), input_bar=SimpleNamespace(isVisible=lambda: False),
             visible=lambda: self.shown[0], busy=lambda: False, typing=lambda: False, on_call=lambda: False,
             on_phone=lambda: False, hush=lambda: None, system_line=lambda t: None, on_status=lambda t: None,
-            toggle_pet=lambda: self.shown.__setitem__(0, not self.shown[0]),
+            toggle_avatar=lambda: self.shown.__setitem__(0, not self.shown[0]),
             send=lambda *a, **k: self.sent.append(a))
         self.home = Home(h, {"home_after_minutes": 45})
         self.addCleanup(self.home.stop)

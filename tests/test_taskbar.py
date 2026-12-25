@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 from PyQt5.QtCore import Qt  # noqa: E402
-from PyQt5.QtWidgets import QApplication  # noqa: E402
+import moved  # noqa: E402
 
 import browser  # noqa: E402
 import taskbar  # noqa: E402
@@ -25,7 +25,7 @@ while time.time() < end: win32gui.PumpWaitingMessages(); time.sleep(0.01)
 class Taskbar(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = QApplication.instance() or QApplication([])
+        cls.app = moved.application()
 
     def test_joins_and_forgets(self):
         p = subprocess.Popen([sys.executable, "-c", OTHER], stdout=subprocess.PIPE, text=True)

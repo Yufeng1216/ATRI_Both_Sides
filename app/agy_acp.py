@@ -3,7 +3,7 @@ Used where cli_backend.py's one process per reply is too slow or too blind: agy 
 several minds can have conversations of their own at once (home_residents.py), each with its own prompt.
 
 It uses the login of the program and gets nothing to work with: its own tools are left out, every file, command and address
-is refused by rule, and whatever it asks permission for is answered with no (agy_pictures.py: but for the pet's own tools)."""
+is refused by rule, and whatever it asks permission for is answered with no (agy_pictures.py: but for ATRI's own tools)."""
 import itertools
 import json
 import os
@@ -17,7 +17,7 @@ import cli_backend
 from cli_backend import CliError
 
 DENY = ["command(*)", "write_file(*)", "read_file(*)", "read_url(*)", "execute_url(*)", "download_url(*)", "mcp(*)"]
-AGENT = "---\nname: pet\ndescription: desktop pet\ntools: []\nexcludeDefaultComponents: true\nmainAgent: true\n---\n{}\n"
+AGENT = "---\nname: atri\ndescription: desktop companion\ntools: []\nexcludeDefaultComponents: true\nmainAgent: true\n---\n{}\n"
 SILENCE = 60  # s without a word
 
 
@@ -50,9 +50,9 @@ class Agy:
                 raise CliError("没有安装 agy")
             self.waiting, self.sessions = {}, {}
             os.makedirs(os.path.join(self.dir, ".agents", "agents"), exist_ok=True)
-            with open(os.path.join(self.dir, ".agents", "agents", "pet.md"), "w", encoding="utf-8") as f:
+            with open(os.path.join(self.dir, ".agents", "agents", "atri.md"), "w", encoding="utf-8") as f:
                 f.write(AGENT.format(self.base))
-            self.proc = cli_backend._Process([exe, "--model", self.model, "--effort", self.effort, "--agent", "pet", "--disable-slash-commands",
+            self.proc = cli_backend._Process([exe, "--model", self.model, "--effort", self.effort, "--agent", "atri", "--disable-slash-commands",
                                               "--settings", json.dumps(self.settings), "acp"], self.dir)
             threading.Thread(target=self._read, args=(self.proc, self.waiting, self.sessions), daemon=True).start()
             self._call("initialize", {"protocolVersion": 1, "clientCapabilities": {}})
