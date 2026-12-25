@@ -19,18 +19,19 @@ She is the same on both.
 
 ## This side: the desktop
 
-- **Talk**: type, or simply speak. She answers in her own voice, with expressions and gestures.
-- **Phone**: call her when you are out, and show her a photo of where you are.
-- **Help**: the web, the weather, a look at your screen or camera, opening programs, a small game when there is time.
-- **Memory**: what weighs on you and what you lived through together stays with her. Sometimes she speaks first.
+ATRI stands on your desktop. Type to her or just talk; she answers in her own voice, and you can see on her face when she is happy or shy.
+
+Ask her about the weather, to look something up or to open a program. When you are out, you can still call her, or send her a photo.
+
+She remembers what you tell her. And if you have been quiet for too long, she comes to you first.
 
 ## The other side: Home
 
-No planet can see another; a whale bus carries you across the stars between them. The clocks there keep your time, and after dark there are fireworks over Tokyo.
+ATRI has a home of her own, on a little planet called Radish Star. When nothing is going on she goes back there to play the piano, water the flowers and feed the rabbits. You can walk in and find her at any time.
 
-Six residents live in Tokyo and Kyoto, each with a home and a past, and to them this world is real. They do not know you yet. You get to know each other slowly, as people do. ATRI knows the truth, and never says it.
+Take the whale bus to another planet together. Have ramen in Tokyo and wait for the fireworks after dark, go for a drive, or ride the Shinkansen to Kyoto to see the red leaves.
 
-On the days the program is closed, nothing happens there.
+You will meet six residents along the way. Nobody knows anybody at first, but a few talks later that begins to change.
 
 ## Quick start
 
