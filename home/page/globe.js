@@ -2,7 +2,7 @@
 // pin, always in the middle, ahead is up. On it: the whale bus, the tabby bus and the nearest train where they are just
 // now, the wards, where you are heading, and her while she is on the same planet. M makes it large: then it can be turned
 // with the mouse, and a click on a place (or anywhere on the ground) shows the way there (guide.js). H puts it away.
-/* global Guide, GlobeArt, Planet, Walk, Tabby, Train */
+/* global Guide, GlobeArt, GlobeFrame, Planet, Walk, Tabby, Train */
 'use strict'
 const Globe = (() => {
   let R = 58 // points: half of its width, for the planet you are on
@@ -36,7 +36,7 @@ const Globe = (() => {
   }
   if (typeof document === 'undefined') return G
 
-  const box = document.createElement('div'); box.id = 'globe'; document.body.appendChild(box); const paper = document.createElement('canvas'); box.append(paper); const ink = paper.getContext('2d')
+  const box = document.createElement('div'); box.id = 'globe'; document.body.appendChild(box); const paper = document.createElement('canvas'); box.append(paper); const ink = paper.getContext('2d'); GlobeFrame.hang(box, paper)
   const add = (html, kind) => { const e = document.createElement('div'); e.className = kind; e.innerHTML = html; box.append(e); return e }
   const A = GlobeArt.icons; add(A.pin, 'you'); const her = add('<img src="icon.png"><span>亚托莉</span>', 'her'); const goal = add(A.flag + '<span></span>', 'goal')
   let shown = null; let marks = []; let hidden = false; let taken = []; let big = false; let zoom = 1; let lay = null; let drawn = 0; let over = null; let now = null; let mouse = null
