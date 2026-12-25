@@ -5,8 +5,7 @@
 # ATRI: Both Sides
 
 On this side, your desktop, where she keeps you company.<br/>
-On the other, seven little planets, where she lives.<br/>
-She is the same on both.
+On the other, seven little planets, where she lives.
 
 **English** · [Chinese (Simplified)](README.zh-CN.md)
 
