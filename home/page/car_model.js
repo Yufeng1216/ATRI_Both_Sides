@@ -95,7 +95,7 @@ const CarModel = (() => {
       for (const s of [1, -1]) {
         f.tube([[s * 0.575, 0.78, -0.535], [s * 0.62, 0.795, -0.545], [s * 0.665, 0.818, -0.548]], 0.018, BLACK, 0.014)
         f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => { const g = new THREE.SphereGeometry(1, 20, 14); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, sign(x) * abs(x) ** 0.72 * 0.083, sign(y) * abs(y) ** 0.7 * 0.05, z > 0 ? z * 0.012 : z * 0.05) } g.computeVertexNormals(); f.add(g, PAINT, 0, 0, 0) })
-        f.at(s * 0.715, 0.848, -0.53, s * 0.1, () => coat(1.75, () => f.soft(0.138, 0.074, 0.006, 0.003, 0x7e8b9c, 0, 0, 0)))
+        f.at(s * 0.715, 0.848, -0.545, s * 0.1, () => { f.add(CarMirrors.frame(), BLACK, 0, 0, 0.004); coat(1.75, () => f.soft(...CarMirrors.SIZE, 0.006, 0.003, 0x7e8b9c, 0, 0, 0.0105)) }) // the glass lies deep in its frame
         f.add(sheet(body, (i, j) => [mix(-0.66, -0.6, i), mix(0.74, 0.79, j)], 3, 2, 0.006), 0x11141a)
       }
       f.soft(0.06, 0.026, 0.02, 0.008, BLACK, 0, 0.62, body(1.4992, 0.72)[2] + 0.004)
@@ -145,7 +145,7 @@ const CarModel = (() => {
     const written = (w, h, W, H1, draw, x, y, z, rx, ry, live) => { const c = document.createElement('canvas'); c.width = W; c.height = H1; const t = new THREE.CanvasTexture(c); t.anisotropy = 4; draw(c.getContext('2d'), W, H1); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), live ? new THREE.MeshBasicMaterial({ map: t, opacity: 0.92 }) : new THREE.MeshLambertMaterial({ map: t, emissive: 0x5a5a5a, emissiveMap: t, opacity: 0.8 })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); g.add(m); m.redraw = (fn) => { fn(c.getContext('2d'), W, H1); t.needsUpdate = true }; return m }
     const plate = (x, W, H1) => { x.fillStyle = '#f6f6f1'; x.fillRect(0, 0, W, H1); x.fillStyle = x.strokeStyle = '#14532f'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeRect(8, 8, W - 16, H1 - 16); x.font = '600 68px "Yu Gothic", sans-serif'; x.fillText('練馬 330', W / 2, 88); x.font = '700 60px "Yu Gothic", sans-serif'; x.fillText('ひ', 60, 200); x.font = '700 132px "Arial Narrow", Arial, sans-serif'; x.fillText('10-17', W / 2 + 44, 224); for (const q of [100, 412]) { x.beginPath(); x.arc(q, 30, 9, 0, 7); x.fillStyle = '#9aa3ad'; x.fill() } }
     written(0.262, 0.128, 512, 256, plate, 0, PLATES[0][1], PLATES[0][2] - 0.002, 0, PI); written(0.262, 0.128, 512, 256, plate, 0, PLATES[1][1], PLATES[1][2] - 0.001, 0, 0)
-    parts.screen = written(0.322, 0.182, 512, 288, (x, W, H1) => { x.fillStyle = '#0e1116'; x.fillRect(0, 0, W, H1) }, ...CarCabin.SCREEN, true)
+    parts.screen = written(0.322, 0.182, 512, 288, (x, W, H1) => { x.fillStyle = '#0e1116'; x.fillRect(0, 0, W, H1) }, ...CarCabin.SCREEN, true); CarRear.build(g, 0.322, 0.182, CarCabin.SCREEN); CarMirrors.build(g); C.group = g
     // where the light comes from (car_lamps.js): both lamps, in its own measure
     const eye = body(-1.45, 0.95); C.LAMPS = [1, -1].map((s) => [s * eye[0], eye[1], eye[2] - 0.05])
     g.rotation.order = 'YXZ'; g.scale.setScalar(C.SIZE); Shapes.carry(g); return parts

@@ -124,7 +124,7 @@ flowchart LR
 
 你自己能带的东西在 `page/carry.js`：1 是伞（下雨下雪会自动撑开），2 是滑板车；尺寸按方块人的身材做，跟着 `measure.js` 一起缩放。
 
-你自己的车（东京）由几个小模块组成。`home/car.js` 记着它停在哪：每次打开 Home 都在向日葵庄旁边的路上，之后你停哪它就在哪，直到关掉 Home；对走路的人来说它是障碍物（`Walk.block`）。窗口里 `car_drive.js` 是驾驶本身（油门和刹车都是线性的；按地面图挡住车身；在 `tokyo_roads.js` 的街道图上找路；自动驾驶靠左走，会给路人和别的车让路、等电车，掉头时搜索前进后退的组合），车的样子在 `car_model.js`、`car_cabin.js`、`car_paint.js`，灯光在 `car_lamps.js`，声音在 `car_sound.js`，`page/car.js` 管方向盘、镜头、车内屏幕、声音和地图标记。开车由窗口算，服务端逐步核对并告诉别的窗口。`Q` 自动开到地图上选的点，`3` 把车叫过来。会碰到它的车流会淡出，和车流彼此之间一样。请 ATRI 上车由 `passenger.js` 负责，她真的坐下了才算成功；`app/home_truth.py` 每次都把她此刻真实的状态告诉模型，话和动作对不上就改正。
+你自己的车（东京）由几个小模块组成。`home/car.js` 记着它停在哪：每次打开 Home 都在向日葵庄旁边的路上，之后你停哪它就在哪，直到关掉 Home；对走路的人来说它是障碍物（`Walk.block`）。窗口里 `car_drive.js` 是驾驶本身（油门和刹车都是线性的；按地面图挡住车身；在 `tokyo_roads.js` 的街道图上找路；自动驾驶靠左走，会给路人和别的车让路、等电车，掉头时搜索前进后退的组合），车的样子在 `car_model.js`、`car_cabin.js`、`car_paint.js`，灯光在 `car_lamps.js`，声音在 `car_sound.js`，喇叭在 `car_horn.js`（按多久响多久，正在车前过马路的人会加快脚步），`car_rear.js` 是挂 R 挡时屏幕上的倒车小画面，`car_mirrors.js` 是两侧的后视镜（另拍一张车后画面，一秒约十次，只在驾驶座上才拍），`page/car.js` 管方向盘、镜头、车内屏幕、声音和地图标记。开车由窗口算，服务端逐步核对并告诉别的窗口。`Q` 自动开到地图上选的点，`3` 把车叫过来。会碰到它的车流会淡出，和车流彼此之间一样。请 ATRI 上车由 `passenger.js` 负责，她真的坐下了才算成功；`app/home_truth.py` 每次都把她此刻真实的状态告诉模型，话和动作对不上就改正。
 
 `rumble.js` 是手柄的全部震动：碰撞、路沿和落地、起步加速时轻轻几下、车和滑板车的路感（越快越密，柏油、石板、草地各不同）、铁轨接缝、近处驶过的电车、开门。每一下都很短，重的会盖过轻的；`0` 或 LT + B 开关。
 
@@ -145,7 +145,7 @@ flowchart LR
     HP --> MEM
     HR --> NB["home_neighbours.py<br/>ATRI 那一边：三个人聊天、<br/>她记得遇见过谁"]
     EY["page/her_eyes.js<br/>从他们眼睛的位置画一张小图"] --> HR
-    RS --> PA["page/residents.js、resident_body.js<br/>模型、气泡、聊天框"]
+    RS --> PA["page/residents.js、resident_body.js、resident_skin.js<br/>模型（绘制时把肤色统一到 ATRI 的色调）、气泡、聊天框"]
     PA --> CL["resident_cloth.js、resident_sway.js<br/>裙子和头发按布料的规律动"]
 ```
 
@@ -187,7 +187,7 @@ flowchart LR
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
-    GL["globe.js、globe_art.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
+    GL["globe.js、globe_art.js、globe_frame.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
     MA["manual.js<br/>齿轮、小工具下的按键提示、按键手册"] --> SR

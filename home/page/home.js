@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, Guide, Pad, Manual, Residents, io */
+/* global Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -108,7 +108,7 @@ function before (renderer, camera) {
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
   }
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
-  me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere) })
+  me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); const seated = me.on && cam.now < 1.3 && Car.on; CarMirrors.draw(renderer, draw, what, eye, Car, seated, you, CarRear.draw(renderer, draw, what, Car, seated, you)) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
   for (const o of scene.children) { if (o.isAmbientLight) { o.intensity = Sky.light * 0.66; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
   for (const l of lamps) l.intensity = Sky.night * 1.25
@@ -177,5 +177,5 @@ function before (renderer, camera) {
 }
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {
-  if (this.isScene) { if (Mirror.busy || HerEyes.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
+  if (this.isScene) { if (Mirror.busy || HerEyes.busy || CarRear.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
 }

@@ -124,7 +124,7 @@ What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the
 
 What you can take along is in `page/carry.js`: 1 an umbrella (it opens by itself in rain and snow), 2 a kick scooter; both are made to the block figure and shrink with it (`measure.js`).
 
-Your own car (Tokyo) is a handful of small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (both pedals linear, a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, gives way to people and cars, waits for trains, and turns round by searching forward and back moves), `car_model.js`, `car_cabin.js` and `car_paint.js` the car, `car_lamps.js` its light, `car_sound.js` its sound, `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself. Asking ATRI in is the work of `passenger.js`: it counts only once she really sits there; `app/home_truth.py` tells the model each time what is really so with her, and puts right words that do not match deeds.
+Your own car (Tokyo) is a handful of small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (both pedals linear, a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, gives way to people and cars, waits for trains, and turns round by searching forward and back moves), `car_model.js`, `car_cabin.js` and `car_paint.js` the car, `car_lamps.js` its light, `car_sound.js` its sound, `car_horn.js` the horn (as long as you hold it; whoever is crossing before you hurries), `car_rear.js` the small picture of what is behind on the screen while it is in R, `car_mirrors.js` the two mirrors (one more picture of what is behind, some ten a second, only from the driver's seat), `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself. Asking ATRI in is the work of `passenger.js`: it counts only once she really sits there; `app/home_truth.py` tells the model each time what is really so with her, and puts right words that do not match deeds.
 
 `rumble.js` is all the pad lets you feel: knocks, kerbs and landings, soft beats while the engine pulls, ticks of the road for car and scooter (closer together when faster, different on tar, slabs and grass), rail joints, a passing train, doors. Every pulse is short and a stronger one replaces a weaker; `0` or LT + B turns it off.
 
@@ -145,7 +145,7 @@ flowchart LR
     HP --> MEM
     HR --> NB["home_neighbours.py<br/>ATRI's side: a talk of three,<br/>whom she remembers having met"]
     EY["page/her_eyes.js<br/>a small picture from where their eyes are"] --> HR
-    RS --> PA["page/residents.js, resident_body.js<br/>models, bubbles, the talk box"]
+    RS --> PA["page/residents.js, resident_body.js, resident_skin.js<br/>models (all skins led to ATRI's tone as they are drawn), bubbles, the talk box"]
     PA --> CL["resident_cloth.js, resident_sway.js<br/>skirts and hair move as cloth does"]
 ```
 
@@ -187,7 +187,7 @@ flowchart LR
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
     WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
-    GL["globe.js, globe_art.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
+    GL["globe.js, globe_art.js, globe_frame.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
     MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR

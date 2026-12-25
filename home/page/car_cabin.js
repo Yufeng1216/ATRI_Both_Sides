@@ -36,11 +36,11 @@ const CarCabin = (() => {
     // the back seat, for three
     coat(0.05, () => { for (const x of [-0.214, 0, 0.214]) { f.add(cushion(0.208, 0.11, 0.38, 0.45), x ? SOFT : SHADE, x, 0.3, 0.86); f.turn(x, 0.33, 1.02, 0.24, 0, 0, () => { f.add(cushion(0.208, 0.44, 0.1, 0.45), x ? SOFT : SHADE, 0, 0.2, 0.02); f.add(cushion(0.17, 0.09, 0.06, 0.55), SOFT, 0, 0.45, 0.03) }) } f.box(1.0, 0.02, 0.24, CARPET, 0, 0.745, 1.24) })
     coat(0, () => { for (const x of [-0.214, 0.214]) for (const k of [0.12, 0.22, 0.32]) f.turn(x, 0.33, 1.02, 0.24, 0, 0, () => f.box(0.16, 0.004, 0.003, SEAM, 0, k, -0.0335)) })
-    // the screen's back and foot, the mirror, sun blinds
-    coat(0.8, () => { f.turn(0, 0.788, -0.42, -0.16, 0, 0, () => f.soft(0.342, 0.202, 0.013, 0.006, 0x090a0d, 0, 0, 0)); f.tube([[0, 0.76, -0.435], [0, 0.73, -0.49]], 0.018, INK) }); coat(0.4, () => { f.soft(0.2, 0.052, 0.016, 0.008, INK, 0, 1.115, -0.2, 0.3); f.tube([[0, 1.13, -0.2], [0, 1.17, -0.17]], 0.007, INK) }); coat(1.75, () => f.soft(0.186, 0.04, 0.004, 0.002, 0x8d99a8, 0, 1.113, -0.191, 0.3))
+    // the screen's back and foot, sun blinds
+    coat(0.8, () => { f.turn(0, 0.788, -0.42, -0.16, 0, 0, () => f.soft(0.342, 0.202, 0.013, 0.006, 0x090a0d, 0, 0, 0)); f.tube([[0, 0.76, -0.435], [0, 0.73, -0.49]], 0.018, INK) });
     coat(0.05, () => { for (const x of [-0.24, 0.24]) f.soft(0.26, 0.01, 0.1, 0.004, 0xd8d3c8, x * 0.8, 1.125, -0.06, 0.3) })
-    // tissues for whoever cries at films, and a small whale that hangs from the mirror
-    coat(0.05, () => { f.add(cushion(0.05, 0.034, 0.075, 0.9), 0x4a86c0, 0.035, 1.045, -0.185); f.egg(0.018, 0.01, 0.028, 0xe8f0f6, 0.035, 1.036, -0.2); for (const s of both) f.egg(0.018, 0.004, 0.012, 0x4a86c0, 0.035 + s * 0.014, 1.052, -0.143, 0, s * 0.6); f.rod(0.0015, 0.0015, 0.035, 0xe8e2d2, 0.035, 1.079, -0.185); f.soft(0.12, 0.05, 0.09, 0.01, 0x2f4d86, -0.36, 0.745 + 0.028, 1.23); f.egg(0.03, 0.03, 0.02, 0xffffff, -0.36, 0.805, 1.23) })
+    // tissues for whoever cries at films, and a small whale that hangs from the roof
+    coat(0.05, () => { f.add(cushion(0.05, 0.034, 0.075, 0.9), 0x4a86c0, 0.035, 1.045, -0.185); f.egg(0.018, 0.01, 0.028, 0xe8f0f6, 0.035, 1.036, -0.2); for (const s of both) f.egg(0.018, 0.004, 0.012, 0x4a86c0, 0.035 + s * 0.014, 1.052, -0.143, 0, s * 0.6); f.rod(0.0015, 0.0015, 0.1, 0xe8e2d2, 0.035, 1.111, -0.185); f.soft(0.12, 0.05, 0.09, 0.01, 0x2f4d86, -0.36, 0.745 + 0.028, 1.23); f.egg(0.03, 0.03, 0.02, 0xffffff, -0.36, 0.805, 1.23) })
   }
   C.build = (g, parts) => {
     const cloth = CarPaint.make('CABIN'); g.add(CarPaint.mesh(cloth, room))

@@ -1,10 +1,10 @@
 // Your car in the window: driving it (car_drive.js), letting it drive, calling it, and all one sees and hears of it. The window
 // is what drives; ../car.js keeps where it stands and tells the others. Keys at the wheel: as on foot, and Q lets it drive by itself
-// to the spot chosen on the map, F or a click is the horn, 3 on foot calls it to you. On a pad: the triggers are the pedals.
-/* global CarFeel, CarLamps, CarModel, CarPaint, CarSound, Drive, Globe, Guide, Manners, Measure, Pad, Planet, Residents, Rumble, Shapes, THREE, Traffic, Train, Walk, WeatherCars */
+// to the spot chosen on the map, F or a click is the horn (car_horn.js), 3 on foot calls it to you. On a pad: the triggers are the pedals.
+/* global CarFeel, CarHorn, CarLamps, CarModel, CarPaint, CarSound, Drive, Globe, Guide, Manners, Measure, Pad, Planet, Residents, Rumble, Shapes, THREE, Traffic, Train, Walk, WeatherCars */
 'use strict'
 const Car = (() => {
-  const C = { at: null, on: false, self: false, rush: 0 }; // rush: how much wider one sees, the faster
+  const C = { at: null, on: false, self: false, gear: 'P', rush: 0 }; // rush: how much wider one sees, the faster
   const { abs, min, max, sin, cos, exp, sign, hypot } = Math; const key = 'tokyo'
   let parts = null; let to = null; let pilot = null; let think = null; let goal = null; let chosen = false; let last = null; let toe = 0; let anew = 0; let sent = 0; let kept = 5; let look = [0, 0]; let touched = -9e9; let brakes = 0; let leave = false; let spin = 0; let push = 0; let jolt = 0; let say = () => {}; let emit = () => {}; let her = null; let blink = 0; let drew = 0; let held = 0; let saved = 0
   const o = () => Planet.get(key); const spot = (p) => Walk.way(o(), p.x, p.z); const nose = (c) => Walk.turned(spot(c), [-sin(c.yaw), 0, -cos(c.yaw)])
@@ -45,22 +45,28 @@ const Car = (() => {
   // ----- at the wheel; true while you are in it (steer.js) -----
   C.steer = (dt, me, keys, you, state, first, cam) => {
     const on = /drive/.test(state.pose || '') && !!C.at
-    if (on !== C.on) { C.on = on; Pad.wheel = 0; if (on) { kept = cam.far; if (cam.far >= 1.3) cam.far = max(6, cam.far); quiet(); me.yaw = C.at.yaw; me.pitch = first ? -0.06 : -0.2; CarSound.awake(); CarFeel.enter() } else { if (cam.far >= 1.3) cam.far = max(1.3, kept); C.at.v = 0; quiet(); leave = false; CarSound.asleep(); keys.jump = false; you.group.scale.setScalar(Measure.YOU) } block() }
-    if (!on) return false
-    const c = C.at; const stick = keys.stick ? [-sin(keys.stick[0]), cos(keys.stick[0])].map((q) => q * max(0, (keys.stick[1] - 0.35) / 0.65)) : [0, 0]; const [lt, rt] = Pad.pull || [0, 0]
+    if (on !== C.on) { C.on = on; Pad.wheel = 0; if (on) { C.gear = 'P'; kept = cam.far; if (cam.far >= 1.3) cam.far = max(6, cam.far); quiet(); me.yaw = C.at.yaw; me.pitch = first ? -0.06 : -0.2; CarSound.awake(); CarFeel.enter() } else { if (cam.far >= 1.3) cam.far = max(1.3, kept); C.at.v = 0; quiet(); leave = false; CarSound.asleep(); keys.jump = false; you.group.scale.setScalar(Measure.YOU) } block() }
+    if (!on) { CarHorn.tick(false); return false }
+    CarHorn.tick(true); const c = C.at; const stick = keys.stick ? [-sin(keys.stick[0]), cos(keys.stick[0])].map((q) => q * max(0, (keys.stick[1] - 0.35) / 0.65)) : [0, 0]; const [lt, rt] = Pad.pull || [0, 0]
     let turn = -stick[0] + (keys.left ? 1 : 0) - (keys.right ? 1 : 0); const foot = (keys.forward ? (keys.sprint ? 1 : 0.6) : 0) - (keys.back ? 1 : 0); toe = foot ? toe * foot < 0 ? 0 : toe + max(-dt * 2.6, min(dt * 2.6, foot - toe)) : 0; let gas = rt - lt + toe; turn = max(-1, min(1, turn)); gas = max(-1, min(1, gas))
     if (chosen && Guide.goal && Guide.goal !== last) { chosen = false; C.auto() } else if (chosen && !Globe.big()) chosen = false
     if (C.self && (abs(gas) > 0.2 || abs(turn) > 0.35 || keys.jump)) { quiet(); say('换你来开') }
     if (gas > 0.2 || abs(turn) > 0.6) leave = false
     let ctl = C.self ? pedals(dt) || { hold: true } : { gas, turn, hold: !!keys.jump }; if (leave) { ctl = { hold: true, turn: 0 }; if (abs(c.v) < 0.12) { leave = false; send(true); emit('act') } }
     if (!C.self && Drive.saves(o(), c, people())) { ctl = { hold: true, turn }; if (performance.now() - saved > 2500) { say('前面有人，它自己刹住了'); Rumble.feel(150, 0.5, 0.2, 4) } saved = performance.now() } // it brakes for people, whoever drives
-    const was = c.yaw; const v0 = c.v; move(c, ctl, dt); push = ctl.pose ? 0 : ctl.hold ? (abs(c.v) > 0.3 ? -0.6 : 0) : ctl.gas || 0; const w = CarSound.weather(); CarFeel.tick(c, ctl.hold && abs(c.v) > 0.5 ? -0.8 : push, v0, dt, Rumble.under(c), max(w.snow || 0, 0.5 * (w.wet || 0))); held = abs(c.v) > 0.3 ? 2 : 1; Pad.wheel = held
+    const was = c.yaw; const v0 = c.v; move(c, ctl, dt); C.gear = shift(c, C.self || ctl.hold ? 0 : ctl.gas || 0); push = ctl.pose ? 0 : ctl.hold ? (abs(c.v) > 0.3 ? -0.6 : 0) : ctl.gas || 0; const w = CarSound.weather(); CarFeel.tick(c, ctl.hold && abs(c.v) > 0.5 ? -0.8 : push, v0, dt, Rumble.under(c), max(w.snow || 0, 0.5 * (w.wet || 0))); held = abs(c.v) > 0.3 ? 2 : 1; Pad.wheel = held
 
     // the camera goes round with it; left alone for a moment it settles behind
     const now = performance.now(); if (abs(me.yaw - look[0]) > 1e-4 || abs(me.pitch - look[1]) > 1e-4) touched = now; me.yaw += Drive.wrap(c.yaw - was)
     if (now - touched > 1300 && abs(c.v) > 0.6 && !Globe.big()) { const k = 1 - exp(-dt * 2.2); me.yaw += Drive.wrap(c.yaw - me.yaw) * k; me.pitch += ((first ? -0.05 : -0.2) - me.pitch) * k } look = [me.yaw, me.pitch]
     const p = Drive.beside(o(), c, 1, CarModel.SEAT[0] * CarModel.SIZE, -CarModel.SEAT[2] * CarModel.SIZE); you.lead({ x: p.x, y: c.y + (CarModel.SEAT[1] + CarModel.LIFT) * CarModel.SIZE, z: p.z }, c.yaw, 0, first ? me.pitch : 0, 'sit+drive'); you.group.scale.setScalar(Measure.YOU * CarModel.YOU)
     send(); if (abs(Drive.wrap((C.told || 0) - me.yaw)) > 0.03) emit('me', { yaw: C.told = me.yaw, pitch: me.pitch }); return true
+  }
+  // P, R or D as in a real one: R from the moment you want to go back, D likewise; it keeps the gear while it waits, and only when nobody has touched anything for a while is it parked
+  let rolled = -9e9
+  function shift (c, foot) {
+    const now = performance.now(); const least = C.self ? 0.08 : 1; const go = c.v > least || (foot > 0.1 && c.v > -0.1); const back = c.v < -least || (foot < -0.1 && c.v < 0.1); if (go || back || abs(c.v) > 0.08 || (C.self && (pilot || think))) rolled = now
+    return back ? 'R' : go ? 'D' : now - rolled > 3500 ? 'P' : C.gear === 'P' && C.self ? 'D' : C.gear
   }
   function move (c, ctl, dt) {
     for (let left = dt; left > 1e-5;) { const d = min(left, 0.034, 0.32 / max(1, abs(c.v))); left -= d; const r = Drive.step(o(), c, ctl, d); if (r.hit > 0.9) { crash(r.hit); if (C.on) CarFeel.crash(min(1, r.hit / 9)) } else if (r.scrape > 1.5 && C.on) CarFeel.scrape(min(1, r.scrape / 8), (c.steer || 0) > 0); if (r.bump && C.on && abs(c.v) > 1 && performance.now() - jolt > 240) { jolt = performance.now(); const k = min(1, r.bump * 2.2 * abs(c.v) / 6); CarFeel.kerb(k); CarSound.kerb(k * 0.3) } }
@@ -72,9 +78,9 @@ const Car = (() => {
 
   C.key = (code, you) => {
     if (code === 'Digit3') { C.call(you); return true } if (!C.on) return false
-    if (code === 'KeyQ') C.auto(); else if (code === 'KeyF') horn(); else if (code === 'KeyE' && abs(C.at.v) > 0.5) leave = true; else if (code === 'Digit1' || code === 'Digit2') return true; else return false; return true
+    if (code === 'KeyQ') C.auto(); else if (code === 'KeyF') CarHorn.start(Pad.on ? '' : 'key'); else if (code === 'KeyE' && abs(C.at.v) > 0.5) leave = true; else if (code === 'Digit1' || code === 'Digit2') return true; else return false; return true
   }
-  C.click = () => { if (!C.on) return false; horn(); return true }
+  C.click = () => { if (!C.on) return false; CarHorn.start('mouse'); return true }
 
   // ----- what one sees -----
   C.show = (scene, dt, here, first, night, you, viewer) => {
@@ -99,7 +105,7 @@ const Car = (() => {
       for (const e of Drive.net().edges) { const m = e.a.v; if (m[0] * v[0] + m[1] * v[1] + m[2] * v[2] < 0.78) continue; const [a, b] = [see(e.a.v), see(e.b.v)]; x.lineWidth = e.s.avenue ? 30 : 20; x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke() }
       if (pilot) { x.strokeStyle = '#3f7fd6'; x.lineWidth = 9; x.beginPath(); for (let i = pilot.i; i < min(pilot.line.length, pilot.i + 90); i += 2) { const [a, b] = see(pilot.line[i].v); if (i === pilot.i) x.moveTo(a, b); else x.lineTo(a, b) } x.stroke() }
       x.fillStyle = '#d23b3b'; x.beginPath(); x.moveTo(330, 180); x.lineTo(343, 214); x.lineTo(330, 206); x.lineTo(317, 214); x.fill()
-      x.fillStyle = pale ? '#f7f9fb' : '#0e1218'; x.fillRect(0, 0, 150, H); x.fillStyle = pale ? '#1c232e' : '#e8edf4'; x.textAlign = 'center'; x.font = '600 76px Arial'; x.fillText(String(Math.round(abs(c.v) * 5.5)), 75, 104); x.font = '22px Arial'; x.fillText('km/h', 75, 134); x.font = '600 26px Arial'; for (const [i, g] of ['P', 'R', 'D'].entries()) { x.globalAlpha = (abs(c.v) < 0.1 ? 0 : c.v < 0 ? 1 : 2) === i ? 1 : 0.28; x.fillText(g, 41 + i * 34, 42) } x.globalAlpha = 1
+      x.fillStyle = pale ? '#f7f9fb' : '#0e1218'; x.fillRect(0, 0, 150, H); x.fillStyle = pale ? '#1c232e' : '#e8edf4'; x.textAlign = 'center'; x.font = '600 76px Arial'; x.fillText(String(Math.round(abs(c.v) * 5.5)), 75, 104); x.font = '22px Arial'; x.fillText('km/h', 75, 134); x.font = '600 24px Arial'; for (const [i, g] of ['P', 'R', 'D'].entries()) { const lit = C.gear === g; const at = 41 + i * 34; if (lit) { x.fillStyle = '#3f7fd6'; x.beginPath(); x.moveTo(at, 17); x.arc(at, 33, 16, -Math.PI / 2, Math.PI * 1.5); x.fill() } x.fillStyle = lit ? '#ffffff' : pale ? '#1c232e' : '#e8edf4'; x.globalAlpha = lit ? 1 : 0.3; x.fillText(g, at, 42); x.globalAlpha = 1 } x.fillStyle = pale ? '#1c232e' : '#e8edf4'
       if (C.self) { x.fillStyle = '#3f7fd6'; x.beginPath(); x.arc(75, 200, 25, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 4; x.beginPath(); x.arc(75, 200, 14, 0, 7); x.moveTo(61, 200); x.lineTo(89, 200); x.moveTo(75, 200); x.lineTo(75, 214); x.stroke() }
     })
   }
@@ -109,7 +115,6 @@ const Car = (() => {
   C.carry = (who) => { if (!C.at || !C.has(who)) return; const p = Drive.beside(o(), C.at, -1, CarModel.SEAT[0] * CarModel.SIZE, -CarModel.SEAT[2] * CarModel.SIZE); who.lead({ x: p.x, y: C.at.y + (CarModel.SEAT[1] + (who.meshes ? 0 : CarModel.LIFT)) * CarModel.SIZE, z: p.z }, C.at.yaw, 0, who.pitch, who.pose) }
 
   C.away = 99; const crash = CarSound.crash
-  function horn () { CarSound.horn(); Rumble.feel(80, 0.15, 0, 1) }
   return C
 })()
 window.Car = Car

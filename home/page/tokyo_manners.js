@@ -1,7 +1,7 @@
 // Good manners in Tokyo's streets, so that nobody walks into a car and no car drives into anybody. Whoever wants to cross waits at the
 // kerb until every lane stays free for as long as they need, for the cars that go round by the clock (tokyo_traffic.js) and for yours
 // (car.js); the cars stop for whoever stands in their lane, for your car and for one another, and make up for it later.
-/* global Traffic, TokyoMap, Crowd */
+/* global CarHorn, Traffic, TokyoMap, Crowd */
 'use strict'
 const Manners = (() => {
   const M = { mine: () => null, folk: () => [] } // mine: your car { v, t, long, wide, speed }; folk: the ways of all who walk about on their own
@@ -84,7 +84,7 @@ const Manners = (() => {
     const w = p.path; if (p.s === undefined) { p.s = 0; p.wait = random() * (w.len / p.pace + 5); p.at = now; p.stood = 0; (w.on = w.on || []).push(p) }
     const dt = min(0.2, max(0, (now - p.at) / 1000)); p.at = now; p.still = false
     if (p.wait > 0) { p.wait -= dt; p.seen = 0; return }
-    const step = p.pace * dt; const row = w.on.reduce((n, q) => n + (q !== p && q.stood && !(q.wait > 0) && (q.stood > p.stood || (q.stood === p.stood && q.offset < p.offset)) ? 1 : 0), 0); const line = max(0.02, w.kerb - row * 0.46)
+    const step = p.pace * dt * (p.s > w.kerb ? CarHorn.hurry(p.v, M.mine()) : 1); const row = w.on.reduce((n, q) => n + (q !== p && q.stood && !(q.wait > 0) && (q.stood > p.stood || (q.stood === p.stood && q.offset < p.offset)) ? 1 : 0), 0); const line = max(0.02, w.kerb - row * 0.46)
     if (p.s <= w.kerb && p.s + step > line && w.lanes.length) {
       if (!p.look || now > p.look) { p.look = now + 180 + random() * 160; p.go = clear(w, p.s, p.pace, now) }
       if (!p.go || now > p.look) { p.s = max(p.s, min(line, p.s + step)); p.still = true; p.stood += dt; if (p.stood > 22) { p.leaving = (p.leaving || 0) + dt; if (p.leaving > 0.6) { p.s = 0; p.wait = 3 + random() * 8; p.stood = p.leaving = 0 } } p.seen = w.kerb < 0.3 ? 0 : smooth(p.stood * 1.6) * (1 - smooth((p.leaving || 0) / 0.6)); return }

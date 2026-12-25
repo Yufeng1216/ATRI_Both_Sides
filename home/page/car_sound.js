@@ -1,6 +1,6 @@
 // How your car sounds: no motor to be heard, so it sings. A warm chord far down that climbs with the speed and opens with your foot, a
 // little breath of glass above it while it pulls, a falling one while it gives the power back; under it the tyres on whatever lies
-// there, and the wind when it is fast. Also its two notes when you get in, the blinker, the horn, a kerb, a knock.
+// there, and the wind when it is fast. Also its two notes when you get in, the blinker, a kerb, a knock (the horn: car_horn.js).
 /* global Sound, WeatherShow */
 'use strict'
 const CarSound = (() => {
@@ -32,7 +32,6 @@ const CarSound = (() => {
   S.awake = () => { for (const [i, hz] of [392, 587, 784].entries()) S.note(hz, 1.1, 0.045, 'sine', 0.12 + i * 0.11) } // you sat down, it wakes
   S.asleep = () => { for (const [i, hz] of [587, 392].entries()) S.note(hz, 0.8, 0.035, 'sine', i * 0.12) }
   S.wink = (on) => { if (on === tick) return; tick = on; S.note(on ? 1150 : 860, 0.03, 0.03, 'triangle') }
-  S.horn = () => { for (const hz of [415, 523]) { S.note(hz, 0.34, 0.075, 'sawtooth'); S.note(hz, 0.34, 0.06, 'square') } }
   S.kerb = (k) => { S.note(62, 0.16, min(0.3, 0.1 + k), 'sine'); S.note(118, 0.07, min(0.1, 0.04 + k * 0.2), 'triangle') }
   S.crash = (v) => { const t = performance.now(); if (t - thud < 260) return; thud = t; S.note(58, 0.26, min(0.5, 0.14 + v * 0.05), 'sine'); S.note(143, 0.1, min(0.2, v * 0.03), 'triangle'); S.note(690, 0.05, min(0.06, v * 0.01), 'square') }
   return S
