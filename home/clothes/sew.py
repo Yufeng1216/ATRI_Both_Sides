@@ -1,11 +1,13 @@
 """Pattern cutting in the bind pose, in metres. Negative Z faces the viewer."""
 import numpy as np
+import pack_resident
 from pack_resident import cloth, thick
 from .mesh import join, Piece, tube
 from .styles import SKIRTS, WINTER
 
 from .details import SIZE, solid, fittings, upper_uv, welt
 from .shoes import footwear
+from .skirt import CUTS, skirt
 clip = lambda a: np.clip(a, 0, 1)
 
 
@@ -109,7 +111,7 @@ def upper(b, style):
         Y -= drop*clip((abs(x)-b.shoulder[0]-.053)/.123)*clip((b.shoulder[1]-y)/.039)
     # Ease into the waistband instead of letting the shirt flare at the side.
     X *= 1-(-.13 if style=='knit' else .056)*clip(1-(Y-hem)/(.07 if style=='knit' else .045)) # (the jumper hangs over the skirt)
-    b.reach,b.hem=reach,hem
+    b.reach,b.hem,b.shirt=reach,hem,p
     # Block the opening on a rounded neck form, then turn a rib over the cut.
     for ring in p.rims():
         if np.max(abs(X[ring]))>.082 or Y[ring].mean()<b.neck-.06:continue
@@ -158,7 +160,7 @@ def upper(b, style):
     return join(*parts)
 
 
-def skirt(b, style):
+def wrap(b, style):  # the lower half of a yukata
     length, flare, folds = SKIRTS[style]
     top = b.waist+.007
     hip = b.hip[1]
@@ -174,7 +176,7 @@ def skirt(b, style):
         w = (.113+.062*np.sin(f*np.pi/2))*scale
         d = (.092+.033*f)*scale
         phase=folds*a+.19*t
-        amp=.006 if style=='hanabi' else .018 if style in ('plum','river','books','knit') else .014
+        amp=.006
         fold=amp*(np.cos(phase)-.31*np.cos(2*phase))*clip((top-y)/.12)**.75*(.46+.54*t)
         r=w+(flare*scale-w)*t+fold
         depth=d+(flare*scale*.83-d)*t+fold
@@ -187,31 +189,6 @@ def skirt(b, style):
     wt[:,:,b.index[b.human['hips']]] = 1
     p = tube(rows,wt,0,a,(top-heights)/(top-hem))
     p.uv[:] = np.c_[12+1512*(p.a+np.pi)/(2*np.pi),536+596*p.s]/SIZE
-    if style=='oven':
-        # Duplicate only the front gore. Both layers are weighted on the same net.
-        apron=p.only((abs(p.a[p.tri].mean(1))<1.13)&(p.s[p.tri].mean(1)<.89))
-        apron.pos+=.009*np.c_[np.sin(apron.a),apron.a*0,-np.cos(apron.a)]
-        apron.uv[:,1]=(536+596*apron.s/.89)/SIZE[1]
-        p=join(p,apron)
-    if style in ('linen','books','plum','river','summer','rose'):
-        strap=p.cut(.061-p.s)
-        radial=np.c_[np.sin(strap.a),strap.a*0,-np.cos(strap.a)]
-        strap.pos+=radial*.006
-        parts=[p,strap]
-        for k in (-1,1):
-            loop=strap.cut(.052-abs(strap.a-k*.71))
-            loop.pos+=.004*np.c_[np.sin(loop.a),loop.a*0,-np.cos(loop.a)]
-            parts.append(solid(loop,2))
-        for axis,center,width in [(0,-.026,.003),(0,.026,.003),(1,top-.004,.0025),(1,top-.061*(top-hem)+.004,.0025)]:
-            # Cut one edge at a time so narrow metal strips retain both boundaries.
-            buckle=strap.cut(strap.pos[:,axis]-center+width)
-            buckle=buckle.cut(center+width-buckle.pos[:,axis])
-            buckle=buckle.cut(.029-buckle.pos[:,0])
-            buckle=buckle.cut(.029+buckle.pos[:,0])
-            buckle=buckle.cut(-buckle.pos[:,2])
-            buckle.pos[:,2]-=.005
-            parts.append(solid(buckle,3 if style not in ('summer','linen') else 5))
-        p=join(*parts)
     return p
 
 
@@ -261,17 +238,20 @@ def make(b, style):
     parts.append(solid(feet.cut(feet.pos[:,1]-ankle),6 if tights else 5))
     legs = b.skin.only(b.prim==0)
     if style in SKIRTS:
-        p = skirt(b,style)
+        p = (wrap if style=='hanabi' else skirt)(b,style)
+        cut = CUTS.get(style,{})
+        pack_resident.ROWS = 7 if 'short' in cut else 12
         idx = np.argsort(-p.wt,axis=1)[:,:4]
         piece = dict(pos=p.pos, mat='Bottoms', four=idx, wt=np.take_along_axis(p.wt,idx,1))
         points = [dict(pos=b.skin.pos,mat='Body'),dict(pos=shoe.pos,mat='Shoes')]
         net = cloth([piece],[b.hip,b.knee,b.ankle],dict(
             thigh=thick(points,b.hip,b.knee), shin=thick(points,b.knee,b.ankle), **{'from':b.bones}))
-        net['long'] = True
-        net['thigh'] = [r+.012 for r in net['thigh']]
-        net['shin'] = [r+.011 for r in net['shin']]
+        net['long'] = 'short' not in cut
+        more = .012 if style=='hanabi' else .004
+        net['thigh'] = [r+more for r in net['thigh']]
+        net['shin'] = [r+more for r in net['shin']]
         parts.append(p)
-        cutoff = b.crotch-.045
+        cutoff = b.crotch-.045 if 'short' not in cut else b.waist-.05 if tights else b.crotch-.008
     else:
         parts.append(trousers(b,style))
         cutoff = b.bottom+.055

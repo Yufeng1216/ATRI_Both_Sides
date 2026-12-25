@@ -18,7 +18,7 @@ window.ResidentCloth = (who, bone, { cols, rows, rest, thigh, shin, long }, SIZE
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { if (r) { tie(at(r, c), at(r, c + 1), FOLD); tie(at(r - 1, c), at(r, c), 0.9); tie(at(r - 1, c), at(r, c + 1), FOLD); tie(at(r - 1, c), at(r, c - 1), FOLD) } if (r > 1) tie(at(r - 2, c), at(r, c), 0.6) } // (the last: it bends, but not sharply)
   // what is in the way: [from, to, how thick at both ends]
   const legs = ['right', 'left'].flatMap((s) => [[bone[s + 'UpperLeg'], bone[s + 'LowerLeg'], thigh], [bone[s + 'LowerLeg'], bone[s + 'Foot'], shin]]).map(([p, q, k]) => ({ p, q, from: V(), to: V(), end: V(), k: k.map((v) => v * SIZE + GAP) }))
-  const d = V(); const spot = V(); const back = new THREE.Matrix4(); const m = new THREE.Matrix4(); const root = new THREE.Matrix4(); const last = V(); let then = -1; let sat = false
+  const d = V(); const spot = V(); const back = new THREE.Matrix4(); const m = new THREE.Matrix4(); const root = new THREE.Matrix4(); const last = V(); const was0 = new THREE.Matrix4(); const move = new THREE.Matrix4(); const along = V(); let then = -1; let sat = false
   const pins = home.slice(0, cols).map(() => V())
   // sitting down: the legs come up under the cloth bit by bit (f: 0 standing, 1 as they are), else it would end up beneath them
   const DOWN = V(0, -1, 0); const bend = new THREE.Quaternion(); const STILL = new THREE.Quaternion()
@@ -47,7 +47,8 @@ window.ResidentCloth = (who, bone, { cols, rows, rest, thigh, shin, long }, SIZE
       const x = from.x + (to.x - from.x) * t
       const y = from.y + (to.y - from.y) * t
       const z = from.z + (to.z - from.z) * t
-      const radius = legs[j].k[0] * (1 - t) + legs[j].k[1] * t + 0.026 * SIZE
+      const low = j % 2 ? 1 : Math.min(1, Math.max(0, (t - 0.12) / 0.4)) // over the hips the cloth lies close: there it needs no guard
+      const radius = (legs[j].k[0] * (1 - t) + legs[j].k[1] * t + (j % 2 ? 0.028 : 0.016) * SIZE) * low
       const off = radius ** 2 - (spot.x - x) ** 2 - (spot.y - y) ** 2
       if (off > 0) limit = Math.max(limit, sign * z + Math.sqrt(off))
     }
@@ -67,6 +68,9 @@ window.ResidentCloth = (who, bone, { cols, rows, rest, thigh, shin, long }, SIZE
   }
   const tick = (t, sits) => {
     const g = who.group; g.updateMatrixWorld(true); const dt = Math.min(0.05, Math.max(0.001, t - then)); const anew = then < 0 || t - then > 0.5 || g.position.distanceTo(last) > 1.2 || sits !== sat; then = t; sat = sits; last.copy(g.position)
+    // most of a step or a turn the cloth simply goes along with (as the hair does, resident_sway.js), else it streams behind like a flag
+    move.copy(was0).invert().premultiply(g.matrixWorld); was0.copy(g.matrixWorld)
+    if (!anew) for (let i = cols; i < n; i++) { now[i].lerp(along.copy(now[i]).applyMatrix4(move), 0.7); was[i].lerp(along.copy(was[i]).applyMatrix4(move), 0.7) }
     for (const l of legs) { l.from.setFromMatrixPosition(l.p.matrixWorld); l.to.setFromMatrixPosition(l.q.matrixWorld); l.end.copy(l.to) }
     // it hangs from the waist, which goes with the hips
     root.copy(bone.hips.matrixWorld).multiply(m.makeTranslation(-bone.hips.at[0], -bone.hips.at[1], -bone.hips.at[2])); into.copy(root).invert(); pins.forEach((p, i) => p.copy(home[i]).applyMatrix4(root))

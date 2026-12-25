@@ -126,7 +126,8 @@ def thick(parts, a, b):  # how thick a leg is, near both ends of the stretch fro
     return [round(float(np.percentile(off[np.abs(t - k) < 0.06], 80)), 4) for k in (0.3, 0.92)]
 
 
-def pack(path, name, out):
+def pack(path, name, out, cloth_of=None, picture=None):
+    """cloth_of(material, picture) may give another picture for a part: then only the sheet is written, as `picture` (dye_resident.py)."""
     m = Model(path)
     human = {h["bone"]: h["node"] for h in m.vrm["humanoid"]["humanBones"]}
     named = {n: b for b, n in human.items()}
@@ -183,6 +184,8 @@ def pack(path, name, out):
     for mat, (lo, hi) in tiles.items():
         v = look[mat]
         im = m.picture(v["textureProperties"]["_MainTex"])
+        if cloth_of:
+            im = cloth_of(mat, im)
         for i in (0, 1):  # a picture that goes round begins anywhere
             s = np.floor(lo[i] + 1e-4)
             lo[i], hi[i] = lo[i] - s, hi[i] - s
@@ -225,7 +228,9 @@ def pack(path, name, out):
         for d in range(4, 0, -1):  # its edge goes on a little, so that no neighbour shines through from afar
             sheet.paste(im.resize((w + 2 * d, h + 2 * d)), (x - d, y - d))
         sheet.paste(im, (x, y))
-    sheet.save(os.path.join(out, name + ".webp"), quality=88, alpha_quality=90, method=6, exact=True)
+    sheet.save(os.path.join(out, (picture or name) + ".webp"), quality=88, alpha_quality=90, method=6, exact=True)
+    if picture:
+        return
 
     swing = m.vrm["secondaryAnimation"]
     balls = [[at_bone[c["node"]], [k["offset"]["x"], k["offset"]["y"], -k["offset"]["z"]], k["radius"]] for c in swing["colliderGroups"] for k in c["colliders"]]

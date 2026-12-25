@@ -2,6 +2,7 @@
 from math import pi,cos,sin
 from PIL import Image,ImageDraw
 from .styles import STYLES,SKIRTS
+from . import skirt_art
 from .details import SIZE
 
 
@@ -77,17 +78,6 @@ def paint(b,name,s):
         disc(x,y,r*.39,trim)
         arc(x,y,r*.32,0,360,'#e68a40',2)
         disc(x,y,r*.083,navy)
-    def waves(y,c):
-        for x in range(0,1580,64):
-            for r in (12,19,26,32):arc(x,y,r,180,360,c,2.5)
-    def check(y0,y1,step):
-        for x in range(0,1536,step):
-            box(x,y0,x+10,y1,tint(low,.81))
-            line([(x+14,y0),(x+14,y1)],tint(low,1.45),2)
-            line([(x+step*.56,y0),(x+step*.56,y1)],tint(low,1.27))
-        for y in range(y0,y1,57):
-            box(0,y,1535,y+7,tint(low,.71))
-            line([(0,y+10),(1535,y+10)],tint(low,1.56),1.5)
     end=325+285*(b.waist-b.hem)/(b.neck-b.waist)
     if s=='hanabi':
         for i in range(21):
@@ -183,52 +173,19 @@ def paint(b,name,s):
             for x in (320,448):
                 for y in (158,227,294):berry(x,y,15)
     box(0,512,1536,1150,low)
-    if s in SKIRTS:
-        if s in ('knit','plum','books'):check(520,1144,84)
-        if s in ('linen','rose'):
-            for x in range(48,1540,84):
-                line([(x-43,1070),(x,1052),(x+40,1070)],'#b1bb80',3)
-                rose(x,1049,21)
-            if s=='rose':
-                for x in (714,822):
-                    stitch(x,579,x,1086,tint(low,1.68))
-                    for y in range(611,974,73):
-                        disc(x,y,10,tint(low,.53))
-                        disc(x,y-2,8,trim)
-                        arc(x,y-2,6,195,334,milk,2)
-                for x in [552,984]:
-                    box(x-62,689,x+62,713,tint(low,.65))
-                    stitch(x-55,698,x+55,698,trim)
-        if s=='river':
-            for j in range(4):waves(1091-j*21,accent if j%2 else '#85adbe')
-            for i in range(15):
-                x=58+i*103
-                line([(x-24,979),(x,989),(x+27,966)],milk,4)
-                line([(x,989),(x+4,974),(x+27,966)],accent,3)
-        if s in ('summer','hanabi'):
-            for j in range(6):
-                for i in range(14):
-                    x,y=42+108*i+49*(j%2),616+84*j
-                    if s=='summer':berry(x,y,15 if j%2 else 19)
-                    else:spark(x,y,35 if j>2 else 19,['#a0d7ea',milk,trim][(i+j)%3])
-        if s=='oven':
-            for x in (504,1032):
-                line([(x,557),(x,1121)],milk,4)
-                stitch(x,560,x,1110,low)
-            box(644,676,892,818,tint(low,.66))
-            box(648,676,888,811,tint(low,1.1))
-            for x in [654,882]:stitch(x,682,x,804,milk)
-            for y in [687,804]:stitch(654,y,882,y,milk)
-            line([(648,697),(888,697)],milk,3)
-            for i in [-1,0,1]:berry(768+i*64,747,22)
-        for i in range(SKIRTS[s][2]):
-            x=12+(i+.5)*1512/SKIRTS[s][2]
-            fold(x,576,14,93,low)
-        box(0,515,1536,571,trim if s in ('summer','linen','hanabi') else tint(low,.69))
+    if s=='hanabi':
+        for j in range(6):
+            for i in range(14):
+                spark(42+108*i+49*(j%2),616+84*j,35 if j>2 else 19,['#a0d7ea',milk,trim][(i+j)%3])
+        for i in range(8):fold(12+(i+.5)*189,576,14,93,low)
+        box(0,515,1536,571,trim)
         for y in (544,565):stitch(0,y,1536,y,tint(low,1.35))
         for y,w,c in [(1097,4,tint(low,.64)),(1108,8,accent),(1125,3,tint(low,.66))]:
             line([(0,y),(1536,y)],c,w)
         stitch(0,1119,1536,1119,milk)
+    elif s in SKIRTS:
+        im=skirt_art.put(im,b,s,low)
+        d=ImageDraw.Draw(im)
     else:
         for center in (384,1152):
             for k in (-1,1):

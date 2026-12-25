@@ -4,8 +4,8 @@
   "model": "victoria",
   "wardrobe": [
     {"id":"original","name":"玫瑰花边","looks":"自己缝的粉白花边裙和系带鞋","when":["日常"]},
-    {"id":"linen","name":"蔷薇园","looks":"别着小花的无袖亚麻衫和绣花绿长裙","when":["轻装"]},
-    {"id":"rose","name":"冬青","looks":"玫瑰色翻领的墨绿双排扣大衣和厚连裤袜","when":["保暖"]},
+    {"id":"linen","name":"蔷薇园","looks":"别着小花的无袖亚麻衫和绣着蔷薇花藤的绿长裙","when":["轻装"]},
+    {"id":"rose","name":"冬青","looks":"玫瑰色翻领、绣着玫瑰的墨绿双排扣短大衣和厚连裤袜","when":["保暖"]},
     {"id":"sleep","name":"晚安","looks":"鼠尾草绿色翻领长袖睡衣和同色长裤","when":["睡觉"]}
   ],
   "age": 20,

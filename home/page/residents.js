@@ -58,7 +58,7 @@ const Residents = (() => {
     for (const p of Object.values(R.all)) {
       const q = p.s.kind === 'in' ? null : at(p, now); const far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
       if (far > DONE) { leave(p); p.b.style.opacity = 0; continue }
-      if (!p.who) { if (far > SEE) continue; p.who = new Person(); p.who.size = 0.74; ResidentBody.wear(p.who, p.model, p.s.outfit); scene.add(p.who.group); p.who.yaw = q.yaw || 0 } // (size: how their steps go with their pace)
+      if (!p.who) { if (far > SEE) continue; p.who = new Person(); p.who.size = 0.72; ResidentBody.wear(p.who, p.model, p.s.outfit); scene.add(p.who.group); p.who.yaw = q.yaw || 0 } // (size: how their steps go with their pace)
       if (ResidentVoice.who === p.id) { ResidentVoice.tick(far); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
       const w = p.who; w.group.visible = far < SEE && !(camera && inside(camera, q)); if (!w.group.visible) continue
       // sitting down and getting up: over there within half a second

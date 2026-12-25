@@ -21,13 +21,13 @@ window.ResidentSway = (who, all, file, SIZE) => {
     const g = who.group; g.updateMatrixWorld(true); here.copy(g.position); const dt = Math.min(0.05, t - then); const anew = then < 0 || t - then > 0.5 || here.distanceTo(last) > 1.2; then = t; last.copy(here) // set down elsewhere: as they hang there
     move.copy(was0).invert().premultiply(g.matrixWorld); was0.copy(g.matrixWorld) // most of a turn or a step they simply go along with, else a quick turn lets them fly like a carousel
     if (!anew) for (const { now, was } of list) { now.lerp(with_.copy(now).applyMatrix4(move), 0.75); was.lerp(with_.copy(was).applyMatrix4(move), 0.75) }
-    for (const b of balls) b.now.copy(b.at).applyMatrix4(b.on.matrixWorld)
-    for (let round = anew ? 20 : 1; round > 0; round--) for (const { j, axis, long, g, balls, now, was } of list) {
-      j.parent.matrixWorld.decompose(d, turn, s); at.copy(j.position).applyMatrix4(j.parent.matrixWorld); dir.copy(axis).applyQuaternion(turn); const step = anew ? 0.033 : dt
+    for (const b of balls) { b.now.copy(b.at).applyMatrix4(b.on.matrixWorld); b.big = b.on.matrixWorld.getMaxScaleOnAxis() }
+    for (let round = anew ? 20 : 1; round > 0; round--) for (const { j, axis, long: own, g, balls, now, was } of list) {
+      j.parent.matrixWorld.decompose(d, turn, s); at.copy(j.position).applyMatrix4(j.parent.matrixWorld); dir.copy(axis).applyQuaternion(turn); const step = anew ? 0.033 : dt; const long = own * s.x // (a head may be larger: measure.js)
       if (anew && round === 20) { now.copy(at).addScaledVector(dir, long); was.copy(now) }
       next.copy(now).addScaledVector(d.subVectors(now, was), 1 - g.drag).addScaledVector(dir, g.stiff * step * SIZE); next.y -= g.pull * step * SIZE
       next.sub(at).setLength(long).add(at)
-      for (const b of balls) { const r = b.r + g.thick * SIZE; if (next.distanceToSquared(b.now) < r * r) next.sub(b.now).setLength(r).add(b.now).sub(at).setLength(long).add(at) }
+      for (const b of balls) { const r = b.r * b.big + g.thick * SIZE * s.x; if (next.distanceToSquared(b.now) < r * r) next.sub(b.now).setLength(r).add(b.now).sub(at).setLength(long).add(at) }
       was.copy(now); now.copy(next)
       j.quaternion.copy(turn).invert().multiply(q.setFromUnitVectors(dir, d.subVectors(next, at).normalize())).multiply(turn)
       j.updateMatrix(); j.matrixWorld.multiplyMatrices(j.parent.matrixWorld, j.matrix)

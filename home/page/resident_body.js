@@ -4,12 +4,13 @@
 /* global THREE, Shapes */
 'use strict'
 window.ResidentBody = (() => {
-  const SIZE = 1.12 // of the models' own metres: as tall as the drawn people beside them
+  const SIZE = 1.08 // of the models' own metres (measure.js)
   const KINDS = { pos: Uint16Array, nor: Int8Array, uv: Uint16Array, bone: Uint8Array, much: Uint8Array }
   const files = new Map()
   const load = (name) => fetch(`residents/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then(async (raw) => {
     const long = new DataView(raw).getUint32(0, true); const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))); const from = 4 + long; const get = (Kind, [at, n]) => new Kind(raw, from + at, n); const k = head.span / 65535 * SIZE
     const map = await new THREE.TextureLoader().loadAsync(`residents/${name}.webp`); map.encoding = THREE.sRGBEncoding; map.flipY = false; map.anisotropy = 8
+    if (head.only === 'picture') return { map, parts: [] } // the model as it is, in other cloths (../dye_resident.py)
     const parts = head.parts.map((p) => {
       const g = new THREE.BufferGeometry(); const raw3 = get(KINDS.pos, p.pos); const pos = new Float32Array(raw3.length); for (let i = 0; i < pos.length; i++) pos[i] = raw3[i] * k + head.low[i % 3] * SIZE
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(get(KINDS.nor, p.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(get(KINDS.uv, p.uv), 2, true))
@@ -31,8 +32,8 @@ window.ResidentBody = (() => {
     const slot = files.get(key)
     if (--slot.users) return
     files.delete(key)
-    slot.ready.then(({ parts }) => {
-      parts[0].m.map.dispose()
+    slot.ready.then(({ parts, map }) => {
+      (map || parts[0].m.map).dispose()
       for (const { g, m } of parts) { g.dispose(); m.dispose() }
     }, () => {})
   }
@@ -78,7 +79,7 @@ window.ResidentBody = (() => {
     }
     const ready = pending.then(([base, dress]) => {
       if (closed || who.gone) return clear()
-      const file = dress ? { ...base, cloth: dress.cloth, parts: [...base.parts, ...dress.parts] } : base
+      const dyed = dress && dress.map; const file = dress && !dyed ? { ...base, cloth: dress.cloth, parts: [...base.parts, ...dress.parts] } : base
       const bone = {}; const all = file.bones.map(({ name, up, at, human }) => { const j = new THREE.Bone(); j.name = name; j.at = at; if (human) bone[human] = j; return j })
       const inverse = all.map((j) => new THREE.Matrix4().makeTranslation(-j.at[0], -j.at[1], -j.at[2]))
       file.bones.forEach(({ up, at }, i) => { const on = all[up]; all[i].position.set(...at.map((v, k) => v - (on ? on.at[k] : 0))); if (on) on.add(all[i]) })
@@ -87,17 +88,18 @@ window.ResidentBody = (() => {
       skeleton = bones
       added.push(...all.filter((j) => j.parent === who.root), ...(cloth ? cloth.bones : []))
       const meshes = file.parts.map((p, i) => {
-        const filter = dress && i === 1
+        const filter = dress && !dyed && i === 1
         const g = p.still || filter ? p.g.clone() : p.g
         if (filter) {
           const indices = p.g.index.array
           g.setIndex(dress.keep.flatMap(([start, count]) => Array.from(indices.subarray(start, start + count))))
         }
-        const m = new THREE.SkinnedMesh(g, p.m); m.frustumCulled = false; who.root.add(m); m.bind(bones, new THREE.Matrix4()); return { m, p, g }
+        let paint = p.m; if (dyed) { paint = p.m.clone(); paint.map = dyed; paint.defines = { ...p.m.defines } }
+        const m = new THREE.SkinnedMesh(g, paint); m.frustumCulled = false; who.root.add(m); m.bind(bones, new THREE.Matrix4()); return { m, p, g }
       })
       added.push(...meshes.map(({ m }) => m))
       const hand = who.hand; const k = SIZE / 1; hand.position.set(0.075 * k, -0.02, 0); hand.quaternion.copy(lift.r); hand.scale.setScalar(0.72); bone.rightHand.add(hand)
-      who.tallness = file.tall; who.rest = hips.position.clone(); let mood = ''
+      const big = Measure.HEAD[keys[0].split('.')[0]] || 1; bone.head.scale.setScalar(big); who.tallness = file.tall + (big - 1) * 0.24; who.rest = hips.position.clone(); let mood = ''
       who.face = (now) => { // what the face does: only when it changes are its points moved
         if (now === mood) return; mood = now
         for (const { p, g } of meshes) { if (!p.still) continue; const a = g.attributes.position; a.array.set(p.still); if (p.moods[now]) { const [at, by] = p.moods[now]; for (let i = 0; i < at.length; i++) for (let c = 0; c < 3; c++) a.array[at[i] * 3 + c] += by[i * 3 + c] * SIZE } a.needsUpdate = true }

@@ -29,7 +29,5 @@ for name, color in zip(MODELS, 'ed9972 f1adad 91b7a3 9887c6 93b7d0 b0b599'.split
     STYLES[name]['sleep'] = f'{color} {color} fff2dc eee0c9 dcd1c3'
 
 WINTER = {'track', 'knit', 'rose', 'beats', 'plum', 'cedar'}
-SKIRTS = {  # hem in fractions of the knee-to-ankle distance, flare, number of folds
-    'oven': (.31, .235, 12), 'summer': (-.04, .275, 14), 'knit': (.12, .24, 12),
-    'linen': (.71, .342, 12), 'rose': (.32, .267, 10), 'river': (.55, .275, 16),
-    'hanabi': (.87, .264, 8), 'plum': (.45, .25, 14), 'books': (.61, .287, 10)}
+SKIRTS = {'hanabi': (.87, .264, 8), **dict.fromkeys(('oven', 'summer', 'knit', 'linen', 'rose', 'river', 'plum', 'books'))}  # the yukata: hem in fractions
+# of the knee-to-ankle distance, flare, number of folds; the others are cut in skirt.py
