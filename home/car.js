@@ -5,6 +5,7 @@ const Walk = require('./page/walk')
 const Planet = require('./page/planet')
 const Doors = require('./page/doors')
 const Drive = require('./page/car_drive')
+const Shuto = require('./page/shuto')
 
 const SEAT = [0.27, 0.06, 0.2].map((k) => k * Drive.SIZE) // to the right, up, back: as in page/car_model.js
 
@@ -20,7 +21,9 @@ class Car {
 
   // for guest.js: what one is in
   seat () { const o = Planet.get('tokyo'); const p = Drive.beside(o, this.at, 1, SEAT[0], -SEAT[2]); return { pos: { x: p.x, y: this.at.y + SEAT[1], z: p.z } } }
-  riding () { return this.self ? '坐在自己的黑色小车里，车自己开着' : Math.abs(this.at.v) > 0.3 ? '开着自己的黑色小车在东京兜风' : '坐在自己的黑色小车里' }
+  // on the expressway, or on a ramp of it: nobody gets out there
+  up () { return !!this.at && !!Shuto.on(Walk.way(Planet.get('tokyo'), this.at.x, this.at.z), this.at.y) }
+  riding () { if (this.up()) return this.self ? '坐在自己的黑色小车里，车自己沿着首都高开' : '开着自己的黑色小车在首都高上兜风，楼顶都在下面'; return this.self ? '坐在自己的黑色小车里，车自己开着' : Math.abs(this.at.v) > 0.3 ? '开着自己的黑色小车在东京兜风' : '坐在自己的黑色小车里' }
   near (o, p) { return !!this.at && o.key === 'tokyo' && Math.abs(p.y - this.at.y) < 1.2 && Math.abs(this.at.v) < 0.6 ? Drive.gap(o, this.at, p) : 99 }
   hers () { const p = Drive.beside(Planet.get('tokyo'), this.at, -1, SEAT[0], -SEAT[2]); return { x: p.x, y: this.at.y + SEAT[1], z: p.z } } // the seat beside yours (passenger.js)
   out () { this.at.v = 0; this.self = false; this.tell(); return this.beside(1) } // on the driver's side if there is room
@@ -33,7 +36,7 @@ class Car {
   // from the window of whoever drives, or whose call it follows; nothing in it is trusted
   heard (d, page, aboard) {
     if (!this.at || !d || !['x', 'y', 'z', 'yaw', 'v', 'steer', 'tilt'].every((k) => Number.isFinite(d[k]))) return
-    const o = Planet.get('tokyo'); if (Planet.of(d.x) !== o || Math.hypot(d.x - o.mid[0], d.z - o.mid[1]) > Math.PI * o.r + 1 || d.y < 60 || d.y > 72 || Math.abs(d.v) > 16) return
+    const o = Planet.get('tokyo'); if (Planet.of(d.x) !== o || Math.hypot(d.x - o.mid[0], d.z - o.mid[1]) > Math.PI * o.r + 1 || d.y < 60 || d.y > 73 || Math.abs(d.v) > 28) return
     if (!aboard && !d.self && !(this.self && page === this.by)) return // nobody in it and nobody called it
     const now = Date.now(); if (this.by && this.by !== page && now - this.when < 400) return // one window at a time
     const far = Walk.apart(o, this.at, d); if (far > 3 + 36 * Math.min(2, (now - this.when) / 1000)) { this.tell(); return }

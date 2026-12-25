@@ -36,7 +36,7 @@ class WillTest(unittest.TestCase):
             const look = asked.find((a) => a.kind === 'decide' && a.id === p.id); const sees = look && look.others.some((q) => q.id === 'you'); const before = p.state.t0
             R.decided({ id: p.id, n: p.ask, place: null, find: null }); const stayed = p.state.kind === 'at' && p.state.t0 === before // only a look
             p.asked = 0; p.wait = Date.now() + 9e4; p.until = 0; asked.length = 0; R.decided({ id: p.id, n: p.ask, find: 'you', why: '想给他看样东西' }); let n = 0
-            await run(40, () => { if (++n === 6) guest.pos = p1 }); const came = asked.find((a) => a.kind === 'notice'); const d = Walk.apart(o, R.where(p), guest.pos)
+            let d = 99; await run(40, () => { if (++n === 6) guest.pos = p1; if (d === 99 && asked.some((a) => a.kind === 'notice')) d = Walk.apart(o, R.where(p), guest.pos) }); const came = asked.find((a) => a.kind === 'notice');
             out({ sees, stayed, came: came && came.came, close: d < 3, again: !!R.will.you(p), jumps })""")
         self.assertEqual(got, {"sees": True, "stayed": True, "came": "想给他看样东西", "close": True, "again": False, "jumps": 0}, err)
 

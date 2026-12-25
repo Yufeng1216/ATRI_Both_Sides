@@ -149,19 +149,19 @@ class Body {
   async walk (turn, goal, near = 0) {
     const o = this.planet(); const me = this.at.pos; await this._rise(turn); await Levels.leave(this, turn); this.walks = true; this.stepped = Date.now()
     try {
-      for (let tries = 0; tries < 6; tries++) {
+      for (let tries = 0; tries < 9; tries++) { // caught once, she goes slowly and close to the line: up a steep bank a step beside it is too high
         this.check(turn); if (Walk.apart(o, me, goal) <= near) return true
         let way = route(o, me, goal); let long = 0;
         if (way.short && !way.length && tries < 5) { const p = this._out(goal); if (p) { await this.glide(turn, p.x, p.y, p.z); this.walks = true; this.stepped = Date.now(); way = route(o, me, goal) } }
         let last = me; for (const p of way) { long += Walk.apart(o, last, p); last = p }
         let stuck = false
         for (const [i, p] of way.entries()) {
-          const close = i < way.length - 1 ? 0.3 : 0.16; let least = 1e9; let since = Date.now()
+          const close = i < way.length - 1 && !tries ? 0.3 : 0.16; let least = 1e9; let since = Date.now()
           while (!stuck) {
             this.check(turn); if (await this.still(turn)) { least = 1e9; since = Date.now() } if (near && Walk.apart(o, me, goal) <= near) return true
             const left = Walk.apart(o, me, p); if (left < close) break
             if (left < least - 0.05) { least = left; since = Date.now() } else if (Date.now() - since > 1500) stuck = true
-            if (this._step(p, long > 14 && left > 0.6)) since = Date.now(); else this.walks = true; await sleep(45)
+            if (this._step(p, long > 14 && left > 0.6 && !tries)) since = Date.now(); else this.walks = true; await sleep(45)
           }
           if (stuck) break
         }

@@ -18,7 +18,7 @@ const Bustle = (() => {
       const ways = TokyoPlan.plan.ways ? B.long(TokyoPlan.plan.ways) : Crowd.paths(); yield
       const list = yield * Traffic.plan(); yield * Manners.lanes(ways, list.routes); Manners.start(list.cars, ways)
       scene.free(Crowd.walkers(Crowd.cast(ways))); yield
-      scene.free(Traffic.fleet(list.cars))
+      scene.free(Traffic.fleet(list.cars.concat(window.ShutoCars ? window.ShutoCars.list() : [])))
     })
   }
 

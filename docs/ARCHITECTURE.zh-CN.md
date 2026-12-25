@@ -10,7 +10,7 @@ flowchart TD
         T["输入框<br/>widgets.py"]
     end
     P -- "Cloudflare 隧道<br/>tunnel.py" --> PS["phone.py<br/>配对、传声音"]
-    PS --> PC["phone_call.py<br/>保持、恢复、提示词、<br/>拍照分享 phone_photo.py"]
+    PS --> PC["phone_call.py<br/>保持、恢复、提示词、<br/>拍照分享 phone_photo.py<br/>你在 Home 里时停用"]
     PC --> C["call.py<br/>收音、断句、识别"]
     M -- "语音聊天" --> C
     C --> VC["voice_chat.py<br/>通话时宠物的样子"]
@@ -212,6 +212,7 @@ flowchart LR
     BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_depths：核心商业区隔着玻璃看得见的房间<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
     DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
     LX["tokyo_dome：东京巨蛋，夜里打紫光<br/>tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
+    SHU["shuto：首都高，街道上面的第二层路面、匝道、走高架的路线（shuto_line：走向数据）<br/>tokyo_shuto：高架的样子；shuto_cars：高架上的其他车"] --> PN
     HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，天黑就一直放"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN

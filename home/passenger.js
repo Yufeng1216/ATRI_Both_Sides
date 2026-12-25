@@ -6,7 +6,7 @@ const { sleep } = require('./sleep')
 
 const POSE = 'sit+car'
 const at = (car, y) => { const p = car.beside(-1); return { x: p.x, y: y === undefined ? p.y : y, z: p.z } }
-const stands = (car) => Math.abs(car.at.v) < 0.3
+const stands = (car) => Math.abs(car.at.v) < 0.3 && !(car.up && car.up())
 
 // called for every picture of her that goes out (body.js)
 function hold (body) {

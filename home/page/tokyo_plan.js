@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global BulletStop, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -17,8 +17,9 @@ const TokyoPlan = (() => {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   let made = null
   const FRONT = ['games', 'rearlane', 'redstair', 'pipelot', 'arbor', 'tubeshop', 'roofshrine', 'redbike', 'mangobox', 'sumo', 'koban', 'parking', 'works', 'goshuin', 'feast', 'timely'] // one steps up to these, or in
+  const SMALL = /^(street|flat)\.|^(bush|chain|cycle|lamp|ginkgo|tree)$/ // what makes room for a ramp of the expressway
   function plan () {
-    const all = []; const things = {}; const lines = []; const edge = []; const add = (kind, i, p) => { if (BulletStop.taken(M.way(i, p[0], p[1]))) return; (things[kind] = things[kind] || []).push([M.put(i, p), i, p]) }
+    const all = []; const things = {}; const lines = []; const edge = []; const add = (kind, i, p) => { const at = M.way(i, p[0], p[1]); if (BulletStop.taken(at) || (SMALL.test(kind) && Shuto.taken(at))) return; (things[kind] = things[kind] || []).push([M.put(i, p), i, p]) }
     M.WARDS.forEach((w, i) => {
       const t = WARDS[w.key]; const streets = t.streets.map(([l, wide, what, name]) => [l, wide, what === 'gravel' || what === 'temple' || name === 'T' ? 0 : HOUSE[2] + Sites.pave(wide, what)]); if (t.avenue) streets.unshift([t.avenue, AVENUE, HOUSE[2] + 1.5])
       const boxes = Sites.each(w.key).map(({ name, p }) => { const s = p[3] || 1; const [a, b, c] = SIZE[name]; return [p[0], p[1], p[2] || 0, a * s, b * s, c * s + (c > 1.2 ? 0.5 : 0.1)] }); boxes.push([0, M.EDGE - 4.06, 0, 4.1, 1.6, 2.7])
@@ -115,7 +116,7 @@ const TokyoPlan = (() => {
     put(0.5, 0, Rail.pole, posts.map(([s, k]) => on(s, k * 1.86, k > 0 ? PI : 0)))
     put(3.4, 0, (f, i) => Rail.station(f, Train.STOPS[i], i), M.WARDS.map((_, i) => Sites.station(i)))
     BulletStop.add(put) // the bullet train's, beside the loop
-    Wayfind.add(put, live)
+    Wayfind.add(put, live); ShutoArt.add(put, live) // the expressway over the roofs
     const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(0.4, (g, random, i) => { const arm = Shapes.form((f) => Extras.arm(f)); arm.position.set(...Extras.HINGE); g.add(arm); let down = 0; return (t, dt) => { const now = Date.now(); const { v } = M.rail.at(gates[i].s); const near = Train.soon(now, v); down += Math.sign((near ? 1 : 0) - down) * Math.min(Math.abs((near ? 1 : 0) - down), dt / 1.6); arm.rotation.z = (1 - down) * 1.36 } }, gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(1.2, (g) => { const car = Shapes.form((f) => Piece.cabin(f)); g.add(car); g.userData.passes = true; return () => car.position.set(Lookout.LIFT[0], Lookout.at(Date.now()).h, Lookout.LIFT[1]) }, [Lookout.PLACE])

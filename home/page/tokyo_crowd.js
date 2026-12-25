@@ -169,7 +169,7 @@ const Crowd = (() => {
         for (let j=0;j<=n;j++) {
           const a = x+u*length*j/n, b = z+v*length*j/n
           const p = TokyoMap.way(i,a,b)
-          if (blocked(p,.34) || TokyoMap.ward(p) !== i || rails.some(([c,d]) => (a-c)**2+(b-d)**2<4.8) ||
+          if (blocked(p,.34) || Shuto.stands(p) || TokyoMap.ward(p) !== i || rails.some(([c,d]) => (a-c)**2+(b-d)**2<4.8) ||
               posts.some(([c,d]) => (a-c)**2+(b-d)**2<.235) ||
               (!type && driven(p)) || (!type && kerbs.some(([line,width]) => Town.away(a,b,line)[0] < width+.03))) finish()
           else run.push({x:a,z:b,v:p})

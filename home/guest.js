@@ -120,6 +120,7 @@ class Guest {
   offer () {
     const p = this.pos; if (!p) return ['']
     if (this.inCab === Bullet.S) return Bullet.aboard(this)
+    if (this.inCab === this.car && this.car.up()) return Math.abs(this.car.at.v) > 0.6 ? [''] : ['E  从下一个出口下去'] // the window does that (page/car.js)
     if (this.inCab === this.car) return Math.abs(this.car.at.v) > 0.6 ? [''] : ['E  下车', () => this._board()]
     if (this.inCab === Train) { const c = Train.at(Date.now(), this.cabin); if (c.waits) return [`${Train.STOPS[c.stop].name}到了   E  下车`, () => this._board()]; const who = this.residents && this.residents.offer(p); return [`下一站 ${Train.STOPS[c.stop].name}   ${who ? who[1] : 'E  和旁边的人搭话'}`, who ? who[2] : () => this.chat(Folk.aboard())] }
     if (this.inCab === Lookout) { const c = Lookout.at(Date.now()); return c.waits ? ['E  出电梯', () => this._board()] : [''] }

@@ -10,7 +10,7 @@ flowchart TD
         T["text box<br/>widgets.py"]
     end
     P -- "Cloudflare Tunnel<br/>tunnel.py" --> PS["phone.py<br/>pairing, audio"]
-    PS --> PC["phone_call.py<br/>hold, resume, prompts,<br/>photos: phone_photo.py"]
+    PS --> PC["phone_call.py<br/>hold, resume, prompts,<br/>photos: phone_photo.py<br/>off while you are in Home"]
     PC --> C["call.py<br/>listening: VAD + ASR"]
     M -- "voice chat" --> C
     C --> VC["voice_chat.py<br/>the call on the pet"]
@@ -212,6 +212,7 @@ flowchart LR
     BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_depths: rooms seen through the glass in the busy wards<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
     DS["tokyo_dress: measures each front and gives it<br/>tokyo_boards: great pictures and sleeves of signs in the busy streets, or<br/>tokyo_blend: colours that fade storey by storey up to the cold city"] --> PN
     LX["tokyo_dome: the Tokyo Dome, violet floodlights at night<br/>tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
+    SHU["shuto: the expressway as a second floor to drive on, its ramps, ways over it (shuto_line: where it runs)<br/>tokyo_shuto: how it looks; shuto_cars: who else drives there"] --> PN
     HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, all night long"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN

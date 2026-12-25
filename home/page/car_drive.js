@@ -5,6 +5,7 @@
 const Drive = (() => {
   const node = typeof module !== 'undefined'
   const W = node ? require('./walk') : window.Walk; const P = node ? require('./planet') : window.Planet
+  const S = node ? require('./shuto') : window.Shuto // the expressway: a second floor over the streets
   const roads = () => (node ? require('./tokyo_roads') : window.Roads)
   const { sin, cos, tan, abs, min, max, hypot, atan2, ceil, floor } = Math
   const run = (g) => { for (;;) { const q = g.next(); if (q.done) return q.value } }
@@ -24,12 +25,13 @@ const Drive = (() => {
 
   // ----- the body on the ground -----
   // how much of its rim is where it cannot be; roomy: with a hand's breadth to spare all round, as a way is chosen
+  const deck = (o, v, y) => (o.key === 'tokyo' ? S.over(v, y) : null)
   D.stuck = (o, v, t, y, roomy = false) => {
     const r = cross(t, v); const R = o.r + 1; let n = 0
-    for (const [a, b] of roomy ? ROOM : SKIN) { const q = unit(add(add(v, r, a / R), t, b / R)); const k = W.at(o, q); if (k === 255 || k === 0 || abs(W.high(k) - y) > STEP) n++ }
+    for (const [a, b] of roomy ? ROOM : SKIN) { const q = unit(add(add(v, r, a / R), t, b / R)); if (deck(o, q, y) !== null) continue; const k = W.at(o, q); if (k === 255 || k === 0 || abs(W.high(k) - y) > STEP) n++ }
     return n
   }
-  const ground = (o, v, y) => { const k = W.at(o, v); return k === 255 || k === 0 ? y : W.high(k) }
+  const ground = (o, v, y) => { const h = deck(o, v, y); if (h !== null) return h; const k = W.at(o, v); return k === 255 || k === 0 ? y : W.high(k) }
 
   // One step of c { x, y, z, yaw, v, steer, tilt }; ctl: { gas: -1…1, turn: -1…1 (left is +), hold } ; tells { hit: how hard, scrape, bump: how high a kerb }
   D.step = (o, c, ctl, dt) => {
@@ -51,13 +53,14 @@ const Drive = (() => {
       const now = D.stuck(o, v, W.turned(v, nose(yaw)), c.y); let went = false
       for (const a of [0, 0.05, -0.05, 0.13, -0.13, 0.24, -0.24]) { // along a wall it scrapes past
         const t0 = W.turned(v, nose(yaw + a)); const s = Math.sign(c.v); const [q, t1] = W.along(v, t0.map((x) => x * s), abs(c.v) * dt / R); const t = t1.map((x) => x * s); const y = ground(o, q, c.y); const is = D.stuck(o, q, t, c.y); if (is && is >= now) continue
-        if (abs(y - c.y) > 0.07) out.bump = abs(y - c.y)
+        if (abs(y - c.y) > 0.07 && deck(o, q, c.y) === null) out.bump = abs(y - c.y)
         const g = W.turned(q, t, true); yaw = atan2(-g[0], -g[2]); [c.x, c.z] = W.flat(o, q); went = true; if (a) { out.scrape = abs(c.v); c.v *= 1 - min(0.9, abs(a) * 9 * dt) } break
       }
       if (!went) { out.hit = abs(c.v); c.v = abs(c.v) > 1.2 ? -c.v * 0.22 : 0; yaw = c.yaw }
     }
     const w = W.way(o, c.x, c.z); const t = W.turned(w, nose(yaw)); const [f, b] = [1, -1].map((s) => ground(o, unit(add(w, t, s * 1.02 / R)), c.y)); const k = 1 - Math.exp(-dt * 14)
-    c.y += ((f + b) / 2 - c.y) * k; c.tilt = (c.tilt || 0) + (atan2(f - b, AXLE) - (c.tilt || 0)) * k; c.yaw = wrap(yaw); return out
+    c.y += ((f + b) / 2 - c.y) * (deck(o, w, c.y) === null ? k : 1); // (up there the road is even: no springs)
+    c.tilt = (c.tilt || 0) + (atan2(f - b, AXLE) - (c.tilt || 0)) * k; c.yaw = wrap(yaw); return out
   }
 
   // ----- the way by the streets -----
@@ -74,9 +77,9 @@ const Drive = (() => {
   }
   // A way from here (heading t) to there: [{ v, t }] every half block, on the left, clear of what stands in the street; null: there is none
   // Made bit by bit (a generator), so that no frame has to wait for it. onward: rather a long way round than turning back.
-  D.way = function * (from, t, to, onward = false) {
+  D.way = function * (from, t, to, onward = false, facing = null) { // facing: which way it shall look when it gets there
     const o = P.get('tokyo'); const a = D.nearest(from); const b = D.nearest(to); if (!a || !b) return null
-    const starts = [[a.e, a.k], [a.e.back, 1 - a.k]]; const ends = [[b.e, b.k], [b.e.back, 1 - b.k]]; const cost = new Map(); const came = new Map(); const open = []
+    const starts = [[a.e, a.k], [a.e.back, 1 - a.k]]; const ends = [[b.e, b.k], [b.e.back, 1 - b.k]].filter(([e]) => !facing || dot(e.t, facing) > 0); const cost = new Map(); const came = new Map(); const open = []
     let goal = null; let least = Infinity; const done = (c, e, k, first) => { if (c < least) { least = c; goal = { e, k, first } } }
     const push = (e, c, by) => { if (c < (cost.has(e) ? cost.get(e) : Infinity)) { cost.set(e, c); came.set(e, by); open.push([c, e]) } }
     for (const [e, k] of starts) { const turn = dot(e.t, t) < -0.2 ? (onward ? 400 : 40) : 0; for (const [q, m] of ends) if (q === e && m >= k) done(turn + (m - k) * e.length, e, m, k); push(e, turn + (1 - k) * e.length, null) } // cost: to the end of that edge
@@ -164,7 +167,7 @@ const Drive = (() => {
       if (near < 0.4) { if (abs(c.v) < 0.1) this.stops = true; return { gas: 0, turn: 0, hold: true } }
       const ahead = min(line.length - 1, this.i + Math.round(2 * (near ? 1.1 : 1.5 + abs(c.v) * 0.24))); const g = add(line[ahead].v, v, -1); const [x, z] = [dot(g, r) * R, dot(g, t) * R]; const bend = atan2(-x, z); let turn = max(-1, min(1, atan2(2 * AXLE * sin(bend), hypot(x, z)) / (0.78 / (1 + abs(c.v) * 0.11))))
       if (near) { const most = 0.78 / (1 + abs(c.v) * 0.11); let free = near; for (const d of [0, 0.22, -0.22, 0.45, -0.45, 0.8, -0.8, 1.3, -1.3]) { const k = max(-1, min(1, turn + d)); const n = reach(k * most) || 9; if (n > free) { free = n; turn = k; if (n === 9) break } } if (free === 9 && near >= 1) near = undefined } // a little more this way or that, and it gets by
-      let want = D.CRUISE; for (let i = this.i; i < min(line.length, this.i + 12); i += 3) want = min(want, D.CRUISE * max(0.34, (dot(line[i].t, t) - 0.35) / 0.65) + (i - this.i) * 0.06)
+      const base = line[this.i].pace || D.CRUISE; let want = base; for (let i = this.i; i < min(line.length, this.i + 40); i += 4) if (line[i].pace && line[i].pace < base) want = min(want, line[i].pace + (i - this.i) * 0.3); for (let i = this.i; i < min(line.length, this.i + 12); i += 3) want = min(want, base * max(0.34, (dot(line[i].t, t) - 0.35) / 0.65) + (i - this.i) * 0.06)
       want = min(want, 0.7 + this.left * 0.8); if (near) want = min(want, 1.1); if (abs(bend) > 1.2) want = min(want, 1.6); this.says = ''
       for (const q of world.gates || []) if (q.shut) { const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1.5 && z < 9 && abs(dot(d, r)) * R < 3.4) { want = min(want, max(0, z - 5) * 0.9); this.says = '等电车过去' } }
       const road = this.line; for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R; const width = this.passes > this.i ? 0.95 : 1.15; let by = 9; for (let k = this.i; k < min(road.length, this.i + 16); k++) by = min(by, between(road[k].v, p, R)); if (z > 0 && z < 6.4 && by < width) { want = min(want, max(0, z - 2.7) * 1.1); this.says = '前面有人'; this.who = p } }

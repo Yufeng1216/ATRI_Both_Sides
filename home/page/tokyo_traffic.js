@@ -276,7 +276,7 @@ const Traffic = (() => {
   let mine = null, all = []
   function yours (cars) {
     all=cars
-    if (!mine) return
+    if (!mine || mine.h>1.2) return // up on the expressway it is in nobody's way here (shuto_cars.js)
     const {v,t,long,wide}=mine, R=TokyoMap.R+1, right=[t[1]*v[2]-t[2]*v[1],t[2]*v[0]-t[0]*v[2],t[0]*v[1]-t[1]*v[0]]
     for (const c of cars) {
       if (c.v[0]*v[0]+c.v[1]*v[1]+c.v[2]*v[2]<.995) continue
@@ -308,21 +308,22 @@ const Traffic = (() => {
       root.add(mesh); batches.push({cars,base,up,front,state,mesh,g})
     }
     const o = Planet.get('tokyo'), r = o.r+1
-    const moving = list.filter(c => c.route)
+    const moving = list.filter(c => c.route && !c.deck), deck = list.some(c => c.deck)
     root.updateTime = (now = Date.now(), sight = null) => { // sight: those one cannot see are left out (sight.js)
       const least = sight && sight.high(5)
       Manners.drive(now); apart(moving,now); yours(moving)
       for (const c of moving) if (c.past>now) c.fade*=Manners.fade(c)
+      if (deck) window.ShutoCars.move(now,mine)
       for (let j=0;j<batches.length;j++) {
         const {cars,base,up,front,state,mesh,g} = batches[j]
         let i = 0
         for (let n=0;n<cars.length;n++) {
           const car = cars[n]
           if (car.route) {
-            const {v,t} = car
+            const {v,t} = car, w = car.up || v, l = r+(car.h || 0)
             if (sight && !sight.stands(v[0],v[1],v[2],9,least)) continue
-            base.setXYZ(i,o.space[0]+v[0]*r,o.space[1]+v[1]*r,o.space[2]+v[2]*r)
-            up.setXYZ(i,v[0],v[1],v[2]); front.setXYZ(i,t[0],t[1],t[2])
+            base.setXYZ(i,o.space[0]+v[0]*l,o.space[1]+v[1]*l,o.space[2]+v[2]*l)
+            up.setXYZ(i,w[0],w[1],w[2]); front.setXYZ(i,t[0],t[1],t[2])
           } else {
             base.setXYZ(i,car.x,0,car.z)
             up.setXYZ(i,0,1,0); front.setXYZ(i,sin(car.yaw),0,cos(car.yaw))
