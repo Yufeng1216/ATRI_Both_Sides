@@ -164,6 +164,7 @@ function before (renderer, camera) {
   Apart.tick(rail, here, camera.position, dt, Whale.ride && !Whale.ride.gone ? Whale.ride.to : '') // Tokyo and Kyoto do not see one another
   { const i = Planet.LIST.findIndex((o) => o.key === (here === 'kyoto' ? here : 'tokyo')); const q = Ink.others[i]; Ink.street.set(q.x, q.y, q.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) } // wet streets, still ponds
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
+  GlobeLand.tick(renderer, scene, flying ? '' : here, dt)
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) o.updateMatrixWorld(true)
   if (Sound.tick(dt)) { Music.tick((here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { space: flying && (!rail || Bullet.dark > 0.35), who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
@@ -178,5 +179,5 @@ function before (renderer, camera) {
 }
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {
-  if (this.isScene) { if (Mirror.busy || HerEyes.busy || CarRear.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
+  if (this.isScene) { if (Mirror.busy || HerEyes.busy || CarRear.busy || GlobeLand.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
 }

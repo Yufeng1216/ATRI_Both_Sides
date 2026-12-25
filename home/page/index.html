@@ -38,6 +38,7 @@
   #globe .whale svg { width: 21px; } #globe .cat svg { width: 16px; }
   #globe i { width: 4px; height: 4px; border-radius: 50%; background: #2b3648; box-shadow: 0 0 0 1.5px #f4f8fc; } #globe .hot i { background: #f0654a; width: 7px; height: 7px; }
   #globe span { position: absolute; transform: translate(-50%, 5px); font-size: 13px; line-height: 1; white-space: nowrap; color: #131c2a; -webkit-text-stroke: 3.5px #f7fafd; paint-order: stroke fill; } /* a pale edge: readable on any street behind the glass */
+  #globe .sign { width: 15px; } body.map #globe .sign { width: 26px; } #globe .signed i, #globe .tiny .sign { display: none; } #globe .tiny i, #globe .tiny.hot .sign { display: block; } #globe .tiny.hot i { display: none; } #globe .ward, #globe .signed:not(.tiny) { z-index: 1; } #globe .signed.hot { z-index: 4; } #globe .signed:not(.tiny) span, #globe .signed.hot span { transform: translate(-50%, 14px); } #globe .signed.high:not(.tiny) span, #globe .signed.high.hot span { transform: translate(-50%, -27px); }
   #globe .high span { transform: translate(-50%, -17px); } /* away from the pin */
   #globe .whale span, #globe .goal span { transform: translate(-50%, 8px); } #globe .whale.high span { transform: translate(-50%, -20px); } #globe .bare span { display: none; } #globe .hot span { display: block; color: #f0654a; z-index: 4; }
   #globe .ward span { transform: translate(-50%, -50%); font-size: 14px; } body:not(.map) #globe .whale span, body:not(.map) #globe .her span, body:not(.map) #globe .quiet { display: none; } /* the small one: the wards, the pictures, and where you are heading */
@@ -122,7 +123,7 @@
 <script src="fx.js"></script>
 <script src="talk.js"></script><script src="resident_voice.js"></script><script src="residents.js"></script><script src="sound.js"></script><script src="instruments.js"></script><script src="songs.js"></script><script src="music.js"></script><script src="station.js"></script><script src="her_eyes.js"></script>
 <script src="carry.js"></script><script src="rumble.js"></script><script src="car_drive.js"></script><script src="car_paint.js"></script><script src="car_cabin.js"></script><script src="car_rear.js"></script><script src="car_mirrors.js"></script><script src="car_model.js"></script><script src="car_sound.js"></script><script src="car_horn.js"></script><script src="car_feel.js"></script><script src="car_lamps.js"></script><script src="car.js"></script><script src="steer.js"></script>
-<script src="guide.js"></script><script src="globe_art.js"></script><script src="globe_frame.js"></script><script src="globe.js"></script>
+<script src="guide.js"></script><script src="globe_land.js"></script><script src="globe_signs.js"></script><script src="globe_art.js"></script><script src="globe_frame.js"></script><script src="globe.js"></script>
 <script src="gamepad.js"></script><script src="manual.js"></script>
 <script src="weather_cars.js"></script><script src="weather_show.js"></script><script src="street_sound.js"></script><script src="dial.js"></script>
 <script src="camera_ease.js"></script>

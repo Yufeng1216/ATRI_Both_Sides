@@ -559,6 +559,11 @@ class WorldTest(unittest.TestCase):
             console.log(JSON.stringify(bad))""")
         self.assertEqual(far, [])
 
+    def test_every_place_on_the_map_has_its_picture(self):
+        r = subprocess.run(["node", "-e", """global.window = {}; require('./page/globe_signs.js'); const G = window.GlobeSigns; const M = require('./page/globe').MARKS; const bad = []
+            for (const [k, l] of Object.entries(M)) for (const m of l) if (!G.of(k, m[0])) bad.push(k + ' ' + m[0]); for (const k in G.S) if (/undefined|NaN/.test(G.S[k])) bad.push(k); if (bad.length) { console.log(bad.join()); process.exit(1) }"""], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_the_globe_is_as_big_as_its_planet(self):
         wide = node("const G = require('./page/globe'); const o = {}; for (const p of require('./page/planet').LIST) o[p.key] = [p.r, G.wide(p)]; console.log(JSON.stringify(o))")
         self.assertEqual(wide["prince"][1], 116)

@@ -21,7 +21,7 @@ const Planet = (() => {
     { key: 'wars', tint: 0xe0986a, name: '双日星', mid: [768, 0], r: 17, space: [347, -179, -45], spawn: [768, 64, 7], stop: [764, 64, 10], berth: [767, 65.3, 11.5, 0], upright: [], dry: true },
     { key: 'tokyo', tint: 0x9aabc2, name: '东京', mid: [1024, 0], r: 60, space: [-1702, -816, -53], spawn: [1017, 64, -113], stop: [1002, 64, -127], berth: [1012.22, 65.3, -122.735, -0.489], upright: [], dry: true },
     { key: 'bamboo', tint: 0x9ccbab, name: '和平谷', mid: [1280, 0], r: 17, space: [20, -17, 411], spawn: [1280, 64, 7], stop: [1276, 64, 10], berth: [1279, 65.3, 11.5, 0], upright: [], dry: true },
-    { key: 'kyoto', tint: 0xd8b4b0, name: '京都', mid: [1536, 0], r: 32, space: [-1442, -752, -316], spawn: [1536, 64, 7.4], stop: [1544.6, 64, 9.4], berth: [1547.9, 65.3, 10.6, 0], upright: [], dry: true, hills: true } // Tokyo's neighbour, the bullet train goes there; hills: one stands as high as ../ground.bin says
+    { key: 'kyoto', tint: 0xb694d6, name: '京都', mid: [1536, 0], r: 32, space: [-1442, -752, -316], spawn: [1536, 64, 7.4], stop: [1544.6, 64, 9.4], berth: [1547.9, 65.3, 10.6, 0], upright: [], dry: true, hills: true } // Tokyo's neighbour, the bullet train goes there; hills: one stands as high as ../ground.bin says
   ]
   const n = (v) => Number(v).toFixed(4)
   const edges = LIST.slice(1).map((o, i) => (LIST[i].mid[0] + Math.PI * LIST[i].r + o.mid[0] - Math.PI * o.r) / 2) // where one's piece ends and the next one's begins

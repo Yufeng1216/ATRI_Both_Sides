@@ -1,8 +1,8 @@
 // The little globe in the corner, drawn like a page of a comic (globe_art.js): it rolls under you as you walk; you are the
 // pin, always in the middle, ahead is up. On it: the whale bus, the tabby bus and the nearest train where they are just
-// now, the wards, where you are heading, and her while she is on the same planet. M makes it large: then it can be turned
+// now, the wards, where you are heading, and her while she is on the same planet. M makes it large, with a picture for every place (globe_signs.js): then it can be turned
 // with the mouse, and a click on a place (or anywhere on the ground) shows the way there (guide.js). H puts it away.
-/* global Guide, GlobeArt, GlobeFrame, Planet, Walk, Tabby, Train */
+/* global Guide, GlobeArt, GlobeFrame, GlobeSigns, Planet, Walk, Tabby, Train */
 'use strict'
 const Globe = (() => {
   let R = 58 // points: half of its width, for the planet you are on
@@ -39,15 +39,16 @@ const Globe = (() => {
   const box = document.createElement('div'); box.id = 'globe'; document.body.appendChild(box); const paper = document.createElement('canvas'); box.append(paper); const ink = paper.getContext('2d'); GlobeFrame.hang(box, paper)
   const add = (html, kind) => { const e = document.createElement('div'); e.className = kind; e.innerHTML = html; box.append(e); return e }
   const A = GlobeArt.icons; add(A.pin, 'you'); const her = add('<img src="icon.png"><span>亚托莉</span>', 'her'); const goal = add(A.flag + '<span></span>', 'goal')
-  let shown = null; let marks = []; let hidden = false; let taken = []; let big = false; let zoom = 1; let lay = null; let drawn = 0; let over = null; let now = null; let mouse = null
+  let shown = null; let marks = []; let hidden = false; let taken = []; let seats = []; let big = false; let zoom = 1; let lay = null; let drawn = 0; let over = null; let now = null; let mouse = null
   const small = (e) => !big && /whale|her|you/.test(e.className) // without a name there
   const named = (e) => (e.long = e.long || [...e.textContent].reduce((n, c) => n + (c > '\u2e80' ? 14 : 8.5), 0)) // how wide its name is
   // edge: from round the back it waits, paler, at the rim, so that one knows which way to go; the others are not seen from there. quiet: only a dot in the small one.
   function pin (e, at, edge, quiet) {
     let [x, y, near] = at; const out = Math.hypot(x, y) * zoom > 1; if (edge && (near < 0 || out)) { const l = Math.hypot(x, y) || 1; x /= l * zoom; y /= l * zoom }
     x *= zoom; y *= zoom; const seen = near > 0.02 && !(out && !edge); e.style.transform = `translate(${(x * R).toFixed(1)}px, ${(-y * R).toFixed(1)}px) scale(${big ? 1.35 : 1})`; e.style.opacity = seen && !(edge && out) ? 1 : edge ? 0.75 : 0
-    const scale = big ? 1.35 : 1; const half = named(e) * scale / 2 + 2; const [a, b] = [x * R, -y * R + (e.className.startsWith('ward') ? 0 : y > 0 ? -11 : 11) * scale] // the middle of its name, and no name on top of another
-    const free = !quiet && !(small(e)) && (edge || (seen && near > (big ? 0.1 : 0.36))) && taken.every((q) => Math.abs(q[0] - a) > q[2] + half || Math.abs(q[1] - b) > 15 * scale); e.classList.toggle('high', y > 0); e.classList.toggle('bare', !free); if (free) taken.push([a, b, half])
+    if (e.sign) { const room = seats.every((q) => Math.hypot(q[0] - x * R, q[1] + y * R) > (big ? 33 : 17)) && (!big || taken.every((q) => Math.abs(q[0] - x * R) > q[2] + 12 || Math.abs(q[1] + y * R) > 17)); e.classList.toggle('tiny', !room); if (room && seen) seats.push([x * R, -y * R]) } else if (/whale|you|goal|her/.test(e.className) && (seen || edge)) seats.push([x * R, -y * R]) // a picture only where there is room, else a dot
+    const gap = e.sign && !e.classList.contains('tiny') ? 21 : 11; const scale = big ? 1.35 : 1; const half = named(e) * scale / 2 + 2; const [a, b] = [x * R, -y * R + (e.className.startsWith('ward') ? 0 : y > 0 ? -gap : gap) * scale] // the middle of its name, and no name on top of another
+    const free = !quiet && !(small(e)) && (edge || (seen && near > (big ? 0.1 : 0.36))) && taken.every((q) => Math.abs(q[0] - a) > q[2] + half || Math.abs(q[1] - b) > 15 * scale) && (!big || seats.every((q) => Math.hypot(q[0] - x * R, q[1] + y * R) < 1 || Math.abs(q[0] - a) > half + 14 || Math.abs(q[1] - b) > 19)); e.classList.toggle('high', y > 0); e.classList.toggle('bare', !free); if (free) taken.push([a, b, half])
     e.at = seen || edge ? [x * R, -y * R] : null
   }
   const wide = () => { R = big ? Math.min(innerHeight * 0.43, innerWidth * 0.36, 430) : G.wide(shown) / 2; box.style.width = box.style.height = R * 2 + 'px'; const k = Math.min(2, devicePixelRatio || 1); paper.width = paper.height = Math.round(R * 2 * k); ink.setTransform(k, 0, 0, k, R * k, R * k); drawn = 0 }
@@ -89,17 +90,17 @@ const Globe = (() => {
     now = o ? { o, x, z, yaw } : null; if (!o && big) G.open(false); box.style.opacity = o && !hidden ? 1 : 0; if (!o || hidden) return
     if (shown !== o) {
       shown = o; for (const m of marks) m.e.remove(); wide()
-      const mark = (m, i) => ({ e: add(`<i></i><span>${m[0]}</span>`, i ? 'mark quiet' : 'mark'), v: G.spot(o, m), name: m[0], quiet: i > 0 }) // the small one names only the first
+      const few = o.key === 'tokyo' ? 1 : 3; const mark = (m, i) => { const sign = GlobeSigns.of(o.key, m[0]); const e = add(`${sign}<i></i><span>${m[0]}</span>`, (i < few ? 'mark' : 'mark quiet') + (sign ? ' signed' : '')); e.sign = !!sign; return { e, v: G.spot(o, m), name: m[0], quiet: i > 0 } } // the small one shows a few and names only the first
       const wards = o.key === 'tokyo' ? M.WARDS.map((w, i) => ({ e: add(`<span>${w.name}</span>`, 'ward'), v: M.way(i, 0, 3), name: w.name })) : []
       marks = [{ e: add(A.whale + '<span>大肥鱼巴士</span>', 'whale'), v: Walk.way(o, o.stop[0], o.stop[2]), edge: true, name: '大肥鱼巴士站' }, ...(o.key === 'tokyo' ? [{ e: add(A.car + '<span>我的车</span>', 'whale cat'), from: Car, edge: true, name: '我的车' }, { e: add(A.cat + '<span>橘猫巴士</span>', 'whale cat'), from: Tabby, edge: true }, { e: add(A.train + '<span>电车</span>', 'whale cat'), from: Train, edge: true }] : []), ...wards, ...MARKS[o.key].map(mark)]
     }
-    const lies = big ? lay : basis(o, x, z, yaw); const see = (v) => lies.map((q) => dot(q, v)); taken = []
+    const lies = big ? lay : basis(o, x, z, yaw); const see = (v) => lies.map((q) => dot(q, v)); taken = []; seats = []
     const you = see(Walk.way(o, x, z)); pin(box.querySelector('.you'), you, true); her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
     const to = Guide.goal; goal.style.display = to ? '' : 'none'; if (to) { const l = goal.lastElementChild; const t = to.long === undefined ? to.name : `${to.name} ${to.long}米`.trim(); if (l.textContent !== t) { l.textContent = t; goal.long = 0 } pin(goal, see(Walk.way(o, to.x, to.z)), true) }
     for (const m of marks) if (m.from) { const c = m.from === Car ? Car.mark() : m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
     for (const m of marks) pin(m.e, see(m.v), m.edge, m.quiet && !big)
     const t = performance.now(); if (t - drawn < (big ? 30 : 90)) return; drawn = t
-    const face = see(Walk.turned(Walk.way(o, x, z), [-Math.sin(yaw), 0, -Math.cos(yaw)])); GlobeArt.draw(ink, { o, R, zoom, see, big, you, ahead: Math.atan2(face[0], face[1]), line: Guide.road })
+    const face = see(Walk.turned(Walk.way(o, x, z), [-Math.sin(yaw), 0, -Math.cos(yaw)])); GlobeArt.draw(ink, { o, R, zoom, see, lies, big, you, ahead: Math.atan2(face[0], face[1]), line: Guide.road })
   }
   return G
 })()

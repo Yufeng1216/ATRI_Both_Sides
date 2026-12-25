@@ -187,7 +187,7 @@ flowchart LR
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
-    GL["globe.js、globe_art.js、globe_frame.js<br/>左上角的玻璃地球；M 放大，点哪里就带你去哪里"] --> HJ
+    GL["globe.js、globe_art.js、globe_frame.js、globe_land.js、globe_signs.js<br/>左上角的玻璃地球，冷色漫画网点画出各星球真实地形，每个地点一个小图标；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
     MA["manual.js<br/>齿轮、小工具下的按键提示、按键手册"] --> SR

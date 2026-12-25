@@ -14,7 +14,7 @@ const Apart = (() => {
       const i = Planet.LIST.findIndex((o) => o.key === key); const other = PAIR.find((k) => k !== key)
       if (rail) { const d = Bullet.above(key, camera); const to = Worlds.ready(key) ? (Bullet.from === key ? 1 - much(d, LEAVE) : much(d, COME)) : 0; share[key] = Math.max(0, Math.min(1, share[key] + Math.sign(to - share[key]) * Math.min(dt / LONG, Math.abs(to - share[key])))) } else share[key] = here === key ? 1 : 0
       hidden[key] = rail ? share[key] <= 0 : here === other || whale === other; if (rail || hidden[key]) { Ink.seen[i] = hidden[key] ? 0 : 1; Ink.others[i].w = 0 }
-      for (const m of Sky.about(key)) m.visible = rail ? share[key] > 0 : m.userData.key ? here === key : !hidden[key]
+      for (const m of Sky.about(key)) m.visible = rail ? share[key] > 0 : m.userData.key ? here === key : !hidden[key] && m.visible // (its ground from afar: worlds.js)
     }
     const half = rail && PAIR.find((key) => share[key] > 0 && share[key] < 1); Ink.veil = half ? { share: share[half], things: [...Sky.about(half), ...Worlds.things(half)] } : null
   }

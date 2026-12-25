@@ -187,7 +187,7 @@ flowchart LR
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
     WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
-    GL["globe.js, globe_art.js, globe_frame.js<br/>the glass globe in the corner; M makes it large, a click on a place leads you there"] --> HJ
+    GL["globe.js, globe_art.js, globe_frame.js, globe_land.js, globe_signs.js<br/>the glass globe in the corner, with the real ground of each planet in cold comic tones and a small picture for every place; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
     MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR

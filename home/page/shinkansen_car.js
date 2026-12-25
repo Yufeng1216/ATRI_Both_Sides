@@ -61,7 +61,7 @@ const Bullet = (() => {
   B.dark = 0
   B.tick = (scene, t, camera, own, night) => {
     if (!trains) build(scene); const now = Date.now(); const { from, to } = S.line(); const w = B.uniforms.where.value; B.uniforms.t.value = t % 1000; B.uniforms.size.value = devicePixelRatio
-    w[0].set(from, 24, 44, 0.3 + 0.7 * night); w[1].set(to, 24, 44, 0.3 + 0.7 * night); B.dark = own ? S.space(S.at(now, own - 1).s) : 0; B.from = own && !S.at(now, own - 1).waits ? S.at(now, own - 1).from : ''; B.uniforms.dark.value = B.dark; stars.visible = B.dark > 0.01
+    w[0].set(from, 24, 44, 0.3 + 0.7 * night); w[1].set(to, 24, 44, 0.3 + 0.7 * night); B.dark = own ? S.space(S.at(now, own - 1).s) : 0; B.from = own && !S.at(now, own - 1).waits ? S.at(now, own - 1).from : ''; B.uniforms.dark.value = B.dark; stars.visible = B.dark > 0.01; way.visible = !!own || Math.min(B.above('tokyo', camera), B.above('kyoto', camera)) < 300 // from the other planets nothing of the line is seen
     trains.forEach((train, n) => {
       const at = S.at(now, n); const m = S.car(now, n, 1); const mid = eye.set(...m.pos).clone(); const d = mid.distanceTo(camera); const big = own === n + 1 ? 1 : 1 - smooth(95, 165, d); const far = Math.min(at.k, 1 - at.k) > 0 ? 1 : 0
       w[2 + n].set(at.s, 15, 46, big * smooth(from + 8, from + 26, at.s) * (1 - smooth(to - 26, to - 8, at.s)) * (0.45 + 0.55 * max(night, B.dark, 0.3 * far))); if (d < 60) { write(train.text, S.says(now, n)); goes(train.side, at.to); train.paper.color.setScalar(1 - 0.35 * night) }

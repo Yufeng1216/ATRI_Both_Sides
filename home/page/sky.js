@@ -167,6 +167,10 @@ const Sky = (() => {
     const [t, hour, here, mine] = then; const was = sky.clone(); sky.copy(ground); S.tick(t, 0, hour, key || here, eye, true)
     try { fn() } finally { sky.copy(was); S.tick(t, 0, hour, here, mine, true) }
   }
+  S.noon = (eye, fn) => { // for a picture by daylight, whatever the hour (globe_land.js)
+    const [t, hour, here, mine] = then; const night = Shapes.night.value; Shapes.night.value = 0; S.tick(t, 0, 12, here, eye, true)
+    try { fn() } finally { Shapes.night.value = night; S.tick(t, 0, hour, here, mine, true) }
+  }
   return S
 })()
 window.Sky = Sky

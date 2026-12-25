@@ -1,12 +1,12 @@
 // How the map looks (globe.js): a thin sheet of cold glass one sees the world through. The wards in pale greys and blues,
 // the railway, the avenue, parks and ponds; the large one has the streets as well. The only warm colour is where you are
 // and where you go.
-/* global Sites, TokyoMap, Walk */
+/* global GlobeLand, Sites, TokyoMap, Walk */
 'use strict'
 window.GlobeArt = (() => {
   const INK = '#2b3648'; const PAPER = '#f4f8fc'; const RED = '#f0654a'
   const WARD = { asakusa: '#c9ced9', ueno: '#b7c8c9', akihabara: '#b3c6d8', ikebukuro: '#c0c3d6', shinjuku: '#a9b6cf', harajuku: '#cfd2dc', shibuya: '#c3d0dc', odaiba: '#a9c5d1', roppongi: '#aab3c3', ginza: '#d3dae2', beika: '#bcc5cf', ryogoku: '#a7b9d2' }
-  const PLANET = { home: '#b9cfd6', prince: '#a9b2cc', sponge: '#b0cbd8', wars: '#c6c9d2', bamboo: '#b3c7c6', kyoto: '#c9b9c2' }
+  const PLANET = { home: '#b9cfd6', prince: '#a9b2cc', sponge: '#b0cbd8', wars: '#c6c9d2', bamboo: '#b3c7c6', kyoto: '#bfb9d2' }
   const ROAD = '#ffffff'; const SIDE = '#6d7d9266'; const GRASS = '#9dbab4'; const POND = '#86aec6'
   const icon = (box, body) => `<svg viewBox="${box}">${body}</svg>`; const line = `stroke="${INK}" stroke-linejoin="round" stroke-linecap="round"`
   const A = { icons: {
@@ -46,7 +46,7 @@ window.GlobeArt = (() => {
     const near = (l.each * 2.1) ** 2; l.built = l.built.filter((a, _, all) => { let n = 0; for (const b of all) if ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2 < near && ++n > 5) return true; return false }); return (lands[o.key] = l) // houses, not lamps and trees
   }
   // c: the paper, its middle at 0, 0. s: { o, R, zoom, see(way) -> [right, up, near], big, you, ahead, line: the way to go }
-  A.draw = (c, { o, R, zoom, see, big, you, ahead, line: to }) => {
+  A.draw = (c, { o, R, zoom, see, lies, big, you, ahead, line: to }) => {
     const K = R * zoom; const thick = big ? 1.7 : 1; const at = (v) => { const p = see(v); return [p[0] * K, -p[1] * K, p[2]] }
     c.clearRect(-R - 2, -R - 2, R * 2 + 4, R * 2 + 4); c.save(); c.beginPath(); c.arc(0, 0, R - 1.5, 0, 7); c.clip(); c.globalAlpha = big ? 0.72 : 0.5; c.fillStyle = o.key === 'tokyo' ? PAPER : PLANET[o.key] || PAPER; if (o.key !== 'tokyo') c.fillRect(-R, -R, R * 2, R * 2); c.lineJoin = c.lineCap = 'round'
     const trace = (list) => { let on = false; c.beginPath(); for (const v of list) { const [x, y, near] = at(v); if (near < 0.02) { on = false; continue } if (on) c.lineTo(x, y); else c.moveTo(x, y); on = true } }
@@ -64,6 +64,7 @@ window.GlobeArt = (() => {
       for (const [l, w, color] of [...lanes, main]) { trace(l); c.strokeStyle = color; c.lineWidth = w; c.stroke() }
       if (big) for (const p of t.zebra) { trace(p); c.lineCap = 'butt'; c.strokeStyle = '#8c9bb0aa'; c.lineWidth = 3 * K / o.r; c.setLineDash([0.75 * K / o.r, 0.75 * K / o.r]); c.stroke(); c.setLineDash([]); c.lineCap = 'round' }
       trace(t.rail); c.strokeStyle = INK; c.lineWidth = 2.6 * thick; c.stroke(); c.strokeStyle = PAPER; c.lineWidth = 1.4 * thick; c.setLineDash([4 * thick, 4 * thick]); c.stroke(); c.setLineDash([])
+    } else if (GlobeLand.has(o.key)) { c.globalAlpha = big ? 0.86 : 0.74; GlobeLand.paint(c, o.key, { R, K, lies, big, dense: c.getTransform().a }); c.globalAlpha = 0.9
     } else {
       const q = land(o); for (const [list, color] of [[q.sea, POND], [q.built, '#7f8ea3']]) { c.beginPath(); for (const v of list) { const [x, y, near] = at(v); if (near > 0.03) { const l = q.each * K; c.moveTo(x + l, y); c.ellipse(x, y, l, l, 0, 0, 6.2832) } } c.globalAlpha = 0.5; c.fillStyle = color; c.fill() } c.globalAlpha = 0.9
     }
