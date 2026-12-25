@@ -23,14 +23,22 @@ if %errorlevel% neq 0 (
     pause
     exit /b 1
 )
+if not exist venv\ (
+    python -c "import sys; sys.exit(sys.version_info[:2] != (3, 9))"
+    if errorlevel 1 (
+        echo [ERROR] "python" is another version here. Python 3.9 is needed, first in PATH.
+        pause
+        exit /b 1
+    )
+)
 
 REM ---- Create venv ----
 if exist venv\ (
     echo [SKIP] venv/ already exists
 ) else (
-    echo [1/3] Creating virtual environment...
+    echo [1/4] Creating virtual environment...
     python -m venv venv
-    if %errorlevel% neq 0 (
+    if errorlevel 1 (
         echo [ERROR] Failed to create venv
         pause
         exit /b 1
@@ -39,7 +47,7 @@ if exist venv\ (
 )
 
 REM ---- Install deps ----
-echo [2/3] Installing Python dependencies...
+echo [2/4] Installing Python dependencies...
 venv\Scripts\python -m pip install -r requirements.txt
 if %errorlevel% neq 0 (
     echo [ERROR] pip install failed
@@ -48,8 +56,15 @@ if %errorlevel% neq 0 (
 )
 echo   Done.
 
+REM ---- What her voice needs ----
+echo [3/4] Voice data for Genie-TTS (about 1 GB, what is there is kept)...
+venv\Scripts\python app\genie_data.py
+if %errorlevel% neq 0 (
+    echo   [INFO] Without it she only writes. Run setup.bat again to go on.
+)
+
 REM ---- Prepare local config and check models ----
-echo [3/3] Preparing local configuration...
+echo [4/4] Preparing local configuration...
 if not exist config.yaml (
     copy /Y config.example.yaml config.yaml >nul
     echo   Created config.yaml from config.example.yaml
@@ -74,7 +89,7 @@ echo.
 echo   1. config.yaml      - matches your model and audio paths
 echo   2. ref/             - contains your reference audio (.wav)
 echo   3. onnx_model/      - contains converted ONNX model
-echo   4. GenieData/       - contains TTS model (HuBERT/G2P/RoBERTa)
+echo   4. GenieData/       - what the voice needs, fetched above
 echo   5. Make sure Ollama is running
 echo   6. ollama create ATRI -f ollama/ATRI.Modelfile   (first time only)
 echo   7. gui.bat                        (launch the app)

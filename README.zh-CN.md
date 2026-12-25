@@ -41,7 +41,7 @@
 ```powershell
 git clone https://github.com/Yufeng1216/ATRI_Both_Sides.git
 cd ATRI_Both_Sides
-./setup.bat                                   # 创建 venv、装依赖、生成 config.yaml
+./setup.bat                                   # 创建 venv、装依赖、下载语音数据（约 1 GB）、生成 config.yaml
 ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_api_key
 ./gui.bat
 ```

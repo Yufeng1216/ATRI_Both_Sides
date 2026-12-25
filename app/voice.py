@@ -12,6 +12,7 @@ import threading
 import time
 import traceback
 
+import genie_data
 from brain import has_speakable, strip_tags
 
 AUDIO_DIR = os.path.join(tempfile.gettempdir(), "atri_tts")
@@ -638,6 +639,8 @@ class Voice:
         self.current_gen = gen_id
 
     def _init_engine(self):
+        if not (genie_data.there() or os.environ.get("GENIE_DATA_DIR")):  # Genie would ask on a console nobody sees
+            raise FileNotFoundError("缺少 GenieData，运行一次 setup.bat 就会下载")
         import genie_tts as genie
         import voice_steps
         from genie_tts.Core.Inference import tts_client
