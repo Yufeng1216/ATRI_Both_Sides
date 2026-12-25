@@ -272,3 +272,7 @@ flowchart LR
 5. `far.json` 变了，就把 `server.js` 里的 `ISLAND` 加 1。
 
 你和她说话不分远近，邻居听不见。邻居说的话走近才听得见；她也在旁边时，会记住听到的内容。
+
+---
+
+由 Yufeng1216 构思、取舍和验收，在 Claude Opus 5.6 与 Codex Astra 6.3 的协助下完成。

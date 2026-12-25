@@ -272,3 +272,7 @@ Tokyo has weather: `weather.js` works out three hours at a time, alike in the wi
 5. If `far.json` has changed, raise `ISLAND` in `server.js`.
 
 You and she hear each other at any distance; the neighbours never hear you. What they say is heard only close by, and she remembers it when she stands there too.
+
+---
+
+Conceived, directed and reviewed by Yufeng1216, built with the help of Claude Opus 5.6 and Codex Astra 6.3.
