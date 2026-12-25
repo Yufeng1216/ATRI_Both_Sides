@@ -27,7 +27,7 @@ flowchart TD
     MN -- "设置 → 模式" --> MO["modes.py<br/>changes the model once she is done talking,<br/>goes back if it cannot"]
     PC -- "picked on the phone" --> MO
     B -- "switch_model" --> MO
-    G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words"]
+    G --> B["brain.py<br/>LLM, memory, tools.py<br/>tools judged by your own words<br/>reply_length.py: how long she talks this time"]
     B -- "in a subscription mode:<br/>everything goes here" --> CM["cli_mode.py<br/>talk; memory on the side;<br/>on failure DeepSeek for 10 minutes"]
     CM --> CB["cli_backend.py<br/>Claude Code, Codex, agy,<br/>their own tools off"]
     CB -- "tool calls<br/>pet_mcp.py" --> B
@@ -188,7 +188,7 @@ flowchart LR
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
     WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ
-    GL["globe.js, globe_art.js, globe_frame.js, globe_land.js, globe_signs.js<br/>the glass globe in the corner, with the real ground of each planet in cold comic tones and a small picture for every place; M makes it large, a click on a place leads you there"] --> HJ
+    GL["globe.js, globe_art.js, globe_frame.js, globe_land.js, globe_flat.js, globe_signs.js<br/>the glass globe in the corner, with the real ground of each planet in flat areas like Tokyo's and a small picture for every place; M makes it large, a click on a place leads you there"] --> HJ
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
     MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR
@@ -211,7 +211,7 @@ flowchart LR
     DR["drawings: tokyo (joinery), tokyo_flank (side walls of shops), tokyo_old, tokyo_sights,<br/>tokyo_icons, tokyo_extra, tokyo_ads (boards; deals out the names,<br/>none on more than three of them),<br/>tokyo_modern (towers, SHIBUYA SKY),<br/>tokyo_hills (Toranomon Hills), akihabara, tokyo_rail"] --> PN
     BL["tokyo_blocks_fine, _busy, _calm<br/>each ward's own houses: elegant, dense or quiet"] --> FC["tokyo_facades: which house wears what in which ward<br/>tokyo_tone: cold colours above the street, windows lit from within at night<br/>tokyo_depths: rooms seen through the glass in the busy wards<br/>tokyo_uppers: square storeys, flat roofs<br/>tokyo_trim: joints, vents, pipes, what stands on the roofs"] --> PN
     DS["tokyo_dress: measures each front and gives it<br/>tokyo_boards: great pictures and sleeves of signs in the busy streets, or<br/>tokyo_blend: colours that fade storey by storey up to the cold city"] --> PN
-    LX["tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
+    LX["tokyo_dome: the Tokyo Dome, violet floodlights at night<br/>tokyo_luxe: the great names' houses, stone benches, gaslamps<br/>tokyo_park: walking up the open house in Ginza"] --> PN
     HB["tokyo_hanabi_time, tokyo_hanabi<br/>fireworks over the Sumida, all night long"] --> PN
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN

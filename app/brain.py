@@ -18,6 +18,7 @@ from last_session import LastSession
 from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
+import reply_length
 import vision
 
 MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
@@ -126,7 +127,7 @@ MAX_MEMORY_LINES = 30
 
 # How she talks is up to the persona file; here is only what the program itself needs.
 STYLE_RULES = """【格式】
-像真人聊天一样简短，一般 1~3 句话，不要长篇大论，不要列清单。
+像真人聊天：多数时候一句短话就够，有时两三句；只有主人想听你讲（问原因、听故事、请你帮忙）才说长。长短要有变化，不要每次都说一串，不要列清单。
 不要用括号描写动作或神态，动作请用下面的标签表达。"""
 
 
@@ -992,6 +993,7 @@ class ChatEngine:
         see what you said here. What she had said by then goes right after it.
         """
         messages = self._messages(model_prompt, images)
+        reply_length.add(messages, history_entry, self.history)
         own = bool(history_entry) and not history_entry.startswith("（")
         entry, note = None, Note(self)
         if own:

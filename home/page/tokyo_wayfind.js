@@ -51,7 +51,7 @@ const Wayfind = (() => {
   const guide = {
     asakusa: ['gate 雷門', 'wagashi 和菓子店', 'hall 本堂', 'pagoda 五重塔 Gojūnotō'],
     ueno: ['bakery パン屋', 'market 市場', 'akamon 赤門', 'zoo 動物園 Dōbutsuen'],
-    akihabara: ['manga 漫画店', 'robot ロボット像', 'games ゲーム館', 'radio 電気街 Denkigai'],
+    akihabara: ['manga 漫画店', 'robot ロボット像', 'games ゲーム館', 'radio 電気街 Denkigai', 'dome 東京ドーム Tōkyō Dōmu'],
     ikebukuro: ['owl ふくろう像', 'arcade ゲームセンター', 'cats 猫カフェ', 'sunshine 水族館 Suizokukan'],
     shinjuku: ['drugstore 薬局', 'soba そば屋', 'neon 歌舞伎町', 'hall 都庁 Tochō'],
     harajuku: ['clothes 古着店', 'lane 竹下通り', 'shrine 明治神宮 Meiji-jingū'],

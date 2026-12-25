@@ -35,13 +35,20 @@ const campus = [
   act('等整点钟声', '在东大的安田讲堂前等钟声', of(tokyo, Sites.at('yasuda'), 0, 3.4), 1.7, 'think', '', 8, ['当——。鸽子全飞起来，又全落回来。', '砖墙被太阳晒了一整天，摸着是暖的。', '钟面底下的影子慢慢挪了一格。']),
   act('看看校名', '在东大的正门前看校名', of(tokyo, Sites.at('seimon'), -1.3, 0.7), 1.3, 'peer', '', 5, ['四个字写得端端正正，自己也站直了一点。', '铁门上的花纹像刚升起来的太阳。'])
 ]
+// before the great dome (page/tokyo_dome.js)
+const dome = [
+  act('买一桶爆米花', '在东京巨蛋前的小车旁买爆米花', of(tokyo, Sites.at('dome'), 4.5, 11.1), 1.5, 'tea', 'popcorn', 8, ['黄油味追着你走了半个广场。', '最上面那颗最大，先吃掉。', '桶底剩下的全是没开花的，摇一摇像沙锤。']),
+  act('挥一棒试试', '在东京巨蛋前的大棒球旁空挥一棒', of(tokyo, Sites.at('dome'), -1.9, 11.7), 1.5, 'wave', '', 6, ['空挥，风声倒是很标准。', '想象中的球飞过了屋顶。', '保安大叔小声说：“好球。”']),
+  act('听里面的欢呼', '在东京巨蛋的正门口听里面的欢呼', of(tokyo, Sites.at('dome'), 0, 9), 1.6, 'listenIn', '', 8, ['整座屋顶嗡地响了一下，大概是全垒打。', '助威的小号吹到一半，忽然全场都安静了。', '白色的屋顶轻轻鼓着，像在跟着呼吸。']),
+  act('看今天的比分', '在东京巨蛋前的计分牌下看比分', of(tokyo, Sites.at('dome'), 5.8, 10.7), 1.3, 'peer', '', 5, ['九回裏，满垒，谁都不肯眨眼。', '星组领先一分，月组的休息区全站起来了。'])
+]
 const upstairs = [...Storeys.uses(Storeys.hotel, Hotel.USES), ...Storeys.uses(Storeys.mansion, Mansion.USES), ...Cellars.uses()] // and in the tower of flats, and under the ground
 // the drink machines, letter boxes, cats ... on the pavements: street.json says where (far.js writes it)
 const SIT = { bench: [-0.1, 0.47, 0.06], toolbox: [-0.4, 0.55, -0.04] } // where one sits on them, on their own ground: one looks the way they face
 const pavement = require('./street.json').filter(([key]) => Street.USES[key]).map(([key, ward, x, z, yaw]) => { const u = Street.USES[key]; const s = SIT[key]; const c = Math.cos(yaw); const n = Math.sin(yaw); const seat = s && { x: x + s[0] * c + s[2] * n, y: 64 + s[1], z: z - s[0] * n + s[2] * c, to: [n, c] }; return { ...u, ...(seat ? { seat } : {}), does: `在${Sites.ward(ward)}${u.does.replace(/^在/, '的')}`, at: [x + 0.5 * Math.sin(yaw), z + 0.5 * Math.cos(yaw)], from: 1.3 } })
 const USES = {
   tokyo: [
-    ...houses, ...Mascots, ...pavement, ...campus, ...upstairs, ...Family.uses(), ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
+    ...houses, ...Mascots, ...pavement, ...campus, ...dome, ...upstairs, ...Family.uses(), ...require('./page/tokyo_park').uses(), ...require('./page/tokyo_hanabi_time').site(Sites.at('hanabi')).uses.map((u) => ({ ...u, from: 1.9 })),
     act('按按铃', '在涩谷的城堡酒店大厅', of(tokyo, Sites.at('hotel'), -2.3, 1.9), 1.3, 'pick', '', 4, ['叮——。没有人出来，墙上的房间照片亮着。', '“空房有三间，请随意参观。”声音是从喇叭里传来的。']),
     act('挑个房间', '在涩谷城堡酒店的大堂按选房面板', of(tokyo, Wards.hotel, -1.82, 2.136), 1.4, 'paint', '', 6, ['101看星星，睡衣就是入场券。', '按了102，图上那张粉贝壳居然是床。', '103有座富士山，行李不用背上去。']),
     act('看星星', '在涩谷城堡酒店101房用望远镜找星星', of(tokyo, Wards.hotel, -1.62, -2.4), 1.2, 'peer', '', 7, ['对准了最亮的那颗，看清了墙漆的纹路。', '六颗星连起来，像把歪歪的小勺。', '镜头往下一低，袖口又送来三颗。']),

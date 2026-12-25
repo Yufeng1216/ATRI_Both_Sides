@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global BulletStop, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global BulletStop, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -91,7 +91,7 @@ const TokyoPlan = (() => {
     sushi: (f) => Akihabara.small(f, 'sushi'), radio: (f) => Akihabara.small(f, 'radio'), robot: (f) => Akihabara.small(f, 'robot'), sign: (f) => Akihabara.small(f, 'sign'),
     modern: (f, i) => Modern.tower(f, i), hotel: (f) => Hotel.build(f), hotelway: (f) => Hotel.way(f), ...Object.fromEntries(Object.keys(Inside).map((k) => [k, Sites.SHOPS.includes(k) && k !== 'footbath' ? Flank.on((f, i) => Piece[k](f, i)) : (f, i) => Piece[k](f, i)])),
     today: (f, i) => Sights.block(f, i, false, i), both: (f, i) => Sights.block(f, i, true, 72 + i), shop: (f, i) => Tokyo.shop(f, [2, 5, 12, 6, 1][i % 5]), old: (f, i) => Old.home(f, i), house: (f, i) => Akihabara.tower(f, [0, 3, 1][i % 3]), games: (f) => Akihabara.tower(f, 2),
-    ...Object.fromEntries(Corners.KINDS.map((k) => [k, (f, i) => Corners[k](f, i)])), mansion: (f) => Mansion.build(f), ...NooksArt.DRAW, live: (f, i) => LiveHouse.house(f, i), bar: (f, i) => CellarBar.house(f, i), food: (f, i) => FoodHall.house(f, i), ...Object.fromEntries(Object.entries({ yasuda: 'yasuda', akamon: 'akamon', seimon: 'seimon', goldtree: 'ginkgo', campuswall: 'wall', campusbench: 'bench' }).map(([k, name]) => [k, (f, i) => Todai[name](f, i)])),
+    ...Object.fromEntries(Corners.KINDS.map((k) => [k, (f, i) => Corners[k](f, i)])), mansion: (f) => Mansion.build(f), dome: (f) => Dome.draw(f), ...NooksArt.DRAW, live: (f, i) => LiveHouse.house(f, i), bar: (f, i) => CellarBar.house(f, i), food: (f, i) => FoodHall.house(f, i), ...Object.fromEntries(Object.entries({ yasuda: 'yasuda', akamon: 'akamon', seimon: 'seimon', goldtree: 'ginkgo', campuswall: 'wall', campusbench: 'bench' }).map(([k, name]) => [k, (f, i) => Todai[name](f, i)])),
     park: (f) => f.at(0, 0.05, 0, 0, () => Luxe.park(f)), bush, chain, cycle: (f, i) => { shadow(f, 0.6, 0.3); Shitamachi.bike(f, 0, 0, [0x3a8fd0, 0xe5533d, 0x4aa66a][i % 3]) }, ginkgo: (f, i) => Icons.ginkgo(f, i), tree: (f, i) => Shitamachi.tree(f, i)
   }
   const HIGH = { modern: 9, today: 8, both: 8, shop: 6, old: 6, house: 9, ginkgo: 0, tree: 3, bush: 0, chain: 0, cycle: 0, lamp: 0 }
@@ -119,7 +119,7 @@ const TokyoPlan = (() => {
     const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(0.4, (g, random, i) => { const arm = Shapes.form((f) => Extras.arm(f)); arm.position.set(...Extras.HINGE); g.add(arm); let down = 0; return (t, dt) => { const now = Date.now(); const { v } = M.rail.at(gates[i].s); const near = Train.soon(now, v); down += Math.sign((near ? 1 : 0) - down) * Math.min(Math.abs((near ? 1 : 0) - down), dt / 1.6); arm.rotation.z = (1 - down) * 1.36 } }, gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))
     live(1.2, (g) => { const car = Shapes.form((f) => Piece.cabin(f)); g.add(car); g.userData.passes = true; return () => car.position.set(Lookout.LIFT[0], Lookout.at(Date.now()).h, Lookout.LIFT[1]) }, [Lookout.PLACE])
-    live(1, window.Doors.leaf('yours', Homes.leaf), [Sites.at('flat')]); FamilyHomes.add(put, live)
+    live(1, window.Doors.leaf('yours', Homes.leaf), [Sites.at('flat')]); live(7, Dome.beams, [Sites.at('dome')]); FamilyHomes.add(put, live)
     live(2.89, Train.move, row(Train.TRAINS * 2, (i) => on(i * L / (Train.TRAINS * 2))))
     // the quay of the bay
     const bay = WARDS.odaiba.squares.find((q) => q[0] === 'water'); const [, bx, bz, ba, bb] = bay; const rim = []; for (let k = 0; k < 400; k++) { const a = k * PI / 200; rim.push([bx + (ba + 0.25) * sin(a), bz + (bb + 0.25) * cos(a)]) } let far = 0; const steps = rim.map((p, k) => { const q = rim[(k + 1) % 400]; far += hypot(q[0] - p[0], q[1] - p[1]); return far }); const pieces = Math.round(far / 1.98)

@@ -1,7 +1,7 @@
 // Tokyo's streets by night: how much light falls where, as one picture wound round the ball. Pools under the lamps, and along the
 // shopping streets what comes out of the shops and down from the boards. The paving (ground.js) and all that stands near the
 // ground (shapes.js: body, small) take their light from it; higher up it fades. Only the page uses this, nothing is baked.
-/* global THREE, Planet, Sites, TokyoMap */
+/* global Dome, THREE, Planet, Sites, TokyoMap */
 'use strict'
 const StreetGlow = (() => {
   const WIDE = 2048; const TALL = 1024; const { PI, sin, cos, min, max, floor, ceil, hypot, asin, atan2 } = Math
@@ -37,6 +37,7 @@ const StreetGlow = (() => {
     }
     for (const kind of ['lamp', 'street.gaslamp', 'street.lightposts']) for (const [, i, p] of things[kind] || []) { yield; pool(TokyoMap.way(i, p[0], p[1]), 5.2, WARDS[TokyoMap.WARDS[i].key][0], WARM) }
     for (const [, i, [x, z, ry]] of things.flat || []) for (const [a, b, power] of [[0, 3.4, 0.85], [0, 0, 0.75], [0, -3.4, 0.5]]) { yield; pool(TokyoMap.way(i, x + a * cos(ry) + b * sin(ry), z - a * sin(ry) + b * cos(ry)), 6.5, power, WARM) } // home: its lamps are on, in front, inside and behind
+    for (const [, i, [x, z, ry]] of things.dome || []) for (const [a, b] of Dome.pools()) { yield; pool(TokyoMap.way(i, x + a * cos(ry) + b * sin(ry), z - a * sin(ry) + b * cos(ry)), 5, 0.95, [0.6, 0.3, 1]) } // violet, all round the dome
     for (const [i, w] of TokyoMap.WARDS.entries()) {
       const t = Sites.WARDS[w.key]; const [, power, colours] = WARDS[w.key]; let n = 0
       for (const [l, , what] of [...t.streets, ...(t.avenue ? [[t.avenue, 0, 'avenue']] : [])]) {

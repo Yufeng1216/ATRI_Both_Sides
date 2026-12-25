@@ -27,7 +27,7 @@ flowchart TD
     MN -- "设置 → 模式" --> MO["modes.py<br/>换模型：等她说完再换，<br/>换不了就退回"]
     PC -- "手机上选" --> MO
     B -- "switch_model" --> MO
-    G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话"]
+    G --> B["brain.py<br/>大模型、记忆、tools.py<br/>用不用工具只看你说的话<br/>reply_length.py：这次说多长"]
     B -- "选了订阅模式：<br/>全部功能都走这里" --> CM["cli_mode.py<br/>聊天一路，记忆一路；<br/>出错就先用 DeepSeek 10 分钟"]
     CM --> CB["cli_backend.py<br/>Claude Code、Codex、agy，<br/>自带的工具关掉"]
     CB -- "要用工具<br/>pet_mcp.py" --> B
@@ -188,7 +188,7 @@ flowchart LR
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
-    GL["globe.js、globe_art.js、globe_frame.js、globe_land.js、globe_signs.js<br/>左上角的玻璃地球，冷色漫画网点画出各星球真实地形，每个地点一个小图标；M 放大，点哪里就带你去哪里"] --> HJ
+    GL["globe.js、globe_art.js、globe_frame.js、globe_land.js、globe_flat.js、globe_signs.js<br/>左上角的玻璃地球，各星球真实地形画成东京那样的平涂色块，每个地点一个小图标；M 放大，点哪里就带你去哪里"] --> HJ
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
     MA["manual.js<br/>齿轮、小工具下的按键提示、按键手册"] --> SR
@@ -211,7 +211,7 @@ flowchart LR
     DR["画法：tokyo（木作）、tokyo_flank（店铺侧墙）、tokyo_old、tokyo_sights、<br/>tokyo_icons、tokyo_extra、tokyo_ads（招牌；统一派发店名，<br/>同一内容最多三块）、<br/>tokyo_modern（现代高楼、SHIBUYA SKY）、<br/>tokyo_hills（虎之门之丘）、akihabara、tokyo_rail"] --> PN
     BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_depths：核心商业区隔着玻璃看得见的房间<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
     DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
-    LX["tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
+    LX["tokyo_dome：东京巨蛋，夜里打紫光<br/>tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
     HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，天黑就一直放"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN

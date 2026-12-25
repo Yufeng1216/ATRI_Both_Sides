@@ -64,11 +64,11 @@ window.GlobeArt = (() => {
       for (const [l, w, color] of [...lanes, main]) { trace(l); c.strokeStyle = color; c.lineWidth = w; c.stroke() }
       if (big) for (const p of t.zebra) { trace(p); c.lineCap = 'butt'; c.strokeStyle = '#8c9bb0aa'; c.lineWidth = 3 * K / o.r; c.setLineDash([0.75 * K / o.r, 0.75 * K / o.r]); c.stroke(); c.setLineDash([]); c.lineCap = 'round' }
       trace(t.rail); c.strokeStyle = INK; c.lineWidth = 2.6 * thick; c.stroke(); c.strokeStyle = PAPER; c.lineWidth = 1.4 * thick; c.setLineDash([4 * thick, 4 * thick]); c.stroke(); c.setLineDash([])
-    } else if (GlobeLand.has(o.key)) { c.globalAlpha = big ? 0.86 : 0.74; GlobeLand.paint(c, o.key, { R, K, lies, big, dense: c.getTransform().a }); c.globalAlpha = 0.9
+    } else if (GlobeLand.has(o.key)) { c.globalAlpha = big ? 0.76 : 0.62; GlobeLand.paint(c, o.key, { R, K, lies, big, dense: c.getTransform().a }); c.globalAlpha = 0.9
     } else {
       const q = land(o); for (const [list, color] of [[q.sea, POND], [q.built, '#7f8ea3']]) { c.beginPath(); for (const v of list) { const [x, y, near] = at(v); if (near > 0.03) { const l = q.each * K; c.moveTo(x + l, y); c.ellipse(x, y, l, l, 0, 0, 6.2832) } } c.globalAlpha = 0.5; c.fillStyle = color; c.fill() } c.globalAlpha = 0.9
     }
-    c.strokeStyle = o.key === 'tokyo' ? '#ffffffcc' : '#5f8ea4'; c.lineWidth = 1.1 * thick; c.beginPath(); for (const v of water(o)) { const [x, y, near] = at(v); if (near > 0.08) { const l = (big ? 4.4 : 2.6) * near; c.moveTo(x - l, y); c.quadraticCurveTo(x - l / 2, y - l * 0.6, x, y); c.quadraticCurveTo(x + l / 2, y + l * 0.6, x + l, y) } } c.stroke()
+    c.strokeStyle = '#ffffffcc'; c.lineWidth = 1.1 * thick; c.beginPath(); for (const v of water(o)) { const [x, y, near] = at(v); if (near > 0.08) { const l = (big ? 4.4 : 2.6) * near; c.moveTo(x - l, y); c.quadraticCurveTo(x - l / 2, y - l * 0.6, x, y); c.quadraticCurveTo(x + l / 2, y + l * 0.6, x + l, y) } } c.stroke()
     if (to.length > 1) { const w = big ? 5 : 2.6; c.setLineDash([0.01, w * 1.9]); for (const [color, more] of [[ROAD, w * 0.7], [RED, 0]]) { trace(to); c.strokeStyle = color; c.lineWidth = w + more; c.stroke() } c.setLineDash([]) } // dots, as on the ground
     if (you[2] > 0) { // which way you look
       const [x, y] = [you[0] * K, -you[1] * K]; const l = 21 * thick; c.beginPath(); c.moveTo(x, y); c.arc(x, y, l, ahead - Math.PI / 2 - 0.5, ahead - Math.PI / 2 + 0.5); c.closePath(); c.fillStyle = '#f0654a70'; c.fill()

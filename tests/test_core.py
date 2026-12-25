@@ -35,6 +35,27 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(self.parse(self.merge(old, "- 住在：上海")), ["住在：上海"])
 
 
+class ReplyLengthTest(unittest.TestCase):
+    """She does not make a speech every time (reply_length.py)."""
+
+    def test_each_turn_gets_its_measure(self):
+        import reply_length as r
+        long, short = {"role": "assistant", "content": "[开心]" + "好" * 60}, {"role": "assistant", "content": "[开心]嗯！"}
+        self.assertEqual(r.measure("我回来了", dice=lambda: 0.1), r.SHORT)
+        self.assertEqual(r.measure("我回来了", dice=lambda: 0.9), r.SOME)
+        self.assertEqual(r.measure("给我讲讲潮汐", [long, long]), r.FULL)
+        self.assertEqual(r.measure("今天好累", [long, long]), r.WARM)
+        self.assertEqual(r.measure("嗯嗯", [long, long], lambda: 0.9), r.SHORT)
+        self.assertEqual(r.measure("嗯嗯", [short, short], lambda: 0.1), r.SOME)
+        self.assertEqual(r.measure("（摸了摸你的头）"), "")
+
+    def test_only_the_model_sees_it(self):
+        import reply_length as r
+        messages = [{"role": "system", "content": "a"}, {"role": "user", "content": "你好"}]
+        self.assertTrue(r.add(messages, "你好")[-1]["content"].startswith("你好\n（"))
+        self.assertEqual(messages[0]["content"], "a")
+
+
 class IntentionsTest(unittest.TestCase):
     def setUp(self):
         import tempfile
