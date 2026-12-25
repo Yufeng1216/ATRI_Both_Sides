@@ -2,7 +2,7 @@
 // to) are put up, a little every frame, and given back some time after everybody has left. All
 // the others are a round disc each, deep at the rim, light within (ink.js), which is all one sees of
 // another planet anyway (ink.js). So it does not matter how many planets there are.
-/* global Apart, Bullet, Ink, WeatherShow, THREE, Planet, Props, Stories, Whale */
+/* global Apart, Bullet, Ink, NearFirst, Shinkansen, TokyoPlan, WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
   const W = {}; const PEOPLE = () => window.homePeople || []
@@ -16,7 +16,9 @@ const Worlds = (() => {
   W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true); there[key].s.stir() } // before a picture from elsewhere on it
   W.scene = (key) => W.ready(key) ? there[key].s : null
   W.things = (key) => (there[key] ? [there[key].s.root] : []) // what of it is hung up here
-  W.ready = (key) => !!there[key] && there[key].done
+  W.ready = (key) => !!there[key] && (there[key].done || !!there[key].near) // near: all there is round about is there, the rest is on its way (near_first.js)
+  W.whole = (key) => !!there[key] && there[key].done
+  W.feet = () => null // where one stands (home.js)
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {
     const { s, warm } = there[key]; if (warm) warm.close(); delete there[key]; if (key === 'home') Props.close(); else Stories.close(key)
@@ -30,7 +32,7 @@ const Worlds = (() => {
     const target = new THREE.WebGLRenderTarget(1, 1); target.texture.encoding = renderer.outputEncoding
     s.berth = Planet.bend(new THREE.Vector3(...s.o.stop)); s.stop = s.berth.clone().sub(new THREE.Vector3(...s.o.space)).normalize()
     const next = [0, 0]; const queue = WeatherShow.particles().map((m) => ({ m, near: 0 })); const waiting = []; const painting = []; const compiled = new Set()
-    let survey = null; let merge = null; let built = false; let finished = false; let lastMerge = performance.now()
+    let survey = null; const near = s.order ? { put: false, there: false } : null; let merge = null; let built = false; let finished = false; let lastMerge = performance.now()
     function collect () {
       const old = queue.length
       for (const [i, group] of [s.root, s.small].entries()) while (next[i] < group.children.length) {
@@ -72,8 +74,11 @@ const Worlds = (() => {
     // Only the animation frame touches WebGL. Between frames keep feeding it.
     function script (end) {
       while (!finished && performance.now() < end) {
+        if (near && near.put && !near.there && painting.length) break // what is close by comes first
         if (merge) {
-          if (merge.next().done) { merge = null; finished = built; lastMerge = performance.now() }
+          if (merge.next().done) { merge = null; finished = built; lastMerge = performance.now(); if (near && near.close) near.put = true }
+        } else if (near && !near.close && s.order.close) { near.close = true; merge = s.merge(0)
+        } else if (near && near.put && !near.there && !built) { built = s.work(Math.max(1, Math.min(8, end - performance.now())))
         } else if (built || performance.now() - lastMerge >= 100) {
           merge = s.merge(built ? 0 : 45000)
         } else {
@@ -111,6 +116,7 @@ const Worlds = (() => {
       const check = renderer.debug.checkShaderErrors
       renderer.debug.checkShaderErrors = false
       try { upload(end, veiled) } finally { renderer.debug.checkShaderErrors = check }
+      if (near && near.put && !near.there && !queue.length && !waiting.length && !painting.length) near.there = true
       if (flight) schedule()
       if (!finished || queue.length || waiting.length || painting.length) return false
       if (!survey) survey = WeatherShow.survey(renderer, W.draw, s.root)
@@ -120,7 +126,7 @@ const Worlds = (() => {
       }
       return false
     }
-    return { work, close () { channel.port1.close(); channel.port2.close(); if (survey) survey.return(); target.dispose() } }
+    return { work, near: () => !!near && near.there, close () { channel.port1.close(); channel.port2.close(); if (survey) survey.return(); target.dispose() } }
   }
 
   // who: where people are, the one looked at first. soon: where the whale is taking somebody, in: how
@@ -128,18 +134,18 @@ const Worlds = (() => {
   W.tick = (t, dt, night, here, who, camera, renderer) => {
     const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...Bullet.wants(PEOPLE()), ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
     for (const key of want) if (!there[key]) { open(key); break }
-    for (const key in there) { const w = there[key]; w.idle = want.includes(key) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) }
+    for (const key in there) { const w = there[key]; w.idle = want.includes(key) || (Apart.pair(key) && Apart.pair(here)) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) } // Tokyo and Kyoto are kept, both of them, for whoever goes to and fro by train
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
     if (next) {
       const w = there[next]; const veiled = !document.body.classList.contains('ready')
       if (next === 'tokyo') {
-        if (!w.warm) w.warm = prepare(w.s, renderer, camera)
-        const flight = r && r.to === next
+        const flight = r && r.to === next; const rail = here !== next && Bullet.wants(PEOPLE()).includes(next); const deals = TokyoPlan.deals
+        if (!w.warm) { if ((veiled || rail) && !flight && deals) { const o = Planet.get(next); w.s.order = NearFirst.from(() => { const p = rail ? Shinkansen.platform(next) : W.feet(); return p && Planet.of(p.x) === o ? p : null }, deals) } w.warm = prepare(w.s, renderer, camera) }
         if (flight && r.late) w.late = true
-        w.done = w.warm.work(veiled ? 180 : w.late ? 14 : flight ? 10.5 : 5, veiled, flight || w.late)
+        w.done = w.warm.work(veiled ? 180 : w.late || w.near ? 14 : flight || rail ? 10.5 : 5, veiled, flight || rail || w.late || w.near); w.near = w.near || (!!w.warm.near && w.warm.near())
         if (w.done) { w.warm.close(); w.warm = null }
       } else {
-        w.done = w.s.work(veiled ? 180 : Bullet.dark > 0.01 ? 7 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
+        w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }
     }
     for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still

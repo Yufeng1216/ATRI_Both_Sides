@@ -23,7 +23,7 @@ const HerEyes = (() => {
   E.draw = (renderer, draw, scene, camera, _, you, youHere) => {
     again = () => renderer.render(scene, camera); if (!asked.length) return
     const { id, told, her } = asked[0]; if (!her.placed) { asked.shift(); told({ id }); return }
-    const o = her.pos.x < Planet.SKY / 2 ? Planet.of(her.pos.x) : null; if (o && !Worlds.ready(o.key)) { if (her.lives) { asked.shift(); told({ id }) } return } // still being put up; a resident goes by what they know
+    const o = her.pos.x < Planet.SKY / 2 ? Planet.of(her.pos.x) : null; if (o && !Worlds.whole(o.key)) { if (her.lives) { asked.shift(); told({ id }) } return } // still being put up; a resident goes by what they know
     asked.shift(); const [WIDE, HIGH] = her.lives ? [512, 320] : [768, 480]; const turn = stand(her); if (!target) { target = new THREE.WebGLRenderTarget(WIDE, HIGH, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.texture.encoding = renderer.outputEncoding } else if (target.width !== WIDE) target.setSize(WIDE, HIGH)
     const dots = new Uint8Array(WIDE * HIGH * 4); const [mine, yours] = [her.group.visible, you.group.visible]; her.group.visible = false; you.group.visible = youHere; E.busy = true // (home.js leaves this camera where it is)
     try { Sky.from(o && o.key, turn, eye.position, () => { if (o) Worlds.seen(o.key, eye); renderer.setRenderTarget(target); draw(scene, eye); renderer.readRenderTargetPixels(target, 0, 0, WIDE, HIGH, dots) }) } finally { E.busy = false; renderer.setRenderTarget(null); her.group.visible = mine; you.group.visible = yours }

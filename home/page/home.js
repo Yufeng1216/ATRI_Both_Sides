@@ -36,6 +36,7 @@ socket.on('disconnect', () => { document.body.classList.remove('ready') })
 Talk.emit = (kind, data) => socket.emit(kind, data)
 
 function furnish (renderer) {
+  Worlds.feet = () => { const who = me.on && you.placed ? you : her; return who.placed && who.pos.x < 5000 ? who.pos : null }
   Worlds.draw = renderer.render.bind(renderer); renderer.setOpaqueSort(Sight.order); Sky.build(scene); Worlds.build(scene); Mirror.build(scene, renderer.outputEncoding); if (picture) Props.paint(picture)
   lamps = [[8, 67, -6, 12, 0xffd9a0], [8, 65.5, -1, 9, 0xffd9a0], [2.5, 65.5, 14, 11, 0xffe2b8], [2.5, 65.5, 21, 10, 0xffe2b8], [0.5, 66, -3, 10, 0xffcfd8], [25, 66, 4, 10, 0xffe2b8], [36.5, 66, 8, 10, 0xffe2b8], [-12.5, 78, -9.5, 24, 0xfff0c8]].map(([x, y, z, far, color]) => {
     const l = new THREE.PointLight(color, 0, far, 1.4); l.position.copy(Planet.bend(new THREE.Vector3(x, y, z))); scene.add(l); return l

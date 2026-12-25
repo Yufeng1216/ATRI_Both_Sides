@@ -64,7 +64,7 @@ flowchart TD
     Q["left alone for long"] --> H
     E["menu: 进入 Home,<br/>or tell her you want to visit"] --> H["features/home.py<br/>when she goes and comes back"]
     H -- "becomes a small icon" --> IC["home_icon.py<br/>click: she is back,<br/>right-click 退出: the world is shut too"]
-    H <-- "lines of JSON" --> W["home_world.py<br/>starts the world and its window<br/>(quiet_window.py: without the browser's Esc note)"]
+    H <-- "lines of JSON" --> W["home_world.py<br/>starts the world and its window<br/>(quiet_window.py: without the browser's Esc note;<br/>taskbar.py: one icon of hers in the taskbar, from start to end)"]
     W --> N["home/main.js"]
     N --> SV["server.js<br/>Minecraft 1.19 server, this computer only"]
     N --> BD["body.js, life.js<br/>her body and what she can do"]
@@ -165,7 +165,7 @@ flowchart LR
 
 ### The window
 
-All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left. The others are a round disc, deep at the rim and light within, so more planets take no more memory.
+All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left; Tokyo and Kyoto are both kept for as long as one is on either, so that the way back needs no wait. The others are a round disc, deep at the rim and light within, so more planets take no more memory. At the start Tokyo goes up from where you stand (`near_first.js`): what is close by or looks over the horizon is there first, then the window opens, and the rest follows while you walk. Who gets which board was written down by `far.js`, so it ends up the same city.
 
 ```mermaid
 flowchart LR
@@ -243,7 +243,7 @@ flowchart LR
     SK --> RR["../residents_rail.js<br/>the residents: to the platform, wait, ride, look around, home"]
 ```
 
-Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind goes and the other appears shortly before arrival (`apart.js`). Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
+Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind fades little by little with the distance and the other comes out of the dark the same way (`apart.js`). If the city ahead is not there yet, it is built during the ride, from the platform outwards. Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
 
 ### Large, and still light
 

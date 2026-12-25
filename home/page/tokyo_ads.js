@@ -257,8 +257,8 @@ sky|床屋 バーバー 理髪|予約不要 顔そり 白髪染 学割あり 丸
   const HOUSES = ['コーポ', 'メゾン', '荘', 'ハイツ', 'パレス', 'レジデンス', 'ハイム', 'テラス', 'マンション', 'ヴィラ']
 
   // ----- the dealer: a pile of each kind, each thing in it `most` times, then null -----
-  let dealt = {}
-  const deal = (kind, size, most, make) => { const n = dealt[kind] = (dealt[kind] === undefined ? -1 : dealt[kind]) + 1; return n < size * most ? make(n % size, n) : null }
+  let dealt = {}; let heard = null // heard: what one thing was dealt first of each kind (near_first.js)
+  const deal = (kind, size, most, make) => { const n = dealt[kind] = (dealt[kind] === undefined ? -1 : dealt[kind]) + 1; if (heard && !(kind in heard)) heard[kind] = n - 1; return n < size * most ? make(n % size, n) : null }
   const lease = () => deal('tenant', ALL.length, 1, (k) => ALL[k]) // one tenant: enough for three boards and no more
   const board = (q) => q && { t: q[0], sub: q[1], icon: q[2], bg: q[3], fg: q[4] }
   const tenant = () => ({ kind: 'ad', ...board(lease()) })
@@ -330,6 +330,6 @@ sky|床屋 バーバー 理髪|予約不要 顔そり 白髪染 学割あり 丸
   // the side to the yard, its wall at z
   const yard = (f, i, z, x = -1.05, y = 1.65) => { const t = deal('tail', TAIL.length, 3, (k) => TAIL[k]); if (t) f.at(0, 0, 0, Math.PI, () => f.sign({ t, at: [x, y, z + 0.03], w: 0.8, h: 0.3, bg: i % 2 ? Y : W, fg: i % 2 ? INK : R, rim: i % 2 ? INK : R, dim: true, dots: 130 })) }
   const ad = tenant
-  return { house, old, pole, bills, banner, roof, yard, poster, ad, flag, street, tenant, maison, family, estate, picture, shop, menu, word, lease, lodgers, band, blade, hoarding, plate, directory, easel, bill, KINDS: SHOPS.length, turn: (what) => deal('turn' + what, 1e6, 1, (k) => k), reset: () => { dealt = {} } }
+  return { house, old, pole, bills, banner, roof, yard, poster, ad, flag, street, tenant, maison, family, estate, picture, shop, menu, word, lease, lodgers, band, blade, hoarding, plate, directory, easel, bill, KINDS: SHOPS.length, turn: (what) => deal('turn' + what, 1e6, 1, (k) => k), reset: () => { dealt = {} }, listen: (on = true) => (heard = on ? {} : null), state: (next) => { const was = dealt; if (next) dealt = { ...next }; return was } }
 })()
 if (typeof window !== 'undefined') window.Ads = Ads

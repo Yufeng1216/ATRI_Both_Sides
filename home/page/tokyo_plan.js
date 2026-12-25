@@ -77,7 +77,7 @@ const TokyoPlan = (() => {
   }
   // In the window it need not be worked out again, which would hold everything up for seconds: far.js has written it down.
   let written = null; if (typeof document !== 'undefined') fetch('tokyo_plan.json').then((r) => r.ok ? r.json() : null).then((j) => { written = j && { ...j, all: j.all.map(([houses, boxes], i) => ({ w: M.WARDS[i], t: WARDS[M.WARDS[i].key], houses, boxes })) } }).catch(() => {})
-  const P = { get plan () { return made || (made = written || plan()) }, HOUSE, close () { made = null } }
+  const P = { get plan () { return made || (made = written || plan()) }, HOUSE, get deals () { return written && written.deals }, close () { made = null } }
 
   // ----- what they look like -----
   const swan = (f, i) => { const c = [0xe88aa6, 0x7cc4e8, 0xffd45a][i % 3]; f.egg(0.62, 0.34, 0.9, [0xe8edf4, 0xffffff], 0, 0.22, 0); f.tube([[0, 0.3, 0.7], [0, 0.85, 1.02], [0, 1.35, 0.86], [0, 1.5, 1.04]], 0.13, 0xffffff, 0.12); f.egg(0.15, 0.14, 0.19, 0xffffff, 0, 1.52, 1.08); f.cone(0.06, 0.2, 0xff8a3a, 0, 1.49, 1.32, H); for (const s of pm) { oval(f, 0x2a2a34, s * 0.12, 1.57, 1.16, 0.025); f.egg(0.13, 0.34, 0.56, 0xffffff, s * 0.58, 0.5, -0.1) } f.box(0.7, 0.1, 0.5, c, 0, 0.52, -0.1).box(0.7, 0.4, 0.08, c, 0, 0.72, -0.36) }

@@ -226,7 +226,8 @@ const Shapes = (() => {
         if (thing.solid) this.solids.push([Math.round(dx * 10) / 10, Math.round(dz * 10) / 10, Math.round(r * 8) / 10, Math.ceil(thing.solid * s)])
       }
       const fixed = (thing) => (thing.front || []).map((q) => [q, q[0], q[1]]).concat((thing.back || []).map((q) => { const l = Math.hypot(q[0], q[1]) || 1e-3; const k = (Math.PI * R - l) / l; return [q, q[0] * k, q[1] * k] }))
-      for (const thing of things) for (const [i, [q, dx, dz]] of fixed(thing).entries()) { set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0); yield }
+      const jobs = things.flatMap((thing, t) => fixed(thing).map(([q, dx, dz], i) => ({ thing, i, q, dx, dz, key: t + '.' + i })))
+      for (const { thing, i, q, dx, dz } of this.order ? this.order.run(jobs, this) : jobs) { set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0); if (this.order) this.order.done(); yield } // order: near_first.js
       for (const thing of things) for (let j = 0, had = fixed(thing).length; j < (thing.n === undefined ? (had ? 0 : 1) : thing.n); j++) {
         const i = had + j
         const s = thing.s ? thing.s[0] + (thing.s[1] - thing.s[0]) * random() : 1; const r = thing.r * s; let best = null; let most = -1; const same = big.concat(this.taken.filter((q) => q.thing === thing))
