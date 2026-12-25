@@ -1,8 +1,7 @@
 // Which planets are really there. Only the ones she, you or the whale bus are on (or on their way
-// to) are put up, a little every frame, and given back some time after everybody has left. All
-// the others are a round disc each, deep at the rim, light within (ink.js), which is all one sees of
-// another planet anyway (ink.js). So it does not matter how many planets there are.
-/* global Apart, Bullet, Ink, NearFirst, Shinkansen, Sky, TokyoPlan, WeatherShow, THREE, Planet, Props, Stories, Whale */
+// to) are put up, a little every frame, and given back some time after everybody has left. None
+// is seen from another (apart.js), so it does not matter how many planets there are.
+/* global Apart, Bullet, NearFirst, Shinkansen, Sky, TokyoPlan, WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
   const W = {}; const PEOPLE = () => window.homePeople || []
@@ -11,11 +10,18 @@ const Worlds = (() => {
   W.build = (scene) => {
     root = new THREE.Group(); scene.add(root)
     const plain = new THREE.MeshBasicMaterial({ color: 0xffffff }); plain.defines = { STRAIGHT: '' }; const ball = new THREE.SphereGeometry(1, 128, 64)
-    for (const o of Planet.LIST) { const m = shapes[o.key] = new THREE.Mesh(ball, plain); m.position.set(...o.space); m.scale.setScalar(o.r + 1); root.add(m); m.updateMatrixWorld(true) }
+    for (const o of Planet.LIST) { const m = shapes[o.key] = new THREE.Mesh(ball, plain.clone()); m.material.defines = plain.defines; m.material.color.setHex(o.tint).convertSRGBToLinear(); m.position.set(...o.space); m.scale.setScalar(o.r + 1); root.add(m); m.updateMatrixWorld(true) }
   }
-  W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true); there[key].s.stir() } // before a picture from elsewhere on it
+  W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true); Stories.seen(key); there[key].s.stir() } // before a picture from elsewhere on it
   W.scene = (key) => W.ready(key) ? there[key].s : null
   W.things = (key) => (there[key] ? [there[key].s.root] : []) // what of it is hung up here
+  // Where everything is now. Thousands of things of a city stand still for good: those are reckoned out once.
+  const lay = (g) => { g.updateMatrix(); g.matrixWorld.multiplyMatrices(g.parent.matrixWorld, g.matrix) }
+  W.place = () => {
+    lay(root); for (const key in shapes) lay(shapes[key])
+    for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) m.updateMatrixWorld(true); else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
+  }
+  W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js
   W.ready = (key) => !!there[key] && (there[key].done || !!there[key].near) // near: all there is round about is there, the rest is on its way (near_first.js)
   W.whole = (key) => !!there[key] && there[key].done
   W.feet = () => null // where one stands (home.js)
@@ -148,9 +154,9 @@ const Worlds = (() => {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }
     }
-    for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still
-    // one that is finished is still only its shape from another planet; on the way there it turns into itself (Ink.others)
-    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98) && Ink.seen[i] > 0.995; if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done && !Apart.hidden(key)); if (shapes[key]) shapes[key].visible = !real && Ink.seen[i] > 0.995
+    for (const key in there) { const { s, done } = there[key]; const near = key === here || Apart.share[key] > 0; s.seen(camera, near); Stories.seen(key); if (near || !done) s.tick(t, dt, night) } // the far ones hold still
+    // a plain ball only where one stands already while it is still being put up
+    Planet.LIST.forEach(({ key }) => { const real = W.ready(key) && !Apart.hidden(key); if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done && !Apart.hidden(key)); if (shapes[key]) shapes[key].visible = !real && !Apart.hidden(key)
       const ground = !Apart.hidden(key) && !(shapes[key] && shapes[key].visible); for (const m of Sky.about(key)) if (!m.userData.key) m.visible = ground }) // else its hills stick out of the round disc
   }
   return W

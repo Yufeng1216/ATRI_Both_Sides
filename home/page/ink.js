@@ -38,22 +38,13 @@ void main() {`)
 
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
-uniform float share, seen[8]; // how much there is to be seen of each planet: less than all of it, and it is only painted over the sky here
+uniform float share; // how much there is to be seen of a planet that comes or goes: less than all of it, and it is only painted over the sky here
 uniform vec4 street; // the planet whose streets are wet, as the camera sees its middle; w: how wet
 #define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
-varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much. others: the planets as the camera sees them, w: how far each is only a shape
+varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much
 float w(vec2 p) { return max(0., 1. / near - texture2D(deep, p).x * (1. / near - 1. / far)); } // 1 / distance: straight along any flat face
 float bend(vec2 d, float w0) { float a = w(at + d), b = w(at - d); return abs(a + b - 2. * w0) / max(w0, max(a, b)); }
 float lum(vec3 k) { return dot(k, vec3(.35, .5, .15)); }
-// Another planet than the one we are on is a plain disc, deep at the rim and light within. rgb, a: how much so.
-vec4 shape(vec2 at, float z) {
-  vec3 p = vec3((at * 2. - 1.) * wide * z, -z); for (int i = 0; i < 8; i++) if (distance(p, others[i].xyz) < rounds[i] + 18. + z * .004) { float out1 = length(cross(normalize(p), others[i].xyz)) / rounds[i]; return vec4(mix(mix(tints[i], vec3(1.), .24), pow(tints[i], vec3(1.4)) * .97, smoothstep(.735, .75, out1)), others[i].w); }
-  return vec4(0.);
-}
-vec3 ghosts(vec3 k, vec2 at, float w0) {
-  vec3 p = normalize(vec3((at * 2. - 1.) * wide, -1.)); for (int i = 0; i < 8; i++) if (seen[i] > .001 && seen[i] < .996) { float out1 = length(cross(p, others[i].xyz)) / rounds[i]; float d = dot(p, others[i].xyz); if (out1 < 1. && d > 0. && w0 * d < 1.) k = mix(k, mix(mix(tints[i], vec3(1.), .24), pow(tints[i], vec3(1.4)) * .97, smoothstep(.735, .75, out1)), seen[i]); }
-  return k;
-}
 vec3 press(vec2 at) {
   float w0 = w(at); vec4 mine = texture2D(picture, at); vec3 k = mine.rgb; float sky = step(w0, SKY);
   // the nearest thing round here decides how thick the line is; its alpha (the material's opacity), how soon it gets one (grass, ground: late)
@@ -63,7 +54,6 @@ vec3 press(vec2 at) {
   float low = min(w0, min(min(w1, w2), min(w3, w4))); float out0 = max(1. - body, smoothstep(.15, .4, 1. / max(low, .0004) - z)); // the outline of a person, not a fold inside it: black
   vec2 d = px * mix(1.55, .7, smoothstep(9., 70., z)) * (1. - .45 * person + .3 * person * out0); float e = max(max(bend(vec2(d.x, 0.), w0), bend(vec2(0., d.y), w0)), max(bend(d * .72, w0), bend(vec2(d.x, -d.y) * .72, w0)));
   float line = smoothstep(.035, .1, e * much) + .75 * (1. - person) * smoothstep(.008, .022, e * much * much) * (1. - smoothstep(12., 34., z));
-  vec4 flat0 = w0 > SKY ? shape(at, 1. / w0) : vec4(0.); vec4 flat1 = shape(at, z); line *= 1. - flat1.a;
   // where one colour meets another
   vec2 c = px * .8; vec3 r = texture2D(picture, at + vec2(c.x, 0.)).rgb, l = texture2D(picture, at - vec2(c.x, 0.)).rgb, u = texture2D(picture, at + vec2(0., c.y)).rgb, b = texture2D(picture, at - vec2(0., c.y)).rgb;
   vec3 gx = abs(r - l), gy = abs(u - b); float g = max(max(gx.r, max(gx.g, gx.b)), max(gy.r, max(gy.g, gy.b)));
@@ -72,7 +62,7 @@ vec3 press(vec2 at) {
   // fuller, flatter colours
   vec3 own = k; float v = lum(k); float s = v * 9.; float f = (floor(s) + smoothstep(.3, .7, fract(s))) / 9.; k *= mix(1., f / max(v, .05), .5 * (1. - sky)); k = mix(vec3(lum(k)), k, 1.26); k = mix(k, k * k * (3. - 2. * k), .34); k = mix(k, own, max(body, pane));
   float haze = w0 > SKY ? air.w * smoothstep(15., 78., 1. / w0) * (1. - smoothstep(140., 300., 1. / w0)) * (1. - body) : 0.; k = mix(k, air.rgb, haze); // further off everything is paler and quieter, its lines as well; no blur, which would smear them
-  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = mix(clamp(k, 0., 1.), flat0.rgb, flat0.a); k = ghosts(k, at, w0); return mix(k, ink, clamp(line, 0., 1.) * (1. - flat1.a) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
+  vec3 ink = mix(vec3(.07, .06, .14), k * .25, .35); ink = mix(ink, air.rgb * .72, min(1., air.w * 1.5) * smoothstep(20., 80., z) * (1. - smoothstep(140., 300., z))); ink = mix(ink, mix(whose.rgb * whose.rgb * vec3(.5, .4, .45), vec3(.05, .04, .08), out0), person); k = clamp(k, 0., 1.); return mix(k, ink, clamp(line, 0., 1.) * mix(.3, 1., smoothstep(.13, .22, much)) * mix(1., .55, smoothstep(40., 160., z)));
 }
 // What a wet street throws back: from that spot on along the mirrored look, until it runs into something in the picture. rgb, how much.
 vec4 glance(vec2 at) {
@@ -114,12 +104,11 @@ ${window.Shine ? Shine.GLSL : 'vec3 shine(vec3 k, vec2 at) { return k; }'}
 void main() { // four looks at every spot, for smooth lines
   vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(lamps(gl_FragColor.rgb, at), at), vec3(1.)); gl_FragColor.a = share;
 }`
-  I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1); I.seen = Array.from({ length: 8 }, () => 1)
   const v3 = () => new THREE.Vector3(); I.beam = { much: 0, at: [v3(), v3()], way: v3(), up: v3() } // out in the world
   const beams = (eye) => { const b = I.beam; const m = eye.matrixWorldInverse; b.at.forEach((p, i) => { const q = ray.copy(p).applyMatrix4(m); U.beamAt.value[i].set(q.x, q.y, q.z, b.much) }); U.beamWay.value.copy(b.way).transformDirection(m); U.beamUp.value.copy(b.up).transformDirection(m) }; const ray = v3()
   I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, share: { value: 1 }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, seen: { value: I.seen }, wide: { value: new THREE.Vector2() }, beamAt: { value: [0, 1].map(() => new THREE.Vector4()) }, beamWay: { value: new THREE.Vector3() }, beamUp: { value: new THREE.Vector3() } }
+    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, share: { value: 1 }, near: { value: 1 }, far: { value: 1 }, wide: { value: new THREE.Vector2() }, beamAt: { value: [0, 1].map(() => new THREE.Vector4()) }, beamWay: { value: new THREE.Vector3() }, beamUp: { value: new THREE.Vector3() } }
     if (window.Shine) Object.assign(U, Shine.uniforms())
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
@@ -147,7 +136,7 @@ void main() { // four looks at every spot, for smooth lines
     }
   }
   function press (renderer, draw, what, eye, last = () => {}) {
-      renderer.setRenderTarget(target); draw(what, eye); U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect; beams(eye)
+      renderer.setRenderTarget(target); const auto = what.autoUpdate; what.autoUpdate = false; try { draw(what, eye) } finally { what.autoUpdate = auto } U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect; beams(eye)
       if (window.Shine) Shine.gather(renderer, draw, target, U, eye)
       renderer.setRenderTarget(null); last(); draw(scene, camera)
   }

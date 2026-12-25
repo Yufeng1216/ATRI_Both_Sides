@@ -1,7 +1,7 @@
 // What is round the little planets: the pink sky and its hours, clouds that drift about each,
 // and the seas that wrap them. A planet nobody has been to yet has no blocks in the window: its
 // sea then paints the land too, so that it can be seen in the sky from the others.
-/* global THREE, Planet, Walk, WeatherShow */
+/* global Apart, Bullet, THREE, Planet, Walk, WeatherShow */
 'use strict'
 const Sky = (() => {
   // hour: overhead, middle, low, underneath, how light it is
@@ -136,7 +136,7 @@ const Sky = (() => {
   function upright (puffs, eye) {
     up.copy(Y).applyQuaternion(sky); puffs.updateMatrixWorld(); undo.copy(puffs.quaternion).invert()
     for (const p of puffs.children) {
-      Z.copy(eye).sub(p.getWorldPosition(X)); if (p.userData.big) { const full = p.userData.big; const d = Bullet.from ? Z.length() / full : 99; p.scale.setScalar(full * Math.max(0.001, Math.min(1, (d - 4.5) / 6))) } // the train comes through: it makes way, none floats into the carriage
+      Z.copy(eye).sub(p.getWorldPosition(X)); if (p.userData.big) { const full = p.userData.big; const d = Apart.way ? Z.length() / full : 99; p.scale.setScalar(full * Math.max(0.001, Math.min(1, (d - 4.5) / 6))) } // the train or the whale comes through: it makes way, none floats into the carriage
       X.crossVectors(up, Z); if (X.lengthSq() < 1) continue; X.normalize(); Z.crossVectors(X, up); p.quaternion.setFromRotationMatrix(face.makeBasis(X, up, Z)).premultiply(undo)
     }
   }
@@ -153,7 +153,7 @@ const Sky = (() => {
     const dim = (0.32 + 0.68 * Math.min(1, Math.max(0, (l - 0.36) / 0.5))) * (1 - 0.25 * S.glow)
     for (const key in SKIES) { const q = SKIES[key]; if (mix[key] < 0.003) continue; out += mix[key] * (q.stars || 0); tints.forEach((col, i) => col.lerp(c((q[from] || q.day)[i]).lerp(c((q[to] || q.day)[i]), far), mix[key])) }
     const grey = (window.WeatherShow && WeatherShow.cover) || 0; if (grey > 0.01) for (const [i, col] of tints.entries()) { const v = (col.r * 0.35 + col.g * 0.5 + col.b * 0.15) * (i === 2 ? 0.96 : 1.02); col.lerp(new THREE.Color(v * 0.93, v * 0.98, v * 1.08), grey * 0.82) } // clouds from edge to edge
-    const space = Bullet.dark; if (space > 0) { [0x070a1e, 0x0b1030, 0x131a44, 0x060818].forEach((h, i) => tints[i].lerp(c(h), space)); out = Math.max(out, space) } // between Tokyo and Kyoto
+    const space = Math.max(Bullet.dark, Apart.dark); if (space > 0) { [0x070a1e, 0x0b1030, 0x131a44, 0x060818].forEach((h, i) => tints[i].lerp(c(h), space)); out = Math.max(out, space) } // between two planets
     const u = S.dome.material.uniforms; u.a.value = tints[0]; u.b.value = tints[1]; u.d.value = tints[2]; u.e.value = tints[3]
     S.air = S.air || new THREE.Color(); S.air.copy(tints[2]).lerp(tints[1], 0.5)
     S.light = l * (1 - 0.2 * grey); S.night = Math.max(0, Math.min(1, (0.85 - S.light) / 0.45)); light.value = window.Ground.home.light.value = 1 - S.night; S.deep.color.set(0x4a9bd6).multiplyScalar(1 - S.night * 0.62)

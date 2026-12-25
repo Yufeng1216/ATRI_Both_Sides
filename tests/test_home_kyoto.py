@@ -46,10 +46,20 @@ class TrainTest(unittest.TestCase):
         ;(async () => { assert.strictEqual(await Promise.race([B.travel(b, 1), wait(25000)]), true); assert.strictEqual(b.planet().key, 'tokyo'); assert(W.free(b.planet(), b.at.pos.x, b.at.pos.z)); assert.strictEqual(b.riding, ''); process.exit() })().catch((e) => { console.log(e.stack); process.exit(1) })
         """)
 
-    def test_neither_city_shows_the_other(self):
-        with open(os.path.join(ROOT, "home", "page", "home.js"), encoding="utf-8") as f:
-            page = f.read()
-        self.assertIn("const pair = o.key === 'tokyo' ? 'kyoto'", page)
+    def test_no_planet_shows_another_but_on_the_way(self):
+        node("""
+        let d = {}; const things = Object.fromEntries(P.LIST.map(({ key }) => [key, [{ visible: true, userData: {} }, { visible: true, userData: { key } }]])); global.window = global; global.Planet = P; global.Ink = {}; let ready = () => true
+        global.Bullet = { above: (key) => d[key] ?? 1e4 }; global.Worlds = { ready: (key) => ready(key), things: () => [] }; global.Sky = { about: (key) => things[key] }; require('./page/apart'); const A = global.Apart; const seen = () => P.LIST.map((o) => o.key).filter((key) => !A.hidden(key)).join()
+        for (const { key } of P.LIST) { d = { [key]: 2 }; A.tick(null, key, null, 0.03); assert.strictEqual(seen(), key); assert.strictEqual(Ink.veil, null); for (const o of P.LIST) assert(o.key === key || !things[o.key][1].visible) }
+        for (const [from, to, whale] of [['tokyo', 'kyoto', 0], ['home', 'bamboo', 1], ['tokyo', 'prince', 1]]) {
+          A.tick(null, from, null, 0.03); const way = { from, to, a: whale }; let last = { [from]: 1, [to]: 0 }; let alone = 0; const N = 700
+          for (let i = 0; i <= N; i++) {
+            const s = 400 * i / N + 9 * Math.sin(i / 9); d = { [from]: Math.max(0, s), [to]: Math.max(0, 400 - s) }; ready = (key) => key !== to || i > 300; A.tick(way, i < 350 ? from : to, null, 0.05)
+            assert(A.share[from] <= last[from] + 1e-9 && A.share[to] >= last[to] - 1e-9, 'it comes and goes'); assert(Math.abs(A.share[from] - last[from]) < 0.05 && Math.abs(A.share[to] - last[to]) < 0.05, 'at one go'); if (!seen()) { alone++; if (whale) assert(A.dark > 0) } ; last = { ...A.share }
+          }
+          assert(alone > 20, 'both at once'); assert.strictEqual(seen(), to); assert.strictEqual(A.share[to], 1); A.tick(null, to, null, 0.03); assert.strictEqual(seen(), to); assert.strictEqual(A.dark, 0)
+        }
+        """)
 
 
 class ResidentsTest(unittest.TestCase):

@@ -55,13 +55,13 @@ const Bullet = (() => {
   const code = (who) => { const m = who.placed && /shin(\d+)/.exec(who.pose || ''); return m ? +m[1] : -1 }
   // Before anything is drawn: whoever sits in it is taken along (people.js: riding); up: which way is up there.
   B.hold = (all) => { const now = Date.now(); for (const who of all) { const n = code(who); if (n < 0) { if (who.riding && who.riding.rail) who.riding = null; continue } const s = S.seat(now, 0, n); const up = new THREE.Vector3(...s.up); who.riding = { rail: 1 + Math.floor(n / 36), pose: who.pose, up, turn: new THREE.Quaternion(...s.turn), pos: new THREE.Vector3(...s.world).add(X.set(Planet.SKY, 0, 0)) } } }
-  // The two planets of the line never see one another; what is seen of them aboard: apart.js. How far one is above the ground of each:
-  B.above = (key, camera) => { const o = Planet.get(key); return eye.set(...o.space).distanceTo(camera) - o.r - 1 }; B.from = '' // which of them is left behind
+  // What is seen of the two planets of the line aboard: apart.js. How far one is above the ground of one, and which two they are (from: none while it waits):
+  B.above = (key, camera) => { const o = Planet.get(key); return eye.set(...o.space).distanceTo(camera) - o.r - 1 }; B.way = null
   B.wants = (all) => { const list = []; for (const who of all) if (who.riding && who.riding.rail) { const t = S.at(Date.now(), who.riding.rail - 1); list.push(t.to, t.from) } return list }
   B.dark = 0
   B.tick = (scene, t, camera, own, night) => {
     if (!trains) build(scene); const now = Date.now(); const { from, to } = S.line(); const w = B.uniforms.where.value; B.uniforms.t.value = t % 1000; B.uniforms.size.value = devicePixelRatio
-    w[0].set(from, 24, 44, 0.3 + 0.7 * night); w[1].set(to, 24, 44, 0.3 + 0.7 * night); B.dark = own ? S.space(S.at(now, own - 1).s) : 0; B.from = own && !S.at(now, own - 1).waits ? S.at(now, own - 1).from : ''; B.uniforms.dark.value = B.dark; stars.visible = B.dark > 0.01; way.visible = !!own || Math.min(B.above('tokyo', camera), B.above('kyoto', camera)) < 300 // from the other planets nothing of the line is seen
+    w[0].set(from, 24, 44, 0.3 + 0.7 * night); w[1].set(to, 24, 44, 0.3 + 0.7 * night); B.dark = own ? S.space(S.at(now, own - 1).s) : 0; if (own) { const q = S.at(now, own - 1); B.way = { from: q.waits ? '' : q.from, to: q.waits ? q.city : q.to } } else B.way = null; B.uniforms.dark.value = B.dark; stars.visible = B.dark > 0.01; way.visible = !!own || Math.min(B.above('tokyo', camera), B.above('kyoto', camera)) < 300 // from the other planets nothing of the line is seen
     trains.forEach((train, n) => {
       const at = S.at(now, n); const m = S.car(now, n, 1); const mid = eye.set(...m.pos).clone(); const d = mid.distanceTo(camera); const big = own === n + 1 ? 1 : 1 - smooth(95, 165, d); const far = Math.min(at.k, 1 - at.k) > 0 ? 1 : 0
       w[2 + n].set(at.s, 15, 46, big * smooth(from + 8, from + 26, at.s) * (1 - smooth(to - 26, to - 8, at.s)) * (0.45 + 0.55 * max(night, B.dark, 0.3 * far))); if (d < 60) { write(train.text, S.says(now, n)); goes(train.side, at.to); train.paper.color.setScalar(1 - 0.35 * night) }

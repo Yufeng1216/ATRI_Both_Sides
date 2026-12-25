@@ -1,7 +1,7 @@
 // The other planets: puts their scenery up (prince.js, tokyo.js and so on, *_far.js for the far
 // sides, tokyo_plan.js for all of Tokyo; the ground is ground.js) and lets the ones who live there live (friends.js, ../npcs.json). Those only have
 // their lines, and speak when you come close.
-/* global THREE, Folk, Planet, Shapes, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar, Kyoto, KyotoFar */
+/* global THREE, Folk, Planet, Shapes, Sight, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar, Kyoto, KyotoFar */
 'use strict'
 const Stories = (() => {
   const S = { friends: {}, scenes: {} }
@@ -30,6 +30,14 @@ const Stories = (() => {
   S.name = (key) => NPCS[key].name
   S.hush = () => { for (const f of Object.values(S.friends)) f.until = 0 }
   S.said = ({ who, text }) => { const f = S.friends[who]; if (!f) return; f.b.textContent = text; f.until = performance.now() + 3800 + text.length * 190 }
+  // Draws only those of a planet who can be seen from where its scenery was just looked at from (Scene.seen, sight.js).
+  S.seen = (key) => {
+    const o = Planet.get(key)
+    for (const f of Object.values(S.friends)) if (f.planet === key) {
+      if (f.reach === undefined) { f.g.updateMatrixWorld(true); f.reach = Sight.reach(f.g, f.g.position) + 1; f.way = Planet.bend(new THREE.Vector3(f.x, f.y, f.z)).sub(new THREE.Vector3(...o.space)).normalize() }
+      f.g.visible = f.reach === Infinity || Sight.stands(f.way.x, f.way.y, f.way.z, f.reach + f.y - 64, Sight.high(f.reach + f.y - 64))
+    }
+  }
   // They look at whoever is near, and talk only for ears close by. here: the planet looked at.
   S.tick = (t, dt, her, you, viewer, here, camera) => {
     Folk.eye = camera.position

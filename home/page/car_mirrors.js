@@ -1,9 +1,9 @@
 // The two mirrors of your car, for whoever drives it: one soft picture of what is behind, taken a few times a second while a mirror is in
 // sight, and each glass shows the piece of it that its slightly round face throws to your eyes, with a little of the car's own side. From outside they stay plain glass.
-/* global CarModel, CarRear, Drive, Sky, THREE, Worlds */
+/* global CarModel, CarRear, Drive, Piecemeal, Sky, THREE, Worlds */
 'use strict'
 const CarMirrors = (() => {
-  const C = { dark: { value: 0 }, SIZE: [0.142, 0.078] }; const EACH = 90; const eye = new THREE.PerspectiveCamera(38, 3, 0.05, 3200); const onto = new THREE.Matrix4(); const v = new THREE.Vector3(); let target = null; let all = []; let drew = 0
+  const C = { dark: { value: 0 }, SIZE: [0.142, 0.078] }; const EACH = 90; const eye = new THREE.PerspectiveCamera(38, 3, 0.05, 3200); const onto = new THREE.Matrix4(); const v = new THREE.Vector3(); let sheets = null; let all = []
   // where, which way round, how large, which way it throws the look (out, up), how round
   const GLASS = [[[0.715, 0.848, -0.545], [0, 0.1], [0.138, 0.074], [0.09, -0.1], 2.1], [[-0.715, 0.848, -0.545], [0, -0.1], [0.138, 0.074], [-0.09, -0.1], 2.1]]
   // what holds the glass: a ring that stands up all round it
@@ -25,21 +25,22 @@ void main() {
   gl_FragColor = vec4(mix(k * .55, k * vec3(.95, .98, 1.), rim), .92);
 }`
   C.build = (g) => { // before the car is taken round the ball (car_model.js)
-    g.userData.carry = g.userData.carry || new THREE.Matrix4(); target = new THREE.WebGLRenderTarget(640, 213, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter })
+    g.userData.carry = g.userData.carry || new THREE.Matrix4(); sheets = Piecemeal.pair(640, 213)
     all = GLASS.map(([at, turn, [w, h], [out, high], bow]) => {
       const look = new THREE.Vector3(...at).sub(new THREE.Vector3(...CarModel.EYE)).normalize(); const lean = new THREE.Vector3(out, high, 1).normalize().sub(look).normalize() // set for the driver's eyes, as one does
-      const m = new THREE.Mesh(CarRear.card(w, h, h * 0.26), new THREE.ShaderMaterial({ uniforms: { carry: { value: g.userData.carry }, picture: { value: target.texture }, onto: { value: onto }, lean: { value: lean.clone() }, bow: { value: bow }, back: { value: back }, dark: C.dark, modelMatrixOwn: { value: new THREE.Matrix4() } }, defines: { CARRIED: '' }, vertexShader: VERTEX, fragmentShader: FRAGMENT }))
+      const m = new THREE.Mesh(CarRear.card(w, h, h * 0.26), new THREE.ShaderMaterial({ uniforms: { carry: { value: g.userData.carry }, picture: { value: sheets[0].texture }, onto: { value: onto }, lean: { value: lean.clone() }, bow: { value: bow }, back: { value: back }, dark: C.dark, modelMatrixOwn: { value: new THREE.Matrix4() } }, defines: { CARRIED: '' }, vertexShader: VERTEX, fragmentShader: FRAGMENT }))
       m.geometry.translate(0, 0, 0.0142); m.position.set(...at); m.rotation.set(turn[0], turn[1], 0); m.updateMatrix(); m.material.uniforms.modelMatrixOwn.value = m.matrix; m.visible = false; m.userData.lean = lean; g.add(m); return m
     })
   }
   const turned = new THREE.Matrix4(); const back = new THREE.Matrix3(); const whole = new THREE.Matrix4()
-  // busy: this moment already took another picture (car_rear.js)
-  C.draw = (renderer, draw, scene, camera, car, seated, you, busy) => {
+  C.draw = (renderer, scene, camera, car, seated, you) => {
     if (!all.length) return; const on = !!car.at && seated && Worlds.ready('tokyo'); if (!on) { for (const m of all) m.visible = false; return }
     turned.extractRotation(CarModel.group.matrixWorld); back.setFromMatrix4(whole.multiplyMatrices(CarModel.group.userData.carry, turned)).transpose(); let seen = false; const near = 1.12; for (const m of all) { m.material.uniforms.lean.value.copy(m.userData.lean).applyMatrix4(turned); v.setFromMatrixPosition(m.matrixWorld).applyMatrix4(CarModel.group.userData.carry).project(camera); if (v.z < 1 && Math.abs(v.x) < near && Math.abs(v.y) < near) seen = true }
-    C.dark.value = Sky.night || 0; const now = performance.now(); if (busy || !seen || now - drew < EACH) return; drew = now
-    CarRear.car = car.at; CarRear.shoot(renderer, draw, scene, eye, [0, Drive.LONG * 0.9, 0.98], [0, Drive.LONG + 12, 0.35], target, you)
-    onto.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse); for (const m of all) m.visible = true
+    C.dark.value = Sky.night || 0; if (!seen) return
+    Piecemeal.want('mirrors', EACH, () => { CarRear.car = car.at; for (const t of sheets) t.texture.encoding = renderer.outputEncoding; return CarRear.shoot(scene, eye, [0, Drive.LONG * 0.9, 0.98], [0, Drive.LONG + 12, 0.35], sheets, you, (sheet) => {
+      for (const m of all) m.material.uniforms.picture.value = sheet.texture
+      onto.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(eye.projectionMatrix).multiply(eye.matrixWorldInverse); for (const m of all) m.visible = true
+    }) })
   }
   return C
 })()

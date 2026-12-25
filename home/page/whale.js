@@ -56,7 +56,7 @@ const Whale = (() => {
   }
   // The world sets its riders down at the other end as soon as it has left the ground: so by then it has to be in the air here
   // as well, however slow this window is just then. gone: so far off that the planet it came from is only a shape.
-  W.start = (d) => { const a = berth(d.from); const b = berth(d.to); W.ride = { a, b, you: d.you, her: d.her, t: 0, to: d.to, since: performance.now(), gone: false, far: Math.min(Planet.get(d.from).r * 2.4 + 40, a.at.distanceTo(b.at) * 0.45) } }
+  W.start = (d) => { const a = berth(d.from); const b = berth(d.to); W.ride = { a, b, you: d.you, her: d.her, t: 0, from: d.from, to: d.to, since: performance.now(), gone: false, far: Math.min(Planet.get(d.from).r * 2.4 + 40, a.at.distanceTo(b.at) * 0.45) } }
   const smooth = (k) => k * k * (3 - 2 * k); const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10) // on the long way to Tokyo: just as slow at either end
   // Moves it and whoever sits on it. Returns true while they are in the air.
   W.tick = (scene, t, dt, her, you) => {

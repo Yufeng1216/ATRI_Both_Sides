@@ -45,7 +45,7 @@ flowchart TD
     AD["at_desk.py<br/>peeking, camera, games: only on the desktop,<br/>not while she is in Home"] --- B
     B -- "your words saved at once,<br/>her reply when done; of pictures only the words" --> H["data/history.json"]
     B -- "cleared on quit, then into her memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
-    B -- "sentence by sentence" --> V["voice.py<br/>Genie-TTS"]
+    B -- "sentence by sentence" --> V["voice.py · voice_steps.py<br/>Genie-TTS"]
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
     V --> PB["playback.py"]
@@ -124,7 +124,7 @@ What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the
 
 What you can take along is in `page/carry.js`: 1 an umbrella (it opens by itself in rain and snow), 2 a kick scooter; both are made to the block figure and shrink with it (`measure.js`).
 
-Your own car (Tokyo) is a handful of small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (both pedals linear, a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, gives way to people and cars, waits for trains, and turns round by searching forward and back moves), `car_model.js`, `car_cabin.js` and `car_paint.js` the car, `car_lamps.js` its light, `car_sound.js` its sound, `car_horn.js` the horn (as long as you hold it; whoever is crossing before you hurries), `car_rear.js` the small picture of what is behind on the screen while it is in R, `car_mirrors.js` the two mirrors (one more picture of what is behind, some ten a second, only from the driver's seat), `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself. Asking ATRI in is the work of `passenger.js`: it counts only once she really sits there; `app/home_truth.py` tells the model each time what is really so with her, and puts right words that do not match deeds.
+Your own car (Tokyo) is a handful of small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (both pedals linear, a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, gives way to people and cars, waits for trains, and turns round by searching forward and back moves), `car_model.js`, `car_cabin.js` and `car_paint.js` the car, `car_lamps.js` its light, `car_sound.js` its sound, `car_horn.js` the horn (as long as you hold it; whoever is crossing before you hurries), `car_rear.js` the small picture of what is behind on the screen while it is in R, `car_mirrors.js` the two mirrors (one more picture of what is behind, some ten a second, only from the driver's seat); both pictures are drawn in pieces, one with each frame (`piecemeal.js`), so that driving backwards stays smooth, `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself. Asking ATRI in is the work of `passenger.js`: it counts only once she really sits there; `app/home_truth.py` tells the model each time what is really so with her, and puts right words that do not match deeds.
 
 `rumble.js` is all the pad lets you feel: knocks, kerbs and landings, soft beats while the engine pulls, ticks of the road for car and scooter (closer together when faster, different on tar, slabs and grass), rail joints, a passing train, doors. Every pulse is short and a stronger one replaces a weaker; `0` or LT + B turns it off.
 
@@ -166,7 +166,7 @@ flowchart LR
 
 ### The window
 
-All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left; Tokyo and Kyoto are both kept for as long as one is on either, so that the way back needs no wait. The others are a round disc, deep at the rim and light within, so more planets take no more memory. At the start Tokyo goes up from where you stand (`near_first.js`): what is close by or looks over the horizon is there first, then the window opens, and the rest follows while you walk. Who gets which board was written down by `far.js`, so it ends up the same city.
+All one sees in the window is drawn by `home/page/`; the world itself has only the ground and unseen barriers. Planets are put up when needed (`worlds.js`): only those she, you or the whale bus are on are really there, and they are taken down a few seconds after everybody has left; Tokyo and Kyoto are both kept for as long as one is on either, so that the way back needs no wait. No planet sees another, each has its sky to itself; only on the way, on the whale or the bullet train, the one behind you fades with the distance and the next one comes out of the dark (`apart.js`), so more planets take no more memory. At the start Tokyo goes up from where you stand (`near_first.js`): what is close by or looks over the horizon is there first, then the window opens, and the rest follows while you walk. Who gets which board was written down by `far.js`, so it ends up the same city.
 
 ```mermaid
 flowchart LR
@@ -194,7 +194,7 @@ flowchart LR
     MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR
     ME["measure.js<br/>how large you and she are: one number each for every planet, by the rule of the passers-by, 1.08 blocks to a metre"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
-    HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
+    HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; cities that come and go"]
     LT["shine.js<br/>a sun that goes by the hour: warm and cool sides, shafts of light,<br/>glow round lamps, flashes on glass and water"] --> IN
     BK["bake.js<br/>worked out from the shapes drawn:<br/>ground.bin where one can stand, how high<br/>sight.bin what the camera cannot see through"] --> WK
     BK --> EY["eye.js<br/>keeps the camera out of walls"] --> HJ
@@ -261,7 +261,7 @@ Tokyo has weather: `weather.js` works out three hours at a time, alike in the wi
 
 ### Sound
 
-`street_sound.js` has the sounds of Tokyo's streets (crossings, pachinko, shop doors, crows, the bell, level crossings, rain), all reckoned out and heard only close by. `sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: a soft one for the way between the planets, one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
+`street_sound.js` has the sounds of Tokyo's streets (crossings, pachinko, shop doors, crows, the bell, level crossings, rain), all reckoned out and heard only close by. `sound.js` is the switch and the volume (N mutes, − / = or the slider in the corner); it goes softer while she talks or the microphone is open. `songs.js` has the tunes: a soft one for the way between the planets (all of it, on the whale bus and the bullet train), one for morning, day and evening on each planet (B-612 has a single one). Every planet has its own instruments, scale and beat; the instruments are in `instruments.js`, made of plain waves, nothing to download, and `music.js` plays them. The train calls are in `voice/`, their sources in `voice/CREDITS.md`.
 
 ### After changing a planet
 
