@@ -6,6 +6,7 @@ import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
+import browser  # noqa: E402
 import quiet_window  # noqa: E402
 
 # another program with three windows: a big one, a note like the browser's, and one that asks something
@@ -34,7 +35,7 @@ class Quiet(unittest.TestCase):
     def test_hidden_as_it_comes_up(self):
         p = subprocess.Popen([sys.executable, "-c", OTHER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         time.sleep(0.7)
-        quiet_window.watch(p)
+        quiet_window.watch(browser.Browser(p))
         time.sleep(0.3)
         self.assertEqual(p.communicate("go\n", timeout=15)[0].split(), ["1", "0", "1"])
 

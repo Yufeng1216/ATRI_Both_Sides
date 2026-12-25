@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from PyQt5.QtCore import Qt  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
+import browser  # noqa: E402
 import taskbar  # noqa: E402
 
 OTHER = r'''
@@ -30,7 +31,7 @@ class Taskbar(unittest.TestCase):
         p = subprocess.Popen([sys.executable, "-c", OTHER], stdout=subprocess.PIPE, text=True)
         try:
             hwnd = int(p.stdout.readline())
-            taskbar.join(p)
+            taskbar.join(browser.Browser(p))
             end = time.time() + 6
             while not taskbar.found and time.time() < end:
                 time.sleep(0.05)
@@ -44,7 +45,7 @@ class Taskbar(unittest.TestCase):
         self.assertFalse(taskbar.raise_home())
 
     def test_never_more_than_an_icon(self):
-        b = taskbar.Button("ATRI", os.path.join("assets", "icons", "atri.ico"))
+        b = taskbar.Button("ATRI")
         hits, shut = [], []
         b.clicked.connect(lambda: hits.append(1))
         b.closed.connect(lambda: shut.append(1))

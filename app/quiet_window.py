@@ -45,12 +45,15 @@ def _watch(proc):
             user.ShowWindowAsync(hwnd, 0)
 
     keep = called(shown)
-    hook = user.SetWinEventHook(SHOWN, SHOWN, None, keep, proc.pid, 0, 0)
-    if not hook:
-        return
-    timer = user.SetTimer(None, 0, 2000, None)  # wakes the loop to see whether the browser is still there
+    pid = proc.pid
+    hook = user.SetWinEventHook(SHOWN, SHOWN, None, keep, pid, 0, 0)
+    timer = user.SetTimer(None, 0, 1000, None)  # wakes the loop to see whether the browser is still there
     msg = wintypes.MSG()
-    while proc.poll() is None and user.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+    while not proc.over() and user.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
         user.DispatchMessageW(ctypes.byref(msg))
+        if proc.pid != pid:  # the browser has started itself anew
+            user.UnhookWinEvent(hook)
+            pid = proc.pid
+            hook = user.SetWinEventHook(SHOWN, SHOWN, None, keep, pid, 0, 0)
     user.KillTimer(None, timer)
     user.UnhookWinEvent(hook)

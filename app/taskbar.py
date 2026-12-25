@@ -13,6 +13,7 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QWidget
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ICON = os.path.join(ROOT, "assets", "icons", "duo.ico")  # the one of the shortcut too
 APP = "ATRI.Desktop"  # by this name Windows puts windows of different programs under one icon
 WINDOWS = sys.platform == "win32"
 found = []  # the Home windows there are
@@ -48,13 +49,15 @@ def _windows(pid):
 
 
 def _name(hwnd, title="ATRI"):
-    """Under her icon and her name, and when it is pinned there, gui.bat is what it starts."""
+    """Under her icon and her name, and when it is pinned there, gui.bat is what it starts. (The browser may put its own name back.)"""
     try:
         import pythoncom
         from win32com.propsys import propsys, pscon
         store = propsys.SHGetPropertyStoreForWindow(hwnd, propsys.IID_IPropertyStore)
+        if store.GetValue(pscon.PKEY_AppUserModel_ID).GetValue() == APP:
+            return True
         for key, value in ((pscon.PKEY_AppUserModel_RelaunchCommand, f'"{os.path.join(ROOT, "gui.bat")}"'), (pscon.PKEY_AppUserModel_RelaunchDisplayNameResource, title),
-                           (pscon.PKEY_AppUserModel_RelaunchIconResource, os.path.join(ROOT, "assets", "icons", "atri.ico")), (pscon.PKEY_AppUserModel_ID, APP)):
+                           (pscon.PKEY_AppUserModel_RelaunchIconResource, ICON), (pscon.PKEY_AppUserModel_ID, APP)):
             store.SetValue(key, propsys.PROPVARIANTType(value, pythoncom.VT_LPWSTR))
         store.Commit()
         return True
@@ -87,13 +90,15 @@ def _join(proc):
     except OSError as e:
         print("[taskbar]", e)
         return
-    tries, start = {}, time.time()
-    while proc.poll() is None:
+    failed, start, pid = {}, time.time(), proc.pid
+    while not proc.over():
         now = _windows(proc.pid)
+        if proc.pid != pid:
+            start, pid = time.time(), proc.pid
         found[:] = now
         for hwnd in now:
-            if tries.get(hwnd, 0) < 3:  # a window that is only just coming up may still refuse it
-                tries[hwnd] = 3 if _name(hwnd) else tries.get(hwnd, 0) + 1
+            if failed.get(hwnd, 0) < 3 and not _name(hwnd):  # a window that is only just coming up may still refuse it
+                failed[hwnd] = failed.get(hwnd, 0) + 1
             bar.without(hwnd)
         time.sleep(0.05 if time.time() - start < 15 else 1)  # as it comes up at once, later only now and then
     found.clear()
@@ -115,7 +120,7 @@ class Button(QWidget):
     clicked = pyqtSignal()
     closed = pyqtSignal()
 
-    def __init__(self, title, icon):
+    def __init__(self, title, icon=ICON):
         super().__init__(None, Qt.Window | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)

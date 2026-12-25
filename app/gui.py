@@ -588,7 +588,7 @@ class AtriPet(QObject):
         self.engine_ready = False
 
         self.menus.setup_tray(self)
-        self.taskbar = taskbar.Button(config["window_name"], config["icon_image"])
+        self.taskbar = taskbar.Button(config["window_name"])
         self.taskbar.clicked.connect(self.come_forward)
         self.taskbar.closed.connect(self.quit)
         if self.gated:

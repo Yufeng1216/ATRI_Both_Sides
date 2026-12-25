@@ -10,6 +10,7 @@ import webbrowser
 
 from PyQt5.QtCore import QObject, pyqtSignal
 
+import browser
 import quiet_window
 import taskbar
 
@@ -17,6 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CODE = os.path.join(ROOT, "home")
 DATA = os.path.join(ROOT, "data", "home")
 SERVER = os.path.join(DATA, "server")
+PROFILE = os.path.join(DATA, "window")  # the browser's, for this window alone
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PATIENCE = 20  # seconds the world has to save itself
 
@@ -146,11 +148,13 @@ class Window:
         if quietly:  # do not take the keyboard away from what you are doing
             info.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             info.wShowWindow = 4  # SW_SHOWNOACTIVATE
-        self.proc = subprocess.Popen(
-            [edge, f"--app={url}", f"--user-data-dir={os.path.join(DATA, 'window')}", f"--window-size={width},{height}",
+        browser.end(PROFILE)
+        proc = subprocess.Popen(
+            [edge, f"--app={url}", f"--user-data-dir={PROFILE}", f"--window-size={width},{height}",
              f"--window-position={x},{y}", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
              "--disable-sync", "--disable-domain-blocking-for-3d-apis", "--hide-crash-restore-bubble", "--disable-background-mode", "--autoplay-policy=no-user-gesture-required",
              "--disable-features=msEdgeSidebarV2,Translate,msImplicitSignin"], startupinfo=info)
+        self.proc = browser.Browser(proc, PROFILE)
         quiet_window.watch(self.proc)
         taskbar.join(self.proc)
 
