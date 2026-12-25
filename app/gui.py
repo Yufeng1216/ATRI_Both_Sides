@@ -36,7 +36,7 @@ def _relaunch_in_project_venv():
 _relaunch_in_project_venv()
 
 if sys.stdout is None or sys.stderr is None:
-    # Started with pythonw.exe (the desktop shortcut): no console, so keep the output in a log.
+    # Started with pythonw.exe itself, not by launch.pyw: no console, so keep the output in a log.
     os.makedirs("data", exist_ok=True)
     _log = open(os.path.join("data", "gui.log"), "w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stdout or _log
@@ -103,6 +103,7 @@ from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUT
 import reactions
 from smoke import SmokeCloud
 from status import Status
+import taskbar
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -129,7 +130,7 @@ DEFAULTS = {
     "user_name": "主人",
     "chat_robot_name": "ATRI",
     "window_name": "ATRI",
-    "icon_image": "assets/icons/icon.jpg",
+    "icon_image": "assets/icons/atri.ico",
     # 手机通话 (phone_call.py): see config.example.yaml
     "phone_port": 8765,
     "phone_image": "assets/icons/1.jpg",  # her picture on the phone page (the chibi one)
@@ -581,6 +582,9 @@ class AtriPet(QObject):
         self.engine_ready = False
 
         self.menus.setup_tray(self)
+        self.taskbar = taskbar.Button(config["window_name"], config["icon_image"])
+        self.taskbar.clicked.connect(self.come_forward)
+        self.taskbar.closed.connect(self.quit)
         if self.gated:
             QTimer.singleShot(1200, self._ask_gate)
             # Every quiz line in the voice cache, so the next start-up speaks at once.
@@ -693,6 +697,15 @@ class AtriPet(QObject):
             self.bubble.hide()
         else:
             self.pet.show()
+
+    def come_forward(self):
+        """Her icon in the taskbar: the Home window if there is one, else she herself."""
+        if taskbar.raise_home():
+            return
+        if self.home.at_home:
+            self.home.visit()
+        elif not self.pet.isVisible():
+            self.toggle_pet()
 
     def toggle_input(self):
         self.last_activity = time.time()
@@ -1359,7 +1372,7 @@ class AtriPet(QObject):
         self.call.hang_up()
         self.phone.quit()
         self._save_state()
-        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history, self.memory_view):
+        for w in (self.pet, self.bubble, self.input_bar, self.island, self.history, self.memory_view, self.taskbar):
             w.hide()
         self.menus.tray.setToolTip("她在整理记忆，马上退出…")
         done = threading.Event()
@@ -1421,6 +1434,7 @@ if __name__ == "__main__":
     fmt = QSurfaceFormat.defaultFormat()
     fmt.setAlphaBufferSize(8)
     QSurfaceFormat.setDefaultFormat(fmt)
+    taskbar.claim()
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     pet = AtriPet(app)
