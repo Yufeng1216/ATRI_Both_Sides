@@ -150,7 +150,8 @@ def _monitor_rect(hwnd):
     monitor = _user32.MonitorFromWindow(hwnd, 2)  # nearest
     info = _MonitorInfo()
     info.cbSize = ctypes.sizeof(info)
-    _user32.GetMonitorInfoW(monitor, ctypes.byref(info))
+    if not _user32.GetMonitorInfoW(monitor, ctypes.byref(info)):  # the screen has just gone
+        return 0, 0, _user32.GetSystemMetrics(0), _user32.GetSystemMetrics(1)
     r = info.rcMonitor
     return r.left, r.top, r.right, r.bottom
 

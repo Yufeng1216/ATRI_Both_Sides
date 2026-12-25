@@ -21,6 +21,7 @@ import asyncio
 import json
 import os
 import random
+import secrets
 import struct
 import threading
 import time
@@ -164,7 +165,7 @@ class PhoneServer:
         """True when right; wrong ones wait longer each time, and too many lock pairing."""
         if time.time() < self.locked_until:
             return False
-        if str(pin or "").strip() == self.pin:
+        if secrets.compare_digest(str(pin or "").strip().encode(), self.pin.encode()):
             self.fails = 0
             return True
         self.fails += 1
