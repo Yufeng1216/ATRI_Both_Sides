@@ -1,4 +1,4 @@
-"""Home: her small chibi head, left on the desktop while she is at home, with nothing behind it.
+"""Home: her small chibi head, on the desktop only while she is at home alone and you closed the window: the way back in.
 Click it to call her back; drag it where you like; right-click for the rest."""
 import numpy as np
 from PyQt5.QtCore import QPoint, QPointF, Qt, pyqtSignal
@@ -51,12 +51,11 @@ class HomeIcon(QWidget):
         self.actions_ = actions
         self.pressed = None
 
-    def show_at(self, center):
+    def put(self, center):
         area = (QApplication.screenAt(center) or QApplication.primaryScreen()).availableGeometry()
         x = min(max(center.x() - SIZE // 2, area.left()), area.right() - SIZE)
         y = min(max(center.y() - SIZE // 2, area.top()), area.bottom() - SIZE)
         self.move(x, y)
-        self.show()
 
     def paintEvent(self, _):
         if self.picture.isNull():

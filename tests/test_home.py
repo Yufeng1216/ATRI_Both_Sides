@@ -224,7 +224,7 @@ class HomeTest(unittest.TestCase):
         self.assertFalse(self.home.at_home)
         self.alone(46)
         self.home.tick()
-        self.assertTrue(self.home.at_home and self.home.icon.isVisible())
+        self.assertTrue(self.home.at_home)
         self.assertFalse(self.shown[0])
 
     def test_her_own_remarks_do_not_count_as_you(self):
@@ -236,7 +236,7 @@ class HomeTest(unittest.TestCase):
         for visit in (False, True):
             self.home.go(visit=visit)
             self.home.did = ["弹了钢琴"]
-            self.assertEqual([t for t, _ in self.home.icon.actions_], ["进入 Home", "退出"])
+            self.assertEqual([t for t, _ in self.home.icon.actions_], ["进入世界", "退出"])
             self.world.quit.reset_mock()
             self.home.window.close.reset_mock()
             self.home.shut()
@@ -263,6 +263,52 @@ class HomeTest(unittest.TestCase):
             new = world.proc
             new.kill()
             new.wait()
+
+    def test_her_icon_is_there_only_without_a_window(self):
+        self.home.go()
+        with mock.patch("features.home.QTimer.singleShot", lambda ms, f: f()):
+            self.assertFalse(self.home.icon.isVisible())
+            self.home._on_world({"event": "pages", "n": 1})
+            self.assertFalse(self.home.icon.isVisible())
+            self.home._on_world({"event": "pages", "n": 0})  # you closed the window, she stays
+            self.assertTrue(self.home.at_home and self.home.icon.isVisible())
+            self.home._on_world({"event": "pages", "n": 1})
+            self.assertFalse(self.home.icon.isVisible())
+
+    def test_the_gear_in_the_window_leads_in_and_out(self):
+        self.home.go()
+        with mock.patch.object(self.home, "available", lambda: True):
+            self.home._on_world({"event": "door", "way": "in"})
+        self.assertTrue(self.home.at_home and self.home.visiting)
+        self.home._on_world({"event": "door", "way": "out"})
+        self.assertFalse(self.home.at_home or self.home.visiting)
+        self.world.quit.assert_called()
+
+    def test_the_phone_rests_while_you_are_in_there(self):
+        import phone_call
+        call = [False]
+        h, sent = self.host, []
+        h.call = SimpleNamespace(active=False, remote=True)
+        h.home, h.toggle_call = self.home, lambda remote=False: (call.__setitem__(0, not call[0]), setattr(h.call, "active", call[0]))
+        pc = phone_call.PhoneCall(h, {})
+        pc.server = SimpleNamespace(send=sent.append)
+        self.home.visited.connect(pc.home_changed)
+        h.on_phone = lambda: pc.active
+        self.home.go()  # alone: the phone works, and a call does not fetch her back
+        self.shown[0] = False
+        pc._on_event("start", {})
+        self.home._live(time.time())
+        self.assertTrue(pc.active and self.home.at_home)
+        with mock.patch.object(self.home, "available", lambda: True):
+            self.home.visit()  # you come in: that line is closed
+            self.assertFalse(pc.active)
+            self.assertEqual(sent[-1]["call"], "together")
+            pc._on_event("start", {})
+            self.assertFalse(pc.active)
+        self.home.come_back(tell=False)
+        self.assertEqual(sent[-1]["call"], "idle")
+        pc._on_event("start", {})
+        self.assertTrue(pc.active)
 
     def test_the_icon_brings_her_back(self):
         self.home.go()

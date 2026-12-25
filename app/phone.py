@@ -126,6 +126,7 @@ class PhoneServer:
         app.router.add_get("/", self._index)
         app.router.add_get("/ws", self._socket)
         app.router.add_get("/avatar", self._image)
+        app.router.add_get("/icon.png", self._icon)
         self.runner = web.AppRunner(app, access_log=None)
         await self.runner.setup()
         # Only cloudflared (on this computer) may connect; nothing else on the network.
@@ -152,6 +153,12 @@ class PhoneServer:
     async def _image(self, _request):
         from aiohttp import web
         return web.FileResponse(self.image, headers={"Cache-Control": "no-cache"})
+
+    async def _icon(self, _request):
+        """What the page looks like once it is put on the phone's home screen."""
+        from aiohttp import web
+        path = self.config.get("phone_icon") or ""
+        return web.FileResponse(path if os.path.exists(path) else self.image, headers={"Cache-Control": "no-cache"})
 
     async def _check_pin(self, pin):
         """True when right; wrong ones wait longer each time, and too many lock pairing."""

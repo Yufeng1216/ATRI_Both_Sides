@@ -9,6 +9,8 @@ dropped: she stops talking (what you missed is remembered), and if the phone com
 within HOLD_SECONDS the call simply goes on, with a word from her if you missed
 something. Only after that is it hung up, and next time she knows the line dropped.
 
+While you are in Home with her there are no calls (together); while she is there alone they work as at the desk.
+
 The host (the AtriPet controller) is used through: call (call.Call), toggle_call(remote),
 hush(), busy(), reply_text, send(...), animate(expression, actions), pet, state,
 save_state(), system_line(text), show_history(), on_status(text), quit(), trace (latency.py),
@@ -89,6 +91,19 @@ class PhoneCall(QObject):
 
     def context(self):
         return CONTEXT if self.active else ""
+
+    @property
+    def together(self):
+        """You are in Home with her. Two lines to the same her would get mixed up, so there are no phone calls then;
+        while she is there alone the phone works as ever."""
+        home = getattr(self.host, "home", None)
+        return bool(home and home.visiting)
+
+    def home_changed(self):
+        """You went in, or came out again."""
+        if self.together and self.active:
+            self.host.toggle_call()
+        self._send_state()
 
     # ----- switching on and off -----
     def switch(self, on):
@@ -213,7 +228,7 @@ class PhoneCall(QObject):
 
     def _send_state(self, note=""):
         if self.server:
-            call = "held" if self.held else "active" if self.active else "idle"
+            call = "together" if self.together else "held" if self.held else "active" if self.active else "idle"
             self.server.send({"type": "state", "call": call, "note": note})
 
     def _send_modes(self, name="", state="ready", note=""):
@@ -246,7 +261,9 @@ class PhoneCall(QObject):
             else:
                 self._send_state()
         elif kind == "start":
-            if self.held:
+            if self.together:
+                self._send_state()
+            elif self.held:
                 self._resume()
             elif self.active:
                 self._send_state()

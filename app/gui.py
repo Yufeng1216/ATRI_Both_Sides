@@ -138,6 +138,7 @@ DEFAULTS = {
     # 手机通话 (phone_call.py): see config.example.yaml
     "phone_port": 8765,
     "phone_image": "assets/icons/1.jpg",  # her picture on the phone page (the chibi one)
+    "phone_icon": "assets/icons/duo_phone.png",  # the page on the phone's home screen
     "phone_host": "",
     "phone_tunnel_credentials": "",
     "phone_tunnel_token_file": "",
@@ -532,6 +533,7 @@ class AtriPet(QObject):
         self.desk = AtDesk(self)  # what rests while she is in Home (at_desk.py)
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
+        self.home.visited.connect(self.phone.home_changed)
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -792,7 +794,8 @@ class AtriPet(QObject):
         """note: a short line for whoever is at the computer, shown even on a phone call
         (her words on a phone call are not: they are for you, not for the room)."""
         if self.home.at_home:  # she says it there, in her window
-            self.home.said(text)
+            if note or not self.on_phone():
+                self.home.said(text)
             return
         if not self.pet.isVisible() or (self.on_phone() and not note):
             return

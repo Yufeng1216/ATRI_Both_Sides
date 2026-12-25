@@ -63,7 +63,7 @@ flowchart TD
 flowchart TD
     Q["很久没理她"] --> H
     E["菜单：进入 Home<br/>或者跟她说想去她家"] --> H["features/home.py<br/>什么时候去、什么时候回"]
-    H -- "变成小图标" --> IC["home_icon.py<br/>点一下就回来；<br/>右键退出，世界一起关掉"]
+    H -- "你关了窗口，她还在里面" --> IC["home_icon.py<br/>桌面上的小图标：点一下就回来；<br/>右键：进入世界、退出"]
     H <-- "一行一条 JSON" --> W["home_world.py<br/>开关世界和窗口<br/>（quiet_window.py：不显示浏览器的 Esc 提示；<br/>taskbar.py：任务栏里从头到尾只有她一个图标）"]
     W --> N["home/main.js"]
     N --> SV["server.js<br/>Minecraft 1.19 服务器，只在本机"]

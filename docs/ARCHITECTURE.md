@@ -63,7 +63,7 @@ After you have left her alone for long (`home_after_minutes`, 45 by default), or
 flowchart TD
     Q["left alone for long"] --> H
     E["menu: 进入 Home,<br/>or tell her you want to visit"] --> H["features/home.py<br/>when she goes and comes back"]
-    H -- "becomes a small icon" --> IC["home_icon.py<br/>click: she is back,<br/>right-click 退出: the world is shut too"]
+    H -- "you closed the window, she is still in there" --> IC["home_icon.py<br/>a small icon on the desktop; click: she is back,<br/>right-click: 进入世界, 退出"]
     H <-- "lines of JSON" --> W["home_world.py<br/>starts the world and its window<br/>(quiet_window.py: without the browser's Esc note;<br/>taskbar.py: one icon of hers in the taskbar, from start to end)"]
     W --> N["home/main.js"]
     N --> SV["server.js<br/>Minecraft 1.19 server, this computer only"]

@@ -6,7 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ATRI">
-<link rel="apple-touch-icon" href="/avatar">
+<link rel="apple-touch-icon" sizes="512x512" href="/icon.png">
+<link rel="icon" href="/icon.png">
 <title>ATRI</title>
 <style>
   :root { --bg: #10131c; --panel: #181c28; --fg: #eef1f8; --dim: #8a93a8; --faint: #5d6579;
@@ -137,6 +138,7 @@ const $ = (id) => document.getElementById(id);
 const statusEl = $("status"), callBtn = $("call"), lines = $("lines"), who = $("who");
 
 let ws = null, paired = false;
+let away = false;           // you are in Home with her: no calls meanwhile
 let calling = false;        // this page is on a call (also while it is on hold)
 let muted = false;
 let ctx = null, micStream = null, micNode = null, srcNode = null, herOut = null;
@@ -254,8 +256,8 @@ function onJson(m) {
     $("pinbox").style.display = "none";
     wave.style.display = "";
     $("controls").style.visibility = "";
-    callBtn.disabled = false;
-    if (!calling) setStatus("Tap to call her");
+    callBtn.disabled = away;
+    if (!calling) setStatus(away ? TOGETHER : "Tap to call her");
   } else if (m.type === "state") {
     onState(m.call);
   } else if (m.type === "said") {          // her reply so far (grows as she talks)
@@ -292,7 +294,17 @@ function onModes(m) {
 }
 
 // What the computer says about the call, e.g. after reconnecting.
+const TOGETHER = "You're with her in Home. Calls are off until you leave";
 function onState(call) {
+  const was = away;
+  away = call === "together";
+  callBtn.disabled = away || !paired;
+  if (away) {
+    if (calling) endCall(false);
+    setStatus(TOGETHER);
+    return;
+  }
+  if (was && !calling) setStatus("Tap to call her");
   if (call === "idle" && calling) {          // it waited too long and hung up
     endCall(false);
     setStatus("The call dropped. Tap to call her again");

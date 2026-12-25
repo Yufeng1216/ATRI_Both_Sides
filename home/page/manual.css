@@ -15,6 +15,7 @@ body:not(.pad) #corner .p, body.pad #corner .k { display: none; }
 #corner .tool:not(#gear) { max-height: 60px; transition: max-height .3s, opacity .2s, visibility .3s, margin .3s, transform .2s cubic-bezier(.3, 1.6, .5, 1); }
 #corner:not(.out) .tool:not(#gear):not(.hot) { max-height: 0; margin: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 #corner:not(.out) .tool:not(#gear):not(.hot) { transform: translateX(40px); }
+body.you #enter, body:not(.you) #leave .p { display: none; }
 #gear svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); } #corner.out #gear svg { transform: rotate(135deg); } #corner.out #gear svg { color: var(--gold); }
 /* what slides out of a tool */
 #corner .tool span { height: 32px; top: 2px; padding: 0 16px; border: 0; border-radius: 0; background: var(--black); color: var(--paper); box-shadow: none; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); right: calc(100% + 6px); }

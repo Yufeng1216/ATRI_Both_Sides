@@ -1,7 +1,7 @@
 // An Xbox pad (or any other the browser calls "standard"). Left stick: walk, the further the faster; right stick: look round.
 // A jump, X what E does, Y pat, B hug, RT and LT the mouse's two buttons, LB say something, RB call, left stick pressed: run,
 // right stick pressed: your own eyes or not, View: the map, cross: louder, softer, earlier, later; with LT held:
-// umbrella, scooter, quiet, the real hour; and Y calls your car, B turns the shaking off. Menu: the list of keys (manual.js). A pad is taken to be in your hands from the moment it is
+// umbrella, scooter, quiet, the real hour; and Y calls your car, B turns the shaking off. Menu: the list of keys (manual.js), with LT held: into this world, or out of it. A pad is taken to be in your hands from the moment it is
 // connected till you touch the keyboard. While the pad is in your hands the hints name its buttons (Pad.say). Everything goes the way the keys go.
 /* global Globe, Manual */
 'use strict'
@@ -36,7 +36,7 @@ window.Pad = (() => {
     P.pull = [6, 7].map((i) => { const v = g.buttons[i].value; return v > 0.04 ? v : 0 })
     const down = g.buttons.map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]
     const [lx, ly, far] = stick(g.axes[0], g.axes[1]); const [rx, ry, round] = stick(g.axes[2], g.axes[3]); if (far || round || down.some(Boolean)) hands(true);
-    if (struck(9)) Manual.key('Slash'); if (struck(1) && Manual.shown()) { Manual.key('Slash'); was = down; return }
+    if (struck(9)) { if (down[6] && P.wheel < 2) { used = true; Manual.door() } else Manual.key('Slash') } if (struck(1) && Manual.shown()) { Manual.key('Slash'); was = down; return }
     if (Manual.shown()) { Manual.stick(down[14] ? -1 : down[15] ? 1 : lx * far, down[12] ? -1 : down[13] ? 1 : ly * far, performance.now()); keys.jump = false; was = down; return }
     if (Globe.big()) { // the map: the left stick leads the ring, the right one rolls it, the triggers bring it nearer
       if (far) Globe.point(lx * far * 520 * dt, ly * far * 520 * dt); if (round) Globe.roll(rx * 460 * dt, -ry * 460 * dt); if (struck(7)) Globe.zoom(-1); if (struck(6)) Globe.zoom(1)

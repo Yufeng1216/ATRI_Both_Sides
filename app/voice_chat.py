@@ -46,7 +46,7 @@ class VoiceChat:
             return
         if h.ears.listening:
             h.ears.cancel()
-        if not h.pet.isVisible() and not (h.home.at_home and not remote):  # at home her window shows her
+        if not h.pet.isVisible() and not h.home.at_home:  # she stays there, on the phone as well
             h.pet.show()
         if remote:
             h.hush()  # what she was saying started on the computer's speakers

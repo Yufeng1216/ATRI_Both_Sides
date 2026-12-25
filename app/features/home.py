@@ -5,7 +5,7 @@ writes her letters. A window shows her; while you are in there too, you can talk
 keyboard or voice exactly as on the desktop (the same her, the same conversation), wherever on the
 planets you two are, together or each on another one. The others who live there never hear that; what they say is heard only close by.
 
-She comes back when you click the icon or call her on the desktop, and tells you what she did if she was there alone.
+She comes back when you leave by the gear in the window (退出), click her icon (there once you closed the window) or call her on the desktop, and tells you what she did if she was there alone.
 进入 Home in the menu lets you walk in yourself at any time.
 
 The world runs in home_world.py, what she does is decided in home_plan.py, what stays from one
@@ -73,6 +73,7 @@ class Home(Behavior):
 
     planned = pyqtSignal(int, object)  # which stay, (what, thought, more)
     went = pyqtSignal(bool)            # True: she left the desktop for Home, False: she is back
+    visited = pyqtSignal()             # you went in there, or came out
     asked = pyqtSignal(str)            # what you asked her to do there (her tool, the whale stop)
 
     def __init__(self, host, config):
@@ -199,7 +200,8 @@ class Home(Behavior):
         """She goes home; with visit, you come along."""
         if visit and not self.visiting:
             self._part()
-        self.visiting = self.visiting or visit
+            self.visiting = True
+            self.visited.emit()
         if visit:
             self.you.enter()
         if self.at_home:
@@ -220,13 +222,13 @@ class Home(Behavior):
         pet = self.host.pet.geometry()
         if self.icon is None:
             self.icon = HomeIcon(self.config.get("home_icon", "assets/icons/1.jpg"),
-                                 [("进入 Home", self.visit), ("退出", self.shut)])
+                                 [("进入世界", self.visit), ("退出", self.shut)])
             self.icon.clicked.connect(self.come_back)
         if self.host.visible():
             self.host.toggle_pet()
         spot = pet.center()
         spot.setY(pet.bottom() - 60)
-        self.icon.show_at(spot)
+        self.icon.put(spot)  # seen only once the window is closed (_window_gone)
         self.host.system_line("你去了 Home" if visit else "很久没人理她，她回 Home 了")
         self.world.start()
         if self.world.ready and visit:
@@ -269,6 +271,8 @@ class Home(Behavior):
             self.host.hush()  # what she was saying in there ends there
         self.at_home = self.visiting = False
         self.went.emit(False)
+        if with_you:
+            self.visited.emit()
         self.you.leave()
         self.stay += 1
         self._offer()
@@ -290,7 +294,7 @@ class Home(Behavior):
 
     @guarded
     def shut(self, *_):
-        """退出, on the icon: whoever is in there, the window and the world are closed and she is back at the desk."""
+        """退出, in the window or on the icon: whoever is in there, the window and the world are closed and she is back at the desk."""
         self.come_back(tell=False)
         self.world.quit()
 
@@ -320,7 +324,7 @@ class Home(Behavior):
     # ----- living there -----
     def _live(self, now):
         h = self.host
-        if h.visible() or h.on_phone() or h.input_bar.isVisible():
+        if h.visible() or h.input_bar.isVisible():
             self.come_back(tell=False)  # you called her on the desktop; context() lets her mention it
             return
         if not self.world.ready:
@@ -433,6 +437,8 @@ class Home(Behavior):
             if self.host.gated or not self.available():
                 return f"去不了：{self.missing()}。照实告诉主人。"
             self.asked.emit("go")
+            if self.host.on_phone():
+                return "好，你这就自己过去；主人在外面打电话，去不了，电话照样通着。用一句话告诉主人。"
             return "好，正在带主人过去，十来秒就到。用一句话告诉主人。"
         name, _, which = what.partition("_")
         if not (what in home_plan.WHAT or name == "dress" and which in home_plan.OUTFITS or name == "ride" and which in home_plan.PLANETS):
@@ -443,7 +449,7 @@ class Home(Behavior):
     @guarded
     def _on_asked(self, what):
         if what == "go":
-            self.visit()
+            self.go() if self.host.on_phone() else self.visit()  # on the phone you are not at the computer
         elif self.at_home and self.world.ready:
             name, _, which = what.partition("_")
             step = (what, "", {}) if what in home_plan.WHAT else (name, "", {"outfit" if name == "dress" else "to": which})
@@ -603,11 +609,15 @@ class Home(Behavior):
             self._touched(msg["kind"], bool(msg.get("asleep")))
         elif kind == "heard" and self.at_home:
             self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
+        elif kind == "door" and self.at_home:  # the gear in the window: 进入世界, 退出
+            (self.visit if msg.get("way") == "in" else self.shut)()
         elif kind == "entered" and self.at_home:
             self._greet()
         elif kind == "pages":
             if msg["n"]:
                 self.had_page = True
+                if self.icon:
+                    self.icon.hide()
             elif self.had_page and self.at_home:
                 self.had_page = False
                 QTimer.singleShot(2500, self._window_gone)  # a reload is not a goodbye
@@ -619,6 +629,9 @@ class Home(Behavior):
 
     @guarded
     def _window_gone(self):
-        """You closed the window: after a visit she comes back with you, else she stays there."""
-        if self.at_home and not self.had_page and self.visiting:
-            self.come_back()
+        """You closed the window: after a visit she comes back with you, else she stays there, and her icon is the way in."""
+        if self.at_home and not self.had_page:
+            if self.visiting:
+                self.come_back()
+            else:
+                self.icon.show()

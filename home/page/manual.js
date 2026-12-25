@@ -12,7 +12,7 @@ const Manual = (() => {
     gear: { under: ['/', 'Menu'] },
     sound: { under: ['- =', '十字 ↑↓'], ends: [['-', '↓'], ['=', '↑']], back: ['N', 'LT ←'], says: '静音' },
     dial: { under: ['[ ]', '十字 ←→'], ends: [['[', '←'], [']', '→']], back: ['\\', 'LT →'], says: '电脑时间' },
-    brolly: { under: ['1', 'LT ↑'] }, scoot: { under: ['2', 'LT ↓'] }, book: { under: ['/', 'Menu'] }
+    brolly: { under: ['1', 'LT ↑'] }, scoot: { under: ['2', 'LT ↓'] }, book: { under: ['/', 'Menu'] }, enter: { under: ['Home', 'LT Menu'] }, leave: { under: ['End', 'LT Menu'] }
   }
   // what | on the keyboard | on a pad; every word is drawn as a key, but + / and what begins with ~
   const PANELS = [
@@ -21,7 +21,7 @@ const Manual = (() => {
     ['说话', 'talk', ['说一句|V|LB', '打字|T|~用 LB 说', '一直语音|C|RB', '结束聊天|Esc|B']],
     ['地图', 'map', ['大地图|M|View', '选地点带路|~点一下|左摇杆 A', '转动|~拖动|右摇杆', '放大 / 缩小||RT / LT', '收起小地图|H|LT + View']],
     ['我的车', 'car', ['上车 / 下车|E|X', '油门|W|RT', '刹车、倒车|S|LT', '转向|A D|左摇杆', '自动驾驶|Q|Y', '喇叭|F|B', '叫车过来|3|LT + Y']],
-    ['小工具', 'tools', ['声音 小 / 大|- =|↓ ↑', '静音|N|LT + ←', '时间 早 / 晚|[ ]|← →', '回到电脑时间|\\|LT + →', '伞|1|LT + ↑', '滑板车|2|LT + ↓', '手柄震动 开 / 关|0|LT + B', '这本手册|/|Menu']]
+    ['小工具', 'tools', ['声音 小 / 大|- =|↓ ↑', '静音|N|LT + ←', '时间 早 / 晚|[ ]|← →', '回到电脑时间|\\|LT + →', '伞|1|LT + ↑', '滑板车|2|LT + ↓', '手柄震动 开 / 关|0|LT + B', '进入世界 / 退出|Home / End|LT + Menu']]
   ]
   const both = (into, tag, name, [k, p]) => { make(tag, name + ' k', k, into); make(tag, name + ' p', p, into) } // the page shows the one that fits
   const keys = (into, text, pad) => { const words = text.length === 1 ? [text] : text.startsWith('~') ? [text] : text.split(' '); for (const w of words) { if (w.startsWith('~')) make('span', 'plain', w.slice(1), into); else if (words.length > 1 && /^[+/]$/.test(w)) make('span', 'plain', w, into); else make('kbd', pad && /^[ABXY]$/.test(w) ? 'round ' + w : '', w, into) } }
@@ -30,6 +30,7 @@ const Manual = (() => {
   const teeth = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const at = (r, a) => `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`; const a = k * Math.PI / 4; return `${k ? 'L' : 'M'}${at(6.6, a - 0.27)}L${at(9.4, a - 0.17)}L${at(9.4, a + 0.17)}L${at(6.6, a + 0.27)}` }).join('')
   const gear = icon('gear', '工具', `<path d="${teeth}z"/><circle cx="12" cy="12" r="2.600"/>`); corner.prepend(gear)
   const book = icon('book', '按键手册', '<path d="M12 6.500c-2.500-1.800-5.500-2-8.500-1.500v13c3-.5 6-.3 8.500 1.500 2.500-1.800 5.500-2 8.500-1.500V5c-3-.5-6-.3-8.500 1.500zM12 6.500v13"/>'); corner.append(book)
+  const enter = icon('enter', '进入世界', '<path d="M13 4h6v16h-6M4 12h10.500M10.500 8l4 4-4 4"/>'); const leave = icon('leave', '退出', '<path d="M11 4H5v16h6M9.500 12H20M16 8l4 4-4 4"/>'); corner.append(enter, leave) // the way in while you only look on; the way out for both of you
   for (const id in CAPS) {
     const tool = document.getElementById(id); if (!tool) continue; const c = CAPS[id]; both(tool, 'i', 'cap', c.under); const pop = tool.querySelector('span'); if (!pop) continue
     const slider = pop.querySelector('input'); const [low, high] = c.ends.map((e) => { const s = make('em'); both(s, 'i', 'key', e); return s }); slider.before(low); slider.after(high); const end = make('em', 'back', '', pop); both(end, 'i', 'key', c.back); end.append(c.says)
@@ -51,7 +52,10 @@ const Manual = (() => {
   M.gear = (on = !out) => { out = on; corner.classList.toggle('out', on); if (!on) M.open(false) }
   M.open = (on = !open) => { if (on && !open) turn(PANELS.findIndex(([, id]) => id === (Globe.big() ? 'map' : Car.on ? 'car' : 'move'))); open = on; // it opens where you are just now
     page.classList.toggle('on', on); book.classList.toggle('used', on) }
-  M.key = (code) => { if (code === 'Slash') { const on = !open; M.gear(on); M.open(on) } else if (code === 'Escape' && open) M.open(false); else if (open && /^(ArrowUp|KeyW)$/.test(code)) turn(now - 1); else if (open && /^(ArrowDown|KeyS)$/.test(code)) turn(now + 1); else if (open && /^(Arrow(Left|Right)|Key[AD])$/.test(code)) page.classList.toggle('other'); else return false; return true }
+  let gone = 0; const inside = () => document.body.classList.contains('you')
+  M.door = (way = inside() ? 'out' : 'in') => { if (way === 'in' && inside() || performance.now() - gone < 3000) return; gone = performance.now(); M.say('door', way) }; M.say = () => {} // home.js says it on
+  enter.addEventListener('click', (e) => { e.preventDefault(); M.door('in') }); leave.addEventListener('click', (e) => { e.preventDefault(); M.door('out') })
+  M.key = (code) => { if (code === 'Home' || code === 'End') M.door(code === 'Home' ? 'in' : 'out'); else if (code === 'Slash') { const on = !open; M.gear(on); M.open(on) } else if (code === 'Escape' && open) M.open(false); else if (open && /^(ArrowUp|KeyW)$/.test(code)) turn(now - 1); else if (open && /^(ArrowDown|KeyS)$/.test(code)) turn(now + 1); else if (open && /^(Arrow(Left|Right)|Key[AD])$/.test(code)) page.classList.toggle('other'); else return false; return true }
   let rested = 0
   M.stick = (x, y, t) => { if (Math.max(Math.abs(x), Math.abs(y)) < 0.5) { rested = 0; return } if (t < rested) return; rested = t + (rested ? 190 : 380); if (Math.abs(y) > Math.abs(x)) turn(now + Math.sign(y)); else { page.classList.toggle('other'); rested = t + 900 } } // the pad's stick or cross
   M.shown = () => open
