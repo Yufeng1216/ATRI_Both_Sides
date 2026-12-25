@@ -639,9 +639,11 @@ class Voice:
 
     def _init_engine(self):
         import genie_tts as genie
+        import voice_steps
         from genie_tts.Core.Inference import tts_client
         self._genie = genie
         self._client = tts_client
+        voice_steps.quicken(tts_client)
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
         try:

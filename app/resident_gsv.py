@@ -64,6 +64,7 @@ class Gsv:
         from genie_tts.Core.Inference import GENIE
         from genie_tts.ModelManager import GSVModelFile as F, load_session_with_fp16_conversion
         import voice
+        import voice_steps
         try:
             voice.enable_mixed_english()
         except Exception as e:  # noqa: BLE001  English words are then left out
@@ -77,24 +78,8 @@ class Gsv:
                 return load_session_with_fp16_conversion(path, os.path.join(MODEL, weights), ["CPUExecutionProvider"], o)
             return ort.InferenceSession(path, o, providers=["CPUExecutionProvider"])
 
-        class Engine(GENIE):
-            def t2s_cpu(self, ref_seq, ref_bert, text_seq, text_bert, ssl_content, encoder, first_stage_decoder, stage_decoder):
-                """As in Genie, only that what the model remembers from step to step is handed on instead of copied (a fifth faster)."""
-                x, prompts = encoder.run(None, {"ref_seq": ref_seq, "text_seq": text_seq, "ref_bert": ref_bert, "text_bert": text_bert, "ssl_content": ssl_content})
-                give = [ort.OrtValue.ortvalue_from_numpy(v) for v in (x, prompts)]
-                state = first_stage_decoder.run_with_ort_values(None, dict(zip(("x", "prompts"), give)))
-                names, wanted, i = [v.name for v in stage_decoder.get_inputs()], [v.name for v in stage_decoder.get_outputs()], 0
-                for i in range(500):
-                    if self.stop_event.is_set():
-                        return None
-                    y, emb, stop, *kept = stage_decoder.run_with_ort_values(wanted, dict(zip(names, state)))
-                    state = [y, emb, *kept]
-                    if stop.numpy():
-                        break
-                y = state[0].numpy().copy()
-                y[0, -1] = 0
-                return np.expand_dims(y[:, -i:], axis=0)
-        self.engine = Engine()  # one of its own: what stops ATRI does not stop them
+        self.engine = GENIE()  # one of its own: what stops ATRI does not stop them
+        voice_steps.quicken(self.engine)
         self.parts = [session(F.T2S_ENCODER_FP32), session(F.T2S_FIRST_STAGE_DECODER_FP32, F.T2S_DECODER_WEIGHT_FP16),
                       session(F.T2S_STAGE_DECODER_FP32, F.T2S_DECODER_WEIGHT_FP16), session(F.VITS_FP32, F.VITS_WEIGHT_FP16),
                       session(F.PROMPT_ENCODER, F.PROMPT_ENCODER_WEIGHT_FP16)]
