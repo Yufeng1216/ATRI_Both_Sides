@@ -51,3 +51,5 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or set cloud_api_key in config.y
 The code is open under [MIT](LICENSE). Characters, art, models, voices, music and the font are not part of it; whose they are is in [ASSETS](ASSETS.md).
 
 An unofficial, experimental fan work, not affiliated with the makers of *ATRI -My Dear Moments-*.
+
+Conceived, directed and reviewed by Yufeng1216, built with the help of Claude Opus 5.6 and Codex Astra 6.3.

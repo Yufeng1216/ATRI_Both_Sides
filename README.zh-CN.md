@@ -53,3 +53,5 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 代码以 [MIT](LICENSE) 许可开放。角色、立绘、模型、声音、音乐和字体不在其中，各有归属，见 [ASSETS](ASSETS.md)。
 
 非官方的实验性同人作品，与《ATRI -My Dear Moments-》的权利方无关。
+
+由 Yufeng1216 构思、取舍和验收，在 Claude Opus 5.6 与 Codex Astra 6.3 的协助下完成。
