@@ -1,9 +1,9 @@
 // The gear in the corner and the book of keys. The gear turns and lets out the tools (sound, hour, umbrella, scooter, the book); put
 // away, a tool still shows itself for a moment when its key is struck. Every tool says under its icon what it is turned with, on whatever
 // is in your hands just now: the keyboard, or a pad as soon as one is connected (gamepad.js: a pad alone must do for everything).
-// / or the pad's Menu button: the gear and the book together. The book is a menu of black slabs and cut-out letters (manual.css): a new key is one more line in PANELS, a new
-// tool one more in CAPS.
-/* global Pad */
+// / or the pad's Menu button: the gear and the book together. The book is a menu of cut-out letters, a list and a slab (manual.css): a new key is one more line in
+// PANELS, a new tool one more in CAPS.
+/* global Pad, Globe, Car */
 'use strict'
 const Manual = (() => {
   const M = {}; const corner = document.getElementById('corner'); const make = (tag, name, text, into) => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; if (into) into.append(e); return e }
@@ -35,14 +35,27 @@ const Manual = (() => {
     const slider = pop.querySelector('input'); const [low, high] = c.ends.map((e) => { const s = make('em'); both(s, 'i', 'key', e); return s }); slider.before(low); slider.after(high); const end = make('em', 'back', '', pop); both(end, 'i', 'key', c.back); end.append(c.says)
   }
 
-  const page = make('div', '', '', document.body); page.id = 'manual'; const slash = make('div', 'slash', '', page); for (let k = 0; k < 3; k++) make('i', '', '', slash); make('div', 'tape', '', page); const whole = make('div', 'whole', '', page); make('div', 'loud', 'KEYS', whole); const title = make('h1', '', '', whole); for (const c of '按键手册') make('i', '', c, title); const which = make('div', 'which', '', whole); make('b', 'k', '键盘鼠标', which); make('b', 'p', '手柄', which); const sheet = make('div', 'sheet', '', whole)
-  for (const [title, name, rows] of PANELS) { const panel = make('section', name, '', sheet); make('h2', '', title, panel); for (const r of rows) { const [does, k, p] = r.split('|'); const row = make('div', 'row', '', panel); make('b', '', does, row); keys(make('i', 'k', '', row), k); keys(make('i', 'p', '', row), p, true) } }
+  // On the left the names one under the other, large and aslant; on the right one slab with the keys of the one that is lit.
+  const page = make('div', '', '', document.body); page.id = 'manual'; const slash = make('div', 'slash', '', page); for (let k = 0; k < 3; k++) make('i', '', '', slash); make('div', 'tape', '', page); const whole = make('div', 'whole', '', page)
+  const left = make('div', 'left', '', whole); const title = make('h1', '', '', left); for (const c of '按键手册') make('i', '', c, title); const list = make('nav', '', '', left)
+  const slab = make('div', 'slab', '', whole); const loud = make('div', 'loud', '', slab); const head = make('div', 'head', '', slab); const name = make('h2', '', '', head); const which = make('div', 'which', '', head); make('b', 'k', '键盘鼠标', which); make('b', 'p', '手柄', which); const sheet = make('div', 'sheet', '', slab)
+  const items = []; const sheets = []; let now = 0
+  PANELS.forEach(([title, id, rows], n) => {
+    const item = make('a', '', '', list); make('b', '', title, item); items.push(item); const panel = make('section', id, '', sheet); sheets.push(panel); item.addEventListener('pointerenter', () => turn(n)); item.addEventListener('click', () => turn(n))
+    rows.forEach((r, i) => { const [does, k, p] = r.split('|'); const row = make('div', 'row', '', panel); row.style.setProperty('--i', i); make('b', '', does, row); keys(make('i', 'k', '', row), k); keys(make('i', 'p', '', row), p, true) })
+  })
+  const tips = make('div', 'tips', '', slab); keys(make('i', 'k', '', tips), '↑ ↓ ~换一页'); keys(make('i', 'k', '', tips), '← → ~看手柄的'); keys(make('i', 'k', '', tips), '/ ~合上'.replace('/', '／')); keys(make('i', 'p', '', tips), '↑ ↓ ~换一页', true); keys(make('i', 'p', '', tips), '← → ~看键盘的', true); keys(make('i', 'p', '', tips), 'B ~合上', true)
+  function turn (n) { n = (n + PANELS.length) % PANELS.length; now = n; items.forEach((e, i) => { e.classList.toggle('lit', i === n); e.style.setProperty('--far', Math.abs(i - n)) }); sheets.forEach((e, i) => e.classList.toggle('lit', i === n)); name.textContent = PANELS[n][0]; loud.textContent = PANELS[n][1].toUpperCase(); slab.classList.remove('turned'); void slab.offsetWidth; slab.classList.add('turned') }
+  turn(0)
   let open = false; let out = false
   M.gear = (on = !out) => { out = on; corner.classList.toggle('out', on); if (!on) M.open(false) }
-  M.open = (on = !open) => { open = on; page.classList.toggle('on', on); book.classList.toggle('used', on) }
-  M.key = (code) => { if (code === 'Slash') { const on = !open; M.gear(on); M.open(on) } else if (code === 'Escape' && open) M.open(false); else return false; return true }
+  M.open = (on = !open) => { if (on && !open) turn(PANELS.findIndex(([, id]) => id === (Globe.big() ? 'map' : Car.on ? 'car' : 'move'))); open = on; // it opens where you are just now
+    page.classList.toggle('on', on); book.classList.toggle('used', on) }
+  M.key = (code) => { if (code === 'Slash') { const on = !open; M.gear(on); M.open(on) } else if (code === 'Escape' && open) M.open(false); else if (open && /^(ArrowUp|KeyW)$/.test(code)) turn(now - 1); else if (open && /^(ArrowDown|KeyS)$/.test(code)) turn(now + 1); else if (open && /^(Arrow(Left|Right)|Key[AD])$/.test(code)) page.classList.toggle('other'); else return false; return true }
+  let rested = 0
+  M.stick = (x, y, t) => { if (Math.max(Math.abs(x), Math.abs(y)) < 0.5) { rested = 0; return } if (t < rested) return; rested = t + (rested ? 190 : 380); if (Math.abs(y) > Math.abs(x)) turn(now + Math.sign(y)); else { page.classList.toggle('other'); rested = t + 900 } } // the pad's stick or cross
   M.shown = () => open
-  gear.addEventListener('click', (e) => { e.preventDefault(); M.gear() }); book.addEventListener('click', (e) => { e.preventDefault(); M.open() }); page.addEventListener('click', (e) => { if (!e.target.closest('.which')) M.open(false) })
+  gear.addEventListener('click', (e) => { e.preventDefault(); M.gear() }); book.addEventListener('click', (e) => { e.preventDefault(); M.open() }); page.addEventListener('click', (e) => { if (!e.target.closest('.which, nav a, .slab')) M.open(false) }); page.addEventListener('wheel', (e) => { e.stopPropagation(); const t = performance.now(); if (t > rested) { rested = t + 160; turn(now + Math.sign(e.deltaY)) } }, { passive: true })
   which.addEventListener('click', () => page.classList.toggle('other')) // the other one's keys, to look at
   const hands = () => { document.body.classList.toggle('pad', Pad.on); page.classList.remove('other') }; Pad.changed(hands); hands()
   return M

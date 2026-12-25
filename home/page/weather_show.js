@@ -108,14 +108,25 @@ ${body}
 
   // ----- an umbrella of clear vinyl, as every Japanese doorway has a dozen of -----
   const hand = new THREE.Vector3(); const spot = new THREE.Vector3()
+  // A real dome: eight ribs bent over like bows, the film between them drawn in, its hem hanging in scallops; runner, stays, ferrule, crook.
   function umbrella (rim) {
-    return Shapes.form((f) => {
-      f.rod(0.008, 0.008, 0.86, 0xf4f7fa, 0, 0.4, 0); f.tube([[0, -0.03, 0], [0, -0.1, 0], [0.035, -0.135, 0], [0.07, -0.1, 0]], 0.012, rim); f.rod(0.004, 0.009, 0.05, rim, 0, 0.86, 0)
-      const N = 8; const R = 0.56; const at = (k, u) => { const a = k * 2 * PI / N; const r = R * Math.sin(u * 1.35) / Math.sin(1.35); return [r * Math.cos(a), 0.83 - 0.27 * u * u, r * Math.sin(a)] }
-      const p = []; for (let k = 0; k < N; k++) for (let j = 0; j < 5; j++) { const [a, b, c, d] = [at(k, j / 5), at(k + 1, j / 5), at(k + 1, (j + 1) / 5), at(k, (j + 1) / 5)]; p.push(...a, ...b, ...c, ...a, ...c, ...d) }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); f.as('glass', () => f.add(g, 0xeaf4ff, 0, 0, 0))
-      for (let k = 0; k < N; k++) { f.as('small', () => f.tube([0, 0.33, 0.66, 1].map((u) => at(k, u)), 0.004, 0xf4f7fa)); const [a, b] = [at(k, 1), at(k + 1, 1)]; f.as('small', () => f.tube([a, b], 0.007, rim)) }
+    const [N, R, LOW, DEEP, FULL] = [8, 0.55, 0.53, 0.43, 1.36]; const TOP = LOW + DEEP; const DOWN = 1 - Math.cos(FULL)
+    const at = (k, u, out = 0) => { const v = ((k % 1) + 1) % 1; const sag = Math.sin(v * PI); const q = u * FULL; const r = (R * Math.sin(q) / Math.sin(FULL) + out) * (1 - 0.055 * sag * u); const a = k * 2 * PI / N; return [r * Math.cos(a), TOP - DEEP * (1 - Math.cos(q)) / DOWN + 0.05 * sag * u ** 3 + out, r * Math.sin(a)] }
+    const g = Shapes.form((f) => {
+      const steel = 0xe9eef3; f.rod(0.0085, 0.0085, TOP + 0.02, steel, 0, TOP / 2 - 0.01, 0); f.tube([[0, 0.05, 0], [0, -0.09, 0], [0.006, -0.125, 0], [0.034, -0.15, 0], [0.064, -0.128, 0], [0.07, -0.1, 0]], 0.0135, rim); f.rod(0.0155, 0.0135, 0.05, steel, 0, 0.055, 0); f.rod(0.004, 0.01, 0.07, rim, 0, TOP + 0.045, 0); f.rod(0.03, 0.036, 0.018, rim, 0, TOP + 0.006, 0)
+      const ring = TOP - 0.3; f.rod(0.021, 0.021, 0.06, steel, 0, ring, 0); f.rod(0.03, 0.03, 0.014, rim, 0, ring + 0.03, 0)
+      for (let k = 0; k < N; k++) {
+        f.as('small', () => { f.tube([0.03, 0.2, 0.4, 0.6, 0.8, 1].map((u) => at(k, u, -0.004)), 0.0052, steel); const m = at(k, 0.5, -0.008); f.tube([[0.02 * m[0] / 0.3, ring + 0.03, 0.02 * m[2] / 0.3], m], 0.0042, steel) }); f.ball(0.0125, rim, ...at(k, 1.015))
+        f.tube([0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => at(k + Math.min(v, 0.999), 1)), 0.0075, rim)
+      }
     })
+    const film = []; const M = 5; const J = 9; for (let k = 0; k < N; k++) for (let m = 0; m < M; m++) for (let j = 0; j < J; j++) { const q = (m, j) => at(k + Math.min(0.9999, m / M), j / J); const [a, b, c, d] = [q(m, j), q(m + 1, j), q(m + 1, j + 1), q(m, j + 1)]; film.push(...a, ...b, ...c, ...a, ...c, ...d) }
+    const p = new THREE.BufferGeometry(); p.setAttribute('position', new THREE.Float32BufferAttribute(film, 3)); const round = new Float32Array(film.length); for (let i = 0; i < film.length; i += 3) { const v = [film[i], (film[i + 1] - LOW + 0.1) * 1.15, film[i + 2]]; const l = Math.hypot(...v); v.forEach((q, j) => { round[i + j] = q / l }) } p.setAttribute('normal', new THREE.BufferAttribute(round, 3))
+    // clear vinyl shows where it turns away from you, so that its roundness can be read from every side
+    const m = new THREE.Mesh(p, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { rim: { value: new THREE.Color(rim) }, night: Shapes.night },
+      vertexShader: '#define PLANET_VERTEX\n#include <common>\nvarying vec3 vN, vE; varying float vH; void main(){ vec3 transformed = position;\n#include <project_vertex>\nvN = normalMatrix * normal; vE = -mvPosition.xyz; vH = position.y; }',
+      fragmentShader: `uniform vec3 rim; uniform float night; varying vec3 vN, vE; varying float vH; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; float edge = 1. - abs(dot(n, normalize(vE))); float hem = 1. - smoothstep(${LOW.toFixed(2)}, ${(LOW + 0.07).toFixed(2)}, vH); float shine = smoothstep(.93, .97, dot(n, normalize(vec3(-.45, .75, .5)))) + .5 * smoothstep(.9, .93, dot(n, normalize(vec3(.5, .55, .6))));
+        vec3 c = mix(vec3(.88, .95, 1.), rim, .34 + .4 * hem) * (1. - .45 * night); gl_FragColor = vec4(mix(c, vec3(1.), min(1., shine) * .8), .3 + .5 * edge * edge + .22 * hem + .4 * min(1., shine)); }` })); m.renderOrder = 6; m.userData.kind = 'glass'; g.add(m); return g
   }
   // yours: wide enough for the afro, deep blue as the pajamas, with their stars
   function yours () {
@@ -137,8 +148,8 @@ ${body}
     if (wish === !!who.up) who.unsure = 0; else if ((who.unsure = (who.unsure || 0) + dt) > (who.wants === undefined ? 0.5 : 0)) { who.up = wish; who.unsure = 0 } // at the edge of a roof one does not open and shut it all the time
     const up = !!who.up; who.brolly = max(0, min(1, (who.brolly || 0) + (up ? dt : -dt) * 3)); if (!who.umbrella) { if (!up) return; who.umbrella = who.tall ? umbrella(0x5fa8e0) : yours(); if (who.tall) who.group.add(who.umbrella); else { mine = who.under = new THREE.Group(); who.under.add(who.umbrella); Shapes.carry(who.under); who.group.parent.add(who.under) } } // yours is seen from under it too, when you are not (home.js)
     const u = who.umbrella; u.visible = who.brolly > 0.02 && (who.group.visible || !!who.here); if (!u.visible) return; if (who.under) { mine.visible = true; who.under.position.copy(who.group.position); who.under.quaternion.copy(who.group.quaternion); who.under.scale.copy(who.group.scale); Shapes.move(who.under, ...who.under.position.toArray()) } who.rarm.rotation.set(who.rarm.rotation.x * (1 - who.brolly) + 0.62 * who.brolly, 0, who.rarm.rotation.z * (1 - who.brolly)); who.relbow.rotation.x += (1.25 - who.relbow.rotation.x) * who.brolly
-    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); const s = 0.12 + 0.88 * who.brolly; u.rotation.set(who.tall ? -0.1 : 0.05, 0, (who.tall ? 0.1 : 0.2) * (hand.x > 0 ? 1 : -1)); u.scale.set(s, 1, s)
+    who.group.updateMatrixWorld(true); hand.set(0, -0.2 * (who.tall || 1), 0); who.group.worldToLocal(who.relbow.localToWorld(hand)); u.position.copy(hand); const s = 0.12 + 0.88 * who.brolly; u.rotation.set(who.tall ? -0.1 : 0.05, 0, (who.tall ? 0.1 : 0.2) * (hand.x > 0 ? 1 : -1)); u.scale.set(s, who.tall ? 1.16 - 0.16 * who.brolly : 1, s)
   }
-  return S
+  S.umbrella = umbrella; return S
 })()
 window.WeatherShow = WeatherShow

@@ -87,7 +87,7 @@ flowchart TD
     H --> SA["status.py<br/>how it is with her now"]
 ```
 
-All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a pad; `page/manual.js` + `page/manual.css`), for the device in your hands. The rule: a pad alone does for everything; with a resident `LB` speaks and `B` leaves.
+All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a pad; `page/manual.js` + `page/manual.css`; the line one types in wears the same look, `page/talk.css`), for the device in your hands. The rule: a pad alone does for everything; with a resident `LB` speaks and `B` leaves.
 
 Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `H` puts the map away (with the mouse freed by `Esc`, a click on a place of the little map shows the way there, dragging turns it), `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
 
@@ -124,7 +124,7 @@ What runs by the clock (the tabby bus `tabby.js`, Tokyo's trains `train.js`, the
 
 What you can take along is in `page/carry.js`: 1 an umbrella (it opens by itself in rain and snow), 2 a kick scooter; both are made to the block figure and shrink with it (`measure.js`).
 
-Your own car (Tokyo) is five small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, waits for people, trains and cars, and turns round by searching forward and back moves), `car_model.js` the car, `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself.
+Your own car (Tokyo) is a handful of small modules. `car.js` in `home/` keeps where it stands: in the street by 向日葵庄 whenever Home opens, after that wherever you left it, until Home closes; it is an obstacle for whoever walks (`Walk.block`). In the window `car_drive.js` is the driving itself (both pedals linear, a body stopped by the ground picture, a way through the street graph of `tokyo_roads.js`, a pilot that keeps left, gives way to people and cars, waits for trains, and turns round by searching forward and back moves), `car_model.js`, `car_cabin.js` and `car_paint.js` the car, `car_lamps.js` its light, `car_sound.js` its sound, `car.js` the wheel, camera, screen, sound and map mark. The window drives; the server checks each step and tells the others. `Q` drives to the spot chosen on the map, `3` calls the car to you. Traffic that would touch it fades, as it does among itself. Asking ATRI in is the work of `passenger.js`: it counts only once she really sits there; `app/home_truth.py` tells the model each time what is really so with her, and puts right words that do not match deeds.
 
 `rumble.js` is all the pad lets you feel: knocks, kerbs and landings, soft beats while the engine pulls, ticks of the road for car and scooter (closer together when faster, different on tar, slabs and grass), rail joints, a passing train, doors. Every pulse is short and a stronger one replaces a weaker; `0` or LT + B turns it off.
 
@@ -153,11 +153,11 @@ flowchart LR
 - **Of their own accord**: `app/resident_will.py` keeps up to three wants of each (memories of the kind 打算) that they carry on with over the days; the same question that decides what comes next moves them on. `residents_will.js`: when you come into sight they may walk over and speak first, lead you somewhere and wait when you fall behind, or say one more thing when you are silent. All of it is limited, so nobody is pestered.
 - **What they saw**: they think and talk with the picture itself; with the same answer they write one line of what was on it (`app/resident_sight.py`, the last five stay with them), and the picture is deleted.
 - **Between deeds**: `page/resident_alive.js`: small acts and glances. The model picks which suit the moment, `habits` in their file stand in for it; arms keep off by the thickness of what they wear.
-- **Voice**: `app/resident_voice.py` (Kokoro, CPU, three parts at once) speaks only what is said to you; `page/resident_voice.js` plays it from where they stand.
+- **Voice**: `app/resident_voice.py` speaks only what is said to you. The engine is the same as ATRI's (`resident_gsv.py`, CPU, an instance of its own); each voice comes from clips in `home/residents/voices/`, designed by an AI from a description, in six moods picked by the words of a line. Every sentence is listened to before it is played and made again if words are missing. Without that model Kokoro speaks; `page/resident_voice.js` plays it from where they stand.
 - **Memory**: `memories.py` is one kind of memory for ATRI and every resident, each in a file of their own that nobody else reads. Only what is really over is written down (`happenings.py`), by the program; those who were there then keep their own view of it, the others can only hear of it. What comes to mind depends on the words, the person, the place and the weather, and is nothing when nothing fits. What has been put right is not used again.
 - **Getting to know you**: strangers at first, without a name. A day brings only a little; silence and short answers cost nothing.
 - **Homes**: a flat high in a tower (by lift), a trainees' dormitory, flats along an open corridor, a house shared with a father (`page/tokyo_family*.js`, `tokyo_home_*.js`).
-- **Clothes**: several outfits each; `residents_wardrobe.js` picks by season, weather, place and what they are at, never before your eyes. `dress_resident.py` and `clothes/` cut them; the models themselves stay as they are.
+- **Clothes**: several outfits each; `residents_wardrobe.js` picks by season, weather, place and what they are at, never before your eyes. `dress_resident.py` and `clothes/` cut them (skirts: `clothes/skirt.py` measures waist and hips and lays the pleats, `skirt_art.py` weaves and embroiders the cloth and shades it by the same pleats; the page moves them with `resident_cloth.js`); the models themselves stay as they are; where only the pictures change (Shibu's official uniform) it is `dye_resident.py`, and the shape is the same to the byte.
 - **Walking**: `page/resident_gait.js`: the knees bend, the heel lands first, steps grow with the pace.
 - **Voices**: between residents, and between them and ATRI, there are only bubbles. ATRI's voice is for you.
 - While Home is closed nothing happens. While you are on another planet they are only not drawn and live on. Their time is the computer's, whatever hour you turn the sky to.
@@ -191,9 +191,10 @@ flowchart LR
     GD["guide.js, guide_work.js, page/guide.js<br/>finds the way along the streets and draws it on the real ground as golden dust, gone when you arrive;<br/>names a ward as you enter it"] --> HJ
     GP["gamepad.js<br/>an Xbox controller"] --> SR
     MA["manual.js<br/>the gear, the keys under the tools, the book of keys"] --> SR
-    ME["measure.js<br/>how large you are: one number for every planet, nobody else is changed by it"] --> PE
+    ME["measure.js<br/>how large you and she are: one number each for every planet, by the rule of the passers-by, 1.08 blocks to a metre"] --> PE
     TA["talk.js<br/>input bar, subtitles"] --> HJ
     HJ --> IN["ink.js<br/>the comic look: ink lines, flat light, dots; far planets as discs"]
+    LT["shine.js<br/>a sun that goes by the hour: warm and cool sides, shafts of light,<br/>glow round lamps, flashes on glass and water"] --> IN
     BK["bake.js<br/>worked out from the shapes drawn:<br/>ground.bin where one can stand, how high<br/>sight.bin what the camera cannot see through"] --> WK
     BK --> EY["eye.js<br/>keeps the camera out of walls"] --> HJ
     SO["solids.js, far.json<br/>where one cannot walk"] --> PLN["island.js, planets.js"]
@@ -214,7 +215,7 @@ flowchart LR
     SF["tokyo_street.js<br/>what stands and lies on the pavements"] --> PN
     WF["tokyo_wayfind.js<br/>blue street signs, station exit boards, maps of the neighbourhood (E to look)"] --> PN
     CN["tokyo_corners.js<br/>police boxes, coin parking, animal barriers, shrine seals, station lunches,<br/>what the season puts up, and street corners that change with the hour"] --> PN
-    NK["tokyo_nooks.js, tokyo_nooks_art.js, tokyo_stair.js<br/>hidden corners after famous stories, on no map and no sign:<br/>where they are and what one does there; how they look; walking up the red stair"] --> PN
+    NK["tokyo_nooks.js, tokyo_nooks_art.js, tokyo_nooks_fine.js,<br/>tokyo_yongen.js, tokyo_stair.js<br/>hidden corners after famous stories, on no map and no sign:<br/>where they are and what one does there; how they look; walking up the red stair"] --> PN
     IN["to walk into: tokyo_homes (your flat, the detective's office),<br/>tokyo_bigrooms, tokyo_rooms with tokyo_shops_play, _food, _town (33 kinds of shop), tokyo_tanuki (the late-night discount store),<br/>tokyo_family (whose home is where, and what one does there), tokyo_family_homes with tokyo_home_shibu, _vivi, _victoria, _maya (the residents' homes),<br/>tokyo_mansion (tower of flats), tokyo_livehouse, tokyo_cellarbar and tokyo_foodhall (down the stairs of tokyo_cellarway), tokyo_todai (the campus), tokyo_hotel, tokyo_hotel_up (theme hotel, three storeys)"] --> PN
     PP["tokyo_people.js, folk/<br/>over a hundred flat drawings that always face you"] --> PN
     PP --> TR["train.js<br/>four trains that stop at every ward, with passengers"]
@@ -222,7 +223,7 @@ flowchart LR
     TR --> STN["station.js<br/>calls in ATRI's voice, heard only near a station"]
 ```
 
-By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
+By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_traffic.js` drives the black taxis and the rest round them and stops them at the level crossings; `tokyo_manners.js` settles beforehand who goes first, so that people and cars do not run into one another. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
 
@@ -233,16 +234,16 @@ Kyoto is Tokyo's small neighbour: half as wide, and its four sides lie in four s
 ```mermaid
 flowchart LR
     KM["kyoto_map.js, kyoto_land.js<br/>where everything stands, hills, river, seasons"] --> KY["kyoto.js"]
-    KK["kyoto_kit.js<br/>roofs, screens, lanterns, curtains"] --> KH["kyoto_houses, kyoto_sights, kyoto_inside, kyoto_station"] --> KY
+    KK["kyoto_kit.js<br/>roofs, screens, lanterns, curtains"] --> KH["kyoto_houses, kyoto_sights, kyoto_inside, kyoto_station,<br/>kyoto_maple (the hall by the waterfall), kyoto_gion (the lantern street)"] --> KY
     KG["kyoto_ground, kyoto_green, kyoto_air<br/>paving, trees, what falls from the sky"] --> KY
     KF["kyoto_folk.js, kyoto_fox.js<br/>a few grey passers-by, the fox of the shrine"] --> KY
     KS["kyoto_spots.js<br/>what one can do there, the two homes"] --> PLC["../seats.js, ../uses.js, ../kyoto_homes.js"]
-    SK["shinkansen.js<br/>two trains, by the clock alone"] --> SC["shinkansen_car.js, shinkansen_station.js<br/>the train, the line, both platforms"]
+    SK["shinkansen.js<br/>two trains, by the clock alone"] --> SC["shinkansen_car.js, bullet_model.js, shinkansen_station.js<br/>the train, the line, both platforms; bullet_folk.js: grey travellers"]
     SK --> BR["../bullet_ride.js<br/>you and ATRI: aboard and off again on foot"]
     SK --> RR["../residents_rail.js<br/>the residents: to the platform, wait, ride, look around, home"]
 ```
 
-Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind goes and the other appears shortly before arrival (`ink.js`: `seen`). Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
+Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind goes and the other appears shortly before arrival (`apart.js`). Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
 
 ### Large, and still light
 

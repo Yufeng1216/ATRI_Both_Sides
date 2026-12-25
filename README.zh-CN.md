@@ -38,7 +38,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 1. 声音模型放进 `onnx_model/`，参考音频放进 `ref/`，在 `config.yaml` 填好路径。
 2. 语音输入（可选）：把 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) 解压到 `models/asr/`。
 3. Home（可选）：装好 Node.js 18+ 和 Java 17+，运行一次 `setup_home.bat`。
-4. Home 居民的声音（可选）：把 [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) 解压到 `models/voices/`；没有它就只显示气泡。
+4. Home 居民的声音（可选）：从 [GPT-SoVITS](https://huggingface.co/lj1995/GPT-SoVITS) 下载 `s1v3.ckpt` 和 `v2Pro/s2Gv2ProPlus.pth`，运行一次 `venv\Scripts\python app\resident_gsv.py s1v3.ckpt s2Gv2ProPlus.pth`。想省事可以只把 [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) 解压到 `models/voices/`，声音会平淡一些；都没有就只显示气泡。
 
 [所有配置项](config.example.yaml) · [代码结构和流程图](docs/ARCHITECTURE.zh-CN.md)
 

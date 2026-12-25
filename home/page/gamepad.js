@@ -18,7 +18,11 @@ window.Pad = (() => {
   for (const e of ['keydown', 'pointerdown']) window.addEventListener(e, () => hands(false), true)
   P.now = () => (P.on && !rest && document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard')) || null
   P.wheel = 0; P.pull = [0, 0] // at the wheel of your car (car.js; 1: it stands, 2: it rolls) the triggers are its pedals
-  P.rumble = (g, long, weak, strong) => { const v = g.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: long, weakMagnitude: weak, strongMagnitude: strong }).catch(() => {}) }
+  // left, right: the little motors in the triggers, where a pad has them; where not, a trace of them goes to the grips
+  P.rumble = (g, long, weak, strong, left = 0, right = 0) => {
+    const v = g.vibrationActuator; if (!v || !v.playEffect) return; const has = (left || right) && v.effects && v.effects.includes('trigger-rumble'); const most = has ? 0 : Math.max(left, right)
+    v.playEffect(has ? 'trigger-rumble' : 'dual-rumble', { duration: long, weakMagnitude: Math.min(1, weak + most * 0.3), strongMagnitude: strong, ...(has ? { leftTrigger: left, rightTrigger: right } : {}) }).catch(() => {})
+  }
 
   // Esc lets go of the pad as of the mouse: it is free for other programs then, till you click into the picture again
   let rest = false; let ours = false; const free = document.exitPointerLock.bind(document); document.exitPointerLock = () => { ours = true; free() } // (the map and the typing free the mouse too, but keep the pad)
@@ -33,6 +37,7 @@ window.Pad = (() => {
     const down = g.buttons.map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]
     const [lx, ly, far] = stick(g.axes[0], g.axes[1]); const [rx, ry, round] = stick(g.axes[2], g.axes[3]); if (far || round || down.some(Boolean)) hands(true);
     if (struck(9)) Manual.key('Slash'); if (struck(1) && Manual.shown()) { Manual.key('Slash'); was = down; return }
+    if (Manual.shown()) { Manual.stick(down[14] ? -1 : down[15] ? 1 : lx * far, down[12] ? -1 : down[13] ? 1 : ly * far, performance.now()); keys.jump = false; was = down; return }
     if (Globe.big()) { // the map: the left stick leads the ring, the right one rolls it, the triggers bring it nearer
       if (far) Globe.point(lx * far * 520 * dt, ly * far * 520 * dt); if (round) Globe.roll(rx * 460 * dt, -ry * 460 * dt); if (struck(7)) Globe.zoom(-1); if (struck(6)) Globe.zoom(1)
       if (struck(0) || struck(2)) Globe.take(); else if (struck(1) || struck(8)) Globe.open(false); keys.jump = keys.sprint = false; was = down; was[0] = false; return

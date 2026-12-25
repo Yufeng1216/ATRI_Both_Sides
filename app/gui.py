@@ -932,6 +932,7 @@ class AtriPet(QObject):
             self.last_activity = time.time()
             if args[0]:
                 self.history.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip())
+                self.home.truth.said(strip_tags(args[0]))
             if not self.voice.enabled:
                 self.bubble.hide_later(8000)
 

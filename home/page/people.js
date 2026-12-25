@@ -142,6 +142,7 @@ class Person {
   set (s) { // what the body says about itself
     this.to.set(s.pos.x, s.pos.y, s.pos.z); this.toYaw = s.face === undefined ? s.yaw : s.face; this.pitch = s.pitch
     if (!this.placed || this.pos.distanceTo(this.to) > 6 || Math.abs(this.pos.y - this.to.y) > 2.5) { this.pos.copy(this.to); this.yaw = s.yaw; this.placed = true }
+    if (this.riding && this.riding.rail && !/shin/.test(s.pose || '')) this.riding = null // out of the bullet train: else the seat would put its own pose back, frame after frame, and nobody ever got off
     this.pose = s.pose || ''; this.hold(s.item || ''); if (s.outfit && s.outfit !== this.outfit) this.wear(s.outfit)
   }
 

@@ -16,20 +16,6 @@
     text-shadow: 0 1px 3px rgba(0,0,0,.6); opacity: 0; transition: opacity .4s; pointer-events: none; }
   #mine { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: max-content; max-width: min(720px, 80vw); text-align: center; color: #fff; font-size: 21px; line-height: 1.4;
     text-shadow: 0 0 3px #17132a, 0 0 3px #17132a, 0 1px 4px #17132a; opacity: 0; transition: opacity .4s; pointer-events: none; }
-  #talk { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; align-items: center; gap: 2px;
-    border-radius: 22px; padding: 3px 7px; opacity: .55; transition: opacity .25s; }
-  body.you #talk { display: flex; }
-  #talk:hover, #talk:focus-within, #talk.hot { opacity: 1; }
-  #words { width: 230px; border: 0; outline: 0; background: none; font: 17px Hand, "Microsoft YaHei UI", sans-serif; color: #3b3f4c; padding: 7px 8px; }
-  #talk button { width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: #8a93a6; padding: 6px; cursor: pointer; }
-  #talk button:hover { color: #397eb8; }
-  #talk button.on { color: #fff; background: #f08fa0; animation: beat 1.4s infinite; }
-  #with { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: none; align-items: center; gap: 4px; border-radius: 22px; padding: 3px 14px; background: #e6eef6b8; border: 1.5px solid #ffffffd9; backdrop-filter: blur(6px); }
-  #with.on { display: flex; } #with.hot { background: #ffe3dcdd; } body.with #talk { display: none; }
-  #with span { font: 15px Hand, "Microsoft YaHei UI", sans-serif; color: #7b869a; white-space: nowrap; }
-  #with input { width: 260px; border: 0; outline: 0; background: none; font: 17px Hand, "Microsoft YaHei UI", sans-serif; color: #2b3648; padding: 7px 8px; }
-  @keyframes beat { 50% { background: #f7b6c0 } }
-  #talk svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
   /* the corner: one strip of cold glass, like the map, with everything one can turn; another tool is one more <label class="tool"> in it */
   #corner { position: fixed; right: 18px; top: 18px; display: flex; flex-direction: column; padding: 3px; border: 1.5px solid #ffffffd9; border-radius: 10px; background: #e6eef6b8; box-shadow: 0 1px 8px #2b364833; opacity: .8; transition: opacity .3s; }
   #corner:hover, #corner:has(.hot) { opacity: 1; }
@@ -42,7 +28,7 @@
   #sound .off { display: none; } #sound.quiet .off { display: block; } #dial.turned svg, .tool.used svg { color: #f0654a; } #dial .moon, #dial.night .sun { display: none; } #dial.night .moon { display: block; }
   #globe { position: fixed; left: 26px; top: 22px; width: 116px; height: 116px; border-radius: 50%; opacity: 0; transition: opacity .4s; pointer-events: none;  }
   #globe canvas { width: 100%; height: 100%; border-radius: 50%; backdrop-filter: blur(4px); } body:not(.ready) #globe, body:not(.ready) #corner { opacity: 0 !important; }
-  body.map #globe canvas { backdrop-filter: blur(7px); } body.map #globe { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: auto; cursor: grab; touch-action: none; } body.map #globe:active { cursor: grabbing; } body.map #talk, body.map #held { display: none; }
+  body.map #globe canvas { backdrop-filter: blur(7px); } body.map #globe { left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: auto; cursor: grab; touch-action: none; } body.map #globe:active { cursor: grabbing; } body.map #held { display: none; }
   #globe > div { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; }
   #globe svg, #globe img, #globe i { position: absolute; transform: translate(-50%, -50%); }
   #globe .you { z-index: 3; } #globe .you svg { width: 17px; transform: translate(-50%, -96%); }
@@ -64,7 +50,7 @@
   @keyframes float { from { transform: translateY(6px) } to { transform: translateY(-8px) } }
   body.ready #cover { opacity: 0; }
 </style>
-<link rel="stylesheet" href="manual.css">
+<link rel="stylesheet" href="manual.css"><link rel="stylesheet" href="talk.css">
 <script>
   // The world is quiet: 30 pictures a second are plenty, and leave the graphics card alone.
   { const raf = window.requestAnimationFrame.bind(window); let last = 0
@@ -73,7 +59,8 @@
 </head>
 <body>
 <div id="bubble" class="soft"></div><div id="mine"></div><div id="held"></div><div id="letter" class="soft"></div>
-<form id="talk" class="soft" autocomplete="off">
+<form id="talk" autocomplete="off">
+  <svg class="star" viewBox="0 0 24 24"><path d="M12 1.800l3.100 6.700 7.200.8-5.400 4.900 1.500 7.200L12 17.700l-6.400 3.700 1.500-7.200L1.700 9.300l7.200-.8z"/></svg>
   <input id="words" maxlength="500">
   <button type="button" id="mic" title="说一句（V）"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
   <button type="button" id="call" title="语音聊天（C）"><svg viewBox="0 0 24 24"><path d="M6 3.5h3l1.6 4.2-2 1.6a12 12 0 0 0 6 6l1.6-2 4.3 1.6v3a2 2 0 0 1-2.2 2A17 17 0 0 1 4 5.700a2 2 0 0 1 2-2.200z"/></svg></button>
@@ -84,6 +71,7 @@
 <script src="planet.js"></script>
 <script src="solids.js"></script>
 <script src="index.js"></script>
+<script src="shine.js"></script>
 <script src="ink.js"></script>
 <script>Planet.install(THREE); Ink.install()</script>
 <script src="/socket.io/socket.io.min.js"></script>
@@ -104,26 +92,26 @@
 <script src="prince.js"></script>
 <script src="spots.js"></script><script src="boatcar.js"></script><script src="bikini_city.js"></script><script src="sponge.js"></script>
 <script src="wars.js"></script>
-<script src="tabby.js"></script><script src="train.js"></script><script src="shinkansen.js"></script><script src="shinkansen_car.js"></script><script src="shinkansen_station.js"></script><script src="wheel.js"></script><script src="lookout.js"></script><script src="tokyo_hotel_up.js"></script><script src="tokyo_mansion.js"></script><script src="storeys.js"></script><script src="tokyo_cellarway.js"></script><script src="tokyo_livehouse.js"></script><script src="tokyo_cellarbar.js"></script><script src="tokyo_foodhall.js"></script><script src="cellars.js"></script><script src="tokyo_hanabi_time.js"></script><script src="tokyo_park.js"></script><script src="tokyo_stair.js"></script>
+<script src="tabby.js"></script><script src="train.js"></script><script src="shinkansen.js"></script><script src="bullet_model.js"></script><script src="bullet_folk.js"></script><script src="shinkansen_car.js"></script><script src="shinkansen_station.js"></script><script src="wheel.js"></script><script src="lookout.js"></script><script src="tokyo_hotel_up.js"></script><script src="tokyo_mansion.js"></script><script src="storeys.js"></script><script src="tokyo_cellarway.js"></script><script src="tokyo_livehouse.js"></script><script src="tokyo_cellarbar.js"></script><script src="tokyo_foodhall.js"></script><script src="cellars.js"></script><script src="tokyo_hanabi_time.js"></script><script src="tokyo_park.js"></script><script src="tokyo_stair.js"></script>
 <script src="tokyo.js"></script>
 <script src="tokyo_people.js"></script><script src="tokyo_tone.js"></script><script src="tokyo_trim.js"></script><script src="tokyo_uppers.js"></script>
 <script src="tokyo_ads.js"></script><script src="tokyo_street.js"></script><script src="tokyo_blocks_fine.js"></script><script src="tokyo_blocks_busy.js"></script><script src="tokyo_blocks_calm.js"></script><script src="tokyo_facades.js"></script><script src="tokyo_sights.js"></script>
 <script src="tokyo_icons.js"></script><script src="tokyo_homes.js"></script><script src="tokyo_family_homes.js"></script><script src="tokyo_home_shibu.js"></script><script src="tokyo_home_vivi.js"></script><script src="tokyo_home_victoria.js"></script><script src="tokyo_home_maya.js"></script><script src="tokyo_extra.js"></script><script src="tokyo_old.js"></script><script src="tokyo_rail.js"></script><script src="akihabara.js"></script><script src="tokyo_ground.js"></script><script src="tokyo_modern.js"></script><script src="tokyo_hotel.js"></script><script src="tokyo_sky.js"></script><script src="tokyo_halls.js"></script><script src="tokyo_bigrooms.js"></script><script src="tokyo_palaces.js"></script>
 <script src="tokyo_shops_play.js"></script><script src="tokyo_shops_food.js"></script><script src="tokyo_shops_town.js"></script><script src="tokyo_tanuki.js"></script><script src="tokyo_todai.js"></script><script src="tokyo_boards.js"></script><script src="tokyo_blend.js"></script><script src="tokyo_dress.js"></script><script src="tokyo_flank.js"></script><script src="tokyo_luxe.js"></script><script src="tokyo_hanabi.js"></script>
-<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_corners.js"></script><script src="tokyo_nooks_art.js"></script><script src="tokyo_wayfind.js"></script><script src="tokyo_plan.js"></script>
+<script src="tokyo_figures.js"></script><script src="tokyo_roads.js"></script><script src="tokyo_crowd.js"></script><script src="tokyo_traffic.js"></script><script src="tokyo_manners.js"></script><script src="tokyo_bustle.js"></script><script src="tokyo_corners.js"></script><script src="tokyo_yongen.js"></script><script src="tokyo_nooks_fine.js"></script><script src="tokyo_nooks_art.js"></script><script src="tokyo_wayfind.js"></script><script src="tokyo_plan.js"></script>
 <script src="bamboo.js"></script>
 <script src="noodles.js"></script><script src="bamboo_shops.js"></script><script src="bamboo_yard.js"></script><script src="bamboo_town.js"></script>
 <script src="prince_far.js"></script>
 <script src="sponge_far.js"></script>
 <script src="wars_far.js"></script>
 <script src="bamboo_far.js"></script>
-<script src="kyoto_map.js"></script><script src="kyoto_land.js"></script><script src="kyoto_spots.js"></script><script src="kyoto_green.js"></script><script src="kyoto_kit.js"></script><script src="kyoto_houses.js"></script><script src="kyoto_sights.js"></script><script src="kyoto_station.js"></script><script src="kyoto_inside.js"></script><script src="kyoto_ground.js"></script><script src="kyoto_air.js"></script><script src="kyoto_folk.js"></script><script src="kyoto.js"></script><script src="kyoto_far.js"></script>
+<script src="kyoto_map.js"></script><script src="kyoto_land.js"></script><script src="kyoto_spots.js"></script><script src="kyoto_green.js"></script><script src="kyoto_kit.js"></script><script src="kyoto_houses.js"></script><script src="kyoto_sights.js"></script><script src="kyoto_maple.js"></script><script src="kyoto_gion.js"></script><script src="kyoto_station.js"></script><script src="kyoto_inside.js"></script><script src="kyoto_ground.js"></script><script src="kyoto_air.js"></script><script src="kyoto_folk.js"></script><script src="kyoto.js"></script><script src="kyoto_far.js"></script>
 <script src="home_far.js"></script>
 <script src="npcs.js"></script>
 <script src="far.js"></script>
 <script src="sculpt.js"></script><script src="friends.js"></script><script src="neighbours.js"></script><script src="mascots.js"></script><script src="kyoto_fox.js"></script><script src="kungfu.js"></script><script src="seafolk.js"></script><script src="fishfolk.js"></script>
 <script src="shelters.js"></script><script src="stories.js"></script>
-<script src="props.js"></script><script src="worlds.js"></script><script src="mirror.js"></script>
+<script src="props.js"></script><script src="apart.js"></script><script src="worlds.js"></script><script src="mirror.js"></script>
 <script src="eye.js"></script>
 <script src="whale.js"></script>
 <script src="skyline.js"></script>
@@ -131,7 +119,7 @@
 <script src="sky.js"></script>
 <script src="fx.js"></script>
 <script src="talk.js"></script><script src="resident_voice.js"></script><script src="residents.js"></script><script src="sound.js"></script><script src="instruments.js"></script><script src="songs.js"></script><script src="music.js"></script><script src="station.js"></script><script src="her_eyes.js"></script>
-<script src="carry.js"></script><script src="rumble.js"></script><script src="car_drive.js"></script><script src="car_model.js"></script><script src="car.js"></script><script src="steer.js"></script>
+<script src="carry.js"></script><script src="rumble.js"></script><script src="car_drive.js"></script><script src="car_paint.js"></script><script src="car_cabin.js"></script><script src="car_model.js"></script><script src="car_sound.js"></script><script src="car_feel.js"></script><script src="car_lamps.js"></script><script src="car.js"></script><script src="steer.js"></script>
 <script src="guide.js"></script><script src="globe_art.js"></script><script src="globe.js"></script>
 <script src="gamepad.js"></script><script src="manual.js"></script>
 <script src="weather_cars.js"></script><script src="weather_show.js"></script><script src="street_sound.js"></script><script src="dial.js"></script>

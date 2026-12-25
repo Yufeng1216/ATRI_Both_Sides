@@ -131,7 +131,7 @@ class Residents(QObject):
         elif who not in self.who:
             return
         elif kind == "resident_met":
-            self.voices.warm()
+            self.voices.warm(who)
             self.mind[who].met()
             self._bonds()
         elif kind == "resident_did":

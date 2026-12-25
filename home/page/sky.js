@@ -76,7 +76,7 @@ const Sky = (() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3)); g.setIndex(index); g.computeVertexNormals(); return g
   }
 
-  const time = { value: 0 }; const light = { value: 1 }
+  const time = { value: 0 }; const light = { value: 1 }; const about = {}; S.about = (key) => about[key] || [] // its ground and its clouds (apart.js)
   // fair-weather clouds going round a planet: how many, how far above the ground, how big
   function puffy (scene, o, white, heaps, count, high, big, from = 0) {
     const puffs = new THREE.Group(); puffs.position.set(...o.space); puffs.userData.key = o.key
@@ -84,11 +84,11 @@ const Sky = (() => {
       const y = 0.78 - 1.7 * (i + 0.5) / count; const a = i * 2.4 + from; const r = Math.sqrt(1 - y * y); const h = o.r + high + (i * 5 % 9); const p = new THREE.Mesh(heaps[i % heaps.length], white)
       p.position.set(Math.cos(a) * r * h, y * h, Math.sin(a) * r * h); p.scale.setScalar(big + (i * 7 % 5) * 0.14 * big / 0.8); puffs.add(p)
     }
-    scene.add(puffs); clouds.push(puffs)
+    scene.add(puffs); clouds.push(puffs); (about[o.key] = about[o.key] || []).push(puffs)
   }
   function planet (scene, o, index, white, deepMaterial, heaps) {
     const mid = new THREE.Vector3(...o.space); const R = o.r
-    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; window.Ground.build(scene, o, U); if (o.key === 'tokyo') { puffy(scene, o, white, heaps, 44, 39, 2.1); puffy(scene, o, white, heaps, 38, 52, 1.5, 1.1) }; return U }
+    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; { const m = window.Ground.build(scene, o, U); if (m) (about[o.key] = about[o.key] || []).push(m) } if (o.key === 'tokyo') { puffy(scene, o, white, heaps, 44, 39, 2.1); puffy(scene, o, white, heaps, 38, 52, 1.5, 1.1) }; return U }
     puffy(scene, o, white, heaps, 17, 14, 0.8)
 
     // the sea: a dark ball, and over it a clear one with waves that knows where the land is
@@ -128,7 +128,7 @@ const Sky = (() => {
     const now = high.copy(Y).applyQuaternion(ground).toArray()
     if (!last || now[0] * last[0] + now[1] * last[1] + now[2] * last[2] < 0.94) round = 0; else round += Walk.veer(last, now)
     if (flying) round = Math.atan2(Math.sin(round), Math.cos(round)) * Math.exp(-dt * 0.4)
-    last = now; sky.copy(ground).multiply(spin.setFromAxisAngle(Y, round))
+    last = now; sky.copy(ground).multiply(spin.setFromAxisAngle(Y, round)); S.turn = sky
   }
 
   // the clouds stand level for whoever looks, broad side on, wherever on the ball they are

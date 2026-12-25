@@ -267,5 +267,39 @@ class DayTest(unittest.TestCase):
         self.assertFalse(Home.spoken(h, "ATRI"))  # the next one is hers again
 
 
+class VoiceTest(unittest.TestCase):
+    """No sound is made here: what is said in which mood and in what parts, and who speaks when the good engine is not there."""
+    def test_the_mood_of_a_line(self):
+        from resident_gsv import feel
+        for text, mood in (("你来了！太好了！", "happy"), ("没关系，慢慢来。", "soft"), ("今天有点冷。", "calm"), ("诶，等一下！", "lively"), ("我有点想哭。", "sad"), ("你别笑我……", "shy")):
+            self.assertEqual(feel(text), mood, text)
+
+    def test_whole_sentences(self):
+        from resident_gsv import sentences
+        self.assertEqual(sentences("嗯。今天风很大，你冷不冷？我请你喝茶。"), ["嗯。今天风很大，你冷不冷？", "我请你喝茶。"])
+        self.assertEqual(sentences("我们一起去看海吧。好。"), ["我们一起去看海吧。好。"])
+        self.assertEqual(sentences("好。"), ["好。"])
+        self.assertEqual(sentences(""), [])
+
+    def test_everybody_has_a_clip_for_every_mood(self):
+        import resident_gsv
+        with open(os.path.join(resident_gsv.CLIPS, "said.json"), encoding="utf-8") as f:
+            moods = json.load(f)
+        folder = os.path.join(ROOT, "home", "residents")
+        for who in (f[:-5] for f in os.listdir(folder) if f.endswith(".json") and f != "settings.json"):
+            for mood in moods:
+                self.assertTrue(os.path.isfile(os.path.join(resident_gsv.CLIPS, f"{who}.{mood}.flac")), (who, mood))
+
+    def test_a_broken_engine_hands_over_to_the_other(self):
+        from unittest import mock
+        import resident_gsv
+        import resident_voice
+        v = resident_voice.Voices(lambda **kw: None)
+        v.folder, v._load = "there", lambda: "kokoro"
+        with mock.patch.object(resident_gsv.Gsv, "ready", staticmethod(lambda: True)), mock.patch.object(resident_gsv.Gsv, "load", side_effect=OSError):
+            self.assertFalse(v._ready_for("vivi"))
+        self.assertEqual((v.gsv, v.tts), (False, "kokoro"))
+
+
 if __name__ == "__main__":
     unittest.main()

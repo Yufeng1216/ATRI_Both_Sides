@@ -26,6 +26,7 @@ import home_neighbours
 import home_pace
 import home_plan
 import home_residents
+import home_truth
 import home_world
 from brain import now_text
 from home_icon import HomeIcon
@@ -40,7 +41,7 @@ TALKING = 120       # s after the last word of either of you during which she st
 TOUCH = 40          # s between two answers in words to being patted or hugged
 TOOL = "at_home"
 TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
-AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
+AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|上|下|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
 
 
 def full_screen():
@@ -96,6 +97,7 @@ class Home(Behavior):
         self.planet = "home"      # which planet she is on
         self.ride = ""            # in the air: the planet she is flying to
         self.at, self.by = "", []  # the place there she is closest to, who stands about (home/nearby.js)
+        self.in_car = False       # she sits in your car, really (home/passenger.js)
         self.walks = False        # on her way on foot to what she is going to do
         self.there_at = 0.0       # when she got to this planet
         self.heard = []           # what the others said close to her
@@ -112,6 +114,7 @@ class Home(Behavior):
         self.back_at, self.told = 0.0, ""
         self.had_page = False
         self.hour_at = self.touched_at = 0.0
+        self.truth = home_truth.Truth(self)
         super().__init__(host)
         self.world.event.connect(self._on_world)
         self.planned.connect(self._on_planned)
@@ -134,6 +137,7 @@ class Home(Behavior):
                     + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
                     + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
+                    + home_truth.RULE + self.truth.now()
                     + f"眼前是什么样你可以自己看：想看、或他问你看到什么时，用工具 {home_eyes.TOOL}。"
                     + "你不在主人的桌面上：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
         if self.told and time.time() - self.back_at < 1800:
@@ -145,6 +149,8 @@ class Home(Behavior):
     def status(self):
         """How it is with her while she is here, for status.py."""
         what, since, more = self.doing or ("", 0, {})
+        if self.in_car:
+            what = "car"
         goal = more.get("to") if what == "ride" else self.world.where.get(what, "")
         place, doing = home_plan.now(self.planet, self.ride, what, goal or "")
         if not doing:
@@ -152,7 +158,7 @@ class Home(Behavior):
         elif self.walks and not self.ride and what not in home_plan.WITH_YOU:
             doing += "，这会儿正在走路"
         if not self.ride:
-            place += (f"，在{self.at}" if self.at else "") + (f"，身边有{'、'.join(self.by)}" if self.by else "")
+            place += "，坐在主人的黑色小车副驾驶上" if self.in_car else (f"，在{self.at}" if self.at else "") + (f"，身边有{'、'.join(self.by)}" if self.by else "")
         return [("位置", place + (f"，{time.strftime('%H:%M', time.localtime(self.there_at))} 到的" if self.there_at and not self.ride else "")),
                 ("正在做", doing + (f"（{time.strftime('%H:%M', time.localtime(since))} 开始）" if since else "")),
                 ("穿着", home_plan.OUTFITS.get(self.life.outfit, "")), ("主人", self.you.words(self.planet)),
@@ -327,7 +333,7 @@ class Home(Behavior):
         if (self.host.busy() or self.host.on_call()) and self.visiting:
             self.talk_at = now  # the last word counts, not the first
         if self.doing:
-            if now - self.doing[1] > STUCK + 60:
+            if now - self.doing[1] > STUCK + 60 and not self.in_car:
                 self.doing = None
                 self.world.send("stop")
             return
@@ -432,7 +438,7 @@ class Home(Behavior):
         if not (what in home_plan.WHAT or name == "dress" and which in home_plan.OUTFITS or name == "ride" and which in home_plan.PLANETS):
             return "这件事在家里做不了。"
         self.asked.emit(what)
-        return "好，你现在就动身去做了。用一两句话自然地回应主人，还没做完，不要编结果。"
+        return home_truth.setting_off(what, self.in_car)
 
     @guarded
     def _on_asked(self, what):
@@ -460,6 +466,8 @@ class Home(Behavior):
         """Your own words, as a line in the window, while you are in there."""
         if self.at_home and self.visiting:
             self._converse()
+            self.you.asked = text
+            self.truth.heard()
             self.world.send("mine", text=text)
 
     def _say_on(self):
@@ -547,6 +555,8 @@ class Home(Behavior):
             self.life.outfit = msg.get("outfit") or self.life.outfit
             self.planet = msg.get("planet") or self.planet
             self.life.seen = True
+            if more.get("asked") and not msg.get("ok"):
+                self.truth.failed(msg["what"], msg.get("text", ""))
             if msg.get("ok"):
                 self.life.made(msg["what"], more)
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
@@ -559,7 +569,11 @@ class Home(Behavior):
         elif kind in ("chat", "voice", "call") and self.visiting:
             self._on_talk(kind, msg.get("text", ""))
         elif kind == "ride" and self.at_home:  # you, at the whale stop
-            if msg.get("rail"):  # the bullet train: she walks to it herself and takes the seat beside you, or the next one
+            if msg.get("car"):  # you got into your car, she is close by
+                self.heard = [*self.heard, "车门响，主人坐进了他的黑色小车"][-3:]
+                if msg.get("along"):
+                    self._on_asked("car")
+            elif msg.get("rail"):  # the bullet train: she walks to it herself and takes the seat beside you, or the next one
                 self.heard = [*self.heard, f"主人坐上了去{home_plan.PLANETS.get(msg.get('to'), '那边')}的新干线"][-3:]
                 if msg.get("along"):
                     self._on_asked(f"ride_{msg.get('to')}")
@@ -573,7 +587,7 @@ class Home(Behavior):
                 self.there_at = time.time()
             was = self.planet
             moved, self.planet, self.ride = msg["planet"] != self.planet, msg["planet"], msg.get("ride", "")
-            self.walks = bool(msg.get("walks"))
+            self.walks, self.in_car = bool(msg.get("walks")), bool(msg.get("car"))
             self.at, self.by = msg.get("place") or "", msg.get("who") or []
             if moved and self.at_home:
                 self.host.engine.lived(f"坐{home_plan.carries(was, self.planet)}到了{home_plan.NAMES.get(self.planet, '')}")

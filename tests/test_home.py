@@ -181,6 +181,38 @@ class HomeTest(unittest.TestCase):
         out = subprocess.run(["node", "-e", script], cwd=ROOT, capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), [False, True, False, True, True, False])
 
+    def test_her_words_are_held_against_what_is_so(self):
+        home, calls = self.home, []
+        home.go(visit=True)
+        self.world.ready, self.world.can, self.world.where = True, [*CAN, "car", "getout", "taiyaki"], {**WHERE, "car": "tokyo", "taiyaki": "tokyo"}
+        home.planet = "tokyo"
+        home.you.moved("tokyo", True, "坐在自己的黑色小车里")
+        self.assertIn("你还在车外", home.context())
+        home._think = lambda step=None: calls.append(step[0])
+        home.heard_you("快上车")
+        self.assertTrue(home.asks("快上车"))
+        home.truth.said("嘿嘿，我坐好啦，出发！")  # she is not: then she comes
+        self.assertEqual(calls, ["car"])
+        home._on_world({"event": "her", "planet": "tokyo", "walks": False, "car": True})
+        self.assertIn("副驾驶", home.context())
+        self.assertIn("副驾驶", dict(home.status())["位置"])
+        self.assertIn("已经坐在", home.ask("car"))
+        with mock.patch("home_truth.threading.Thread", lambda target, args, daemon: SimpleNamespace(start=lambda: target(*args))):
+            asked = self.host.engine.ask = mock.Mock(return_value="taiyaki")
+            calls.clear()
+            time.sleep(0.02)
+            home.heard_you("去吃个鲷鱼烧吧")
+            home.truth.said("好呀，我这就去买！")  # promised, and nobody started
+            self.assertEqual(calls, ["taiyaki"])
+            home.truth.said("好呀，我这就去买！")  # once for one answer
+            home.heard_you("今天真冷")
+            home.truth.said("是呢，我也觉得好冷了。")
+            self.assertEqual(asked.call_count, 1)
+        home.doing = ("car", time.time(), {"asked": True})
+        home._on_world({"event": "done", "what": "car", "ok": False, "text": "追不上，没能上车", "planet": "tokyo"})
+        self.assertIn("没能上车", self.sent[-1][1])
+        self.assertIn("没能上车", self.lived[-1])
+
     def test_goes_only_after_long(self):
         self.alone(20)
         self.home.tick()
@@ -550,6 +582,7 @@ class WorldTest(unittest.TestCase):
     def test_she_gets_everywhere_on_foot(self):  # all she can do, once, with a clock of its own
         home = os.path.join(ROOT, "home")
         does = json.loads(subprocess.run(["node", "-p", "JSON.stringify(Object.keys(require('./life').DO))"], cwd=home, capture_output=True, encoding="utf-8", check=True).stdout)
+        does = [d for d in does if d not in ("car", "getout")]  # those need your car and you in it: test_home_car.py
         size = -(-len(does) // SHARES)
         for code, out, err in side_by_side([["node", "rehearse.js", *does[n:n + size]] for n in range(0, len(does), size)], home):  # one after the other within a share, from where the last thing left her
             self.assertEqual(code, 0, out[-2000:] + err[-1500:])

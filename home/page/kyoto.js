@@ -1,6 +1,6 @@
 // Kyoto, Tokyo's small neighbour: a quiet town whose four sides lie in four seasons at once. What stands where comes from
 // kyoto_map.js, how it looks from kyoto_kit.js, kyoto_houses.js, kyoto_sights.js, kyoto_station.js and kyoto_inside.js.
-/* global Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, BambooFar */
+/* global Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, KyotoGion, KyotoMaple, BambooFar */
 'use strict'
 const Kyoto = (() => {
   const M = KyotoMap; const L = KyotoLand; const K = KyotoKit; const T = KyotoSights; const { C, H, both, each } = K; const { sin, cos, PI, max, round, abs } = Math
@@ -45,7 +45,7 @@ const Kyoto = (() => {
     const B = (key) => M.DECKS.find((q) => q.key === key); const cross = (key, turn, more) => { const q = B(key); const [x0, z0, x1, z1] = q.box; const along = turn ? x1 - x0 : z1 - z0; spot(S, q.on, (x0 + x1) / 2, (z0 + z1) / 2, turn ? 90 : 0, (f) => T.longBridge(f, along / 2, (turn ? z1 - z0 : x1 - x0) / 2, more), { h: q.h }) }
     cross('togetsu', false, { piers: 4 }); cross('shijo', true, { piers: 3, c: [0x8f8c84, 0xc6c2b6] }); cross('takebashi', true, { piers: 2, red: true }); for (const [x, z] of [[-1.9, -6.9], [1.9, 4.9]]) spot(S, 'ogura', x, z, 0, (f) => { f.box(0.42, 1.5, 0.42, C.stone, 0, 0.55, 0); f.sign({ t: '渡月橋', at: [0, 0.7, 0.215], w: 0.3, h: 1, down: true, bg: null, fg: '#2a2622', dim: true, dots: 130 }) })
     for (const q of M.STONES) { spot(S, q.on, q.x, q.z, 90 + 25 * sin(q.x * 3), (f) => T.crossing(f, q.k), { h: -0.7 }) }
-    site(S, 'shoro', (f) => T.belfry(f)); spot(S, 'minami', 0, 0, 0, fourfold)
+    KyotoMaple.build(S, { site, spot, within }); site(S, 'shoro', (f) => T.belfry(f)); spot(S, 'minami', 0, 0, 0, fourfold)
   }
   const ema = (f) => { for (const k of both) K.post(f, k * 1.15, 0, 0, 1.85, 0.1); for (const y of [0.75, 1.2, 1.65]) f.box(2.3, 0.05, 0.07, C.wood, 0, y, 0); K.gable(f, 0, 1.85, 0, 1.45, 0.5, 0.32, { c: T.BARK, rolls: 9 }); each(27, (i) => { const x = -1 + (i % 9) * 0.25; const y = 1.58 - ((i / 9) | 0) * 0.45; const z = 0.06 + 0.02 * sin(i * 3); f.plate([[-0.1, -0.07], [0.1, -0.07], [0.1, 0.05], [0, 0.11], [-0.1, 0.05]], 0.012, C.pale, x, y - 0.12, z, 0, 0, 0.12 * sin(i * 5), 0); f.box(0.09, 0.07, 0.004, [0xd8452c, 0xf4a8bc, 0x3a6a9a, 0xe0a030][i % 4], x, y - 0.13, z + 0.009, 0, 0, 0.12 * sin(i * 5)) }); f.sign({ t: '絵馬', at: [0, 2.0, 0.42], w: 0.5, h: 0.22, bg: '#fff6e0', fg: '#8a1f2a', dim: true, dots: 150 }) }
   const knots = (f) => { for (const k of both) K.post(f, k * 0.95, 0, 0, 1.6, 0.08); each(6, (i) => f.box(1.9, 0.018, 0.018, C.straw, 0, 0.45 + i * 0.2, 0)); f.as('small', () => each(54, (i) => { const x = -0.85 + (i % 9) * 0.21 + 0.03 * sin(i * 7); const y = 0.45 + ((i / 9) | 0) * 0.2; f.box(0.1, 0.045, 0.045, 0xfffdf4, x, y, 0); f.box(0.03, 0.13, 0.02, 0xf4efe2, x + 0.02 * sin(i), y - 0.07, 0.02, 0, 0, 0.3 * sin(i * 3)) })) } // paper fortunes tied up
@@ -61,8 +61,9 @@ const Kyoto = (() => {
   }
 
   function town (S) {
-    for (const s of Object.values(M.SITES)) if (s.kind === 'row') site(S, s.key, (f) => KyotoHouses.row(f, s)); else if (/shop|home|bath/.test(s.kind || '')) KyotoInside.parts(s.key).forEach((part) => site(S, s.key, (f) => part(f, s)))
+    for (const s of Object.values(M.SITES)) if (s.kind === 'row') site(S, s.key, (f) => s.corner ? KyotoGion.corner(f, s) : KyotoHouses.row(f, s)); else if (/shop|home|bath/.test(s.kind || '')) KyotoInside.parts(s.key).forEach((part) => site(S, s.key, (f) => part(f, s)))
     put(S, [0, 1, 0], [0, 0, 1], (f) => KyotoStation.shed(f)); put(S, [0, 1, 0], [0, 0, 1], (f) => KyotoStation.inside(f))
+    KyotoGion.build(S, { site, spot, run })
     // platforms over the river's edge: straw mats, low tables, paper lamps, a rail to the water
     const deck = M.DECKS.find((d) => d.key === 'yuka'); for (let i = 0; i < 4; i++) spot(S, 'kamo', -6.12, -6.9 + i * 4.6, 90, (f) => { f.box(4.6, 0.1, 3.5, [0x9a7a54, 0xc9a877], 0, -0.05, 0); each(12, (j) => f.box(0.02, 0.012, 3.5, C.wood, -2.2 + j * 0.4, 0.003, 0)); for (const x of [-2.1, 0, 2.1]) for (const z of [-1.5, 1.55]) K.pole(f, x, -1.7, z, 1.7, 0.085, C.wood); f.box(4.6, 0.2, 0.12, C.wood, 0, -0.18, 1.6); T.rail(f, -2.3, 1.68, 2.3, 1.68, 0, { h: 0.62, c: C.pale, gap: 0.75 }); if (i === 0) T.rail(f, 2.24, -1.6, 2.24, 1.68, 0, { h: 0.62, c: C.pale }); if (i === 3) T.rail(f, -2.24, -1.6, -2.24, 1.68, 0, { h: 0.62, c: C.pale }); table(f, 0, 0.45, i); for (const k of both) { K.andon(f, k * 2.02, 0, 1.38, 0.8, {}); K.post(f, k * 2.24, 0, -1.6, 2.3, 0.07); K.post(f, k * 2.24, 0, 1.62, 2.3, 0.07) } K.bar(f, C.wood, [-2.24, 2.28, 1.62], [2.24, 2.28, 1.62], 0.05); each(4, (j) => K.chochin(f, -1.7 + j * 1.13, 1.98, 1.62, 0.8, { c: j % 2 ? [0xff5a34, 0xffc8a0] : [0xffb45e, 0xfff4d0] })) }, { h: deck.h })
     // red benches and umbrellas

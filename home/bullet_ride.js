@@ -26,14 +26,16 @@ function offer (guest, p) {
 function aboard (guest) {
   const t = of(guest.cabin); const to = NAMES[t.to]
   const who = !t.waits && guest.residents && guest.residents.offer(guest.pos); if (who) return [`新干线 → ${to}   ${who[1]}`, who[2]]
-  if (!t.waits) return [`新干线 → ${to}   还有 ${secs(t.left)} 秒`]
+  if (!t.waits) return [`新干线 → ${to}   还有 ${secs(t.left)} 秒   ${guest.alight ? '到站就下车   E  不下了' : 'E  到站下车'}`, () => { guest.alight = !guest.alight }]
   if (t.open < 1) return [`新干线 → ${to}`]
   return [S.WAIT - t.waits < 10 ? `${NAMES[t.city]}到了   E  下车` : `新干线 → ${to}   ${secs(t.waits)} 秒后发车   E  下车`, () => guest._board()]
 }
+// asked for on the way: as soon as the doors are open
+function arrives (guest) { if (guest.alight && of(guest.cabin).open === 1) { guest.alight = false; guest._board() } }
 const riding = (cabin) => { const t = of(cabin); return t.waits ? `坐在新干线“ほしわたり”上，停在${NAMES[t.city]}站` : `坐在新干线“ほしわたり”上，从${NAMES[t.from]}去${NAMES[t.to]}` }
 const seat = (cabin) => S.seat(Date.now(), 1, cabin)
 // where you stand when you have got off: { o, x, z, yaw }, or null while it runs
-function out (cabin) { const { city } = of(cabin); if (!city) return null; const o = Planet.get(city); const p = Walk.open(o, S.platform(city)); return { o, ...p, yaw: Walk.toward(o, S.rails(city, S.DOOR), S.platform(city)) } }
+function out (cabin) { const { city } = of(cabin); if (!city) return null; const o = Planet.get(city); const p = Walk.open(o, S.platform(city)); return { o, ...p, yaw: Walk.toward(o, p, S.platform(city, S.DOOR - 3)) } } // along the platform: with the train behind you there is no room for the camera
 
 // She goes over to the other city: to the platform, aboard when it stands there, next to your seat, off again over there.
 async function travel (body, turn) {
@@ -56,4 +58,4 @@ async function travel (body, turn) {
   body.check(turn); return true
 }
 
-module.exports = { S, NAMES, pair, near, offer, aboard, riding, seat, out, travel, yours }
+module.exports = { S, NAMES, pair, near, offer, aboard, arrives, riding, seat, out, travel, yours }

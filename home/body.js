@@ -7,6 +7,8 @@ const mineflayer = require('mineflayer')
 const { Vec3 } = require('vec3')
 const { sleep } = require('./sleep')
 const { idle } = require('./idle')
+const { hold, leave } = require('./passenger')
+const { pair, travel } = require('./bullet_ride')
 const { DO, WHERE } = require('./life')
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
@@ -34,6 +36,7 @@ class Body {
     this.at = null     // where she is: { pos: { x, y, z }, yaw, pitch }
     this.touched = null // you pat or hug her: { kind, until } (touch.js); or she has stopped for somebody (her_meets.js)
     this.hugs = () => false // she hugs you (main.js)
+    this.car = null; this.inCar = false; this.driven = () => false // your car (car.js), whether she sits in it (passenger.js), whether you do (main.js)
     this.lifting = null // under way in the lift over Shibuya (roof.js)
     this.seated = false // on a chair and the like; walks: on her way
     this.walks = false
@@ -68,13 +71,13 @@ class Body {
     const e = this.bot.entity
     if (!e || !e.position) return
     if (e.position.y < 35) { this.server.run(`tp ${this.name} ${this.planet().spawn.join(' ')}`); return } // slipped off
-    this._behind(); const wet = !!this.at.pos.wet; const held = this.bot.heldItem; const { pos } = this.at; let { yaw, pitch = 0 } = this.at
+    if (this.inCar) hold(this); this._behind(); const wet = !!this.at.pos.wet; const held = this.bot.heldItem; const { pos } = this.at; let { yaw, pitch = 0 } = this.at
     const you = this.master()
     if (!this.seated && !this.walks && !this.pose && you && Date.now() < this.listening && Math.hypot(you.x - pos.x, you.z - pos.z) < 16) {
       yaw = Math.atan2(-(you.x - pos.x), -(you.z - pos.z)); pitch = Math.max(-0.5, Math.min(0.5, Math.atan2(you.y - pos.y, Math.hypot(you.x - pos.x, you.z - pos.z))))
     }
     const t = this.touched; if (t && Date.now() > t.until) this.touched = null
-    const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
+    const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|car|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
     this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : this.outfit,
       item: this.item || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
   }
@@ -91,7 +94,7 @@ class Body {
   _set (x, z, yaw) { const o = Planet.of(x); const p = Walk.data[o.key] ? Walk.open(o, { x, z }) : { x, z }; this.at = { pos: { x: p.x, y: Walk.data[o.key] ? Walk.high(Walk.at(o, Walk.way(o, p.x, p.z)) || Walk.level(64)) : 64, z: p.z, yaw, fall: 0 }, yaw } } // only where the whale sets her down, and at the start
 
   // She has come in together with you: beside you, before anybody can see it.
-  arrive (you) { const o = Planet.of(you.x); this.stop(); const p = Walk.open(o, { x: you.x + 0.9, z: you.z + 0.5 }); this._set(p.x, p.z, Walk.toward(o, p, you)); this.server.run(`tp ${this.name} ${o.spawn.join(' ')}`) }
+  arrive (you) { const o = Planet.of(you.x); this.stop(); this.inCar = false; const p = Walk.open(o, { x: you.x + 0.9, z: you.z + 0.5 }); this._set(p.x, p.z, Walk.toward(o, p, you)); this.server.run(`tp ${this.name} ${o.spawn.join(' ')}`) }
 
   // The player nobody sees comes after her: to the block `place`, or whatever it can stand on near her.
   async _bring (place = null) {
@@ -281,11 +284,16 @@ class Body {
     try {
       while (this.riding) await sleep(200) // still in the air from before
       this.check(turn)
+      if (this.inCar) { // beside you already; for anything else she gets out first
+        if (/^(car|follow|greet|hug)$/.test(what)) what = 'car'; else if (!await leave(this, turn)) { this.check(turn); return { ok: false, text: '车还在开，没能下车，还坐在副驾驶上' } } else more = { ...more, left: true }
+      }
       const there = WHERE[what] && Planet.get(WHERE[what]); let trip = ''
-      if (there && there !== this.planet()) { await this.ride(turn, there, more.together); trip = `坐大肥鱼巴士去了${there.name}，` }
-      this.what = what; const text = await DO[what].call(this, turn, more)
+      if (there && there !== this.planet()) {
+        const rail = pair(this.planet().key) === there.key && await travel(this, turn); if (!rail) await this.ride(turn, there, more.together); trip = `坐${rail ? '新干线' : '大肥鱼巴士'}去了${there.name}，`
+      }
+      this.what = what; const came = await DO[what].call(this, turn, more); const { ok, text } = typeof came === 'string' ? { ok: true, text: came } : came
       this.check(turn)
-      return { ok: true, text: trip + text }
+      return { ok, text: trip + text }
     } catch (e) {
       if (e instanceof Stopped || turn !== this.turn) return { stopped: true }
       process.stderr.write(`[life] ${what}: ${e.stack}\n`)

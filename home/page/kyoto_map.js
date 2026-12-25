@@ -54,6 +54,7 @@ const KyotoMap = (() => {
   site('kinkaku', ['kin', -1, -6.3, 0, 2.7, 2.4, 2.2, { h: 0 }])
   site('romon', ['inari', 0, -10.6, 180, 2.9, 1.7, 1.7])
   site('honden', ['inari', 0, -3.8, 180, 2.7, 2.5, 2.7])
+  site('momiji', ['ogura', 1, 16.4, 180, 2.6, 1.9, 2, { h: 3.4 }]) // 紅葉亭, on stilts against its cliff (kyoto_maple.js)
   site('shoro', ['minami', 0, -10.6, 0, 2.3, 2.3, 2.3, { h: 0.15 }])
   site('okusha', ['inari', -2.6, 16, 180, 1.2, 1, 1.2, { h: 6.4 }])
   // the rows: town houses nobody goes into, wall to wall. [name, ...]: k chooses the front (kyoto_houses.js)
@@ -63,14 +64,14 @@ const KyotoMap = (() => {
     ['haru', -10.7, -10.4, 0, 2.1, 2.5], ['haru', -15.1, -10.4, 0, 2.1, 2.5],
     ['haru', 10.7, -2.2, -90, 2.1, 2.7], ['haru', 10.7, 2.5, -90, 2.3, 2.7], ['haru', 10.6, 7.2, -92, 2.1, 2.7], ['haru', 10.3, 11.9, -94, 2.2, 2.7],
     ['gion', -5.2, -10.2, 90, 2.2, 3], ['gion', -5.2, -2.8, 90, 2.2, 3], ['gion', -5.2, 1.7, 90, 2.2, 3], ['gion', -5.2, 6.2, 90, 2.2, 3], ['gion', -5.2, 10.8, 90, 2.3, 3],
-    ['gion', 5.2, -13, -90, 2.1, 3], ['gion', 5.2, -8.5, -90, 2.1, 3], ['gion', 5.2, 3.8, -90, 2.1, 3], ['gion', 5.2, 8.2, -90, 2.1, 3], ['gion', 5.2, 12.6, -90, 2.1, 3],
+    ['gion', 5.2, -13, -90, 2.1, 3], ['gion', 5.2, -8.5, -90, 2.1, 3], ['gion', 5.2, 3.8, -90, 2.1, 3], ['gion', 5.2, 8.2, -90, 2.1, 3], ['gion', 5.2, 12.5, -90, 2.2, 3.05, 3.05, 'corner'],
     ['kamo', -10.8, -6.6, 90, 2.3, 2], ['kamo', -10.8, 0, 90, 2.3, 2.7], ['kamo', -10.8, 6.6, 90, 2.3, 2.7],
     ['kamo', 10.85, -5.4, -90, 2.2, 2.6], ['kamo', 10.8, -0.7, -90, 2.2, 2.6], ['kamo', 10.8, 4, -90, 2.2, 2.6], ['kamo', 10.9, 11.4, -90, 2.2, 2.6],
     ['ogura', -7.6, -11.5, 0, 2.2, 2.6], ['ogura', 7.2, -11.5, 0, 2.2, 2.6], ['ogura', 11.9, -11.4, 0, 2.2, 2.6],
     ['yuki', 5.2, 7, -90, 2.1, 3], ['yuki', 5.2, 11.4, -90, 2, 3], ['yuki', -5.2, 8.6, 90, 2.2, 3],
     ['kado', -7.5, -1.2, 180, 2, 2.9], ['kado', -6.3, -10.8, 0, 2.2, 2.6]
   ]
-  ROWS.forEach((q, i) => { const [k, at] = machiya(i, ...q); site(k, at); S[k].kind = 'row'; S[k].n = i })
+  ROWS.forEach((q, i) => { const [k, at] = machiya(i, ...q.slice(0, 7)); site(k, at); S[k].kind = 'row'; S[k].n = i; S[k].corner = q[7] === 'corner' })
 
   // ----- lanes: [half the width, what it is laid with, how high at each point (or null: as it comes), points] -----
   const at = (on, x, z) => M.spot(on, x, z).v
@@ -93,6 +94,7 @@ const KyotoMap = (() => {
     L('渡月橋', 1.35, 'stone', [['ogura', 0, -7], ['ogura', 0, 5.4]]),
     L('きぬかけの路', 1.4, 'stone', [['eki', 0, -14.2], ['kin', 5.4, -16.8]]),
     L('金閣の池', 0.95, 'earth', [['kin', 5.4, -16.8], ['kin', 6, -9], ['kin', 10.8, -3.6], ['kin', 11.4, 2], ['kin', 8, 8.2], ['kin', 0, 10.4], ['kin', -8, 8.2], ['kin', -10.6, 0], ['kin', -9.8, -9.2], ['kin', -6, -14], ['kin', 5.4, -15]]),
+    L('紅葉坂', 0.95, 'stone', [['ogura', 0, 5.4, 0], ['ogura', -0.3, 8.6, 0.1], ['ogura', -2.2, 10.4, 0.45], ['ogura', -4.5, 12.2, 1.35], ['ogura', -4.9, 14.4, 2.4], ['ogura', -3.6, 15.9, 3.25], ['ogura', -1.9, 15.9, 3.4]]), L('紅葉坂', 0.7, 'earth', [['ogura', -0.3, 8.8, 0.12], ['ogura', 0.5, 9.5, 0.3], ['ogura', 3.6, 9.5, 0.35], ['ogura', 5.2, 9.9, 0.55]]),
     L('嵯峨', 1.2, 'stone', [['kin', 0, 10.4], ['kin', 0.6, 16], ['ogura', 0, -7]]),
     L('雪見通', 1.5, 'stone', [['yuki', 0, -21.6], ['yuki', 0, 16], ['inari', 0, -16]]),
     L('下河原', 1.3, 'stone', [['yuki', 0, -4.4], ['yuki', 10.6, -4.6], ['kado', -9, -6.4], ['kado', 9, -6.4]]),
@@ -108,7 +110,7 @@ const KyotoMap = (() => {
   const band = (...points) => ({ v: points.map(([on, x, z]) => at(on, x, z)), w: points.map((p) => p[3]) })
   M.RIVER = band(['kamo', 0, -17.5, 2.4], ['kamo', -0.3, -13, 3.6], ['kamo', 0, -6, 4], ['kamo', 0, 6, 4], ['kamo', 0.4, 15, 3.8], ['take', 4, -10, 3.7], ['take', 11, -6.4, 3.7], ['take', 20, -4, 3.8], ['ogura', -14, -1.4, 4], ['ogura', -6, -1, 4], ['ogura', 0, -1, 4], ['ogura', 8, -1.2, 4.2], ['ogura', 15, -1.6, 5.4])
   const pond = (on, ...circles) => circles.map(([x, z, w]) => [at(on, x, z), w])
-  M.PONDS = { kyoko: pond('kin', [-5, 0.4, 4.4], [-1, -1, 4.6], [3.6, 0.4, 5.2], [6.6, 1, 3.6], [0, 3.4, 4.6], [-4, 3, 4]), otowa: pond('kiyo', [11.2, -1.6, 0.95]), kamoike: pond('kamo', [0, -17.6, 3]) }
+  M.PONDS = { kyoko: pond('kin', [-5, 0.4, 4.4], [-1, -1, 4.6], [3.6, 0.4, 5.2], [6.6, 1, 3.6], [0, 3.4, 4.6], [-4, 3, 4]), momiji: pond('ogura', [1.7, 11, 1.65], [0.2, 12.5, 1.5], [3.1, 12.6, 1.7], [1.6, 13.4, 1.6]), otowa: pond('kiyo', [11.2, -1.6, 0.95]), kamoike: pond('kamo', [0, -17.6, 3]) }
   M.ISLES = [...pond('kin', [-3.4, 2.4, 1.25], [3.9, 1.4, 1.5], [0.6, 4.4, 0.6], [6.4, -1.2, 0.5])]
   M.STONES = Array.from({ length: 10 }, (_, i) => ({ on: 'kamo', x: -3.9 + i * 0.86, z: 9.8 + 0.22 * Math.sin(i * 1.9), k: ['square', 'turtle', 'square', 'plover', 'turtle', 'square', 'boat', 'turtle', 'square', 'square'][i] })) // across the river
 
@@ -119,6 +121,7 @@ const KyotoMap = (() => {
     { key: 'butai', on: 'kiyo', box: [-1.6, -5, 7.6, 1.3], h: 6.9 }, // the stage
     { key: 'yuka', on: 'kamo', box: [-7.9, -9.2, -4.35, 9.2], h: 0.3 }, // platforms over the river's edge
     { key: 'togetsu', on: 'ogura', box: [-1.4, -6.2, 1.4, 4.2], h: 0.5 }, { key: 'shijo', on: 'kamo', box: [-5.4, 14.1, 6.4, 17.1], h: 0.45 },
+    { key: 'momiji', on: 'ogura', box: [-1.75, 12.3, 3.75, 15.7], h: 3.4 }, { key: 'beni', on: 'ogura', box: [0.35, 8.85, 3.7, 10.15], h: 0.42 }, // the veranda of 紅葉亭 and the red bridge below it
     { key: 'takebashi', on: 'kamo', box: [-5.2, -14.6, 5.2, -12.4], h: 0.35 }
   ]
   M.GRAVEL = { on: 'yuki', box: [-15.6, -3.7, -5.4, 3.3] } // the garden of stones
@@ -130,7 +133,7 @@ const KyotoMap = (() => {
   // ----- the places on the little map, the best known first: [name, x, z] from the planet's middle, where one stands before each -----
   const door = (key, more = 0.9) => { const s = S[key]; return M.flat(go(s.v, s.f, s.front + more)) }; const mark = (name, on, x, z) => [name, ...M.flat(at(on, x, z))]
   M.door = door
-  M.MARKS = [mark('清水寺', 'kiyo', 3, -0.4), mark('八坂塔', 'haru', 0, -6.3), ['京都站', 0, 6.6], mark('伏见稻荷', 'inari', 0, -13.2), mark('金阁寺', 'kin', 0, 10.4), mark('渡月桥', 'ogura', 0, -7.2), mark('花见小路', 'gion', 0, 0), mark('鸭川飞石', 'kamo', 5.6, 9.8), mark('石庭', 'yuki', -10.4, -4.8), mark('竹林小径', 'take', 3, 1.4), mark('二年坂', 'haru', -7.4, 8), // (where people live is on no map)
+  M.MARKS = [mark('清水寺', 'kiyo', 3, -0.4), mark('八坂塔', 'haru', 0, -6.3), ['京都站', 0, 6.6], mark('伏见稻荷', 'inari', 0, -13.2), mark('金阁寺', 'kin', 0, 10.4), mark('渡月桥', 'ogura', 0, -7.2), mark('花见小路', 'gion', 0, 0), mark('鸭川飞石', 'kamo', 5.6, 9.8), mark('石庭', 'yuki', -10.4, -4.8), mark('红叶亭', 'ogura', -0.2, 7), mark('竹林小径', 'take', 3, 1.4), mark('二年坂', 'haru', -7.4, 8), // (where people live is on no map)
     ['月见庵', ...door('tsukimi')], ['和服店', ...door('kimono')], ['和伞铺', ...door('akane')], ['香与纸', ...door('shizuku')], ['汤豆腐', ...door('toan')], ['山茶汤', ...door('tsubaki')], mark('千本鸟居', 'inari', 6.6, 4), mark('川床', 'kamo', -8.6, 3.3), mark('音羽瀑布', 'kiyo', 12.4, -2.6), mark('四季之树', 'minami', 0, 5.4), mark('大梵钟', 'minami', 0, -7.6)]
   return M
 })()

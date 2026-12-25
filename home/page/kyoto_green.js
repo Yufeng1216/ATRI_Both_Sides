@@ -4,13 +4,14 @@ const KyotoGreen = (() => {
   const node = typeof module !== 'undefined'; const M = node ? require('./kyoto_map') : window.KyotoMap; const L = node ? require('./kyoto_land') : window.KyotoLand; const G = {}
   const { sin, cos, PI, sqrt, abs, floor, max } = Math
   // kept free: [district, x, z, how far]
-  const FREE = [['eki', 0, 11, 7.5], ['eki', 11.5, 9.6, 6], ['eki', -11, -7.2, 5.5], ['eki', -16, -7, 4], ['kiyo', 4.5, -7, 3.2], ['minami', 0, 0, 7], ['kin', 0, 8.6, 2.4], ['kamo', 6.6, 9.8, 2], ['kiyo', -9.5, 6, 2.6], ['yuki', -10.4, 0, 6.6], ['inari', -1, 17.6, 1.6], ['inari', 0, -15, 4], ['haru', 0, -6, 3], ['haru', 0, 6.4, 1.2]]
+  const FREE = [['eki', 0, 11, 7.5], ['eki', 11.5, 9.6, 6], ['eki', -11, -7.2, 5.5], ['eki', -16, -7, 4], ['kiyo', 4.5, -7, 3.2], ['minami', 0, 0, 7], ['kin', 0, 8.6, 2.4], ['kamo', 6.6, 9.8, 2], ['kiyo', -9.5, 6, 2.6], ['yuki', -10.4, 0, 6.6], ['inari', -1, 17.6, 1.6], ['inari', 0, -15, 4], ['haru', 0, -6, 3], ['haru', 0, 6.4, 1.2], ['ogura', 0, 6.9, 1.7], ['ogura', 0.6, 8.5, 1.5], ['ogura', 1, 18.8, 2.8], ['ogura', 5.2, 13, 2.2], ['ogura', -2.6, 15.9, 1.3], ['ogura', 5.2, 9.2, 1.4]]
   // set by hand: [district, x, z, kind, size]
   const SET = [
     ['eki', -6.2, 7.6, 'cherry', 0.8], ['eki', 13, -12.2, 'maple', 0.85], ['eki', -7.8, -13, 'maple', 0.8], ['haru', 3.6, 3.6, 'cherry', 0.62], ['haru', -3.5, 3.7, 'cherry', 0.66],
     ['kiyo', -4.6, -3, 'cherry', 1], ['kiyo', -5.6, 0.6, 'cherry', 0.95], ['kiyo', 0.2, -8.6, 'cherry', 1.05], ['kiyo', 3.2, -10.4, 'cherry', 0.9], ['kiyo', 9.4, -7.4, 'cherry', 1], ['kiyo', 6.6, -8.4, 'cherry', 0.85], ['kiyo', -2.2, -6.2, 'cherry', 0.9], ['kiyo', 10.6, 2.6, 'cherry', 0.95], ['kiyo', -6.2, 9.6, 'cherry', 1], ['kiyo', -1.4, 11, 'cherry', 1], ['kiyo', 4, 11.4, 'cherry', 0.95],
     ['kin', -3.4, 2.4, 'pine', 0.62], ['kin', 3.7, 1.3, 'pine', 0.7], ['kin', 2.6, -7.2, 'pine', 0.95], ['kin', -5.2, -7.4, 'maple', 1], ['kin', 7.4, -5.8, 'maple', 1.05], ['kin', -8, -3.8, 'maple', 0.95], ['kin', 8.8, 5.2, 'maple', 0.9], ['kin', -8, 5.8, 'maple', 1], ['kin', -3.8, 8.4, 'maple', 0.8], ['kin', 4.2, 7.9, 'maple', 0.78],
-    ['yuki', -4.9, 1.6, 'pine', 0.8], ['kamo', 6.0, -9.4, 'willow', 0.95], ['kamo', 5.9, -3.2, 'willow', 1], ['kamo', 5.9, 2.8, 'willow', 0.95], ['kamo', 5.9, 6.4, 'willow', 0.9], ['gion', -2.6, 13.8, 'willow', 0.8], ['ogura', 5.6, 4.2, 'maple', 0.9], ['ogura', -5.4, 4, 'maple', 0.95], ['ogura', 3.4, -6.8, 'pine', 0.9], ['ogura', 10.6, 4.9, 'maple', 1]
+    ['yuki', -4.9, 1.6, 'pine', 0.8], ['kamo', 6.0, -9.4, 'willow', 0.95], ['kamo', 5.9, -3.2, 'willow', 1], ['kamo', 5.9, 2.8, 'willow', 0.95], ['kamo', 5.9, 6.4, 'willow', 0.9], ['gion', -2.6, 13.8, 'willow', 0.8], ['ogura', 5.6, 4.2, 'maple', 0.9], ['ogura', -5.4, 4, 'maple', 0.95], ['ogura', 3.4, -6.8, 'pine', 0.9], ['ogura', 10.6, 4.9, 'maple', 1],
+    ['ogura', -2.7, 7.9, 'maple', 0.95], ['ogura', 3.6, 7.6, 'maple', 0.8], ['ogura', -1.9, 12.7, 'maple', 0.78], ['ogura', -3.1, 13.8, 'gold', 0.8], ['ogura', 6.9, 10.7, 'maple', 1.05], ['ogura', 7.2, 14.4, 'maple', 1.15], ['ogura', -6.8, 13.6, 'maple', 1.1], ['ogura', -2.2, 20.6, 'maple', 1.15], ['ogura', 1.6, 21.3, 'gold', 1.1], ['ogura', 5, 20.4, 'maple', 1.2], ['ogura', -5, 18.2, 'maple', 1.1]
   ]
   let had = null
   G.lists = () => {

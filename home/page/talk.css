@@ -1,0 +1,23 @@
+/* Where one types: a dark slab cut aslant with a white one behind it, as in the book of keys (manual.css: its colours and letters).
+   At rest it is narrow and quiet; typed in, it opens, a gold edge runs along it and a star turns up. #talk: to her; #with: to a
+   resident, whose name stands on a gold plate. */
+#talk, #with { position: fixed; left: 50%; bottom: 20px; display: none; align-items: center; height: 42px; padding: 0 10px 0 26px; isolation: isolate; font-family: var(--loud); transform: translateX(-50%) rotate(-1deg); opacity: .8; transition: opacity .2s, transform .22s cubic-bezier(.2, 1.5, .4, 1); }
+body.you #talk, #with.on { display: flex; } body.with #talk, body.map #talk { display: none; }
+#talk:hover, #talk:focus-within, #talk.hot, #with { opacity: 1; } #talk:focus-within, #with:focus-within { transform: translateX(-50%) rotate(-2deg) scale(1.04); }
+#talk::before, #with::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--gold), var(--gold)) 0 100% / 0 4px no-repeat, var(--black); clip-path: polygon(15px 0, 100% 5%, calc(100% - 11px) 96%, 0 100%); transition: background-size .32s cubic-bezier(.2, .8, .3, 1); }
+#talk::after, #with::after { content: ''; position: absolute; z-index: -2; inset: 4px -5px -5px 5px; background: var(--paper); clip-path: polygon(13px 4%, 100% 0, calc(100% - 13px) 100%, 0 93%); }
+#talk:focus-within::before, #with:focus-within::before { background-size: 100% 4px, auto; }
+#words, #with input { width: 210px; border: 0; outline: 0; padding: 7px 6px; background: none; font: 18px var(--loud); color: var(--paper); caret-color: var(--gold); transition: width .24s cubic-bezier(.2, 1.3, .4, 1); }
+#words:focus { width: 330px; } #with input { width: 310px; } #with input::placeholder { color: #8f9bcb; } #talk ::selection, #with ::selection { background: var(--gold); color: var(--black); }
+/* the star */
+#talk .star { position: absolute; left: -9px; top: -11px; width: 27px; height: 27px; fill: var(--gold); stroke: var(--black); stroke-width: 2.4; stroke-linejoin: round; transform: scale(0) rotate(-120deg); transition: transform .3s cubic-bezier(.2, 1.7, .4, 1); pointer-events: none; }
+#talk:focus-within .star { transform: rotate(-12deg); }
+/* the two buttons */
+#talk button { position: relative; isolation: isolate; width: 38px; height: 34px; margin-left: -1px; padding: 7px 9px; border: 0; background: none; color: #aab3d6; cursor: pointer; transition: transform .16s cubic-bezier(.3, 1.7, .5, 1), color .12s; }
+#talk button::before { content: ''; position: absolute; z-index: -1; inset: 1px 0; background: var(--gold); clip-path: polygon(8px 0, 100% 6%, calc(100% - 7px) 100%, 0 94%); transform: scaleX(0); transform-origin: 0 50%; transition: transform .16s cubic-bezier(.6, 0, .3, 1); }
+#talk button:hover, #talk button.on { color: var(--black); transform: rotate(-4deg) scale(1.1); } #talk button:hover::before, #talk button.on::before { transform: none; } #talk button.on::before { animation: beat 1.1s infinite; }
+@keyframes beat { 50% { background: #fff0b8; } }
+#talk button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+/* whom one talks with */
+#with { padding: 0 24px 0 22px; } #with span { position: absolute; left: -12px; top: -19px; padding: 1px 15px 3px 13px; font-size: 18px; line-height: 1.3; white-space: nowrap; color: var(--black); background: var(--gold); clip-path: polygon(7px 0, 100% 8%, calc(100% - 8px) 100%, 0 90%); transform: rotate(-4deg); }
+#with.hot::before { background-image: linear-gradient(var(--gold), var(--gold)); background-size: 100% 4px, auto; animation: hear 1.1s infinite; } @keyframes hear { 50% { background-color: var(--navy); } }

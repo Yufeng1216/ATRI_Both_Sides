@@ -14,6 +14,7 @@ const NPCS = require('./npcs.json')
 const Trips = require('./outings')
 const Sites = require('./page/tokyo_sites')
 const { SEATS } = require('./seats')
+const { ride } = require('./passenger')
 
 const PI = Math.PI
 const tokyo = (ward, x, z, y = 64) => { const p = Sites.spot(ward, x, z); const { mid } = get('tokyo'); return [mid[0] + p[0], y, mid[1] + p[1]] } // a spot of one of Tokyo's wards
@@ -224,6 +225,8 @@ const DO = {
     if (Bullet.pair(this.planet().key) === to && await Bullet.travel(this, turn)) return `坐新干线“ほしわたり”到了${o.name}`
     await this.ride(turn, o, together); return `坐大肥鱼巴士到了${o.name}`
   },
+  async car (turn) { return ride(this, turn) }, // your car: beside you, as long as you are in it
+  async getout (turn, { left }) { return left ? '从主人的车上下来了' : { ok: false, text: '本来就没坐在车上' } }, // she has, by now (body.js)
   async neighbor (turn) { // to one of the people who live here, whoever is closest and has a moment; what they say to each other: meetings.js
     const all = this.residents; const o = this.planet(); const m = all && all.meets; const near = () => (m && all.all || []).filter((p) => p.key === o.key && all.free(p) && Date.now() - (m.last.get(p.id) || 0) > 9e5).map((p) => [Walk.apart(o, this.at.pos, all.where(p)), p]).sort((a, b) => a[0] - b[0])
     const some = near()[0]; if (!some) { await this.wait(turn, 8); return '在街上转了转，没有碰到能说话的人' }
@@ -247,6 +250,7 @@ const DO = {
   },
   async follow (turn) { // on another planet: she comes after you
     const you = this.master(); let trip = ''; if (you && of(you.x) !== this.planet()) { const o = of(you.x); const rail = Bullet.pair(this.planet().key) === o.key && await Bullet.travel(this, turn); if (!rail) await this.ride(turn, o); trip = `${rail ? '坐新干线' : '坐大肥鱼巴士'}追到${o.name}，` }
+    if (this.driven()) { const r = await ride(this, turn); return typeof r === 'string' ? trip + r : r }
     await this.emptyHand()
     await this.beside(turn, 2.2, 90, true)
     return trip + '跟着主人在星球上散步'
@@ -267,7 +271,7 @@ for (const [key, npc] of Object.entries(NPCS)) {
   }
 }
 
-const TOWN = ['neighbor']
+const TOWN = ['neighbor', 'car']
 const HOME = 'comb dress piano desk read tidy sleep letter water flowers laundry swing paint tea picnic rabbits cat stars lighthouse fish sail swim shells castle sunbathe bottle sea busstop kite'.split(' ')
 const WHERE = { rose: 'prince', volcano: 'prince', sunset: 'prince', jellyfish: 'sponge', burger: 'sponge', suns: 'wars', saber: 'wars', tabby: 'tokyo', train: 'tokyo', taiyaki: 'tokyo', crossing: 'tokyo', gacha: 'tokyo', hanami: 'tokyo', panda: 'bamboo', teahouse: 'bamboo', noodles: 'bamboo', temple: 'bamboo' }
 Object.assign(WHERE, Trips.WHERE)

@@ -8,7 +8,8 @@ const Drive = (() => {
   const roads = () => (node ? require('./tokyo_roads') : window.Roads)
   const { sin, cos, tan, abs, min, max, hypot, atan2, ceil, floor } = Math
   const run = (g) => { for (;;) { const q = g.next(); if (q.done) return q.value } }
-  const D = { LONG: 1.65, WIDE: 0.69, FAST: 12, BACK: 3.2, CRUISE: 5.6 }
+  const SIZE = 1 // how large the car is: the only place that says so (its pattern, car_model.js, is three blocks long)
+  const D = { SIZE, LONG: 1.5 * SIZE, WIDE: 0.627 * SIZE, FAST: 26, PULL: 12, STOP: 22, BACK: 5, EASY: 12, CRUISE: 5.6 }
   const AXLE = 2.03; const STEP = 0.45
   const rim = (w, l) => { const p = []; for (let k = -9; k <= 9; k++) p.push([-w, k * l / 9.4], [w, k * l / 9.4]); for (let k = -4; k <= 4; k++) p.push([k * w * 0.23, l], [k * w * 0.23, -l]); return p } // [to the right, ahead], so close that no post slips through
   const SKIN = rim(D.WIDE, D.LONG); const ROOM = rim(D.WIDE + 0.14, D.LONG + 0.4)
@@ -37,7 +38,13 @@ const Drive = (() => {
       const q = ctl.pose; const g = W.turned(q.v, q.t, true); const k = 1 - Math.exp(-dt * 12); [c.x, c.z] = W.flat(o, q.v); c.yaw = atan2(-g[0], -g[2]); c.v = ctl.v; c.steer = (c.steer || 0) + (q.steer - (c.steer || 0)) * k; c.y += (ground(o, q.v, c.y) - c.y) * k; c.tilt = (c.tilt || 0) * (1 - k); return out
     }
     let gas = max(-1, min(1, ctl.gas || 0)); if (ctl.hold) gas = 0
-    if (gas > 0) c.v += (c.v < 0 ? 13 : 6.4 * max(0, 1 - c.v / (D.FAST * (0.35 + 0.65 * gas)))) * gas * dt; else if (gas < 0) c.v = c.v > 0.05 ? max(0, c.v + 13 * gas * dt) : max(D.BACK * gas, c.v + 4 * gas * dt); else c.v -= min(abs(c.v), (ctl.hold ? 13 : 2.6) * dt) * Math.sign(c.v)
+    if (!ctl.calm) { // you drive: as far as the pedal goes down, so hard it pulls or brakes, all the way; and so fast it gets in the end
+      const roll = 2.2 * dt; const top = D.FAST * gas
+      if (ctl.hold) c.v -= min(abs(c.v), D.STOP * dt) * Math.sign(c.v)
+      else if (gas > 0) c.v = c.v < 0 ? min(0, c.v + D.STOP * gas * dt) : c.v < top ? min(top, c.v + D.PULL * gas * dt) : max(top, c.v - roll)
+      else if (gas < 0) c.v = c.v > 0.05 ? max(0, c.v + D.STOP * gas * dt) : max(D.BACK * gas, c.v + 6 * gas * dt)
+      else c.v -= min(abs(c.v), roll) * Math.sign(c.v)
+    } else if (gas > 0) c.v += (c.v < 0 ? 13 : 6.4 * max(0, 1 - c.v / (D.EASY * (0.35 + 0.65 * gas)))) * gas * dt; else if (gas < 0) c.v = c.v > 0.05 ? max(0, c.v + 13 * gas * dt) : max(D.BACK * gas, c.v + 4 * gas * dt); else c.v -= min(abs(c.v), (ctl.hold ? 13 : 2.6) * dt) * Math.sign(c.v)
     const most = 0.78 / (1 + abs(c.v) * 0.11); c.steer = (c.steer || 0) + (max(-1, min(1, ctl.turn || 0)) * most - (c.steer || 0)) * (1 - Math.exp(-dt * 7))
     const v = W.way(o, c.x, c.z); let yaw = c.yaw + c.v / AXLE * tan(c.steer) * dt
     if (abs(c.v) > 0.004) {
@@ -98,6 +105,14 @@ const Drive = (() => {
     const line = ks.map((k, i) => pick(i, k)); return line.map((p, i) => ({ v: p, t: flatten(add(line[min(N - 1, i + 1)], line[max(0, i - 1)], -1), p) }))
   }
 
+  // The way bent aside round somebody who stays in it: from i on, to the side where there is room; null: there is none
+  D.round = (o, line, i, who) => {
+    const R = o.r + 1; let at = -1; let near = 1.6; for (let k = i; k < min(line.length - 3, i + 22); k++) { const p = line[k].v; const d = hypot(p[0] - who[0], p[1] - who[1], p[2] - who[2]) * R; if (d < near) { near = d; at = k } } if (at < 0) return null
+    const off = (k, w) => { const { v, t } = line[k]; return unit(add(v, cross(v, t), w / R)) }; const s = dot(add(who, line[at].v, -1), cross(line[at].v, line[at].t)) * R // to its left
+    let best = null; for (const side of [1, -1]) for (const extra of [1.45, 1.75]) { const w = s + side * extra; const list = line.slice(); let bad = 0; for (let k = max(i, at - 11); k <= min(line.length - 1, at + 11); k++) { const e = w * (0.5 + 0.5 * cos(Math.PI * max(0, abs(k - at) - 3) / 8)); const v = off(k, e); const h = ground(o, v, W.high(W.at(o, line[k].v))); bad += D.stuck(o, v, line[k].t, h) ? 1 : 0; list[k] = { v, t: line[k].t } } if (bad) continue; for (let k = max(i, at - 11); k <= min(line.length - 2, at + 11); k++) list[k] = { v: list[k].v, t: flatten(add(list[k + 1].v, list[max(0, k - 1)].v, -1), list[k].v) }; if (!best || abs(w) < best.w) best = { w: abs(w), list } }
+    return best && best.list
+  }
+
   // Out of a tight spot: forward, back, the wheel this way or that, until it stands on the line and looks along it. Every bit of the way, or null.
   const BIT = 0.12
   D.turn = function * (o, c, line, from) {
@@ -124,11 +139,14 @@ const Drive = (() => {
 
   // ----- by itself -----
   // world: { gates: the level crossings, people: [ways], cars: [{ v, t }], now }
+  const between = (a, b, R) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * R
+  // Cars that will be where it is about to be: world.meets(way, seconds from now) says whether one is there then
   class Pilot {
     constructor (line) { this.line = line; this.i = 0; this.still = 0; this.tries = 0; this.turns = null; this.think = null; this.says = '' }
     get left () { return (this.line.length - 1 - this.i) * 0.5 }
       // what it does with the wheel and the pedal this moment; null when it has arrived, false when it cannot get on
-    tick (o, c, world, dt) {
+    tick (o, c, world, dt) { const ctl = this._tick(o, c, world, dt); if (ctl) ctl.calm = true; return ctl }
+    _tick (o, c, world, dt) {
       const R = o.r + 1; const v = W.way(o, c.x, c.z); const t = W.turned(v, nose(c.yaw)); const r = cross(t, v); const { line } = this; const gap = (p) => hypot(p[0] - v[0], p[1] - v[1], p[2] - v[2]) * R
       let best = Infinity; for (let i = max(0, this.i - 4); i < min(line.length, this.i + 14); i++) { const d = gap(line[i].v); if (d < best) { best = d; this.i = i } }
       if (this.i >= line.length - 2 || (this.i >= line.length - 5 && gap(line[line.length - 1].v) < 0.9)) return abs(c.v) < 0.15 ? null : { gas: 0, turn: 0, hold: true }
@@ -142,14 +160,21 @@ const Drive = (() => {
         return { gas: 0, turn: 0, pose: q, v: q.gear * 1.5 }
       }
       { const l = line[min(line.length - 1, this.i + 1)]; if ((this.i < 3 && best > 1.1) || dot(l.t, t) < 0.6 || best > 2.2 || this.stops) { this.stops = false; this.think = D.turn(o, c, line, this.i); return { gas: 0, turn: 0, hold: true } } }
-      const near = [0.25, 0.5, 1, 1.6].find((far) => { const a = far / AXLE * tan(c.steer || 0); const [q, u] = W.along(v, unit(add([t[0] * cos(a), t[1] * cos(a), t[2] * cos(a)], r, -sin(a))), far / R); return D.stuck(o, q, u, ground(o, q, c.y)) }) // it would touch something: slowly, and closer to the line; right before it: stop and think
+      const reach = (steer) => [0.25, 0.5, 1, 1.6].find((far) => { let [p, u] = [v, t]; for (let k = 0; k < 4; k++) { const a = far / 4 / AXLE * tan(steer); u = unit(add([u[0] * cos(a), u[1] * cos(a), u[2] * cos(a)], cross(p, u), sin(a))); [p, u] = W.along(p, u, far / 4 / R) } return D.stuck(o, p, u, ground(o, p, c.y)) }); let near = reach(c.steer || 0) // it would touch something: slowly, and closer to the line; right before it: stop and think
       if (near < 0.4) { if (abs(c.v) < 0.1) this.stops = true; return { gas: 0, turn: 0, hold: true } }
-      const ahead = min(line.length - 1, this.i + Math.round(2 * (near ? 1.1 : 1.5 + abs(c.v) * 0.24))); const g = add(line[ahead].v, v, -1); const [x, z] = [dot(g, r) * R, dot(g, t) * R]; const bend = atan2(-x, z); const turn = max(-1, min(1, atan2(2 * AXLE * sin(bend), hypot(x, z)) / (0.78 / (1 + abs(c.v) * 0.11))))
+      const ahead = min(line.length - 1, this.i + Math.round(2 * (near ? 1.1 : 1.5 + abs(c.v) * 0.24))); const g = add(line[ahead].v, v, -1); const [x, z] = [dot(g, r) * R, dot(g, t) * R]; const bend = atan2(-x, z); let turn = max(-1, min(1, atan2(2 * AXLE * sin(bend), hypot(x, z)) / (0.78 / (1 + abs(c.v) * 0.11))))
+      if (near) { const most = 0.78 / (1 + abs(c.v) * 0.11); let free = near; for (const d of [0, 0.22, -0.22, 0.45, -0.45, 0.8, -0.8, 1.3, -1.3]) { const k = max(-1, min(1, turn + d)); const n = reach(k * most) || 9; if (n > free) { free = n; turn = k; if (n === 9) break } } if (free === 9 && near >= 1) near = undefined } // a little more this way or that, and it gets by
       let want = D.CRUISE; for (let i = this.i; i < min(line.length, this.i + 12); i += 3) want = min(want, D.CRUISE * max(0.34, (dot(line[i].t, t) - 0.35) / 0.65) + (i - this.i) * 0.06)
       want = min(want, 0.7 + this.left * 0.8); if (near) want = min(want, 1.1); if (abs(bend) > 1.2) want = min(want, 1.6); this.says = ''
       for (const q of world.gates || []) if (q.shut) { const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1.5 && z < 9 && abs(dot(d, r)) * R < 3.4) { want = min(want, max(0, z - 5) * 0.9); this.says = '等电车过去' } }
-      for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R; if (z > 0 && z < 5.2 && abs(dot(d, r)) * R < 1.15) { want = min(want, max(0, z - 2.7) * 1.1); this.says = '前面有人' } }
+      const road = this.line; for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R; const width = this.passes > this.i ? 0.95 : 1.15; let by = 9; for (let k = this.i; k < min(road.length, this.i + 16); k++) by = min(by, between(road[k].v, p, R)); if (z > 0 && z < 6.4 && by < width) { want = min(want, max(0, z - 2.7) * 1.1); this.says = '前面有人'; this.who = p } }
+      if (this.says === '前面有人' && abs(c.v) < 0.12) { this.waits = (this.waits || 0) + dt; if (this.waits > 2.6 && !world.stays) { this.waits = 0; const way = D.round(o, line, this.i, this.who); if (way) { this.line = way; this.passes = this.i + 26; this.stops = false } } } else if (!this.says) this.waits = 0
       for (const q of world.cars || []) { if (dot(q.t, t) < 0.4) continue; const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1 && z < 7 && abs(dot(d, r)) * R < 0.95) want = min(want, max(0, z - 3.6) * 1.3) }
+      if (world.meets) { // whoever comes across, or towards it in its lane: it lets them pass first
+        const pace = max(1.6, c.v); let clash = 0; for (let k = 3; k < 15 && !clash; k += 2) { const q = line[min(line.length - 1, this.i + k)]; if (world.meets(q.v, q.t, k * 0.5 / pace, v, t)) clash = k * 0.5 }
+        if (clash && !(this.bold > 0)) { want = min(want, max(0, clash - 2.6) * 1.1); this.says = '让车先走'; if (abs(c.v) < 0.15) { this.lets = (this.lets || 0) + dt; if (this.lets > 5) { this.lets = 0; this.bold = 3 } } } else if (!clash) this.lets = 0
+        if (this.bold > 0) this.bold -= dt
+      }
       const gas = want < 0.12 ? -1 : c.v > want + 0.25 ? -min(1, (c.v - want) * 0.7) : min(1, max(0, (want - c.v) * 0.9 + 0.12))
       if (want > 0.5 && abs(c.v) < 0.2) { this.still += dt; if (this.still > 0.7) { this.still = 0; this.stops = true } } else if (c.v > 1.5) { this.still = 0; if (this.tries && this.i > (this.at || 0) + 4) { this.tries = 0; this.at = this.i } }
       return gas < 0 && c.v < 0.05 ? { gas: 0, turn, hold: true } : { gas, turn }

@@ -38,7 +38,7 @@ void main() {`)
 
   const VERTEX = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
   const FRAGMENT = `
-uniform float seen[8]; // how much there is to be seen of each planet: less than all of it, and it is only painted over the sky here
+uniform float share, seen[8]; // how much there is to be seen of each planet: less than all of it, and it is only painted over the sky here
 uniform vec4 street; // the planet whose streets are wet, as the camera sees its middle; w: how wet
 #define SKY .0004 /* 1 / distance: beyond every planet (the furthest are 2150 blocks away) */
 varying vec2 at; uniform sampler2D picture, deep; uniform vec2 px; /* one point of the screen, whatever its pixels */ uniform float near, far; uniform vec4 others[8]; uniform vec3 tints[8]; uniform float rounds[8]; uniform vec2 wide; uniform vec4 air; // air: what the distance fades into, w: how much. others: the planets as the camera sees them, w: how far each is only a shape
@@ -90,13 +90,37 @@ vec4 glance(vec2 at) {
   }
   return vec4(0.);
 }
+// BEAMS: the lamps of your car (car_lamps.js), out of the depth of the picture: what stands in the fan of one is lit.
+uniform vec4 beamAt[2]; uniform vec3 beamWay, beamUp;
+float ray(float a, float n) { float x = a * n; float i = floor(x); float f = fract(x); f = f * f * (3. - 2. * f); return mix(fract(sin(i * 12.99) * 437.5), fract(sin((i + 1.) * 12.99) * 437.5), f); }
+float beam(vec3 p, float soft) { // how much light is at p
+  vec3 right = cross(beamWay, beamUp); float all = 0.;
+  for (int i = 0; i < 2; i++) {
+    float s = i == 0 ? 1. : -1.; vec3 d = p - beamAt[i].xyz; float ahead = dot(d, beamWay); if (ahead < .04) continue;
+    float a = atan(dot(d, right), ahead) - s * .07; float up = dot(d, beamUp) / ahead; float l = length(d);
+    float fan = exp(-a * a * 7.5) * (1. - smoothstep(.62, .98, abs(a))); float rays = .62 + .5 * ray(a + 9. + s, 17.) + .26 * ray(a + 5. + s, 47.);
+    all += fan * mix(1., rays, smoothstep(.1, .9, l)) * (1. - smoothstep(-.015, .05 + soft, up)) * smoothstep(-1.7, -.28, up) * smoothstep(.04, .5, ahead) / (1. + l * l * .018) * (1. - smoothstep(15., 25., l));
+  }
+  return all * beamAt[0].w;
+}
+vec3 lamps(vec3 k, vec2 at) {
+  if (beamAt[0].w < .01) return k; vec3 look = vec3((at * 2. - 1.) * wide, -1.); float z = 1. / max(w(at), 1e-5); vec3 warm = vec3(1., .93, .78);
+  if (z < 60.) { float b = beam(look * z, 0.); k += (1. - k) * (1. - exp(-1.25 * b * warm * (k + .1))); }
+  // in the air: where the look comes closest to the light, a few steps to both sides
+  vec3 d = normalize(look); vec3 c = (beamAt[0].xyz + beamAt[1].xyz) * .5 + beamWay * 2.6; float near0 = max(.1, dot(c, d)); if (length(c - d * near0) > 4.) return k; float end = min(z * length(look), near0 + 3.4); float from = max(.1, near0 - 3.4); if (end < from) return k;
+  float air0 = 0.; float jump = fract(sin(dot(at, vec2(127.1, 311.7))) * 4375.5); for (int i = 0; i < 9; i++) air0 += beam(d * mix(from, end, (float(i) + jump) / 9.), .02); return k + warm * air0 / 9. * (end - from) * .02;
+}
+${window.Shine ? Shine.GLSL : 'vec3 shine(vec3 k, vec2 at) { return k; }'}
 void main() { // four looks at every spot, for smooth lines
-  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a);
+  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(lamps(gl_FragColor.rgb, at), at), vec3(1.)); gl_FragColor.a = share;
 }`
   I.others = Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1e5, 0)); I.tints = Array.from({ length: 8 }, () => new THREE.Color()); I.rounds = Array.from({ length: 8 }, () => 1); I.seen = Array.from({ length: 8 }, () => 1)
+  const v3 = () => new THREE.Vector3(); I.beam = { much: 0, at: [v3(), v3()], way: v3(), up: v3() } // out in the world
+  const beams = (eye) => { const b = I.beam; const m = eye.matrixWorldInverse; b.at.forEach((p, i) => { const q = ray.copy(p).applyMatrix4(m); U.beamAt.value[i].set(q.x, q.y, q.z, b.much) }); U.beamWay.value.copy(b.way).transformDirection(m); U.beamUp.value.copy(b.up).transformDirection(m) }; const ray = v3()
   I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
-    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, seen: { value: I.seen }, wide: { value: new THREE.Vector2() } }
+    I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, share: { value: 1 }, near: { value: 1 }, far: { value: 1 }, others: { value: I.others }, tints: { value: I.tints }, rounds: { value: I.rounds }, seen: { value: I.seen }, wide: { value: new THREE.Vector2() }, beamAt: { value: [0, 1].map(() => new THREE.Vector4()) }, beamWay: { value: new THREE.Vector3() }, beamUp: { value: new THREE.Vector3() } }
+    if (window.Shine) Object.assign(U, Shine.uniforms())
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }
@@ -115,9 +139,17 @@ void main() { // four looks at every spot, for smooth lines
     renderer.inked = true; const draw = renderer.render.bind(renderer); make(renderer)
     renderer.render = (what, eye) => {
       resize(renderer); if (!I.on) return draw(what, eye) // (then without the mirror)
-      fit(renderer); renderer.setRenderTarget(target); draw(what, eye); U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect
-      renderer.setRenderTarget(null); draw(scene, camera); after(draw, what, eye)
+      fit(renderer); const page = scene.children[0].material; const v = I.veil; if (v) { // a city that fades: first without it (apart.js)
+        const was = v.things.map((m) => m.visible); for (const m of v.things) m.visible = false; press(renderer, draw, what, eye); v.things.forEach((m, i) => { m.visible = was[i] })
+        page.transparent = true; U.share.value = v.share; const clear = renderer.autoClear; press(renderer, draw, what, eye, () => { renderer.autoClear = false }); renderer.autoClear = clear; page.transparent = false; U.share.value = 1
+      } else press(renderer, draw, what, eye)
+      after(draw, what, eye)
     }
+  }
+  function press (renderer, draw, what, eye, last = () => {}) {
+      renderer.setRenderTarget(target); draw(what, eye); U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect; beams(eye)
+      if (window.Shine) Shine.gather(renderer, draw, target, U, eye)
+      renderer.setRenderTarget(null); last(); draw(scene, camera)
   }
   return I
 })()

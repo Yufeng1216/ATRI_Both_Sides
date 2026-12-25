@@ -46,14 +46,16 @@ WHAT = {  # name in home/life.js: (what it is, how likely without a model by day
     "bluemilk": ("在双日星小酒馆喝蓝牛奶", 1, 1), "parts": ("在双日星集市挑零件", 1, 0),
     "neighbor": ("在东京街上找一位住在那里的人说说话、帮点忙", 1, 1),
     "greet": ("跑到主人面前打招呼", 0, 0), "follow": ("去找主人，跟着他一起走走", 0, 0), "hug": ("跑过去抱抱主人", 0, 0),
+    "car": ("坐上主人那辆黑色小车的副驾驶，和他一起兜风（主人说上车、上来、坐我的车时用；这辆车只在东京的街上开，去不了京都和别的星球）", 0, 0), "getout": ("从主人的车上下来", 0, 0),
     # Kyoto
     "matcha": ("去月见庵吃和果子、喝抹茶", 2, 1), "yudofu": ("在冬庵围着小砂锅吃汤豆腐", 1, 2), "rockgarden": ("坐在龙雪院的檐廊上看石庭", 1, 1),
     "raking": ("给石庭耙出水纹", 1, 0), "koi": ("在金阁寺的池边喂锦鲤", 1, 0), "torii": ("在千本鸟居里数鸟居", 1, 1), "stagelook": ("站在清水舞台上看整座小城", 1, 1),
-    "bamboowind": ("在岚山的竹林里听竹子响", 1, 1), "maplebridge": ("在渡月桥上看红叶", 1, 1), "steppingstones": ("蹲在鸭川的乌龟飞石上看水", 1, 0), "greatbell": ("敲四季之树背后的大梵钟", 1, 1),
+    "bamboowind": ("在岚山的竹林里听竹子响", 1, 1), "maplebridge": ("在渡月桥上看红叶", 1, 1), "poemcards": ("在红叶亭的榻榻米上玩歌牌", 1, 1), "maplefall": ("在红叶亭的外廊上看瀑布和红叶", 1, 1), "steppingstones": ("蹲在鸭川的乌龟飞石上看水", 1, 0), "greatbell": ("敲四季之树背后的大梵钟", 1, 1),
     "kimono": ("去花衣试和服", 1, 0), "umbrellashop": ("在和伞铺给油纸伞画花", 1, 1), "incensepaper": ("在香与纸的小店闻香", 1, 1), "teabooks": ("在茶与旧书的铺子里翻旧书", 1, 1), "hotfoot": ("在山茶汤泡脚", 1, 2),
 }
-SIGHTS = {"stars", "sunset", "sea", "suns", "temple", "lighthouse", "hanami", "crossing", "train", "tabby", "busstop", "panda", "rockgarden", "stagelook", "maplebridge", "torii", "wheel", "zoo", "sky", "fireworks"}  # she stops to look, and says what she sees (home_eyes.py)
+SIGHTS = {"stars", "sunset", "sea", "suns", "temple", "lighthouse", "hanami", "crossing", "train", "tabby", "busstop", "panda", "rockgarden", "stagelook", "maplebridge", "maplefall", "torii", "wheel", "zoo", "sky", "fireworks"}  # she stops to look, and says what she sees (home_eyes.py)
 WITH_YOU = ("greet", "follow", "hug")
+ON_YOUR_WORD = ("car", "getout")  # never by her own idea alone: when you ask, or when you get into the car close by (home/main.js)
 OUTFITS = {"sailor": "水手服", "sundress": "蓝色连衣裙配草帽", "yukata": "牵牛花浴衣", "swimsuit": "水手领连体泳装", "pajamas": "星星睡衣",
            "spring": "春天的樱花野餐裙", "summer": "夏天的海风裙裤和船锚帽", "autumn": "秋天的橡果斗篷", "winter": "冬天的牛角扣大衣和红围巾"}
 THOUGHTS = ["今天的海风好舒服", "主人现在在忙什么呀", "好——开始吧", "萝卜子一个人也能过得很好哦"]
@@ -71,7 +73,7 @@ ABOUT = {  # each planet: (in a few words, all of it)
     "sponge": ("海绵宝宝的星球", "像在海底，天上飘着花，有菠萝屋、水母、汉堡店、海之霸和沙滩，海绵宝宝、章鱼哥和派大星是邻居；星球另一边是比奇堡市，有市政厅、驾校、电影院、冰淇淋派对船和手套乐园"),
     "wars": ("两个太阳的沙漠星球", "天上有两个太阳，有沙丘和篝火，住着小机器人哔哔、滚来滚去的修理机器人骨碌和斗篷商贩沙沙"),
     "tokyo": ("照着东京做的小星球，主人在这个世界里的家在这里", "主人在这里的家是向日葵庄101，一间一楼的小公寓，有床、暖桌、书桌和小厨房，你可以去做客，但那是主人的家，不是你的家。城里分十二个区，电车绕着整颗星球跑，每个区一站：浅草（雷门、浅草寺、卖鲷鱼烧的仲见世）、上野（樱花公园、动物园）、秋叶原（扭蛋、游戏厅、漫画店）、池袋（水族馆、猫咖、游戏中心）、新宿（歌舞伎町的女仆咖啡厅、卡拉OK、烤串横丁）、原宿（竹下通、明治神宫、古着店）、涩谷（大路口、八公、104、可以坐塔里的电梯上天台的 SHIBUYA SKY）、台场（电视台、摩天轮、足汤，大肥鱼巴士停在这里）、六本木（东京塔、虎之门之丘、美术馆）、银座（东京站、面包店、能一层层走上屋顶的银座公园）、米花町（主人的公寓、毛利侦探事务所）、两国（晴空塔、国技馆）。坐在肚子里的橘猫巴士也在城里绕圈；发条机器人铜豆、吉祥物灯丸、招福、塔塔在街上招呼客人"),
-    "kyoto": ("照着京都做的小小星球，东京的邻居，坐新干线“ほしわたり”直达", "比东京小一圈，四面同时是四个季节：车站前是春天，清水寺的舞台下面全是樱花；鸭川和岚山的竹林是夏天；背面是红叶，有渡月桥和金阁寺；还有一面下着雪，有龙雪院的石庭。稻荷大社有千本鸟居和守钥匙的白狐稻穗，老街上有和果子、和伞、线香、和服的小店，还有泡脚的山茶汤，另一头立着一棵四季之树和一口大钟"),
+    "kyoto": ("照着京都做的小小星球，东京的邻居，坐新干线“ほしわたり”直达", "比东京小一圈，四面同时是四个季节：车站前是春天，清水寺的舞台下面全是樱花；鸭川和岚山的竹林是夏天；背面是红叶，有渡月桥、金阁寺，还有悬在瀑布边、专门用来比歌牌的红叶亭；还有一面下着雪，有龙雪院的石庭。稻荷大社有千本鸟居和守钥匙的白狐稻穗，老街是挂满灯笼的花见小路，有和果子、和伞、线香、和服的小店，还有泡脚的山茶汤，另一头立着一棵四季之树和一口大钟"),
     "bamboo": ("竹海里的山镇", "川西那样的木楼沿着街往上排，有茶馆、挂灯笼的老街、水车和戏台，长石阶通到山顶的道观，竹林里住着一只大胖熊猫，砚台山灵松砚在广场上扫银杏叶，街边面馆的主厨是一只白鹅鹅师傅，山坡上有一间功夫武馆，街上有包子铺和糖画摊，还有泡茶的小熊猫栗子、送信的白鹤云信和刚冒头的竹笋笋宝"),
 }
 PLANETS = {k: f"{name}（{ABOUT[k][0]}）" for k, name in NAMES.items()}
@@ -181,7 +183,7 @@ def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
 def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from=""):
     """What she does next: (what, thought, more). ask: brain.ChatEngine.ask; where: the planet
     each thing is on ("" anywhere); you: where you are, in words (home_company.py)."""
-    can = [w for w in can if w in WHAT and (with_you or w not in WITH_YOU)]
+    can = [w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)]
     here = [w for w in can if where.get(w, planet) == planet]
     groups = {}
     for w in random.sample(can, len(can)):  # no fixed favourites from the order

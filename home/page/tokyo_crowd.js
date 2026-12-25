@@ -1,5 +1,5 @@
 // Walking silhouettes. Positions are in sky space outdoors and in the shop's own frame indoors.
-/* global Figures, THREE, Planet, Shapes, Sites, TokyoMap, TokyoPlan, TokyoGround, Roads, Town */
+/* global Figures, THREE, Planet, Shapes, Sites, TokyoMap, TokyoPlan, TokyoGround, Roads, Town, Manners */
 'use strict'
 const Crowd = (() => {
   const { sin, cos, PI, hypot, min, max, abs } = Math
@@ -142,7 +142,11 @@ const Crowd = (() => {
   }`
 
   function paths () {
-    const blocked = Roads.obstacles(TokyoPlan), ways = []
+    const blocked = Roads.obstacles(TokyoPlan), ways = [], lanes = new Map(), R = TokyoMap.R+1
+    const cell = v => v.map(q => Math.floor(q*R))
+    for (const l of Roads.build().loops) if (l.LONG>16) for (const p of l.points) { const k=cell(p).join(); lanes.has(k) ? lanes.get(k).push(p) : lanes.set(k,[p]) }
+    // whether a car would brush past there
+    const driven = v => { const c=cell(v); for (let x=-1;x<2;x++) for (let y=-1;y<2;y++) for (let z=-1;z<2;z++) if ((lanes.get([c[0]+x,c[1]+y,c[2]+z].join()) || []).some(p => hypot(p[0]-v[0],p[1]-v[1],p[2]-v[2])*R<.95)) return true; return false }
     for (const {w,t} of TokyoPlan.plan.all) {
       const {i,key} = w
       const kerbs = t.streets.filter(l => l[2] === 'street')
@@ -167,7 +171,7 @@ const Crowd = (() => {
           const p = TokyoMap.way(i,a,b)
           if (blocked(p,.34) || TokyoMap.ward(p) !== i || rails.some(([c,d]) => (a-c)**2+(b-d)**2<4.8) ||
               posts.some(([c,d]) => (a-c)**2+(b-d)**2<.235) ||
-              (!type && kerbs.some(([line,width]) => Town.away(a,b,line)[0] < width+.03))) finish()
+              (!type && driven(p)) || (!type && kerbs.some(([line,width]) => Town.away(a,b,line)[0] < width+.03))) finish()
           else run.push({x:a,z:b,v:p})
         }
         finish()
@@ -233,8 +237,8 @@ const Crowd = (() => {
     list.forEach((p,j) => {
       const k = p.figure || (kinds.includes(p.kind) ? p.kind : p.kind === 'eat' ? 'pack' : ['suit','office','pack','long','hood'][j%5])
       if (!groups.has(k)) groups.set(k,[])
-      groups.get(k).push({...p,j})
-      if (!indoor && p.kind !== 'rain' && j%7 && !dry) { if (!groups.has('brolly')) groups.set('brolly',[]); groups.get('brolly').push({...p,j}) }
+      const one = {...p,j}; groups.get(k).push(one)
+      if (!indoor && p.kind !== 'rain' && j%7 && !dry) { if (!groups.has('brolly')) groups.set('brolly',[]); groups.get('brolly').push({...p,j,twin:one}) }
     })
     const batches = []
     for (const [k,people] of groups) {
@@ -292,6 +296,11 @@ const Crowd = (() => {
           const p = people[n]
           if (indoor) {
             let x=p.x,z=p.z,yaw=p.yaw || 0, walk=0, phase=p.j*2.37
+            if (p.move) { // somebody else says where (bullet_folk.js)
+              const m = p.move(); if (!m) continue
+              base.setXYZ(j,m.x,m.y+(m.sit ? .06 : 0),m.z); front.setXYZ(j,sin(m.yaw),0,cos(m.yaw)); up.setXYZ(j,0,1,0); step.setXYZW(j,phase+(m.gone || 0)*p.rate,m.walk,p.scale || .96,m.seen)
+              accent.setXYZ(j,p.ink.r,p.ink.g,p.ink.b); job.setX(j,m.sit ? 4 : 0); gait.setXYZ(j,...p.gait); j++; continue
+            }
             if (p.long) {
               const s = (time*.84+p.j)% (p.long+2)
               if (s < p.long) {
@@ -305,16 +314,29 @@ const Crowd = (() => {
             base.setXYZ(j,x,(p.y || 0)+(/^(sit|eat)$/.test(p.kind) ? .06 : 0),z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
             step.setXYZW(j,phase,walk,p.scale || .96,1)
           } else {
-            const {run,len} = p.path, period=len/p.pace+p.wait, elapsed=(time+p.offset*period)%period
-            const stop=min(.85,len*.19), s=elapsed*p.pace-min(p.wait,max(0,elapsed-stop/p.pace))*p.pace
+            const {run,len,lanes} = p.path, crossing=lanes && lanes.length>0 // whoever crosses a street looks first (tokyo_manners.js)
+            let s, walk=1, seen
+            if (crossing) {
+              const q=rain ? p.twin : p
+              if (!rain) { Manners.walk(p,now); p.v=null }
+              if (!q || !q.seen) continue
+              s=q.s; seen=q.seen; walk=q.still ? 0 : 1
+            } else {
+              const period=len/p.pace+p.wait, elapsed=(time+p.offset*period)%period, stop=min(.85,len*.19)
+              s=elapsed*p.pace-min(p.wait,max(0,elapsed-stop/p.pace))*p.pace
+              if (p.wait) walk=smooth(abs(s-stop)*3)
+              seen=smooth(min(s,len-s)/.85)
+            }
             const pos=clamp(s/len)*(run.length-1), i=min(run.length-2,Math.floor(pos)), u=pos-i
             const a=run[i].v,c=run[i+1].v
             const x=a[0]+u*(c[0]-a[0]),y=a[1]+u*(c[1]-a[1]),z=a[2]+u*(c[2]-a[2])
+            if (crossing && !rain) p.v=[x,y,z]
+            if (!dry) seen*=Manners.beside(x,y,z)
             const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2], l=1/Math.sqrt(dx*dx+dy*dy+dz*dz)
             if (sight && !sight.stands(x,y,z,4,least)) continue
             const R=r+(run[i].h || 0)+u*((run[i+1].h || 0)-(run[i].h || 0)); base.setXYZ(j,o.space[0]+x*R,o.space[1]+y*R,o.space[2]+z*R)
             up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
-            step.setXYZW(j,s*p.rate+p.j*2.37,p.wait ? smooth(abs(s-stop)*3) : 1,p.scale,smooth(min(s,len-s)/.85))
+            step.setXYZW(j,s*p.rate+p.j*2.37,walk,p.scale,seen)
           }
           accent.setXYZ(j,p.ink.r,p.ink.g,p.ink.b); job.setX(j,p.job); gait.setXYZ(j,...p.gait); j++
         }

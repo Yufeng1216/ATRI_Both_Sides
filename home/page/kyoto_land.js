@@ -33,7 +33,7 @@ const KyotoLand = (() => {
     }
     out.v.push(line.v[n - 1]); if (line.h) out.h.push(line.h[n - 1]); if (wide) out.w.push(line.w[n - 1]); return out
   }
-  const ROUND = /二年坂|音羽|千本鳥居|奥の道|清水裏|竹の道|金閣の池|川端|^南$|嵯峨/
+  const ROUND = /二年坂|音羽|千本鳥居|奥の道|清水裏|竹の道|金閣の池|紅葉坂|川端|^南$|嵯峨/
   const pieces = (line) => { const list = []; for (let i = 0; i + 1 < line.v.length; i++) { const [a, b] = [line.v[i], line.v[i + 1]]; list.push({ a, b, n: unit(cross(a, b)), long: M.apart(a, b) / R, i }) } return list }
   L.LANES = M.LANES.map((l) => { const q = ROUND.test(l.name) ? bend(l) : l; return { ...q, pieces: pieces(q) } })
   L.RIVER = bend({ ...M.RIVER, h: null }); L.RIVER.pieces = pieces(L.RIVER)

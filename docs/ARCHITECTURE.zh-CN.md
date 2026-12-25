@@ -87,7 +87,7 @@ flowchart TD
     H --> SA["status.py<br/>她现在的状态"]
 ```
 
-按键都写在 Home 右上角齿轮里的手册上（`/` 或手柄 `Menu`，`page/manual.js` + `page/manual.css`），按当前用的设备显示。原则：只用手柄就能完成所有操作；和居民聊天时 `LB` 直接说话，`B` 离开。
+按键都写在 Home 右上角齿轮里的手册上（`/` 或手柄 `Menu`，`page/manual.js` + `page/manual.css`；聊天框同一画风，见 `page/talk.css`），按当前用的设备显示。原则：只用手柄就能完成所有操作；和居民聊天时 `LB` 直接说话，`B` 离开。
 
 按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`H` 收起地图（按 `Esc` 放出鼠标后，点小地图上的地点就给你带路，拖动可以转到背面）、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
 
@@ -124,7 +124,7 @@ flowchart LR
 
 你自己能带的东西在 `page/carry.js`：1 是伞（下雨下雪会自动撑开），2 是滑板车；尺寸按方块人的身材做，跟着 `measure.js` 一起缩放。
 
-你自己的车（东京）由几个小模块组成。`home/car.js` 记着它停在哪：每次打开 Home 都在向日葵庄旁边的路上，之后你停哪它就在哪，直到关掉 Home；对走路的人来说它是障碍物（`Walk.block`）。窗口里 `car_drive.js` 是驾驶本身（按地面图挡住车身；在 `tokyo_roads.js` 的街道图上找路；自动驾驶靠左走，会等人、等电车、跟车，掉头时搜索前进后退的组合），`car_model.js` 是车的样子，`page/car.js` 管方向盘、镜头、车内屏幕、声音和地图标记。开车由窗口算，服务端逐步核对并告诉别的窗口。`Q` 自动开到地图上选的点，`3` 把车叫过来。会碰到它的车流会淡出，和车流彼此之间一样。
+你自己的车（东京）由几个小模块组成。`home/car.js` 记着它停在哪：每次打开 Home 都在向日葵庄旁边的路上，之后你停哪它就在哪，直到关掉 Home；对走路的人来说它是障碍物（`Walk.block`）。窗口里 `car_drive.js` 是驾驶本身（油门和刹车都是线性的；按地面图挡住车身；在 `tokyo_roads.js` 的街道图上找路；自动驾驶靠左走，会给路人和别的车让路、等电车，掉头时搜索前进后退的组合），车的样子在 `car_model.js`、`car_cabin.js`、`car_paint.js`，灯光在 `car_lamps.js`，声音在 `car_sound.js`，`page/car.js` 管方向盘、镜头、车内屏幕、声音和地图标记。开车由窗口算，服务端逐步核对并告诉别的窗口。`Q` 自动开到地图上选的点，`3` 把车叫过来。会碰到它的车流会淡出，和车流彼此之间一样。请 ATRI 上车由 `passenger.js` 负责，她真的坐下了才算成功；`app/home_truth.py` 每次都把她此刻真实的状态告诉模型，话和动作对不上就改正。
 
 `rumble.js` 是手柄的全部震动：碰撞、路沿和落地、起步加速时轻轻几下、车和滑板车的路感（越快越密，柏油、石板、草地各不同）、铁轨接缝、近处驶过的电车、开门。每一下都很短，重的会盖过轻的；`0` 或 LT + B 开关。
 
@@ -153,11 +153,11 @@ flowchart LR
 - **主动**：`app/resident_will.py` 给每人记着最多三件“心里的打算”（记忆里的“打算”），几天里一步步做下去；决定下一步去哪的同一次提问会推进它。`residents_will.js`：看见你时可能走过来先开口，带你去一个地方、你落后了就停下等，你沉默时多说一句。都有次数限制，不会缠人。
 - **看到的东西**：想事情和聊天时看的是图片本身；同一次回答里顺带写一句画面里有什么（`app/resident_sight.py`，每人留最近五条），图片随后删掉。
 - **做事的间隙**：`page/resident_alive.js`：小动作和眼神。由模型按此刻挑选，没有时用文件里的 `habits`；手臂按衣服的厚度让开身体。
-- **声音**：`app/resident_voice.py`（Kokoro，CPU，三句同时合成）只说对你说的话；`page/resident_voice.js` 从人站的地方放出来。
+- **声音**：`app/resident_voice.py` 只说对你说的话。引擎和 ATRI 的一样（`resident_gsv.py`，CPU，各用各的），音色来自 `home/residents/voices/` 里由 AI 按描述设计的参考音频，每人六种心情，按这句话的内容挑；说完先听一遍，漏字就重来。没有这个模型时用 Kokoro。`page/resident_voice.js` 从人站的地方放出来。
 - **记忆**：`memories.py` 是 ATRI 和每个居民共用的一种记忆，各有各的文件，互相看不见。一件事只有真的发生完才由程序记进 `happenings.py`，在场的人再各自记住自己的那一份；不在场的人只能听说。想起什么看当时的话、人、地点和天气，没有合适的就什么也不想起。改正过的旧说法不再用。
 - **熟起来**：一开始是陌生人，不知道名字。一天只能近一点点，沉默和话少不扣分。
 - **住处**：塔楼高层（坐电梯）、研修生宿舍、开放走廊的公寓、和爸爸同住的一户建，各不一样（`page/tokyo_family*.js`、`tokyo_home_*.js`）。
-- **衣服**：每人几套，`residents_wardrobe.js` 按季节、天气、地点和当时在做的事挑，不当着你的面换。衣服由 `dress_resident.py` 和 `clothes/` 裁出来，原来的模型不动。
+- **衣服**：每人几套，`residents_wardrobe.js` 按季节、天气、地点和当时在做的事挑，不当着你的面换。衣服由 `dress_resident.py` 和 `clothes/` 裁出来（裙子：`clothes/skirt.py` 按腰臀量体并排褶，`skirt_art.py` 画布料和刺绣，明暗按同一组褶来；走动由 `resident_cloth.js` 管），原来的模型不动；只换图案的（如小涩的官方校服）用 `dye_resident.py`，形状一点不变。
 - **走路**：`page/resident_gait.js`，屈膝、脚跟先着地，步子随快慢变长。
 - **声音**：居民和居民、居民和 ATRI 之间只有气泡。ATRI 的声音只对你。
 - Home 关着时什么也不发生；你在别的星球上时只是不画他们，他们照常过。时间跟电脑走，和你把天空调到几点无关。
@@ -191,9 +191,10 @@ flowchart LR
     GD["guide.js、guide_work.js、page/guide.js<br/>算出沿街的路，在真实路面上画成一道金色的光尘，走到就消失；<br/>进一个区时显示区名"] --> HJ
     GP["gamepad.js<br/>Xbox 手柄"] --> SR
     MA["manual.js<br/>齿轮、小工具下的按键提示、按键手册"] --> SR
-    ME["measure.js<br/>你有多大：一个数，所有星球通用，不影响别人"] --> PE
+    ME["measure.js<br/>你和她有多大：各一个数，所有星球通用；以路人为尺，一米 1.08 格"] --> PE
     TA["talk.js<br/>输入框、字幕"] --> HJ
     HJ --> IN["ink.js<br/>漫画画风：墨线、平涂、网点；远处的星球是一个圆"]
+    LT["shine.js<br/>跟着钟点走的太阳：暖面和冷面、光柱、<br/>灯的辉光、玻璃和水面的反光"] --> IN
     BK["bake.js<br/>按画出来的形状算出：<br/>ground.bin 哪里能走、多高<br/>sight.bin 镜头看不穿哪里"] --> WK
     BK --> EY["eye.js<br/>镜头不穿墙"] --> HJ
     SO["solids.js、far.json<br/>哪里走不过去"] --> PLN["island.js、planets.js"]
@@ -214,7 +215,7 @@ flowchart LR
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
     CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
-    NK["tokyo_nooks.js、tokyo_nooks_art.js、tokyo_stair.js<br/>藏在街角的彩蛋，不上地图也不立路牌：<br/>位置和互动；画法；走上红扶手石阶"] --> PN
+    NK["tokyo_nooks.js、tokyo_nooks_art.js、tokyo_nooks_fine.js、<br/>tokyo_yongen.js、tokyo_stair.js<br/>藏在街角的彩蛋，不上地图也不立路牌：<br/>位置和互动；画法；走上红扶手石阶"] --> PN
     IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_family（谁的家在哪、能做什么）、tokyo_family_homes 和 tokyo_home_shibu、_vivi、_victoria、_maya（四位居民的家）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
@@ -222,7 +223,7 @@ flowchart LR
     TR --> STN["station.js<br/>报站是 ATRI 的声音，在车站附近才听得见"]
 ```
 
-夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
+夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车，`tokyo_manners.js` 事先排好谁先过，车和人的路线不相撞。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
 
@@ -233,16 +234,16 @@ flowchart LR
 ```mermaid
 flowchart LR
     KM["kyoto_map.js、kyoto_land.js<br/>东西摆在哪，山、河、季节"] --> KY["kyoto.js"]
-    KK["kyoto_kit.js<br/>屋顶、纸门、灯笼、门帘"] --> KH["kyoto_houses、kyoto_sights、kyoto_inside、kyoto_station"] --> KY
+    KK["kyoto_kit.js<br/>屋顶、纸门、灯笼、门帘"] --> KH["kyoto_houses、kyoto_sights、kyoto_inside、kyoto_station、<br/>kyoto_maple（红叶亭和瀑布）、kyoto_gion（花见小路）"] --> KY
     KG["kyoto_ground、kyoto_green、kyoto_air<br/>石板路、树、天上飘的东西"] --> KY
     KF["kyoto_folk.js、kyoto_fox.js<br/>几个灰色路人、守神社的白狐"] --> KY
     KS["kyoto_spots.js<br/>在那里能做什么，两个家"] --> PLC["../seats.js、../uses.js、../kyoto_homes.js"]
-    SK["shinkansen.js<br/>两列车，只由时间决定"] --> SC["shinkansen_car.js、shinkansen_station.js<br/>车、铁路、两边的站台"]
+    SK["shinkansen.js<br/>两列车，只由时间决定"] --> SC["shinkansen_car.js、bullet_model.js、shinkansen_station.js<br/>车、铁路、两边的站台；bullet_folk.js 是乘车的路人"]
     SK --> BR["../bullet_ride.js<br/>你和 ATRI：走着上车、走着下车"]
     SK --> RR["../residents_rail.js<br/>居民：走去站台、等车、坐车、逛逛、回家"]
 ```
 
-两列车同时从两头出发，半路交会。站在一颗上看不到另一颗，也看不到铁路；路上离开的那颗先消失，快到时另一颗才出现（`ink.js` 的 `seen`）。镜头近的时候坐在你的座位上，拉远就在车外跟着飞。店门口的帘子下沿要高过地板 1.6，不然谁都走不进去。
+两列车同时从两头出发，半路交会。站在一颗上看不到另一颗，也看不到铁路；路上离开的那颗先消失，快到时另一颗才出现（`apart.js`）。镜头近的时候坐在你的座位上，拉远就在车外跟着飞。店门口的帘子下沿要高过地板 1.6，不然谁都走不进去。
 
 ### 又大又不卡
 

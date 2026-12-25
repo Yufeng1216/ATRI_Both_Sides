@@ -79,6 +79,16 @@ const Shinkansen = (() => {
   // where one waits, `along` it from its middle (-8 to 8); rails: what one looks at
   const flat = (city, along, off) => { if (city === 'tokyo') { const p = Line.at(S.TOKYO.s + along, S.TOKYO.off - off); return { x: T.mid[0] + p.x, z: T.mid[1] + p.z } } const [x, z] = W.flat(K, unit([along, K.r + 1, S.KYOTO.z + off])); return { x, z } }
   S.platform = (city, along = S.DOOR) => flat(city, along, 2.5); S.rails = (city, along = 0) => flat(city, along, 0)
+  // How far one sees from `at` (out in the world, beside the train) along `dir` before the side of a train is in the way: the camera stays out of it
+  S.bars = (city, at, dir, now) => {
+    const n = S.here(city, now); let least = 99; if (n === undefined) return least; const from = [at.x, at.y, at.z]; const way = [dir.x, dir.y, dir.z]
+    for (let i = 0; i < CARS; i++) {
+      const c = S.car(now, n, i); const d = add(from, c.pos, -1); let a = -1e9; let b = 1e9
+      for (const [axis, low, high] of [[c.dir, -STEP / 2, STEP / 2], [c.right, -1.32, 1.32], [c.up, -0.3, 3.4]]) { const p = dot(d, axis); const v = dot(way, axis); if (Math.abs(v) < 1e-6) { if (p < low || p > high) a = 1e9; continue } const [s, t] = [(low - p) / v, (high - p) / v]; a = Math.max(a, Math.min(s, t)); b = Math.min(b, Math.max(s, t)) }
+      if (a > 0 && a < b) least = Math.min(least, a)
+    }
+    return least
+  }
   S.here = (city, now) => [0, 1].find((n) => S.at(now, n).city === city) // the train that stands there, or undefined
   S.next = (city, now) => { const n = S.here(city, now); if (n !== undefined) return { train: n, stands: true, leaves: S.at(now, n).waits }; const m = [0, 1].find((q) => S.at(now, q).to === city); return { train: m, stands: false, comes: S.at(now, m).left, leaves: S.at(now, m).left + WAIT } }
   return S

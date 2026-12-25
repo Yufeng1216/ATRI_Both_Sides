@@ -311,7 +311,8 @@ const Traffic = (() => {
     const moving = list.filter(c => c.route)
     root.updateTime = (now = Date.now(), sight = null) => { // sight: those one cannot see are left out (sight.js)
       const least = sight && sight.high(5)
-      apart(moving,now); yours(moving)
+      Manners.drive(now); apart(moving,now); yours(moving)
+      for (const c of moving) if (c.past>now) c.fade*=Manners.fade(c)
       for (let j=0;j<batches.length;j++) {
         const {cars,base,up,front,state,mesh,g} = batches[j]
         let i = 0
@@ -488,7 +489,7 @@ const Traffic = (() => {
   }
   function schedule () { const p=plan(); let r; do r=p.next(); while (!r.done); return r.value }
   function outdoors () { return fleet(schedule().cars) }
-  const T = { half, model, fleet, apart, plan, schedule, locate, outdoors, about, yours: m => { mine=m } }
+  const T = { half, model, fleet, apart, plan, schedule, locate, outdoors, about, yours: m => { mine=m }, mine: () => mine }
   return T
 })()
 if (typeof module !== 'undefined') module.exports = Traffic

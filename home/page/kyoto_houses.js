@@ -1,6 +1,6 @@
 // The town houses of Kyoto: narrow in front and deep, lattices, low upper floors with slits like an insect cage, a little
 // roof over the street, split bamboo before the wall. row(): those nobody goes into; shell(): the walls round a real room.
-/* global KyotoKit */
+/* global KyotoKit, KyotoGion */
 'use strict'
 const KyotoHouses = (() => {
   const K = KyotoKit; const { C, H, both, each, sheet, bar, post, pole, gable, slats, shoji, noren, chochin, andon, inuyarai, sudare, bench, crown } = K; const { sin, cos, round, abs, PI, max } = Math
@@ -34,7 +34,7 @@ const KyotoHouses = (() => {
     const n = s.n; const [c, plaster] = COATS[s.on] || COATS.haru; const w = s.w - 0.08; const a = -s.back + 0.25; const b = s.front - 0.5; const gion = s.on === 'gion'; const k = (n * 7 + 3) % 6; const low = 2.45; const m = (a + b) / 2
     f.shade(s.w + 0.4, 0, 0, s.back + 0.4); f.box(2 * w + 0.06, 1.7, b - a + 0.06, C.stone, 0, -0.71, m); f.box(2 * w, low, b - a - 0.02, plaster, 0, low / 2 + 0.1, m)
     for (const q of both) for (const z of [a, m, b]) f.box(0.14, low, 0.14, c, q * (w - 0.05), low / 2 + 0.1, z); f.box(2 * w, 0.42, 0.06, C.dark, 0, 0.36, a - 0.01); for (const q of both) f.box(0.05, 0.7, b - a, C.dark, q * w, 0.45, m) // charred boards below
-    f.box(2 * w, low - 0.1, 0.05, C.ink, 0, low / 2 + 0.06, b + 0.005); f.as('pane', () => f.box(2 * w - 0.2, 1.5, 0.02, [0xe89a48, 0xffe2a8], 0, 1.35, b + 0.035))
+    f.box(2 * w, low - 0.1, 0.05, C.ink, 0, low / 2 + 0.06, b + 0.005); f.as('room', () => f.box(2 * w - 0.2, 1.5, 0.02, [0xe6bd7c, C.paper], 0, 1.35, b + 0.035)); each(6, (i) => f.box(2 * w - 0.2, 0.02, 0.012, c, 0, 0.72 + i * 0.26, b + 0.05)); each(round(w / 0.17), (i) => f.box(0.018, 1.5, 0.012, c, -w + 0.2 + i * 0.35, 1.35, b + 0.05)) // paper screens
     const door = n % 2 ? 1 : -1; const dx = door * (w - 0.72); const lx = -door * 0.62; const lw = 2 * w - 1.6; f.box(2 * w, 0.16, 0.12, c, 0, 2.32, b + 0.05); f.box(0.12, low, 0.14, c, dx - door * 0.62, low / 2 + 0.1, b + 0.04)
     const open = k === 1 || k === 4
     if (open) { noren(f, dx - door * 0.02, 2.2, b + 0.16, 1.15, 0.85, DYES[n % 6], WORDS[n % 12].length > 1 ? ['', WORDS[n % 12], ''] : ['', WORDS[n % 12], ''], { fg: n % 6 === 4 ? '#3a2a20' : '#f7f0de' }); slats(f, lx, 1.62, b + 0.07, lw, 1.2, round(lw / 0.11), c); f.box(lw, 0.75, 0.08, c, lx, 0.5, b + 0.05); goods(f, n % 3, lw, b + 0.36) } else {
@@ -42,7 +42,7 @@ const KyotoHouses = (() => {
       slats(f, lx, 1.42, b + 0.09, lw, 1.62, round(lw / (n % 3 ? 0.09 : 0.14)), c, 0.07); f.box(lw + 0.1, 0.5, 0.16, C.dark, lx, 0.36, b + 0.03)
       if (k !== 3) inuyarai(f, lx, b + 0.06, lw - 0.06, { c: gion ? C.bamboo : [0x7a6a48, 0xb8a878] }); else { f.box(lw * 0.8, 0.05, 0.42, c, lx, 0.46, b + 0.3); for (const q of both) bar(f, c, [lx + q * lw * 0.3, 0.1, b + 0.1], [lx + q * lw * 0.3, 0.44, b + 0.42], 0.05); each(4, (i) => pot(f.at ? f : f, lx + (i - 1.5) * 0.42, b + 0.72, i + n)) }
     }
-    pot(f, dx - door * 0.66, b + 0.34, n); pent(f, w + 0.02, low - 0.02, b); if (n % 3 === 0) shoki(f, 0.3, low + 0.24, b + 0.35)
+    if (gion) KyotoGion.bits(f, n, { w, b, dx, lx, lw, door }); pot(f, dx - door * 0.66, b + 0.34, n); pent(f, w + 0.02, low - 0.02, b); if (n % 3 === 0) shoki(f, 0.3, low + 0.24, b + 0.35)
     if (gion || k === 2) { chochin(f, dx + door * 0.5, 1.86, b + 0.42, 0.78, { c: gion ? [0xff5a34, 0xffb890] : [0xffb45e, 0xfff0c4], text: gion ? '祇園' : WORDS[(n + 5) % 12].slice(0, 1), fg: gion ? '#fff4e0' : '#3a1a14' }); if (gion) chochin(f, lx - door * lw * 0.45, 1.86, b + 0.5, 0.7, { c: [0xffb45e, 0xfff4d0] }) } else andon(f, dx - door * 0.7, 1.55, b + 0.16, 0.6, { text: WORDS[(n + 2) % 12].slice(0, 1), legs: 0 })
     above(f, w, a, b, low + 0.05, { up: gion || n % 5 === 4 ? 1.95 : 1.25 + 0.12 * (n % 3), c, plaster, kind: gion || n % 5 === 4 ? 'tea' : 'slits', n })
     f.box(0.85, 1.85, 0.06, C.dark, -door * w * 0.4, 1.02, a - 0.04); slats(f, door * w * 0.45, 1.5, a - 0.04, 0.95, 0.7, 8, c); if (n % 2) { f.rod(0.03, 0.03, 1.5, C.bamboo, door * w * 0.35, 2.1, a - 0.22, 0, 0, H) }

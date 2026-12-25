@@ -2,7 +2,7 @@
 // to) are put up, a little every frame, and given back some time after everybody has left. All
 // the others are a round disc each, deep at the rim, light within (ink.js), which is all one sees of
 // another planet anyway (ink.js). So it does not matter how many planets there are.
-/* global Bullet, Ink, WeatherShow, THREE, Planet, Props, Stories, Whale */
+/* global Apart, Bullet, Ink, WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
   const W = {}; const PEOPLE = () => window.homePeople || []
@@ -15,6 +15,7 @@ const Worlds = (() => {
   }
   W.seen = (key, camera) => { there[key].s.root.visible = true; if (shapes[key]) shapes[key].visible = false; there[key].s.seen(camera, true); there[key].s.stir() } // before a picture from elsewhere on it
   W.scene = (key) => W.ready(key) ? there[key].s : null
+  W.things = (key) => (there[key] ? [there[key].s.root] : []) // what of it is hung up here
   W.ready = (key) => !!there[key] && there[key].done
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {
@@ -143,7 +144,7 @@ const Worlds = (() => {
     }
     for (const key in there) { const { s, done } = there[key]; s.seen(camera, key === here); if (key === here || !done) s.tick(t, dt, night) } // the far ones hold still
     // one that is finished is still only its shape from another planet; on the way there it turns into itself (Ink.others)
-    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98) && Ink.seen[i] > 0.995; if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done); if (shapes[key]) shapes[key].visible = !real && Ink.seen[i] > 0.995 })
+    Planet.LIST.forEach(({ key }, i) => { const real = W.ready(key) && (key === here || Ink.others[i].w < 0.98) && Ink.seen[i] > 0.995; if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done && !Apart.hidden(key)); if (shapes[key]) shapes[key].visible = !real && Ink.seen[i] > 0.995 })
   }
   return W
 })()

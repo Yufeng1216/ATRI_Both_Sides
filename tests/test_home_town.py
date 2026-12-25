@@ -208,7 +208,7 @@ class PlaceTest(unittest.TestCase):
     def test_home_hints_and_names(self):
         self.assertEqual(node("""
             const { Guest } = require('./guest'); const D = require('./page/doors'); const F = require('./page/tokyo_family')
-            const g = new Guest({ tell () {} }); flat(); D.fresh()
+            const g = new Guest({ tell () {} }); flat(); D.fresh(); g._cat = () => false // (the tabby bus may just be stopping there)
             for (const [name, d] of Object.entries(F.DOORS)) {
               g.pos = D.before(name, 0.43)
               if (g.offer()[0] !== 'E  开门') wrong.push(name + ' ' + g.offer()[0])

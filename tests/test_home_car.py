@@ -35,6 +35,26 @@ class CarTest(unittest.TestCase):
         self.assertLess(got["beside"], 2.4)
         self.assertGreater(got["moved"], 1.5)
 
+    def test_atri_really_gets_in_rides_along_and_gets_out(self):
+        got, err = world("""
+            const { Body } = require('./body'); const body = new Body(0, view, { run () {} }); body.bot = { entity: { position: { y: 64, distanceTo: () => 0 } }, inventory: { slots: [] }, setQuickBarSlot () {}, blockAt: () => null, lookAt () {}, heldItem: null }
+            guest.enter(); body.car = car; body.driven = () => guest.inCab === car; body.master = () => guest.pos; const near = Drive.beside(o, car.at, -1, 4, 5); body._set(near.x, near.z, 0); setInterval(() => body._tell(), 50); const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+            const p = Drive.beside(o, car.at, 1, 1.15, 0); guest.put(o, p.x, p.z); guest.inCab = car; const first = Walk.apart(o, body.at.pos, car.at); const trip = body.do('car'); let secs = 0; while (!body.inCar && secs < 25) { await sleep(100); secs += 0.1 }
+            const inside = body.inCar; await sleep(150); const pose = told.filter((t) => t[0] === 'her').pop()[1].pose; for (let i = 0; i < 20; i++) { const s = Drive.beside(o, car.at, 0, 0, 0.25); car.heard({ ...car.at, x: s.x, z: s.z, v: 3, steer: 0, tilt: 0 }, 'a', true); await sleep(60) }
+            const along = Walk.apart(o, body.at.pos, car.hers()); const away = Walk.apart(o, car.at, near)
+            const other = body.do('getout'); await sleep(500); const rolls = body.inCar; car.at.v = 0; const out1 = await other; const free = Walk.free(o, body.at.pos.x, body.at.pos.z); const still = await body.do('getout'); const old = await trip
+            const again = body.do('follow'); secs = 0; while (!body.inCar && secs < 25) { await sleep(100); secs += 0.1 } const back = body.inCar; guest.act(); const end = await again
+            out({ first, inside, pose, along, away, rolls, out1, free, still, old, back, end, after: body.inCar })""")
+        self.assertTrue(got, err)
+        self.assertTrue(got["inside"] and got["free"] and got["back"], got)
+        self.assertIn("car", got["pose"])
+        self.assertLess(got["along"], 0.1, "she goes where the car goes")
+        self.assertGreater(got["away"], 3)
+        self.assertTrue(got["rolls"], "nobody gets out while it rolls")
+        self.assertEqual((got["out1"]["ok"], got["still"]["ok"], got["old"]), (True, False, {"stopped": True}))
+        self.assertIn("兜了风", got["end"]["text"])
+        self.assertFalse(got["after"])
+
     def test_it_finds_its_own_way_through_the_whole_city_and_touches_nothing(self):
         got, err = world("""
             const c = { ...car.start() }; const bad = []; let all = 0
@@ -52,14 +72,16 @@ class CarTest(unittest.TestCase):
             const c = { ...car.start() }; let hit = 0; for (let s = 0; s < 9; s += 1 / 33) hit = Math.max(hit, Drive.step(o, c, { gas: 1, turn: 0 }, 1 / 33).hit); const open = Drive.stuck(o, way(c), nose(c), c.y) === 0
             const d = { ...car.at }; const line = Drive.run(Drive.way(way(d), nose(d), M.way(0, 0, 0))); const ahead = line[14].v; let least = 99
             const run = (world, secs) => { const q = { ...car.at }; const p = new Drive.Pilot(line); for (let s = 0; s < secs; s += 1 / 33) { const a = p.tick(o, q, world, 1 / 33); if (!a) break; Drive.step(o, q, a, 1 / 33); const v = way(q); least = Math.min(least, Math.hypot(...ahead.map((x, j) => x - v[j])) * 61) } return { v: q.v, says: p.says, i: p.i } }
-            const people = run({ people: [ahead] }, 14); const near = least; const gate = run({ gates: [{ v: line[20].v, shut: true }] }, 14); const saves = Drive.saves(o, { ...car.at, v: 5 }, [way(Drive.beside(o, car.at, 0, 0, 2.6))])
-            out({ hit, open, people, near, gate, saves })""")
+            const people = run({ people: [ahead], stays: true }, 14); const near = least; least = 99; const round = run({ people: [ahead] }, 20); const passed = least; const gate = run({ gates: [{ v: line[20].v, shut: true }] }, 14); const saves = Drive.saves(o, { ...car.at, v: 5 }, [way(Drive.beside(o, car.at, 0, 0, 2.6))])
+            out({ hit, open, people, near, round, passed, gate, saves })""")
         self.assertTrue(got, err)
         self.assertGreater(got["hit"], 2)
         self.assertTrue(got["open"] and got["saves"], got)
         self.assertLess(abs(got["people"]["v"]), 0.2)
         self.assertGreater(got["near"], 1.7, "nobody is touched")
         self.assertIn("有人", got["people"]["says"])
+        self.assertGreater(got["round"]["i"], 14, "somebody who stays there is driven round")
+        self.assertGreater(got["passed"], 0.95, "and not touched")
         self.assertIn("电车", got["gate"]["says"])
 
 

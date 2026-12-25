@@ -131,6 +131,17 @@ const KyotoKit = (() => {
         const P = (m, n) => [p[0] + u[0] * m + v[0] * n, p[1] + u[1] * m + v[1] * n, p[2] + u[2] * m + v[2] * n]; list.push(...P(-1, 0), ...P(0, -1), ...P(1, 0), ...P(-1, 0), ...P(1, 0), ...P(0, 1)) }) })
     f.as('small', () => at.forEach((list, i) => { if (!list.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(list.length / 3 * 2), 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(lit[i], 3)); f.add(g, tints[i][1]) }))
   }
+  // the boughs of a maple: flat, one over the other, every leaf with its points
+  const STAR = [[1, 0], [0.24, 0.3], [0.1, 0.95], [-0.32, 0.26], [-0.95, 0.42], [-0.44, 0], [-0.95, -0.42], [-0.32, -0.26], [0.1, -0.95], [0.24, -0.3]]
+  function boughs (f, heads, tints, { leaves = 44, size = 0.17, seed = 1 } = {}) {
+    let k = seed * 91 + 7; const random = () => { k = (k * 16807 + 11) % 2147483647; return k / 2147483647 }; const at = tints.map(() => []); const lit = tints.map(() => [])
+    heads.forEach(([x, y, z, r], i) => {
+      for (const [dy, q] of [[-0.16, 1], [0.16, 0.72]]) puff(f, r * q * 0.86, 0.2, tints[(i + (dy > 0 ? 1 : 0)) % tints.length], x + 0.1 * r * sin(i + dy * 9), y + dy * r, z + 0.1 * r * cos(i * 2), seed + i + dy, 1)
+      each(leaves, (j) => { const a = random() * 2 * PI; const low = j % 3 ? 1 : 0; const l = r * (low ? 1.08 : 0.8) * sqrt(0.18 + 0.95 * random()); const p = [x + cos(a) * l, y + (low ? -0.13 : 0.2) * r + 0.13 * r * (1 - l / r) + 0.09 * (random() - 0.4), z + sin(a) * l]; const s = size * (0.6 + 0.7 * random()); const t = random() * 6; const tip = 0.25 + 0.5 * random(); const c = cos(a); const e = sin(a); const which = floor(random() * at.length); const out = STAR.map(([u, v]) => { const m = (u * cos(t) - v * sin(t)) * s; const n = (u * sin(t) + v * cos(t)) * s; return [p[0] + c * m - e * n, p[1] - tip * m, p[2] + e * m + c * n] })
+        for (let m = 0; m < 10; m += 2) { const q = [out[(m + 9) % 10], out[m], out[(m + 1) % 10]]; at[which].push(...q[0], ...q[2], ...q[1], ...p, ...q[2], ...q[0]); for (let n = 0; n < 6; n++) lit[which].push(c * 0.35, 0.9, e * 0.35) } })
+    })
+    f.as('small', () => at.forEach((list, i) => { if (!list.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(list.length / 3 * 2), 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(lit[i], 3)); f.add(g, tints[i][1]) }))
+  }
   const LEAVES = { cherry: [[0xf3a6bf, 0xffe3ec], [0xf7bccd, 0xfff6f9], [0xea93b0, 0xffd2e0]], green: [[0x1f6b3f, 0x7dbd4e], [0x2f7f45, 0x9bd05c], [0x18573f, 0x5da24a]], maple: [[0xc8371f, 0xf87a42], [0xd9521f, 0xffab4e], [0xb42a26, 0xf0573c]], gold: [[0xc97f1c, 0xffd350], [0xd8932a, 0xffe67a]], young: [[0x6fa84a, 0xcbe57e], [0x88bb52, 0xdcef9a]] }
   function tree (f, { kind = '', seed = 1, s = 1, wide = 1 } = {}) { // kind: left out, what the season makes of it
     const q = sin(seed * 12.9898) * 43758.5; const w = q - floor(q); const lean = (w - 0.5) * 0.7; const S = f.season; kind = kind || ['cherry', 'green', 'maple', 'bare'][S || 0]
@@ -139,7 +150,7 @@ const KyotoKit = (() => {
       limb(f, [[0, -0.25, 0], [0.05, 0.5, 0.02], [lean * 0.5, 1.2, 0.08], [lean, h, 0]], 0.18, bark, 0.1); each(4, (i, a) => limb(f, [[0.1 * cos(a), 0.14, 0.1 * sin(a)], [0.32 * cos(a), -0.05, 0.32 * sin(a)]], 0.075, bark, 0.02))
       const heads = []; const n = 5; each(n, (i, a) => { a += seed; const l = (1.05 + 0.4 * sin(seed * 3 + i * 2)) * wide; const y = h + 0.65 + 0.35 * sin(i * 2.4 + seed); const p = [lean + cos(a) * l, y, sin(a) * l]; limb(f, [[lean * 0.9, h - 0.25, 0], [lean + cos(a) * l * 0.45, h + 0.2, sin(a) * l * 0.45], p], 0.085, bark, 0.03); heads.push([...p, 0.72 + 0.16 * sin(i + seed)]); if (kind === 'bare') each(3, (j) => limb(f, [p, [p[0] + 0.45 * cos(a + j - 1), p[1] + 0.35, p[2] + 0.45 * sin(a + j - 1)]], 0.03, bark, 0.01)) })
       heads.push([lean, h + 1.25, 0, 0.95], [lean + 0.35 * cos(seed), h + 0.6, 0.35 * sin(seed), 0.85])
-      if (kind === 'bare') { limb(f, [[lean, h, 0], [lean + 0.1, h + 0.7, 0.1], [lean, h + 1.4, 0]], 0.08, bark, 0.02); for (const [x, y, z, r] of heads) { f.egg(r * 0.5, 0.07, r * 0.34, C.snow, x, y + 0.08, z, 0, x + z, 0); f.egg(r * 0.26, 0.05, r * 0.2, C.snow, x * 0.6, y - 0.24, z * 0.6) } } else crown(f, heads, LEAVES[kind], { seed, leaves: kind === 'cherry' ? 40 : 30, size: 0.095 })
+      if (kind === 'bare') { limb(f, [[lean, h, 0], [lean + 0.1, h + 0.7, 0.1], [lean, h + 1.4, 0]], 0.08, bark, 0.02); for (const [x, y, z, r] of heads) { f.egg(r * 0.5, 0.07, r * 0.34, C.snow, x, y + 0.08, z, 0, x + z, 0); f.egg(r * 0.26, 0.05, r * 0.2, C.snow, x * 0.6, y - 0.24, z * 0.6) } } else if (kind === 'maple' || kind === 'gold') boughs(f, heads, LEAVES[kind], { seed }); else crown(f, heads, LEAVES[kind], { seed, leaves: kind === 'cherry' ? 40 : 30, size: 0.095 })
       if (S === 3 && kind !== 'bare') for (const [x, y, z, r] of heads) f.egg(r * 0.8, 0.12, r * 0.8, C.snow, x, y + r * 0.66, z)
     })
   }
@@ -159,6 +170,6 @@ const KyotoKit = (() => {
     for (const x of both) { f.box(0.08, 1.2, 0.7, C.ochre, x * 1.2, 0.68, -0.34); f.box(0.1, 0.07, 0.8, C.wood, x * 1.2, 1.3, -0.3) } f.box(2.36, 0.08, 0.5, C.pale, 0, high - 0.04, -0.4); for (const x of [-0.9, 0, 0.9]) f.box(0.08, high - 0.1, 0.4, C.wood, x, high / 2 - 0.05, -0.4); each(3, (i) => f.soft(0.42, 0.06, 0.42, 0.03, [[0x8a3f4a, 0xc87a80], [0x2f4f86, 0x7fa0d0]][i % 2], (i - 1) * 0.72, high + 0.02, -0.4))
     hip(f, 0, 2.3, 0, 1.75, 1.25, 1.05, { ridge: 0.45, lift: 0.05, c: [0x6a5638, 0xb09868], rolls: 0, curve: 1.1, crown: false, raft: false }); for (let i = 0; i < 6; i++) f.box(0.12, 0.12, 0.5, C.wood, -0.7 + i * 0.28, 3.38, 0); f.rod(0.07, 0.07, 1.7, C.bamboo, 0, 3.46, 0, 0, 0, H); chochin(f, -1.05, 1.78, 0.72, 0.8, { text: '鯨' }); chochin(f, 1.05, 1.78, 0.72, 0.8, { text: '鯨' })
   }
-  return { limb, puff, arbour, C, H, both, each, sheet, bar, post, pole, gable, hip, slats, shoji, noren, chochin, andon, lamp, toro, inuyarai, sudare, bench, parasol, fence, wall, stones, basin, steps, crown, LEAVES, tree, pine, cedar, willow, bush, rockery, crest }
+  return { limb, puff, arbour, C, H, both, each, sheet, bar, post, pole, gable, hip, slats, shoji, noren, chochin, andon, lamp, toro, inuyarai, sudare, bench, parasol, fence, wall, stones, basin, steps, crown, boughs, LEAVES, tree, pine, cedar, willow, bush, rockery, crest }
 })()
 window.KyotoKit = KyotoKit

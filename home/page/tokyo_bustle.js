@@ -1,6 +1,6 @@
 // The life of Tokyo's streets put into its scenery: hurried passers-by (tokyo_crowd.js), cars going round (tokyo_traffic.js), and
 // staff and customers in the shops one can walk into. None of them is in anybody's way. Only in the window: nothing here is baked.
-/* global Crowd, Inside, Roads, Shapes, Sites, TokyoPlan, Traffic, TokyoMap */
+/* global Crowd, Inside, Roads, Shapes, Sites, TokyoPlan, Traffic, TokyoMap, Manners */
 'use strict'
 const Bustle = (() => {
   const node = typeof document === 'undefined'
@@ -16,8 +16,9 @@ const Bustle = (() => {
     if (node) return
     scene.later(function * () {
       const ways = TokyoPlan.plan.ways ? B.long(TokyoPlan.plan.ways) : Crowd.paths(); yield
+      const list = yield * Traffic.plan(); yield * Manners.lanes(ways, list.routes); Manners.start(list.cars, ways)
       scene.free(Crowd.walkers(Crowd.cast(ways))); yield
-      const list = yield * Traffic.plan(); scene.free(Traffic.fleet(list.cars))
+      scene.free(Traffic.fleet(list.cars))
     })
   }
 

@@ -55,6 +55,7 @@ const mutter = (text) => { if (!hush.on()) view.tell('say', String(text).slice(0
 const guest = new Guest(view)
 const bus = body.bus = new Bus(view)
 body.master = () => guest.pos
+body.car = guest.car; body.driven = () => guest.inCab === guest.car
 guest.her = () => body.place(); view.car = () => guest.car.now()
 body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
@@ -72,11 +73,13 @@ guest.onRide = (o, from = guest.planet(), tries = 80) => { // you called the wha
 }
 // you sat down in the bullet train: walking with you she gets on too, on the seat beside you
 guest.onBullet = () => { const along = !!body.at && !body.riding && Planet.of(body.place().x) === guest.planet() && Math.hypot(body.place().x - guest.pos.x, body.place().z - guest.pos.z) < 14 && (/follow|greet/.test(body.what) || Math.random() < 0.5); say({ event: 'ride', to: pair(guest.planet().key), along, rail: true }) }
+// and in your car: she comes from close by, as she likes, and always when she was walking with you
+guest.onCar = () => { if (!body.at || body.riding || body.inCar || Planet.of(body.place().x) !== guest.planet()) return; const far = Math.hypot(body.place().x - guest.pos.x, body.place().z - guest.pos.z); say({ event: 'ride', to: 'tokyo', car: true, along: far < 20 && (/follow|greet|hug/.test(body.what) || (far < 10 && Math.random() < 0.6)) }) }
 let near = ''; let hers = ''; let air = ''
 setInterval(() => { // where you are and where she is, whenever that changes
   const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', food: '在银座的地下食品街里逛', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
-  const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, ...(body.riding ? {} : nearby(body.place())) }) : ''
+  const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, car: body.inCar, ...(body.riding ? {} : nearby(body.place())) }) : ''
   if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at
   const over = Weather.told(Weather.at(Date.now())); if (over !== air) say({ event: 'weather', told: over }); air = over // over Tokyo, the same the window shows
 }, 1000).unref()
