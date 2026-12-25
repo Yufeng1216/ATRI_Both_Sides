@@ -132,6 +132,8 @@ class Button(QWidget):
         super().changeEvent(e)
 
     def _again(self):
+        if self.isMinimized():  # Windows may tell of one click twice
+            return
         self.showMinimized()
         self.clicked.emit()
 
