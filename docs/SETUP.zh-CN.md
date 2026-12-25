@@ -16,6 +16,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者在 config.yaml 填 cloud_
 2. 语音输入（可选）：把 [SenseVoice](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2) 解压到 `models/asr/`。
 3. Home（可选）：装好 Node.js 18+ 和 Java 17+，运行一次 `setup_home.bat`。居民要自己拿主意，还需要登录好的 `agy`（Google Helium），或者 DeepSeek 的 API key；没有的话只按日程过日子。
 4. Home 居民的声音（可选）：从 [GPT-SoVITS](https://huggingface.co/lj1995/GPT-SoVITS) 下载 `s1v3.ckpt` 和 `v2Pro/s2Gv2ProPlus.pth`，运行一次 `venv\Scripts\python app\resident_gsv.py s1v3.ckpt s2Gv2ProPlus.pth`。想省事可以只把 [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) 解压到 `models/voices/`，声音会平淡一些；都没有就只显示气泡。
+5. 手机通话（可选）：需要 [Cloudflare](https://www.cloudflare.com/) 账号、一个接入 Cloudflare 的域名，并装好 `cloudflared`（`winget install Cloudflare.cloudflared`）。建隧道的步骤写在 `config.example.yaml` 的 `phone_` 几项上面；没有的话，其他功能照常用。
 
 [所有配置项](../config.example.yaml)
 
