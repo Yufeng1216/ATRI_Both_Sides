@@ -5,7 +5,7 @@ The [license](LICENSE) is for the source code and its documentation. These belon
 
 | Where | What | Terms |
 |---|---|---|
-| `assets/`, `docs/assets/`, `home/page/*.png` | ATRI's Live2D model, icons, banner | the character belongs to the makers of *ATRI -My Dear Moments-*; no license is given |
+| `assets/`, `docs/assets/`, `home/page/*.png` | ATRI's Live2D model, icons, banner, the clip of Home | the character belongs to the makers of *ATRI -My Dear Moments-*; no license is given |
 | `home/page/voice/`, `home/residents/voices/` | voices made with AI models | no license is given; more in [CREDITS](home/page/voice/CREDITS.md) |
 | `home/page/folk/` | pictures of people and characters | fan art; the characters belong to their owners; no license is given |
 | `home/page/residents/` | the residents, after VRoid's sample models | Shibu, Shino, Victoria and Vivi CC0; AvatarSample A and B under VRoid's own terms; more in the [notes](home/residents/说明.md) |

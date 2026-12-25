@@ -13,7 +13,7 @@ flowchart TD
     PS --> PC["phone_call.py<br/>保持、恢复、提示词、<br/>拍照分享 phone_photo.py<br/>你在 Home 里时停用"]
     PC --> C["call.py<br/>收音、断句、识别"]
     M -- "语音聊天" --> C
-    C --> VC["voice_chat.py<br/>通话时宠物的样子"]
+    C --> VC["voice_chat.py<br/>通话时她在桌面上的样子"]
     M -- "说一句" --> G
     T --> G
     VC --> G(("gui.py<br/>Atri"))
@@ -53,7 +53,7 @@ flowchart TD
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]
 ```
 
-`gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。
+`gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。`genie_data.py` 在安装时下载语音要用的数据；`moved.py` 让整个文件夹换了位置也能启动。
 
 ## Home
 

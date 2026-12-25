@@ -53,7 +53,7 @@ flowchart TD
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
 ```
 
-`gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`.
+`gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`. `genie_data.py` fetches what the voice needs during setup; `moved.py` keeps everything starting after the folder has been moved.
 
 ## Home
 
