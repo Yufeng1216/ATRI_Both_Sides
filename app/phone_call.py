@@ -51,6 +51,7 @@ class PhoneCall(QObject):
         self.config = config
         self.server = None
         self.tunnel = None
+        self.by_itself = False    # switched on at the start, not by hand: no window comes up for it
         self.clip_id = 0
         self.until = 0.0          # her clip on the phone counts as playing until then
         self.held_since = None    # the phone went away mid-call
@@ -69,6 +70,7 @@ class PhoneCall(QObject):
         """Past the start-up question (or there is none): switch on if it was left on.
         Before that nothing listens, so no phone can connect."""
         if self.host.state.get("phone_on") and self.server is None:
+            self.by_itself = True
             self.switch(True)
 
     # ----- state -----
@@ -124,6 +126,7 @@ class PhoneCall(QObject):
                 self.host.toggle_call()
             self.server.stop()
             self.server = None
+            self.by_itself = False
             if self.tunnel:
                 self.tunnel.stop()
                 self.tunnel = None
@@ -163,8 +166,8 @@ class PhoneCall(QObject):
         menu.addAction(act)
         if not self.on:
             return
-        menu.addAction(f"地址：{self.server.url or '（正在准备…）'}", self.show_info)
-        menu.addAction(f"配对码：{self.server.pin}", self.show_info)
+        menu.addAction(f"地址：{self.server.url or '（正在准备…）'}", lambda: self.show_info())
+        menu.addAction(f"配对码：{self.server.pin}", lambda: self.show_info())
         if self.tunnel:
             menu.addAction("Cloudflare 隧道：已连上" if self.tunnel.connected
                            else "Cloudflare 隧道：还没连上").setEnabled(False)
@@ -172,19 +175,21 @@ class PhoneCall(QObject):
                  else "手机已连上" if self.server.connected else "手机还没连上")
         menu.addAction(state).setEnabled(False)
 
-    def show_info(self):
+    def show_info(self, quietly=False):
         if not self.server:
             return
         self.host.system_line(f"手机通话：在手机上打开 {self.server.url} ，配对码 {self.server.pin}")
-        self.host.show_history()
+        if not quietly:
+            self.host.show_history()
 
     def _on_ready(self, url, note):
         if note:
             self.host.system_line(f"手机通话：{note}")
+        quietly, self.by_itself = self.by_itself, False
         if not url:
             self.host.on_status(note or "手机通话没能打开")
             return
-        self.show_info()
+        self.show_info(quietly)
 
     def _on_tunnel(self, state, note):
         if state == "connected":

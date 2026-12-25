@@ -208,6 +208,23 @@ class PhoneCallTest(unittest.TestCase):
             pc.unlocked()
             switch.assert_called_once_with(True)
 
+    def test_no_window_comes_up_for_a_phone_line_left_on(self):
+        from types import SimpleNamespace
+        import phone_call
+        lines, shown = [], []
+        host = SimpleNamespace(state={"phone_on": True}, gated=True, system_line=lines.append, on_status=lines.append,
+                               show_history=lambda: shown.append(1), save_state=lambda: None, call=SimpleNamespace(active=False, remote=False))
+        server = mock.Mock(url="https://her.example", pin="000000")
+        with mock.patch.object(phone_call, "PhoneServer", return_value=server), mock.patch.object(phone_call.tunnel_mod, "wanted", return_value=False):
+            pc = phone_call.PhoneCall(host, {})
+            pc.unlocked()
+            pc._on_ready(server.url, "")
+            self.assertEqual((shown, any("000000" in line for line in lines)), ([], True))  # the code is written there all the same
+            pc.switch(False)
+            pc.switch(True)  # by hand: you want to see it
+            pc._on_ready(server.url, "")
+            self.assertEqual(shown, [1])
+
 
 class TunnelConfigTest(unittest.TestCase):
     def test_routes_phone_host_to_the_page(self):
