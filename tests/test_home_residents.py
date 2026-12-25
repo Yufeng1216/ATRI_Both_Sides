@@ -98,6 +98,21 @@ class MindTest(unittest.TestCase):
         model.once("decide", "s", "t", ["jpeg"])
         self.assertEqual(model._cloud.call_args[0][1][0]["content"], "s")
 
+    def test_the_other_model_sees_too(self):
+        model = resident_model.Model({}, self.dir)
+        model.helium, model.cloud, model.count = lambda: None, lambda: {"chat_model": "m", "chat_url": "u"}, mock.Mock()
+        answer = mock.Mock(**{"json.return_value": {"choices": [{"message": {"content": "好"}}]}})
+        with mock.patch.object(resident_model.requests, "post", return_value=answer) as post, mock.patch.object(resident_model, "cloud_api_key", return_value="k"):
+            sent = lambda: post.call_args[1]["json"]["messages"]
+            model.open("vivi", "s")
+            for call, ask in ((lambda: model.once("decide", "s", "t", ["jpeg"]), resident_sight.IN_JSON), (lambda: model.say("vivi", "t", ["jpeg"]), resident_sight.IN_TALK)):
+                call()
+                words, picture = sent()[-1]["content"]
+                self.assertEqual((words["text"], picture["image_url"]["url"]), ("t" + ask, "data:image/jpeg;base64,jpeg"))
+            model.say("vivi", "u")  # only with its own turn
+            self.assertEqual([m["content"] for m in sent()], ["s", "t", "好", "u"])
+        self.assertEqual([c[0][2] for c in model.count.call_args_list], [1, 1, 0])
+
     def test_a_talk_is_remembered_once_and_corrected(self):
         self.m.learn({"summary": "他说他养了一只狗", "facts": ["他养了一只狗", "他怕打雷"], "name": "小枫", "told_name": "yes", "closer": "x"}, "talk 1")
         self.m.learn({"summary": "他说他养了一只狗", "facts": ["他养了一只狗"], "closer": 3}, "talk 1")

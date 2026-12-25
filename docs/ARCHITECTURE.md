@@ -139,7 +139,7 @@ flowchart LR
     RS --> DA["dates.js<br/>a time and place agreed with you"]
     HE["her_meets.js<br/>when ATRI may be stopped"] --> ME
     RS <-- "asked only when there is something to think about" --> HR["app/home_residents.py<br/>deciding, talking, meeting"]
-    HR --> RM["resident_model.py<br/>Gemini Helium low;<br/>DeepSeek for a while when it does not answer"]
+    HR --> RM["resident_model.py<br/>Gemini Helium low;<br/>DeepSeek for a while when it does not answer,<br/>with the same pictures"]
     HR --> MEM["resident_memory.py<br/>a file each: data/home/residents/"]
     HR --> HP["happenings.py<br/>what really happened, written by the program"]
     HP --> MEM

@@ -1,6 +1,6 @@
 """What the residents think with: Gemini Helium, low effort, through the agy program you are signed in to (agy_acp.py), whatever
 ATRI herself runs on. It sees pictures, and says in a few words what was on them (resident_sight.py). When it does not answer, the DeepSeek model of `modes: cloud` takes over for a
-while, without pictures; without that either they keep to their day.
+while, with the same pictures; without that either they keep to their day.
 
     m.open("vivi", system); m.say("vivi", "text", [jpeg]); m.shut("vivi")     a conversation, remembered till it is shut
     m.once("decide", system, text)                                           one question"""
@@ -13,6 +13,7 @@ import time
 import requests
 
 import resident_sight
+import vision
 from agy_acp import Agy
 from brain import cloud_api_key
 from cli_backend import CliError, find
@@ -74,7 +75,7 @@ class Model:
                     return answer
             except (CliError, OSError) as e:
                 self.failed(e)
-        return self._cloud(kind, [{"role": "system", "content": system}, {"role": "user", "content": text}])
+        return self._cloud(kind, [{"role": "system", "content": system}, {"role": "user", "content": text}], images, resident_sight.IN_JSON)
 
     def open(self, key, system):
         self.shut(key)
@@ -99,7 +100,7 @@ class Model:
                 self.failed(e)
         if not answer:
             talk[2] = False
-            answer = self._cloud("talk", [{"role": "system", "content": talk[0]}, *talk[1][-24:]])
+            answer = self._cloud("talk", [{"role": "system", "content": talk[0]}, *talk[1][-24:]], images, resident_sight.IN_TALK)
         talk[1].append({"role": "assistant", "content": answer})
         return answer
 
@@ -110,16 +111,20 @@ class Model:
         if talk and talk[2] and agy:
             threading.Thread(target=agy.end, args=(key,)).start()
 
-    def _cloud(self, kind, messages):
+    def _cloud(self, kind, messages, images=(), ask=""):
+        """images go with the last message only, and `ask` with them: what was on them is to be told."""
         c = self.cloud()
         if not c:
             raise CliError("没有可用的模型")
+        if images:
+            last = messages[-1]
+            messages = [*messages[:-1], {**last, "content": [{"type": "text", "text": last["content"] + ask}, *({"type": "image_url", "image_url": {"url": vision.data_url(i)}} for i in images)]}]
         body = {"model": c["chat_model"], "messages": messages, "stream": False, "max_tokens": 3000, "thinking": {"type": "enabled"}, "reasoning_effort": self.set["effort"]}
         r = requests.post(c["chat_url"], json=body, headers={"Authorization": f"Bearer {cloud_api_key(self.config)}"}, timeout=(5, 40))
         r.raise_for_status()
         data = r.json()
         u = data.get("usage") or {}
-        self.count(kind, {"inputTokens": u.get("prompt_tokens"), "outputTokens": u.get("completion_tokens"), "cachedReadTokens": u.get("prompt_cache_hit_tokens")}, 0, "deepseek")
+        self.count(kind, {"inputTokens": u.get("prompt_tokens"), "outputTokens": u.get("completion_tokens"), "cachedReadTokens": u.get("prompt_cache_hit_tokens")}, len(images), "deepseek")
         return re.sub(r"<think>.*?</think>", "", data["choices"][0]["message"].get("content") or "", flags=re.S).strip()
 
     def count(self, kind, usage, pictures=0, model="helium"):
