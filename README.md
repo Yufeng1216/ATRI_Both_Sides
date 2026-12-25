@@ -27,6 +27,8 @@ She remembers what you tell her. And if you have been quiet for too long, she co
 
 ## The other side: Home
 
+<img src="docs/assets/home.webp" alt="Leaving Radish Star on the whale bus, a walk in Bikini Bottom, a drive through Tokyo, the Shinkansen, Kyoto in the snow" width="100%" />
+
 ATRI has a home of her own, on a little planet called Radish Star. When nothing is going on she goes back there to play the piano, water the flowers and feed the rabbits. You can walk in and find her at any time.
 
 Take the whale bus to another planet together. Have ramen in Tokyo and wait for the fireworks after dark, go for a drive, or ride the Shinkansen to Kyoto to see the red leaves.
