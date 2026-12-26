@@ -12,6 +12,8 @@ import time
 
 import requests
 
+import safe_file
+
 from memories import Memories, alike
 from memory_care import grounded
 from memory_text import format_memory, parse_memory
@@ -45,10 +47,7 @@ class HerMemory:
         lived = "\n".join(f"- {line}" for line, _ in reversed(self._lines()))
         text = "\n\n".join(filter(None, [self.text, f"{HEAD}\n\n{lived}" if lived else ""]))
         text = text + "\n" if text else ""
-        os.makedirs(os.path.dirname(self.view) or ".", exist_ok=True)
-        with open(self.view + ".tmp", "w", encoding="utf-8") as f:
-            f.write(text)
-        os.replace(self.view + ".tmp", self.view)
+        safe_file.write(self.view, text)
         self.db.note("view", self._sum(text))
         self.stamp = self._stamp()
 
@@ -76,6 +75,10 @@ class HerMemory:
                 if os.path.exists(self.view):
                     return  # being written at this moment
                 text = ""
+            if safe_file.damaged(text):  # nobody deleted these lines: written anew from the database
+                print("[memory] the readable copy was damaged and is written anew")
+                self._write()
+                return
             was = self.db.note("view")
             if was == self._sum(text) or not was and not text:
                 self.stamp, self.text = stamp, format_memory([m["text"] for m in self.db.all("认识")])

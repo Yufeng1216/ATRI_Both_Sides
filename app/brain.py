@@ -13,6 +13,7 @@ import requests
 
 from cli_mode import CliMode
 from picture_notes import Note, with_note
+import safe_file
 from context_fold import Fold, told as folded
 from her_memory import HerMemory
 from last_session import LastSession
@@ -605,14 +606,10 @@ class ChatEngine:
             return []
 
     def save_history(self):
-        os.makedirs(os.path.dirname(self.history_path) or ".", exist_ok=True)
         with self.saving:
             with self.lock:
                 data = [dict(m) for m in self.history[-200:]]
-            tmp = self.history_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=1)
-            os.replace(tmp, self.history_path)
+            safe_file.write_json(self.history_path, data)
 
     def _put_away(self):
         """End this conversation: over to last_session, and an empty chat."""

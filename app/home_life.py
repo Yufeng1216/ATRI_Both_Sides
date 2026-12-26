@@ -4,6 +4,8 @@ import json
 import os
 import time
 
+import safe_file
+
 NAMES = {"letter": "给主人的信", "bottle": "漂流瓶"}
 
 
@@ -23,12 +25,8 @@ class Life:
             pass
 
     def save(self):
-        os.makedirs(self.folder, exist_ok=True)
-        with open(self.path + ".new", "w", encoding="utf-8") as f:
-            json.dump({"outfit": self.outfit, "picture": self.picture, "title": self.title, "letters": self.letters[-5:],
-                       "seen": self.seen},
-                      f, ensure_ascii=False)
-        os.replace(self.path + ".new", self.path)
+        safe_file.write_json(self.path, {"outfit": self.outfit, "picture": self.picture, "title": self.title, "letters": self.letters[-5:],
+                                         "seen": self.seen})
 
     def made(self, what, more):
         """Something she wrote or painted is finished."""

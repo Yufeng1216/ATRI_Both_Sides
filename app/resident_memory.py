@@ -84,7 +84,7 @@ class Mind(Memories):
                 return m["id"]
         return self.add("经历", text, event=event, at=at, place=place, weather=weather, people=people, weight=SMALL)
 
-    def learn(self, a, event, place="", weather="", said=None, own=None):
+    def learn(self, a, event, place="", weather="", said=None, own=None, at=None):
         """After a talk with you: a is the model's account of it. Only once for each talk. said, own: your words and theirs;
         what cannot be found in them is kept as a guess, or not at all."""
         with self.open():
@@ -95,7 +95,7 @@ class Mind(Memories):
                 return str(a.get(key) or "").strip()[:most]
             weight = a.get("weight") if isinstance(a.get("weight"), int) and not isinstance(a.get("weight"), bool) else 2
             if text("summary", 160):
-                self.add("经历", text("summary", 160), event=event, people=HIM, place=place, weather=weather, weight=max(2, weight), feeling=text("feeling", 20))
+                self.add("经历", text("summary", 160), event=event, at=at, people=HIM, place=place, weather=weather, weight=max(2, weight), feeling=text("feeling", 20))
             if text("impression", 160):
                 self.note("impression", text("impression", 160))
             if text("name", 20):

@@ -81,22 +81,22 @@ const Manners = (() => {
   }
   // What goes on around somebody on the pavement (never on the way over: that is timed): they slow down and let you or her by, but do not
   // wait for ever; they hurry in the rain; at night one or the other stops a while for the fireworks. How fast: 0 stands, 1 as ever.
+  let about = null; const around = (now) => (about && about.at === now ? about : (about = { at: now, folk: M.folk(), rain: window.Crowd && Crowd.brolly ? Crowd.brolly.value : 0, night: window.Sky ? Sky.night || 0 : 0 })) // once for all of them
   M.minds = (p, dt, air) => {
     const w = p.path; if (!p.v || (w.lanes.length && p.s > w.kerb - 0.6 && p.s < w.over)) return 1
-    let d = 9; for (const v of M.folk()) if (abs(v[0] - p.v[0]) + abs(v[1] - p.v[1]) + abs(v[2] - p.v[2]) < 6 / R()) d = min(d, far(v, p.v))
+    let d = 9; for (const v of air.folk) if (abs(v[0] - p.v[0]) + abs(v[1] - p.v[1]) + abs(v[2] - p.v[2]) < 6 / R()) d = min(d, far(v, p.v))
     if (d > 3) p.let = 0; else if (d < 2.2 && (p.let || 0) < 2.5) { p.let = (p.let || 0) + dt; return d < 1.2 ? 0 : 0.45 }
     if (air.rain > 0.2) return 1 + 0.3 * min(1, air.rain)
     if (p.gaze > 0) { p.gaze -= dt; return 0 }
     if (air.night > 0.6 && random() < dt / 90) p.gaze = 4 + random() * 5
     return 1
   }
-  const air = () => ({ rain: window.Crowd && Crowd.brolly ? Crowd.brolly.value : 0, night: window.Sky ? Sky.night || 0 : 0 })
   // One of them, a little later: p { path, pace } gets s: how far, still: standing, seen: 0…1
   M.walk = (p, now) => {
     const w = p.path; if (p.s === undefined) { p.s = 0; p.wait = random() * (w.len / p.pace + 5); p.at = now; p.stood = 0; (w.on = w.on || []).push(p) }
     const dt = min(0.2, max(0, (now - p.at) / 1000)); p.at = now; p.still = false
     if (p.wait > 0) { p.wait -= dt; p.seen = 0; return }
-    const minds = M.minds(p, dt, air()); if (!minds) { p.still = true; p.seen = smooth(min(p.s + (w.kerb < 0.3 ? 0 : p.stood) * 1.4, w.len - p.s) / 0.85); return }
+    const minds = M.minds(p, dt, around(now)); if (!minds) { p.still = true; p.seen = smooth(min(p.s + (w.kerb < 0.3 ? 0 : p.stood) * 1.4, w.len - p.s) / 0.85); return }
     const step = p.pace * minds * dt * (p.s > w.kerb ? CarHorn.hurry(p.v, M.mine()) : 1); const row = w.on.reduce((n, q) => n + (q !== p && q.stood && !(q.wait > 0) && (q.stood > p.stood || (q.stood === p.stood && q.offset < p.offset)) ? 1 : 0), 0); const line = max(0.02, w.kerb - row * 0.46)
     if (p.s <= w.kerb && p.s + step > line && w.lanes.length) {
       if (!p.look || now > p.look) { p.look = now + 180 + random() * 160; p.go = clear(w, p.s, p.pace, now) }

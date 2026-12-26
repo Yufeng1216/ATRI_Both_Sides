@@ -7,6 +7,8 @@ import json
 import os
 import threading
 
+import safe_file
+
 
 class LastSession:
     def __init__(self, path):
@@ -26,11 +28,7 @@ class LastSession:
             if os.path.exists(self.path):
                 os.remove(self.path)
             return
-        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(sessions, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, self.path)
+        safe_file.write_json(self.path, sessions)
 
     def add(self, messages):
         if messages:

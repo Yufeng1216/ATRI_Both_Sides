@@ -325,6 +325,7 @@ class Residents(QObject):
             minded = m.comes_to_mind(text, skip=t["minded"], limit=2)
             t["minded"] |= {x["id"] for x in minded}
             t["said"].append((HIM, text))
+            resident_talks.keep(m, t)  # before the model is asked: it may never answer
             cue = ("（你想起：" + "；".join(m.line(x) for x in minded) + "。合适才提。）\n" if minded else "") + "".join(f"（{x}）\n" for x in t.pop("aside", [])) + self._meanwhile(t, msg) + resident_manner.remind(self.who[who], self.name(who), t["said"]) + text
         pictures = []
         if kind == "open" or time.time() - t["looked"] > 90 or LOOKS.search(text):
@@ -396,14 +397,14 @@ class Residents(QObject):
         try:
             a = object_in(self.model.once("part", PARTING, f"{self.person(who)}\n\n之前的关系：{STAGES[m.stage][1]}。\n{m.about_you()}\n\n现在是{time.strftime('%m月%d日 %H:%M')}。这次的对话：\n{words}"))
         except FAILS as e:
-            print(f"[residents] part: {type(e).__name__}")
-            a = {}
+            print(f"[residents] part: {type(e).__name__}, kept for later")
+            return None
         if not a:
             if not resident_talks.failed(m, talk["id"]):
                 return None
             a = {"summary": "和他说了几句话", "closer": 1}
         said, own = ("\n".join(x for n, x in talk["said"] if n.startswith(HIM) == his) for his in (True, False))
-        m.learn(a, talk["id"], talk["ward"], talk["weather"], said, own)
+        m.learn(a, talk["id"], talk["ward"], talk["weather"], said, own, talk["at"])
         resident_talks.done(m, talk["id"])
         if self._agreed(who, a.get("date"), talk["id"]):
             self.answered.emit({"dates": who})

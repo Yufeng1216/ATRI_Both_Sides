@@ -10,6 +10,8 @@ import re
 import threading
 import time
 
+import safe_file
+
 RULES = """你是亚托莉。回顾【刚才的相处】，想想之后有没有你自己想主动去做、去说、去问的事。
 只记真正有由头的：
 - 主人提到的、之后会有结果的事（考试、汇报、面试、出门、看病……）：在那件事之后问问怎么样了；
@@ -52,11 +54,7 @@ class Intentions:
             return []
 
     def _save(self):
-        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
-        tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self.items, f, ensure_ascii=False, indent=1)
-        os.replace(tmp, self.path)
+        safe_file.write_json(self.path, self.items)
 
     def listing(self):
         """What she already has in mind, for the model writing new ones."""

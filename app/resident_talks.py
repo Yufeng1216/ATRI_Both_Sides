@@ -3,7 +3,7 @@ a sentence, nothing of it is lost; it is gone over later. Until then the last of
 import json
 import time
 
-KEY, TRIES, LAST = "unfinished", 4, 8
+KEY, TRIES, LAST, MOST = "unfinished", 4, 8, 20
 
 
 def waiting(m):
@@ -15,7 +15,7 @@ def waiting(m):
 
 
 def _save(m, talks):
-    m.note(KEY, json.dumps(talks[-3:], ensure_ascii=False))
+    m.note(KEY, json.dumps(talks[-MOST:], ensure_ascii=False))
 
 
 def keep(m, t):
@@ -31,7 +31,7 @@ def done(m, talk):
 
 
 def failed(m, talk):
-    """True when it has been tried often enough: then the bare fact that you talked has to do."""
+    """The model did answer, but with nothing of use (no network does not count, however long it lasts). True when it has been tried often enough: then the bare fact that you talked has to do."""
     with m.open():
         all_ = waiting(m)
         for x in all_:

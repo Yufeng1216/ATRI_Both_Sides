@@ -109,6 +109,7 @@ import reactions
 from smoke import SmokeCloud
 from status import Status
 import taskbar
+import safe_file
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -1258,9 +1259,7 @@ class Atri(QObject):
             return {}
 
     def _save_state(self):
-        os.makedirs(os.path.dirname(config["state_file"]) or ".", exist_ok=True)
-        with open(config["state_file"], "w", encoding="utf-8") as f:
-            json.dump(self.state, f, ensure_ascii=False, indent=1)
+        safe_file.write_json(config["state_file"], self.state)
 
     def set_outfit(self, name, save=True, animate=True):
         name = OUTFIT_ALIASES.get(name, name)

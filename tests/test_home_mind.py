@@ -7,16 +7,20 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "app")]
 
 import context_fold  # noqa: E402
+import home_residents  # noqa: E402
 import home_plan  # noqa: E402
 import memory_care  # noqa: E402
 import resident_manner  # noqa: E402
 import resident_talks  # noqa: E402
+from her_memory import HerMemory  # noqa: E402
 from resident_memory import HIM, Mind  # noqa: E402
 
 WHO = {"past": [], "speech": "软软的。", "character": "爱撒娇。", "manner": {"length": "两三句", "tired": "声音变黏", "never": "不讲大道理"}}
@@ -57,6 +61,51 @@ class RemembersTest(unittest.TestCase):
         self.assertEqual([resident_talks.failed(m, "t1") for _ in range(resident_talks.TRIES)][-2:], [False, True])
         resident_talks.done(m, "t1")
         self.assertEqual(resident_talks.waiting(m), [])
+
+
+class CutOffTest(unittest.TestCase):
+    """The power, the network or the model goes away in the middle of it."""
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+
+    def test_her_memory_file_full_of_zeros_is_no_wish_to_forget(self):
+        view = os.path.join(self.dir, "memory.md")
+        HerMemory(view).save("## 喜好\n- 喜欢下雨天")
+        size = os.path.getsize(view)
+        with open(view, "wb") as f:
+            f.write(b"\0" * size)
+        self.assertIn("喜欢下雨天", HerMemory(view).facts())
+        with open(view, encoding="utf-8") as f:
+            self.assertIn("喜欢下雨天", f.read())
+
+    def test_killed_while_writing_the_old_or_the_new_is_there(self):
+        path = os.path.join(self.dir, "history.json")
+        for wait in (0.25, 0.4, 0.6):
+            p = subprocess.Popen([sys.executable, "-c", "import sys, safe_file\nn = 0\nwhile True:\n    n += 1\n    safe_file.write_json(sys.argv[1], [n] * 60000)", path], cwd=os.path.join(ROOT, "app"))
+            time.sleep(wait)
+            p.kill()
+            p.wait()
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as f:
+                    self.assertEqual(len(json.load(f)), 60000)
+        self.assertTrue(os.path.exists(path))
+
+    def test_offline_for_long_no_talk_is_lost(self):
+        r = home_residents.Residents({}, mock.Mock(), self.dir)
+        m = Mind(os.path.join(self.dir, "v.db"), WHO)
+        r.who, r.mind = {"vivi": {**WHO, "id": "vivi", "name": "薇薇", "age": 19, "about": "", "likes": ""}}, {"vivi": m}
+        for n in range(6):
+            resident_talks.keep(m, {"id": f"t{n}", "said": [["他", f"第{n}次"], ["薇薇", "嗯"]], "msg": {}})
+        r.model.once = mock.Mock(side_effect=OSError("offline"))
+        for _ in range(9):
+            for t in resident_talks.waiting(m):
+                self.assertIsNone(r._think_over("vivi", t))
+        self.assertEqual(len(resident_talks.waiting(m)), 6)
+        r.model.once = lambda *a: '{"summary": "聊了聊", "closer": 1}'
+        for t in resident_talks.waiting(m):
+            r._think_over("vivi", t)
+        self.assertEqual((resident_talks.waiting(m), m.number("talks")), ([], 6))
 
 
 class SpeaksTest(unittest.TestCase):
