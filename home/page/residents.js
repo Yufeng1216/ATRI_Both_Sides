@@ -33,9 +33,18 @@ const Residents = (() => {
   for (const kind of ['keydown', 'keyup', 'keypress']) words.addEventListener(kind, (e) => { e.stopPropagation(); if (kind === 'keydown' && e.code === 'Escape') { e.preventDefault(); bye() } })
   R.typing = () => document.activeElement === words
 
-  function state (s) { const p = R.all[s.id] = R.all[s.id] || { id: s.id, b: document.body.appendChild($('div', 'soft bubble')), until: 0, says: 0 }; p.model = s.model; if (p.s && p.s.outfit !== s.outfit) leave(p); p.was = p.s; p.s = s; p.since = performance.now(); if (R.talk === s.id) name.textContent = s.name }
+  function state (s) { const p = R.all[s.id] = R.all[s.id] || { id: s.id, b: document.body.appendChild($('div', 'soft bubble')), until: 0, says: 0 }; p.model = s.model; if (p.s && p.s.outfit !== s.outfit) leave(p); p.was = p.s; p.s = s; p.deep = undefined; p.since = performance.now(); if (R.talk === s.id) name.textContent = s.name }
   function drop (p) { leave(p); p.b.remove(); delete R.all[p.id] }
   function leave (p) { if (!p.who) return; if (p.who.group.parent) p.who.group.parent.remove(p.who.group); if (p.who.close) p.who.close(); p.who = null }
+
+  // how deep the floor is under the spot somebody sits on: before the seat, else somewhere round it (../bake.js)
+  const deep = (s) => {
+    const o = Planet.of(s.x); if (!Walk.data[o.key]) return 0; const f = (x, z) => { const q = Walk.on(o, [s.x - o.mid[0], s.z - o.mid[1], s.yaw || 0], [x, 0, z]); return s.y - Walk.high(Walk.at(o, Walk.way(o, q.x, q.z))) }; const fits = (d) => d > 0.14 && d < 0.8
+    const front = [-0.3, -0.45, -0.6].map((z) => f(0, z)).filter(fits); if (front.length) return Math.min(...front)
+    for (const r of [0.6, 0.9, 1.2, 1.5]) for (let i = 0; i < 12; i++) { const d = f(Math.sin(i * Math.PI / 6) * r, -Math.cos(i * Math.PI / 6) * r); if (fits(d)) return d } return 0
+  }
+  // [floor, back, feet drawn back] of the seat: in the trains it is known
+  const under = (p) => { const s = p.s; if (s.kind === 'ride') return s.line === 'bullet' ? [0.24, 0.15] : [0.27, 0.21, true]; if (!/^sit/.test(s.pose || '')) return []; if (p.deep === undefined) p.deep = deep(s); return [p.deep] }
 
   const at = (p, now) => {
     const s = p.s; if (s.kind === 'walk') { const q = Stroll.at(s.leg, now); return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, pace: q.there ? 0 : s.leg.pace } }
@@ -70,7 +79,7 @@ const Residents = (() => {
       const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
       const alive = ResidentAlive.tick(w, t, { acts: p.s.acts, you: by < 6 ? [by, Math.atan2(Math.sin(turn), Math.cos(turn))] : null, waits: R.talk === p.id && p.waits, busy: !!eye || clock < p.says, walking: q.pace > 0 })
       const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : 0) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off)) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
-      if (q.world) Bullet.hold([w]); w.update(dt, t); w.settle()
+      if (q.world) Bullet.hold([w]); [w.floor, w.behind, w.tuck] = under(p); w.update(dt, t); w.settle()
       const hears = clock < p.until && far < 11; p.b.style.opacity = hears ? 1 : 0; if (hears) Stories.over(p.b, spot.set(w.pos.x, w.pos.y + (/sit/.test(w.pose) ? 1.42 : /floor/.test(w.pose) ? 1.2 : 1.98), w.pos.z))
     }
   }

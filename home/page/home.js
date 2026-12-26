@@ -103,7 +103,7 @@ function before (renderer, camera) {
   Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on && !Car.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d), cam)
   Measure.fit(you, her)
-  Car.carry(her); her.update(dt, t); you.update(dt, t); Carry.show(dt, you); Car.show(scene, dt, here, me.on && cam.far < 1.3, Sky.night || 0, me.on && you.placed && !you.riding ? you.pos : null, (me.on ? you : her).pos)
+  Car.carry(her); her.update(dt, t); you.update(dt, t); Embrace.tick(her, you, t); Carry.show(dt, you); Car.show(scene, dt, here, me.on && cam.far < 1.3, Sky.night || 0, me.on && you.placed && !you.riding ? you.pos : null, (me.on ? you : her).pos)
   over.camera = camera
   for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)

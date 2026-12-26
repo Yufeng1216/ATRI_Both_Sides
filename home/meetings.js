@@ -16,7 +16,7 @@ class Meetings {
   _at (id) { return id === HER ? this.her.place() : this.all.where(this.all.get(id)) }
   _key (id) { if (id !== HER) return this.all.get(id).key; const p = this.her.place(); return p ? Planet.of(p.x).key : '' }
   _free (id) { return id === HER ? this.her.free() : this.all.free(this.all.get(id)) }
-  _doing (id) { return id === HER ? { doing: this.her.doing() || '四处走走' } : { doing: this.all.doing(this.all.get(id)), mood: this.all.get(id).mood || '' } }
+  _doing (id) { return id === HER ? { doing: this.her.doing() || '四处走走' } : { doing: this.all.doing(this.all.get(id)), mood: this.all.get(id).mood || '', feel: this.all.feel.words(this.all.get(id)) } }
   _hold (id, other) { const at = this._at(other); if (id === HER) this.her.hold(at); else this.all.hold(this.all.get(id), at) }
   _release (id) { if (id === HER) this.her.release(); else this.all.release(this.all.get(id)) }
   has (id) { return !!this.now && this.now.who.includes(id) }
@@ -70,7 +70,7 @@ class Meetings {
   // Over, or cut short: only what was heard counts.
   stop () {
     const m = this.now; if (!m) return; this.now = null; for (const id of m.who) this._release(id)
-    const real = m.lines && m.how && (m.said || m.whole); if (real) this.tell({ event: 'resident_met_done', n: m.n, said: m.said, done: !!m.whole })
+    const real = m.lines && m.how && (m.said || m.whole); if (real) for (const id of m.who || []) { const p = this.all.get(id); if (p) this.all.feel.met(p) } if (real) this.tell({ event: 'resident_met_done', n: m.n, said: m.said, done: !!m.whole })
     for (const id of m.who) if (id !== HER) this.all.found(this.all.get(id), m.who.find((x) => x !== id)) // whoever was on the way to the other need not go on
     if (m.done) m.done(real ? { how: m.how, said: m.said, whole: !!m.whole } : null)
   }

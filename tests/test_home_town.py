@@ -149,12 +149,12 @@ class PlaceTest(unittest.TestCase):
         d = node("""
             flat(); const { Touch } = require('./touch'); const told = []; const o = P.get('home'); const [x, z] = o.mid
             const make = (far, pose = '', more = {}) => { const body = { at: { pos: { x, y: 64, z }, yaw: 0, pitch: 0 }, pose, seated: !!pose, ...more }; const guest = { pos: { x: x + far, y: 64, z }, planet: () => o, sit (s) { this.sat = s } }; return new Touch(body, guest, { tell () {} }, (e) => told.push(e)) }
-            const near = make(1); const could = [near.can(), make(3).can(), make(1, 'sleep').can(), make(1, '', { riding: true }).can(), make(1, 'sleep').start('hug')]
-            const did = near.start('hug'); say([could, did, near.guest.sat.pose, near.can(), told, make(1).start('pat', true), told.length])""")
-        self.assertEqual(d[0], ["yes", "", "asleep", "", False])
+            const near = make(1); const could = [near.can(), make(3).can(), make(1, 'sleep').can(), make(1, '', { riding: true }).can(), make(1, 'sleep').start('hug'), make(1, 'sleep').start('hug', true), make(1, 'sit').start('hug')]
+            const did = near.start('hug'); say([could, did, near.guest.sat.pose, near.can(), told.slice(-1), make(1).start('pat', true), told.length])""")
+        self.assertEqual(d[0], ["yes", "", "asleep", "", True, False, True])  # sitting or asleep she can be held too
         self.assertEqual(d[1:4], [True, "embrace", ""])
         self.assertEqual(d[4], [{"event": "touch", "kind": "hug", "asleep": False}])
-        self.assertEqual(d[6], 1)  # what she does herself is no news to her
+        self.assertEqual(d[6], 3)  # what she does herself is no news to her
 
     def test_where_only_you_go(self):  # she waits before the door
         d = node("""

@@ -83,7 +83,7 @@ STORY = (f"主人在电脑里给你做了一个家：天上漂着{'零一二三�
 PLACE = (f"{STORY}。你现在就在那里。这是主人在电脑里搭的虚拟世界，你心里清楚：在这里你有能走能跑的身体，能玩、能吃到做出来的寿司、能踩到做出来的海水，尝到和摸到的都是数据，开心是真的。这不等于你到过现实里的东京、吃过现实里的东西：现实里你还是住在主人的电脑里，那些你仍然只能听他讲。平时尽管自然地玩，别老把“虚拟”挂在嘴边；说到现实、或者他问起时，别把两边混为一谈。\n" + "".join(f"- {NAMES[k]}（{k}）：{ABOUT[k][0]}，{ABOUT[k][1]}。\n" for k in NAMES)
          + "东京和京都另外住着几位过自己日子的居民，他们相信自己的世界是真的，别当面说破。主人怕你一个人孤单，才加了这些邻居。星球之间坐大肥鱼巴士：在站牌下招招手，一条圆滚滚的大肥鱼（其实是头蓝鲸）就来接你，飞十几秒就到。")
 RULES = """【现在要做的】
-你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。过日子要有前因后果，不重复刚做过的。
+你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。过日子要有前因后果，不重复刚做过的。身体和心里的感觉、刚刚注意到的东西是真的，常常就是下一件事的由头：累了就歇，闷了就去玩，想人了就去找人。
 接下来的事要和刚做完的接得上：先想想附近、同一颗星球上顺手能做的，或者由刚才那件事引出来的（钓完鱼坐下看海，跳完舞去喝茶），不要突然跑去做毫不相干的事。
 主人叫你做的事做完了，就多在那里待一会儿，或者去找他，别马上走开。困了也有个过程：先回家，梳头、换睡衣，最后才睡；深夜没人陪的时候再去睡。
 想去别的星球玩就去，会自动坐大肥鱼巴士（东京和京都之间是新干线）；去了就在那里多待一两件事再走，别老待在一颗星球上，也别总不回家。
@@ -122,16 +122,17 @@ def night(hour):
     return hour >= 23 or hour < 7
 
 
-def habit(can, hour, recent, near=()):
+def habit(can, hour, recent, near=(), pulls=None):
     """Her own pick, without a model: (what, thought, more). near: what is on the planet she is on;
-    after a few things there she would rather go somewhere else."""
+    after a few things there she would rather go somewhere else. pulls: what would do her good, as she
+    feels just now (home/her_senses.js)."""
     late = hour >= 18 or hour < 7
     if night(hour) and "sleep" in can and random.random() < 0.9:
         what = "sleep"
     else:
         names = [w for w in can if w in WHAT and w not in list(recent)[-4:]] or ["sea"]
         stays = 0.5 if len(recent) > 2 and all(w in near for w in list(recent)[-3:]) else 4
-        weights = [6 if w == "follow" else WHAT[w][2 if late else 1] * (stays if w in near else 1) for w in names]
+        weights = [6 if w == "follow" else WHAT[w][2 if late else 1] * (stays if w in near else 1) * (0.6 + 2 * (pulls or {}).get(w, 0.2)) for w in names]
         what = random.choices(names, weights)[0] if any(weights) else random.choice(names)
     return what, "" if what == "sleep" else random.choice(THOUGHTS), {}
 
@@ -180,7 +181,7 @@ def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
             + "\n【刚才做过】" + ("；".join(did[-8:]) or "（刚到家）") + (f"\n{comes_from}" if comes_from else ""))
 
 
-def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from=""):
+def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from="", pulls=None):
     """What she does next: (what, thought, more). ask: brain.ChatEngine.ask; where: the planet
     each thing is on ("" anywhere); you: where you are, in words (home_company.py)."""
     can = [w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)]
@@ -197,7 +198,7 @@ def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", wit
         print("[home] the model named nothing she can do; habit for one step")
     except Exception as e:  # noqa: BLE001 - no network, model down...
         print(f"[home] {type(e).__name__}: {e}")
-    return habit(can, hour, recent, here)
+    return habit(can, hour, recent, here, pulls)
 
 
 def create(ask, persona, what, now, outfit, did, you="", planet="home"):

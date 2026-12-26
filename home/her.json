@@ -1,0 +1,20 @@
+{
+  "likes": "大海、螃蟹、星星、草莓、兔子、猫、烟花、贝壳、唱歌",
+  "wish": "把每颗星球都走遍，写信告诉主人",
+  "temper": { "social": 0.75, "novelty": 0.7, "stamina": 0.7, "quiet": 0.25, "unwind": ["play", "quiet"], "off": [] },
+  "speech": "活泼，句子短，偶尔嘴硬。",
+  "manner": {
+    "tired": "声音软下来，还是要逞强说高性能的机器人不会累",
+    "happy": "话变多，得意地夸自己",
+    "shy": "嘴硬，马上转开话题",
+    "upset": "先安静一下，再小声说出来"
+  },
+  "kinds": {
+    "eat": "tea|picnic|burger|noodles|teahouse|taiyaki|sushi|skewers|parfait|crepe|ramen|bakery|oden|latte|bento|ekiben|foodhall|buns|candy|icecream|sundae|bluemilk|matcha|yudofu",
+    "shop": "gacha|treasure|vintage|records|manga|foodhall|parts|kimono|umbrellashop|incensepaper|teabooks|stamps|photobooth",
+    "play": "swing|dance|bubbles|kite|castle|swim|sail|jellyfish|saber|games|crane|karaoke|liveshow|goldfish|kungfu|drum|poemcards|wheel|arena|license|cat|rabbits|cats",
+    "rest": "comb|read|sunbathe|sea|busstop|footbath|hotfoot|tidy|visit|sunset|sleep",
+    "quiet": "stars|lighthouse|sea|read|paint|desk|letter|water|sunset|hanami|temple|rockgarden|koi|torii|bamboowind|maplebridge|maplefall|steppingstones|aquarium|glowtank|gallery|ginkgo|bayview",
+    "company": "follow|greet|neighbor|meet_.*|hachiko|visit"
+  }
+}

@@ -28,8 +28,10 @@ import home_plan
 import home_residents
 import home_truth
 import home_world
+import resident_manner
 from brain import now_text
 from home_icon import HomeIcon
+from home_residents import HER_FILE
 
 from .base import Behavior, guarded
 
@@ -102,6 +104,7 @@ class Home(Behavior):
         self.walks = False        # on her way on foot to what she is going to do
         self.there_at = 0.0       # when she got to this planet
         self.heard = []           # what the others said close to her
+        self.sensed, self.feel, self.pulls = "", "", {}  # what she has just noticed, how she is, what would do her good (home/her_senses.js)
         self.doing = None         # (what, since, more)
         self.thinking = False     # the model is deciding
         self.wished = False       # ... on something you asked for
@@ -135,7 +138,8 @@ class Home(Behavior):
     def context(self):
         if self.at_home:
             return (f"{home_plan.PLACE}\n" + (f"你刚才：{'；'.join(self.did[-5:])}。" if self.did else "")
-                    + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "")
+                    + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "") + (f"你注意到{self.sensed}。" if self.sensed else "")
+                    + (f"你现在{self.feel}。{resident_manner.moment(HER_FILE, self.feel)}" if self.feel else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
                     + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
                     + home_truth.RULE + self.truth.now()
@@ -214,7 +218,7 @@ class Home(Behavior):
         self.stay += 1
         self.left_at = self.there_at = time.time()
         self.step, self.did, self.doing, self.thinking, self.next_at, self.had_page = None, [], None, False, 0.0, False
-        self.talk_at, self.shown, self.heard = 0.0, {}, []
+        self.talk_at, self.shown, self.heard, self.sensed, self.feel = 0.0, {}, [], "", ""
         self.done_at, self.asked_at, self.wish = 0.0, 0.0, False
         self.ride = ""
         self.host.engine.lived("主人和你一起去了你的小星球" if visit else "回自己的小星球待着")
@@ -372,7 +376,8 @@ class Home(Behavior):
         engine, life, stay = self.host.engine, self.life, self.stay
         can, recent, did = list(self.world.can), list(self.recent), self.did[-8:]
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
-        you = self.you.words(planet) + self.you.air(planet) + self.you.daylight()
+        you = self.you.words(planet) + self.you.air(planet) + self.you.daylight() + (f"。你刚刚注意到：{self.sensed}（常常就是这些勾起下一件想做的事）" if self.sensed else "") + (f"。你现在{self.feel}" if self.feel else "")
+        pulls = dict(self.pulls)
         where = dict(self.world.where)
         awake = home_pace.awake(self.visiting, time.time() - max(self.talk_at, self.asked_at))
         if awake:
@@ -386,7 +391,7 @@ class Home(Behavior):
             step = what
             if step is None:
                 step = home_plan.decide(engine.ask, engine.persona, can, where, now_text(), hour, life.outfit, recent, did,
-                                        you, with_you, planet, first, comes_from)
+                                        you, with_you, planet, first, comes_from, pulls)
             made = home_plan.create(engine.ask, engine.persona, step[0], now_text(), life.outfit, did, you, planet)
             self.planned.emit(stay, (step[0], step[1], {**step[2], **made}))
 
@@ -607,6 +612,11 @@ class Home(Behavior):
             self.you.weather = msg.get("told", "")
         elif kind == "touch" and self.at_home:
             self._touched(msg["kind"], bool(msg.get("asleep")))
+        elif kind == "sensed":
+            self.sensed, self.feel, self.pulls = str(msg.get("text") or "")[:200], str(msg.get("feel") or "")[:80], msg.get("pulls") or {}
+        elif kind == "stirred" and self.at_home:  # a lot has caught her eye while she stood about
+            if not self.wish and not self.talking():
+                self.next_at = min(self.next_at, time.time() + 3)
         elif kind == "heard" and self.at_home:
             self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
         elif kind == "door" and self.at_home:  # the gear in the window: 进入世界, 退出

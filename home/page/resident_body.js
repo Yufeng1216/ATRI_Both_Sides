@@ -4,6 +4,7 @@
 /* global THREE, Shapes */
 'use strict'
 window.ResidentBody = (() => {
+  const TOP = 0.2 // how high a seat is over the spot one sits on (../seats.js)
   const SIZE = 1.08 // of the models' own metres (measure.js)
   const KINDS = { pos: Uint16Array, nor: Int8Array, uv: Uint16Array, bone: Uint8Array, much: Uint8Array }
   const files = new Map()
@@ -38,9 +39,30 @@ window.ResidentBody = (() => {
     }, () => {})
   }
 
+  // the measures of the legs: how high the hip joint is, how thick a thigh, how long both parts are, how far the sole is under the ankle
+  const frame = (bone, meshes, cloth) => {
+    let low = 9; for (const { m } of meshes) { const p = m.geometry.attributes.position; const used = m.geometry.index; for (let k = 0, n = used ? used.count : p.count; k < n; k++) low = Math.min(low, p.getY(used ? used.getX(k) : k)) }
+    const [hip, knee, foot] = ['UpperLeg', 'LowerLeg', 'Foot'].map((n) => bone['left' + n].at); const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); return { joint: hip[1], thick: cloth ? cloth.thigh[0] * SIZE : 0.08, thigh: far(hip, knee), shin: far(knee, foot), sole: foot[1] - low }
+  }
+
   const DOWN = 1.42 // from arms held out, as the models come, to arms hanging
   const q = new THREE.Quaternion(); const e = new THREE.Quaternion(); const drop = {}; const lift = {}
   for (const [side, k] of [['r', -1], ['l', 1]]) { drop[side] = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), k * DOWN); lift[side] = drop[side].clone().conjugate() }
+
+  // On a seat: the thighs lie on it, and the legs are bent just so that the soles stand on the floor, whoever's they are and
+  // whatever the shoes. who.floor: how deep that is under the spot, who.tuck: feet drawn back, where somebody sits opposite.
+  // Returns whether the feet hang free (undefined: does not sit on a seat).
+  const { acos, cos, max, min } = Math
+  function seated (who, b) {
+    if (!/^sit/.test(who.pose)) { who.seat = null; return }
+    const f = who.frame; const joint = TOP + f.thick * 0.8; who.seat = { top: TOP, back: who.behind }; who.root.position.y = joint - f.joint; const high = joint + (who.floor || 0.3) - f.sole; let hangs = false
+    for (const [n, a] of [['r', 1.4], ['l', 1.44]]) {
+      if (high - f.thigh * cos(a) > f.shin) { hangs = true; continue } // too high for these legs
+      const up = max(a, min(1.85, acos(max(-1, min(1, (high - f.shin * cos(0.7)) / f.thigh))))); const out = acos(max(0, min(1, (high - f.thigh * cos(up)) / f.shin))) // a low seat: the knees come up as well
+      who[n + 'leg'].rotation.x = up; who[n + 'knee'].rotation.x = (who.tuck ? -out : out) - up
+    }
+    return hangs
+  }
 
   // The joints people.js turns are there at once; the picture comes when it has been read.
   function wear (who, name, outfit = 'original') {
@@ -104,7 +126,7 @@ window.ResidentBody = (() => {
         if (now === mood) return; mood = now
         for (const { p, g } of meshes) { if (!p.still) continue; const a = g.attributes.position; a.array.set(p.still); if (p.moods[now]) { const [at, by] = p.moods[now]; for (let i = 0; i < at.length; i++) for (let c = 0; c < 3; c++) a.array[at[i] * 3 + c] += by[i * 3 + c] * SIZE } a.needsUpdate = true }
       }
-      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.girth = ResidentAlive.girth(bone, meshes); who.here = true; Shapes.carry(who.group)
+      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.girth = ResidentAlive.girth(bone, meshes); who.frame = frame(bone, meshes, file.cloth); who.here = true; Shapes.carry(who.group)
     }).catch((err) => {
       if (closed) return
       console.warn('resident', keys, String(err))
@@ -113,12 +135,12 @@ window.ResidentBody = (() => {
     })
     who.finish = (t) => { // after people.js has set the pose
       shade.visible = !/sit|floor|sleep/.test(who.pose); if (!who.here) return; who.head.rotation.y += who.glance || 0; ResidentAlive.show(who, t)
-      const b = who.bones; const set = (j, from) => j.quaternion.setFromEuler(from.rotation); const sits = /sit|floor/.test(who.pose)
+      const b = who.bones; const set = (j, from) => j.quaternion.setFromEuler(from.rotation); const sits = /sit|floor/.test(who.pose); const swings = seated(who, b)
       set(b.head, who.head); b.head.quaternion.slerp(q.identity(), 0.35); b.neck.quaternion.setFromEuler(who.head.rotation).slerp(q.identity(), 0.65) // the neck does its part
       for (const [n, side] of [['r', 'right'], ['l', 'left']]) {
         b[side + 'UpperArm'].quaternion.setFromEuler(who[n + 'arm'].rotation).multiply(drop[n])
         b[side + 'LowerArm'].quaternion.copy(lift[n]).multiply(e.setFromEuler(who[n + 'elbow'].rotation)).multiply(drop[n])
-        set(b[side + 'UpperLeg'], who[n + 'leg']); set(b[side + 'LowerLeg'], who[n + 'knee']); b[side + 'Foot'].rotation.x = sits ? 0.1 : -0.35 * Math.min(0, who[n + 'leg'].rotation.x) * who.speed
+        set(b[side + 'UpperLeg'], who[n + 'leg']); set(b[side + 'LowerLeg'], who[n + 'knee']); b[side + 'Foot'].rotation.x = swings === false ? -who[n + 'leg'].rotation.x - who[n + 'knee'].rotation.x : sits ? 0.1 : -0.35 * Math.min(0, who[n + 'leg'].rotation.x) * who.speed
       }
       b.hips.position.y = who.rest.y - (sits ? 0 : 0.03 * who.speed * Math.abs(Math.sin(who.walk))); b.spine.rotation.set((sits ? 0 : -0.05 * who.speed) - (who.bow || 0), 0.1 * who.speed * Math.sin(who.walk), who.lean || 0); b.chest.rotation.x = 0.012 * Math.sin(t * 1.7 + who.seed)
       b.hips.rotation.set(0, 0, 0); const steps = window.ResidentGait(who, b, t) // walking: people.js's plain swings give way

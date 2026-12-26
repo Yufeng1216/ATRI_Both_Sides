@@ -17,6 +17,7 @@ import vision
 from agy_acp import Agy
 from brain import cloud_api_key
 from cli_backend import CliError, find
+from context_fold import Fold, told as folded
 
 REST = 600   # s without Helium after a failure (out of quota, signed out)
 IDLE = 900   # s after which the unused program is closed
@@ -28,7 +29,7 @@ class Model:
         self.config, self.folder = config, folder
         self.set = {"model": "gemini-helium-low", "effort": "low"}
         self.lock, self.agy, self.rest_until, self.used = threading.RLock(), None, 0.0, 0.0
-        self.talks = {}  # key: [system, messages, whether Helium has it]
+        self.talks = {}  # key: [system, messages, whether Helium has it, what no longer fits (for DeepSeek)]
 
     # ----- which -----
     def helium(self):
@@ -79,7 +80,7 @@ class Model:
 
     def open(self, key, system):
         self.shut(key)
-        self.talks[key] = [system, [], False]
+        self.talks[key] = [system, [], False, Fold(lambda messages: "\n".join(f"{'对方' if m['role'] == 'user' else '我'}：{m['content'][:300]}" for m in messages))]
         agy = self.helium()
         if agy:
             try:
@@ -100,7 +101,9 @@ class Model:
                 self.failed(e)
         if not answer:
             talk[2] = False
-            answer = self._cloud("talk", [{"role": "system", "content": talk[0]}, *talk[1][-24:]], images, resident_sight.IN_TALK)
+            earlier, last = talk[3].window(talk[1], 24)
+            answer = self._cloud("talk", [{"role": "system", "content": talk[0] + folded(earlier)}, *last], images, resident_sight.IN_TALK)
+            talk[3].later(talk[1], 24, lambda system, words: self._cloud("fold", [{"role": "system", "content": system}, {"role": "user", "content": words}]))
         talk[1].append({"role": "assistant", "content": answer})
         return answer
 

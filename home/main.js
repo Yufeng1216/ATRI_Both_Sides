@@ -38,6 +38,7 @@ const { Hush } = require('./hush')
 const { Guide } = require('./guide')
 const { Residents } = require('./residents')
 const { met } = require('./her_meets')
+const { HerSenses } = require('./her_senses')
 const { places } = require('./places')
 const Clock = require('./world_clock')
 const Weather = require('./page/weather')
@@ -62,6 +63,7 @@ const touch = new Touch(body, guest, view, say)
 const guide = new Guide(view, guest)
 const residents = new Residents(view, guest, say, met(body, view, hush))
 body.residents = residents
+new HerSenses(body, guest, residents, say).start()
 guest.close = () => touch.hint(); guest.onTouch = (kind) => { if (touch.start(kind)) residents.saw(kind) }; body.hugs = () => touch.start('hug', true)
 const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
 let waits = null

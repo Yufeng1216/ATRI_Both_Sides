@@ -27,6 +27,8 @@ const Alive = require('./page/resident_alive')
 const { Notice } = require('./residents_notice')
 const { Will, YOU } = require('./residents_will')
 const { Paths } = require('./residents_paths')
+const { Feel } = require('./residents_feel')
+const { Senses } = require('./residents_senses')
 
 const DIR = path.join(__dirname, 'residents'); const WALK = 1.9; const RUN = 3.6
 const NEAR = 2.6; const LEFT = 6 // blocks: to begin a talk, and to have walked away from it
@@ -41,9 +43,9 @@ class Residents {
     for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'settings.json').sort()) {
       try { const who = read(f); who.id = f.slice(0, -5); if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
     }
-    this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this)
+    this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this); this.feel = new Feel(this); this.senses = new Senses(this)
     view.residents = () => this.all.map((p) => this._shown(p)); guest.residents = this
-    this.air = Weather.at(Date.now()).kind; this.fire = shows(Clock.real()); for (const p of this.all) { p.block = this._block(p); this._place(p) }
+    this.air = Weather.at(Date.now()).kind; this.fire = shows(Clock.real()); for (const p of this.all) { this.feel.start(p); p.block = this._block(p); this._place(p) }
   }
 
   start () { this.timer = setInterval(() => { try { this.tick() } catch (e) { console.log('residents', e.stack) } }, 500); this.timer.unref() }
@@ -63,7 +65,7 @@ class Residents {
   get (id) { return this.all.find((p) => p.id === id) }
   _block (p, h = Clock.real()) { const today = [0, 6].includes(new Date().getDay()) ? 'weekend' : 'weekday'; const all = p.day.filter((b) => !b.on || b.on === today); return all.filter((b) => b.from <= h).pop() || all[all.length - 1] }
   // The next thing in that part of the day: one after the other, those that are open now
-  _due (p) { const b = this._block(p); if (!b.go.length) return { block: b, place: p.bed }; const h = Clock.real(); const over = Rail.visit(this, p, h, places); if (over) return { block: b, place: over }; for (let i = 0; i < b.go.length; i++) { const q = b.go[(p.turn + i) % b.go.length]; if (!this._open(q, h, p)) continue; p.turn += i + 1; return { block: b, place: q } } return { block: b } }
+  _due (p) { const b = this._block(p); if (!b.go.length) return { block: b, place: p.bed }; const h = Clock.real(); const over = Rail.visit(this, p, h, places); if (over) return { block: b, place: over }; const w = this.feel.next(p, b, h); if (w) return { block: b, ...w }; for (let i = 0; i < b.go.length; i++) { const q = b.go[(p.turn + i) % b.go.length]; if (!this._open(q, h, p)) continue; p.turn += i + 1; return { block: b, place: q } } return { block: b } }
   _open (q, h, p) { return Home.mine(p, q) && (!q.bed || !this._block(p).go.length) && (!q.adult || p.who.age >= 20) && q.spots.some((s) => (!s.when || s.when(h)) && !this.on(s, p)) }
   // whether somebody has that seat (or that very spot) already
   on (s, but = null) {
@@ -84,7 +86,7 @@ class Residents {
   }
 
   // ----- each half second -----
-  tick () { this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now); this.paths.tick(now) }
+  tick () { this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now); this.paths.tick(now); this.senses.tick(now) }
   about (p, at) { return Home.about(p) && Home.together(at, this.where(p)) }
   ask (p, kind, text, more) { this._ask(p, kind, text, more) }
   _here (p) { const g = this.guest; return !!g.pos && g.planet().key === p.key && !(g.inCab && g.pos.y > 72) } // whether you are on their planet
@@ -122,9 +124,9 @@ class Residents {
     p.extra = null; if (!big && now - p.asked < (this._here(p) ? this.set.think_every_minutes : this.set.think_every_minutes_alone) * 60000) { this._next(p); return }
     p.asked = now; p.wait = now + 45000; p.ask = (p.ask || 0) + 1; const h = Clock.real(); const b = this._block(p); const i = p.day.indexOf(b); const later = p.day[(i + 1) % p.day.length]
     const o = Planet.get(p.key); const at = this.where(p); const free = places(p.key).filter((q) => this._open(q, h, p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, at, s))), q.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
-    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p) })
+    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: this.feel.fits(p).map((q) => q.id) })
   }
-  _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told(), wears: Wardrobe.words(p.who, p.outfit), fireworks: shows(Clock.real()), turned: !!Clock.shift, near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
+  _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told(), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
   _near (p) { const o = Planet.get(p.key); const at = this.where(p); const her = this.her.place(); const by = (q, far) => q && Planet.of(q.x) === o && Walk.apart(o, at, q) < far && Home.together(at, q); return [...this.all.filter((q) => q !== p && Home.about(q) && by(this.where(q), 6)).map((q) => q.id), ...(by(her, 6) ? [HER] : [])] }
   _others (p) { // whom one could go and see now
     const her = this.her.place(); const list = this.all.filter((q) => q !== p && q.key === p.key && q.state.kind === 'at' && !q.trip && !Home.inside(this.where(q))).map((q) => ({ id: q.id, doing: this.doing(q), ward: this.ward(q) }))
@@ -141,7 +143,7 @@ class Residents {
   _next (p) {
     this.leave(p)
     if (p.extra && !p.extra.begun) { p.extra.begun = true; this.go(p, p.extra.place, p.extra.stay, p.extra.run); return }
-    p.extra = null; const { block, place } = this._due(p); if (!place) { if (block.go.length) { p.until = Date.now() + 60000; return } this.go(p, null, 0, false); return }
+    p.extra = null; const { block, place, why } = this._due(p); if (why) p.why = why; if (!place) { if (block.go.length) { p.until = Date.now() + 60000; return } this.go(p, null, 0, false); return }
     this.go(p, place, block.stay || 5, !!block.run)
   }
 

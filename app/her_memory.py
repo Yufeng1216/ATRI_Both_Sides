@@ -13,6 +13,7 @@ import time
 import requests
 
 from memories import Memories, alike
+from memory_care import grounded
 from memory_text import format_memory, parse_memory
 
 HEAD = "## 经历"
@@ -178,10 +179,15 @@ class HerMemory:
         try:
             lived = json.loads(found.group(0)).get("lived", []) if found else []
         except (ValueError, AttributeError):
-            lived = []
+            lived = None
+        if lived is None or not found:  # an answer that is none: once or twice more, then let it be
+            tries = int(self.db.note(f"try {key}") or 0) + 1
+            self.db.note(f"try {key}", tries)
+            if tries < 3:
+                return False
         for n, one in enumerate(lived[:3] if isinstance(lived, list) else []):
             what = str(one.get("what") or "").strip()[:160] if isinstance(one, dict) else ""
-            if len(what) > 5 and not any(alike(what, t) > 0.8 for t in near + gone):
+            if len(what) > 5 and (not dialogue or grounded(what, dialogue, 0.3)) and not any(alike(what, t) > 0.8 for t in near + gone):
                 weight = one.get("weight")
                 self.db.add("经历", what, people=ME, at=max(times), feeling=str(one.get("feeling") or "").strip()[:30],
                             weight=weight if isinstance(weight, int) else 2, event=f"{key} {n}")

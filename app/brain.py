@@ -13,6 +13,7 @@ import requests
 
 from cli_mode import CliMode
 from picture_notes import Note, with_note
+from context_fold import Fold, told as folded
 from her_memory import HerMemory
 from last_session import LastSession
 from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
@@ -481,6 +482,7 @@ class ChatEngine:
         self.persona = self._read_persona(config["persona_file"])
         self.memory_path = config.get("memory_file", "data/memory.md")
         self.mind = HerMemory(self.memory_path, config.get("memory_db"))
+        self.fold = Fold(lambda messages: self._dialogue(messages, 6000))  # what no longer fits into the window
         self.minded = []  # what came to her mind for this answer
         self.memory_every = int(config.get("memory_every", 8))
         self.turns_since_memory = 0
@@ -797,6 +799,9 @@ class ChatEngine:
         return last if last and time.time() - last > 3600 else None
 
     def _maybe_update_memory(self):
+        with self.lock:
+            history = list(self.history)
+        self.fold.later(history, int(self.config["history_max_messages"]), lambda system, text: self.ask(system, text, max_tokens=500))
         self.turns_since_memory += 1
         if self.memory_every > 0 and self.turns_since_memory >= self.memory_every:
             self.turns_since_memory = 0
@@ -855,8 +860,8 @@ class ChatEngine:
     def _messages(self, model_prompt, images=None):
         limit = int(self.config["history_max_messages"])
         with self.lock:
-            recent = self.history[-limit:] if limit > 0 else []
-        msgs = [{"role": "system", "content": self.system_prompt(" ".join([*(m["content"] for m in recent[-2:] if m["role"] == "user"), model_prompt]))}]
+            earlier, recent = self.fold.window(self.history, limit)
+        msgs = [{"role": "system", "content": self.system_prompt(" ".join([*(m["content"] for m in recent[-2:] if m["role"] == "user"), model_prompt])) + folded(earlier)}]
         prev = None
         for m in recent:  # mark long pauses, so she knows when each part was said
             t, content = m.get("t"), with_note(m)

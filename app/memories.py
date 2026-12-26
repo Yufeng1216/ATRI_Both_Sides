@@ -14,6 +14,8 @@ import sqlite3
 import threading
 import time
 
+import memory_care
+
 DAY = 86400
 FIELDS = """id INTEGER PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, people TEXT DEFAULT '', place TEXT DEFAULT '', weather TEXT DEFAULT '',
  at REAL, times TEXT DEFAULT '', weight INTEGER DEFAULT 2, feeling TEXT DEFAULT '', source TEXT DEFAULT '亲历', trust INTEGER DEFAULT 0,
@@ -57,6 +59,7 @@ class Memories:
     def __init__(self, path):
         self.path, self.lock, self.db, self.deep = path, threading.RLock(), None, 0
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        memory_care.guard(path)
         with self.open():
             self.db.execute(f"CREATE TABLE IF NOT EXISTS memory ({FIELDS})")
             self.db.execute("CREATE UNIQUE INDEX IF NOT EXISTS once ON memory (kind, event) WHERE event IS NOT NULL")
