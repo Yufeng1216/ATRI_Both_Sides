@@ -270,7 +270,7 @@ flowchart LR
     TR --> STN["station.js<br/>报站是 ATRI 的声音，在车站附近才听得见"]
 ```
 
-夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车，`tokyo_manners.js` 事先排好谁先过，车和人的路线不相撞。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
+夜里的路灯、店铺和广场的光由 `tokyo_glow.js` 算成一张光照图，路面和靠近地面的东西都从它取光。路人、车流、店员和客人只存在于窗口里，不挡路：`tokyo_bustle.js` 负责放进去，`tokyo_figures.js` 剪出剪影，`tokyo_crowd.js` 让他们走（动作由显卡算；太近时只是灰色变淡，描边先退掉），`tokyo_roads.js` 把街道连成环线，`tokyo_traffic.js` 让黑色出租车等沿环线开、在道口停车，`tokyo_manners.js` 事先排好谁先过，车和人的路线不相撞；人行道上的路人会放慢或停下让你先过，下雨走得快，夜里有人停下看烟花。算得久的部分烘焙在 `page/tokyo_plan.json`。远处由 `ink.js` 逐渐变淡，不做模糊。
 
 铁路从各区之间穿过，把它们分成两排；橘猫巴士只走其中一排，所以两者不会相撞。立绘是同人图，仓库要保持私有。
 
