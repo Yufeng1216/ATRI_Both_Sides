@@ -281,8 +281,8 @@ const Shapes = (() => {
     up (g) { if (g.userData.up) return g.userData.up; const a = g.attributes.position.array; const k = Math.floor(a.length / 6) * 3; const [x, y, z] = this.o.space; return (g.userData.up = new THREE.Vector3(a[k] - x, a[k + 1] - y, a[k + 2] - z).normalize()) } // over which spot it stands, more or less
     // m.userData.lies: [over which spot, from how far round the ball one can see some of it]
     * reach (m) {
-      m.geometry.computeBoundingSphere(); const a = m.geometry.attributes.position.array; const [x, y, z] = this.o.space; const v = m.geometry.boundingSphere.center.clone().sub(Scene.v.set(x, y, z)).normalize(); let far = 0
-      for (let i = 0; i < a.length; i += 3) { if (i % 24576 === 0) yield; const p = a[i] - x; const q = a[i + 1] - y; const r = a[i + 2] - z; const l = Math.sqrt(p * p + q * q + r * r); far = Math.max(far, Math.acos(Math.max(-1, Math.min(1, (p * v.x + q * v.y + r * v.z) / l))) + Math.acos(Math.min(1, this.o.r / l))) }
+      m.geometry.computeBoundingSphere(); const a = m.geometry.attributes.position.array; const [x, y, z] = this.o.space; const v = m.geometry.boundingSphere.center.clone().sub(Scene.v.set(x, y, z)).normalize(); let far = 0; let side = 2; let high = 0
+      for (let i = 0; i < a.length; i += 3) { if (i % 24576 === 0) yield; const p = a[i] - x; const q = a[i + 1] - y; const r = a[i + 2] - z; const l = Math.sqrt(p * p + q * q + r * r); const c = (p * v.x + q * v.y + r * v.z) / l; if (c >= side && l <= high) continue; const d = Math.acos(Math.max(-1, Math.min(1, c))) + Math.acos(Math.min(1, this.o.r / l)); if (d > far) { far = d; side = c; high = l } } // neither further out nor higher than the furthest so far: no need to work it out
       m.userData.lies = [v, far]
     }
 

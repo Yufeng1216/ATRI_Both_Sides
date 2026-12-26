@@ -8,6 +8,7 @@ const Manners = (() => {
   const { min, max, abs, hypot, sqrt, random, floor } = Math; const R = () => TokyoMap.R + 1
   const STEP = 0.4; const MANY = 30; const WIDE = 0.98; const smooth = (x) => { x = min(1, max(0, x)); return x * x * (3 - 2 * x) }; const mod = (x, m) => (x % m + m) % m
   const far = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * R()
+  let own = null; let asked = -9; const yours = () => { const t = performance.now(); if (t - asked > 4) { asked = t; own = M.mine() } return own } // once a frame, not once for everybody
   let cars = []; let ways = []; let turn = 0; let last = 0
 
   // ----- who crosses which lane, and where -----
@@ -38,7 +39,7 @@ const Manners = (() => {
   M.drive = (now) => {
     const dt = min(0.2, max(0, (now - last) / 1000)); last = now; if (!cars.length || !cars[0].next) return
     for (let k = 0; k < 4; k++) foresee(cars[turn++ % cars.length], now); if (!dt) return
-    const mine = M.mine(); const who = M.folk().map((v) => [v, 0.75, 1]); if (mine) for (const k of [-0.75, 0, 0.75]) who.push([mine.v.map((q, i) => q + mine.t[i] * mine.long * k / R()), mine.wide + 0.55, 0])
+    const mine = yours(); const who = M.folk().map((v) => [v, 0.75, 1]); if (mine) for (const k of [-0.75, 0, 0.75]) who.push([mine.v.map((q, i) => q + mine.t[i] * mine.long * k / R()), mine.wide + 0.55, 0])
     for (const w of ways) for (const p of w.on || []) if (p.s > w.kerb && p.s < w.over && p.v) who.push([p.v, 0.95, 1])
     for (const c of cars) {
       let free = 1; let by = 0
@@ -66,13 +67,13 @@ const Manners = (() => {
         const d = mod(c.s - q.mid + LONG / 2, LONG) - LONG / 2; if (c.pace < 0.9 && d > q.lo - l - 1.5 && d < q.hi + l) return false // it stands there, or is about to go on
       }
     }
-    const m = M.mine(); if (m) { const r = R(); const right = [m.t[1] * m.v[2] - m.t[2] * m.v[1], m.t[2] * m.v[0] - m.t[0] * m.v[2], m.t[0] * m.v[1] - m.t[1] * m.v[0]]; const reach = m.long + 1 + max(0, m.speed) * ((w.over - s) / pace + 0.6); const n = w.run.length - 1
+    const m = yours(); if (m) { const r = R(); const right = [m.t[1] * m.v[2] - m.t[2] * m.v[1], m.t[2] * m.v[0] - m.t[0] * m.v[2], m.t[0] * m.v[1] - m.t[1] * m.v[0]]; const reach = m.long + 1 + max(0, m.speed) * ((w.over - s) / pace + 0.6); const n = w.run.length - 1
       for (let i = floor(max(0, s) / w.len * n); i <= min(n, w.over / w.len * n); i += 2) { const { v } = w.run[i]; const x = (v[0] - m.v[0]) * r; const y = (v[1] - m.v[1]) * r; const z = (v[2] - m.v[2]) * r; if (abs(x) + abs(y) + abs(z) > 60) continue; const ahead = x * m.t[0] + y * m.t[1] + z * m.t[2]; if (ahead > -m.long - 0.5 && ahead < reach && abs(x * right[0] + y * right[1] + z * right[2]) < m.wide + 0.6) return false } }
     return true
   }
   // a car right before the feet of somebody on the way over
   function blocked (w, s) {
-    const n = w.run.length - 1; const r = R(); const own = M.mine()
+    const n = w.run.length - 1; const r = R(); const own = yours()
     for (const ahead of [0.35, 0.8]) {
       const { v } = w.run[min(n, Math.round((s + ahead) / w.len * n))]
       const in_ = (c, long, wide) => { const x = (v[0] - c.v[0]) * r; const y = (v[1] - c.v[1]) * r; const z = (v[2] - c.v[2]) * r; if (abs(x) > 3 || abs(y) > 3 || abs(z) > 3) return false; const along = x * c.t[0] + y * c.t[1] + z * c.t[2]; return abs(along) < long && x * x + y * y + z * z - along * along < wide * wide }
@@ -97,7 +98,7 @@ const Manners = (() => {
     const dt = min(0.2, max(0, (now - p.at) / 1000)); p.at = now; p.still = false
     if (p.wait > 0) { p.wait -= dt; p.seen = 0; return }
     const minds = M.minds(p, dt, around(now)); if (!minds) { p.still = true; p.seen = smooth(min(p.s + (w.kerb < 0.3 ? 0 : p.stood) * 1.4, w.len - p.s) / 0.85); return }
-    const step = p.pace * minds * dt * (p.s > w.kerb ? CarHorn.hurry(p.v, M.mine()) : 1); const row = w.on.reduce((n, q) => n + (q !== p && q.stood && !(q.wait > 0) && (q.stood > p.stood || (q.stood === p.stood && q.offset < p.offset)) ? 1 : 0), 0); const line = max(0.02, w.kerb - row * 0.46)
+    const step = p.pace * minds * dt * (p.s > w.kerb ? CarHorn.hurry(p.v, yours()) : 1); const row = w.on.reduce((n, q) => n + (q !== p && q.stood && !(q.wait > 0) && (q.stood > p.stood || (q.stood === p.stood && q.offset < p.offset)) ? 1 : 0), 0); const line = max(0.02, w.kerb - row * 0.46)
     if (p.s <= w.kerb && p.s + step > line && w.lanes.length) {
       if (!p.look || now > p.look) { p.look = now + 180 + random() * 160; p.go = clear(w, p.s, p.pace, now) }
       if (!p.go || now > p.look) { p.s = max(p.s, min(line, p.s + step)); p.still = true; p.stood += dt; if (p.stood > 22) { p.leaving = (p.leaving || 0) + dt; if (p.leaving > 0.6) { p.s = 0; p.wait = 3 + random() * 8; p.stood = p.leaving = 0 } } p.seen = w.kerb < 0.3 ? 0 : smooth(p.stood * 1.6) * (1 - smooth((p.leaving || 0) / 0.6)); return }
@@ -123,7 +124,7 @@ const Manners = (() => {
   // Those on foot in the street round about, for whoever drives by itself (car.js)
   M.crossing = (v) => { const all = []; for (const w of ways) for (const p of w.on || []) if (p.v && p.s > w.kerb && p.s < w.over && p.seen > 0.3 && far(p.v, v) < 9) all.push(p.v); return all }
   // How much of a passer-by there is beside your car: whoever is run at is not there, as they are not where you walk
-  M.beside = (x, y, z) => { const m = M.mine(); if (!m) return 1; const r = R(); const a = (x - m.v[0]) * r; const b = (y - m.v[1]) * r; const c = (z - m.v[2]) * r; if (abs(a) > 3 || abs(b) > 3 || abs(c) > 3) return 1; const along = a * m.t[0] + b * m.t[1] + c * m.t[2]; const side = sqrt(max(0, a * a + b * b + c * c - along * along)); return smooth(max(abs(along) - m.long, side - m.wide) / 0.45) }
+  M.beside = (x, y, z) => { const m = yours(); if (!m) return 1; const r = R(); const a = (x - m.v[0]) * r; const b = (y - m.v[1]) * r; const c = (z - m.v[2]) * r; if (abs(a) > 3 || abs(b) > 3 || abs(c) > 3) return 1; const along = a * m.t[0] + b * m.t[1] + c * m.t[2]; const side = sqrt(max(0, a * a + b * b + c * c - along * along)); return smooth(max(abs(along) - m.long, side - m.wide) / 0.45) }
   return M
 })()
 window.Manners = Manners

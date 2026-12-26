@@ -8,6 +8,7 @@ const Crowd = (() => {
   const player = { value: null }
   const brolly = { value: 0 } // how hard it rains or snows (weather_show.js): the more, the more umbrellas
   const VINYL = [0x2b3350,0x5d6f86,0x8fa9bd,0x7a3340,0x23262e,0xb8c6cf,0x4a6a5c]
+  const NAP = 150 // ms: how often those far off are worked out; everybody else every frame
   const clamp = x => min(1,max(0,x))
   const smooth = x => (x = clamp(x), x*x*(3-2*x))
   const busy = key => /^(shibuya|shinjuku|akihabara|ikebukuro)$/.test(key)
@@ -285,7 +286,7 @@ const Crowd = (() => {
     }
     const all = ['base','up','front','step','accent','job','gait']
     function update (now = Date.now(), sight = null) { // sight: those one cannot see are left out (sight.js)
-      const least = sight && sight.high(3)
+      const least = sight && sight.high(3), past = sight && cos(Math.acos(least)+4/r) // well behind the horizon, where no turn of the head shows them
       const time = now*.001
       uniforms.clockTime.value = time% (200*PI)
       for (let b=0;b<batches.length;b++) {
@@ -314,6 +315,7 @@ const Crowd = (() => {
             base.setXYZ(j,x,(p.y || 0)+(/^(sit|eat)$/.test(p.kind) ? .06 : 0),z); front.setXYZ(j,sin(yaw),0,cos(yaw)); up.setXYZ(j,0,1,0)
             step.setXYZW(j,phase,walk,p.scale || .96,1)
           } else {
+            if (p.nap>now && p.nap<now+NAP) continue
             const {run,len,lanes} = p.path, crossing=lanes && lanes.length>0 // whoever crosses a street looks first (tokyo_manners.js)
             let s, walk=1, seen
             if (crossing) {
@@ -333,7 +335,7 @@ const Crowd = (() => {
             if (crossing && !rain) p.v=[x,y,z]
             if (!dry) seen*=Manners.beside(x,y,z)
             const dx=c[0]-a[0],dy=c[1]-a[1],dz=c[2]-a[2], l=1/Math.sqrt(dx*dx+dy*dy+dz*dz)
-            if (sight && !sight.stands(x,y,z,4,least)) continue
+            if (sight && !sight.stands(x,y,z,4,least)) { if (sight.level(x,y,z)<past) p.nap=now+NAP*(.7+.29*(p.j*.618%1)); continue }
             const R=r+(run[i].h || 0)+u*((run[i+1].h || 0)-(run[i].h || 0)); base.setXYZ(j,o.space[0]+x*R,o.space[1]+y*R,o.space[2]+z*R)
             up.setXYZ(j,x,y,z); front.setXYZ(j,dx*l,dy*l,dz*l)
             step.setXYZW(j,s*p.rate+p.j*2.37,walk,p.scale,seen)

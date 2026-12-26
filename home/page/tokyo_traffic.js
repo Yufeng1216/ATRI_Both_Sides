@@ -6,7 +6,7 @@ const Traffic = (() => {
   const pm = [-1,1], ink = 0x111728, tyre = 0x090c15, nickel = 0x90a6b9, white = 0xe6f2ff
   const paint = { taxi:0x151c35, kei:0xcde2e7, truck:0x47879e, bus:0x284576, post:0xe42737, scooter:0xefa735, family:0x5492b4, limo:0x101321 }
   const half = { taxi:1.29, kei:1.05, truck:1.45, bus:1.98, post:1.09, scooter:.83, family:1.19, limo:1.54 }
-  const wheel = .211
+  const wheel = .211, CLOSE = 22 // blocks
   function model (kind) {
     const f = new Shapes.Form(), tags = [], b = f.box.bind(f)
     const taxi = kind === 'taxi', truck = kind === 'truck', bus = kind === 'bus', post = kind === 'post'
@@ -207,24 +207,26 @@ const Traffic = (() => {
   }
 
   const vertexShader = `
-    attribute vec3 base, upAxis, front;
+    attribute vec3 base, upAxis, front, coat;
     attribute vec4 state;
     attribute float part;
-    uniform float axle, night;
+    uniform vec2 axles;
+    uniform float night;
     varying vec3 paint;
     varying vec2 label;
     varying float fade;
     void main(){
       vec3 p=position;
       if(abs(part)==1.){
-        vec2 hub=vec2(.211,part*axle);
+        vec2 hub=vec2(.211,part>0. ? axles.y : axles.x);
         float a=state.x;
         p.yz=mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-hub)+hub;
       }
       mat3 axes=mat3(cross(upAxis,front),upAxis,front);
       vec3 n=axes*normal;
       float tone=.48+.37*step(.03,dot(n,normalize(upAxis+vec3(-.6,.4,.3))))+.15*max(0.,normal.y);
-      paint=pow(color,vec3(1.6))*tone*(1.-night*.66);
+      paint=pow(part==10. ? coat : color,vec3(1.6))*tone*(1.-night*.66);
+      if(part==10.) paint+=vec3(.03,.04,.058)*(.35+.65*max(0.,dot(n,upAxis)))*(1.-night*.8); // the sky on the paint
       if(part==2.) paint=mix(color*.79,vec3(1.,.95,.68),night);
       if(part==9.) paint=mix(vec3(.08,.15,.21),vec3(1.,.66,.32),night);
       if(part==3.) paint=vec3(.69+.31*night,.018,.032)*(1.+state.w*.6);
@@ -287,13 +289,13 @@ const Traffic = (() => {
   const about = v => all.filter(c => c.fade>.4 && c.v[0]*v[0]+c.v[1]*v[1]+c.v[2]*v[2]>.985)
   function fleet (list) {
     const root = new THREE.Group(), batches = [], fare = lettering()
-    for (const kind in half) {
+    for (const kind in half) for (const fine of window.Autos && Autos.has(kind) ? [true,false] : [null]) { // fine: close by; the plain one further off (tokyo_autos.js)
       const cars = list.filter(c => c.kind === kind)
       if (!cars.length) continue
-      const g = new THREE.InstancedBufferGeometry(), source = model(kind)
+      const g = new THREE.InstancedBufferGeometry(), source = fine === null ? model(kind) : Autos.model(kind,fine)
       g.instanceCount = cars.length
       for (const k in source.attributes) g.setAttribute(k,source.attributes[k])
-      const uniforms = {night:Shapes.night,axle:{value:source.userData.axle},fare:{value:fare}}
+      const uniforms = {night:Shapes.night,axles:{value:new THREE.Vector2(...(source.userData.axles || [-source.userData.axle,source.userData.axle]))},fare:{value:fare}}
       const mat = new THREE.ShaderMaterial({uniforms,vertexShader,fragmentShader,vertexColors:true,side:THREE.DoubleSide,defines:{STRAIGHT:''}})
       g.addEventListener('dispose',() => mat.dispose())
       if (!batches.length) g.addEventListener('dispose',() => { if (fare) fare.dispose() })
@@ -302,10 +304,11 @@ const Traffic = (() => {
         a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name,a)
         return a
       }
-      const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), state = attr('state',4)
+      const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), state = attr('state',4), coat = attr('coat',3)
+      for (const [n,c] of cars.entries()) if (!c.coat) c.coat = window.Autos ? Autos.coat(kind,n) : new THREE.Color(0xffffff)
       const mesh = new THREE.Mesh(g,mat)
       mesh.frustumCulled = false
-      root.add(mesh); batches.push({cars,base,up,front,state,mesh,g})
+      root.add(mesh); batches.push({cars,base,up,front,state,coat,fine,mesh,g})
     }
     const o = Planet.get('tokyo'), r = o.r+1
     const moving = list.filter(c => c.route && !c.deck), deck = list.some(c => c.deck)
@@ -315,23 +318,25 @@ const Traffic = (() => {
       for (const c of moving) if (c.past>now) c.fade*=Manners.fade(c)
       if (deck) window.ShutoCars.move(now,mine)
       for (let j=0;j<batches.length;j++) {
-        const {cars,base,up,front,state,mesh,g} = batches[j]
+        const {cars,base,up,front,state,coat,fine,mesh,g} = batches[j]
         let i = 0
         for (let n=0;n<cars.length;n++) {
           const car = cars[n]
           if (car.route) {
             const {v,t} = car, w = car.up || v, l = r+(car.h || 0)
             if (sight && !sight.stands(v[0],v[1],v[2],9,least)) continue
+            if (fine !== null && fine !== (!sight || sight.gap(v[0],v[1],v[2]) < CLOSE)) continue
             base.setXYZ(i,o.space[0]+v[0]*l,o.space[1]+v[1]*l,o.space[2]+v[2]*l)
             up.setXYZ(i,w[0],w[1],w[2]); front.setXYZ(i,t[0],t[1],t[2])
           } else {
+            if (fine === false) continue
             base.setXYZ(i,car.x,0,car.z)
             up.setXYZ(i,0,1,0); front.setXYZ(i,sin(car.yaw),0,cos(car.yaw))
           }
-          state.setXYZW(i,(car.s || 0)/wheel,now%740<375 ? car.signal || 0 : 0,car.fade ?? 1,car.stop ? 1 : 0); i++
+          state.setXYZW(i,(car.s || 0)/wheel,now%740<375 ? car.signal || 0 : 0,car.fade ?? 1,car.stop ? 1 : 0); coat.setXYZ(i,car.coat.r,car.coat.g,car.coat.b); i++
         }
         g.instanceCount = i; mesh.visible = i > 0
-        for (const a of [base,up,front,state]) { a.updateRange.count = i*a.itemSize; a.needsUpdate = i > 0 }
+        for (const a of [base,up,front,state,coat]) { a.updateRange.count = i*a.itemSize; a.needsUpdate = i > 0 }
       }
     }
     root.updateTime()

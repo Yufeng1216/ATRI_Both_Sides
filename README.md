@@ -22,7 +22,7 @@ ATRI stands on your desktop. Type to her or just talk; she answers in her own vo
 
 Ask her about the weather, to look something up or to open a program. When you are out, you can still call her, or send her a photo.
 
-She remembers what you tell her. And if you have been quiet for too long, she comes to you first.
+She remembers what you tell her, even if the network or the power goes out. And if you have been quiet for too long, she comes to you first.
 
 ## The other side: Home
 
@@ -31,6 +31,8 @@ She remembers what you tell her. And if you have been quiet for too long, she co
 ATRI has a home of her own, on a little planet called Radish Star. When nothing is going on she goes back there to play the piano, water the flowers and feed the rabbits. You can walk in and find her at any time.
 
 Take the whale bus to another planet together. Have ramen in Tokyo and wait for the fireworks after dark, go for a drive, or ride the Shinkansen to Kyoto to see the red leaves.
+
+Tokyo's streets are always busy. Passers-by step aside for you, hurry along under umbrellas when it rains, and stop to watch the fireworks at night.
 
 You will meet six residents along the way. Nobody knows anybody at first, but a few talks later that begins to change.
 

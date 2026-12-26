@@ -12,6 +12,8 @@ const Sight = (() => {
   }
   S.ball = (at, r) => { if (S.all) return true; ball.center.copy(at); ball.radius = r; return frustum.intersectsSphere(ball) }
   S.high = (h) => cos(min(Math.PI, own + acos(R / (R + h)) + 0.03)) // how near over the horizon something so high still shows
+  S.level = (x, y, z) => x * up.x + y * up.y + z * up.z // against high(): less is behind the horizon
+  S.gap = (x, y, z) => (R + 1) * acos(min(1, x * up.x + y * up.y + z * up.z)) // how far off over the ground
   S.stands = (x, y, z, r, least) => { if (x * up.x + y * up.y + z * up.z < least) return false; return S.ball(v.set(mid.x + x * R, mid.y + y * R, mid.z + z * R), r) } // x, y, z: which way from the middle
 
   // How far a moving thing reaches round its own place `p`; Infinity: nobody knows, so it is always drawn
