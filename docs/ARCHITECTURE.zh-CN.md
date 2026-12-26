@@ -89,7 +89,7 @@ flowchart TD
     B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
     V --> PB["playback.py"]
-    PB --> ST["subtitles.py"]
+    PB --> SUB["subtitles.py"]
     PB --> S["音箱"]
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]
 ```

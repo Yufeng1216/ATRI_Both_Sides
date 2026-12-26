@@ -89,7 +89,7 @@ flowchart TD
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
     V --> PB["playback.py"]
-    PB --> ST["subtitles.py"]
+    PB --> SUB["subtitles.py"]
     PB --> S["speakers"]
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
 ```
