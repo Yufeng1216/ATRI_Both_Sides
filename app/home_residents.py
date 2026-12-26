@@ -210,8 +210,9 @@ class Residents(QObject):
         elif answer.get("cmd"):
             self.world.send(answer.pop("cmd"), **answer)
         else:
-            self.world.send("resident_answer", **answer)
-            if answer.get("text") and answer.get("kind") in ("open", "talk", "quiet", "notice") and not answer["text"].startswith("（"):
+            aloud = bool(answer.get("text") and answer.get("kind") in ("open", "talk", "quiet", "notice") and not answer["text"].startswith("（"))
+            self.world.send("resident_answer", **answer, voiced=aloud and self.voices.ready())  # voiced: the words wait for it
+            if aloud:
                 self.voices.say(answer["id"], answer["text"], self.who[answer["id"]].get("voice"))
 
     # ----- who one is -----

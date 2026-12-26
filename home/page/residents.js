@@ -18,11 +18,15 @@ const Residents = (() => {
     socket.on('resident_line', ({ id, text, you: at }) => { speak(id, text, 0); if (at && R.all[id]) R.all[id].look = performance.now() + 3200 + text.length * 170 }) // to one another
     socket.on('resident_voice', (d) => ResidentVoice.got(d)); Sound.aside = ResidentVoice.on
     socket.on('resident_act', ({ id, act, you: at }) => { const p = R.all[id]; if (!p || !p.who) return; ResidentAlive.play(p.who, act); if (at) p.look = performance.now() + 2600 })
-    socket.on('resident_say', ({ id, text, act, end: last }) => { if (act && R.all[id] && R.all[id].who) ResidentAlive.play(R.all[id].who, act); if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } speak(id, text, last ? 0 : Infinity); if (last) { form.classList.remove('on'); words.blur() } })
+    socket.on('resident_say', ({ id, text, act, end: last, voiced }) => { if (act && R.all[id] && R.all[id].who) ResidentAlive.play(R.all[id].who, act); if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } aloud(id, voiced, () => speak(id, text, last ? 0 : Infinity)); if (last) { form.classList.remove('on'); words.blur() } })
     socket.on('resident_nod', ({ id, stage, text }) => { const p = R.all[id]; if (!p) return; p.nod = performance.now() + 2600; p.waves = stage > 1; if (text) speak(id, text, 0) })
   }
   const end = () => { const p = R.all[R.talk]; R.talk = null; form.classList.remove('on'); document.body.classList.remove('with'); words.blur(); if (p && p.until === Infinity) p.until = performance.now() + 1500 }
   const speak = (id, text, keep) => { const p = R.all[id]; if (!p) return; p.b.textContent = text; p.says = performance.now() + 700 + text.length * 95; p.until = keep || performance.now() + 3200 + text.length * 170; p.waits = false }
+  // Words that are spoken appear when the voice begins, or after a while without it
+  let held = null; const release = () => { if (!held) return; const { show, timer } = held; held = null; clearTimeout(timer); show() }
+  const aloud = (id, voiced, show) => { if (held) clearTimeout(held.timer); held = null; if (!voiced || !Sound.ctx) return show(); const p = R.all[id]; if (p && !p.waits) wait(id); held = { id, show, timer: setTimeout(release, 8000) } }
+  ResidentVoice.began = (id) => { if (held && held.id === id) release() }
   const wait = (id) => { const p = R.all[id]; if (p) { p.b.textContent = '…'; p.until = Infinity; p.says = 0; p.waits = true } }
   const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }
   form.addEventListener('submit', (e) => { e.preventDefault(); if (say(words.value.trim())) words.value = '' })

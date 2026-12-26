@@ -98,6 +98,13 @@ const Music = (() => {
   let current = null
   let pending = ''
   let since = 0
+  // One piece, then a few minutes with only the sounds of the place, then another one: nobody hears the same tune all day.
+  // Not where the music belongs to what is going on, nor on the way.
+  const ALWAYS = /^(space|tokyo\.(live|bar|food|fireworks|wheel|rail))$/
+  const LONG = 240 // seconds: whoever goes from one place to the next hears no more than this without a rest
+  const rest = { till: 0, on: null, from: 0, over: true }
+  M.rests = () => rest.till
+  const pause = (now, planet) => { rest.till = now + 120 + Math.random() * 120; rest.on = planet; rest.over = true; M.playing = '' }
 
   // Resolve special locations before the normal planet/time schedule.
   M.scene = (planet, hour, state) => {
@@ -185,12 +192,16 @@ const Music = (() => {
     const scene = M.scene(planet, hour, state)
     const key = M.shelf(scene).length ? scene : base
     const shelf = key ? M.shelf(key) : []
-    const advance = shelf.length > 1 && current && current.key === key && !current.failed &&
+    const always = ALWAYS.test(key || '')
+    if (key && !turns.has(key)) turns.set(key, Math.floor(Math.random() * Math.max(1, shelf.length))) // not always the same one first
+    const advance = (shelf.length > 1 || !always) && current && current.key === key && !current.failed &&
       (current.audio.ended || current.audio.duration - current.audio.currentTime <= fadeSeconds)
     if (advance) {
       current.finished = true
       turns.set(key, (shelf.findIndex(q => q.id === current.id) + 1) % shelf.length)
+      if (!always) { retire(current); current = null; pause(now, planet); return }
     }
+    if (!current && now < rest.till && rest.on === planet && !always && shelf.length) { if (part) fallback('', hour, near); return }
     const next = shelf[(turns.get(key) || 0) % Math.max(1, shelf.length)]
     const id = next ? next.id : ''
     if (current && current.failed) {
@@ -203,14 +214,16 @@ const Music = (() => {
     if (pending !== id) { pending = id; since = now }
     if (current && current.id !== id) {
       if (key && !advance && !space && now - since < 2) return
+      const enough = !always && current.on === planet && now - rest.from > LONG
       retire(current, space ? 5 : fadeSeconds)
       current = null
       M.playing = ''
+      if (enough) return pause(now, planet)
     }
     if (!id) return fallback(planet, hour, near)
     const landed = !!part && part.key === 'space'
     if (part) fallback('', hour, near)
-    if (!current) current = open(key, next, shelf.length < 2)
+    if (!current) { if (rest.over) { rest.over = false; rest.from = now } current = open(key, next, always && shelf.length < 2); current.on = planet }
     M.playing = key
     if (near !== current.near) {
       current.near = near

@@ -89,6 +89,7 @@ flowchart TD
     B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
     V --> PB["playback.py"]
+    PB --> ST["subtitles.py"]
     PB --> S["speakers"]
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
 ```
@@ -270,7 +271,7 @@ flowchart LR
     TR --> STN["station.js<br/>calls in ATRI's voice, heard only near a station"]
 ```
 
-By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_autos.js` draws cabs, kei cars, saloons, post vans, trucks and buses after real ones, `tokyo_traffic.js` drives them round the loops and stops them at the level crossings; `tokyo_manners.js` settles beforehand who goes first, so that people and cars do not run into one another; on the pavement passers-by slow down or stop to let you by, hurry in the rain, and some stop for the fireworks. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
+By night `tokyo_glow.js` works out how much light falls where (street lamps, shops, squares); the paving and everything near the ground take it from there. `music.js` rests two to four minutes after each piece, then plays another (never on the way, at the fireworks or a concert). Passers-by, cars, staff and customers are only in the window and in nobody's way: `tokyo_bustle.js` puts them there. `tokyo_figures.js` cuts the dark figures, `tokyo_crowd.js` lets them walk (the graphics card moves them; too near, their grey only thins out, the outline first), `tokyo_roads.js` joins the streets into loops, `tokyo_autos.js` draws cabs, kei cars, saloons, post vans, trucks and buses after real ones, `tokyo_traffic.js` drives them round the loops and stops them at the level crossings; `tokyo_manners.js` settles beforehand who goes first, so that people and cars do not run into one another; on the pavement passers-by slow down or stop to let you by, hurry in the rain, and some stop for the fireworks. What takes long to work out is baked into `page/tokyo_plan.json`. `ink.js` lets the far side of the city grow paler instead of blurring it.
 
 The railway winds between the wards and parts them into two rows; the tabby bus keeps to one row, so the two never meet. The flat drawings are fan art: keep the repository private.
 

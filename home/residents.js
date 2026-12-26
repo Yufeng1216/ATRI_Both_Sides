@@ -251,7 +251,7 @@ class Residents {
   }
   said (d) { const t = this.talking; if (!t || !d || typeof d.text !== 'string') return; const text = d.text.trim().slice(0, 300); if (text) { this.will.yours(t); this._ask(t.p, 'talk', text) } } // from the window
   answer (c) { const p = this.get(c.id); if (p && c.kind === 'notice') { this.notice.answer(p, c); return } if (!p || !this.talking || this.talking.p !== p) return; this.will.heard(this.talking, c.text); if (c.lead) this.will.lead(p, c.lead); if (c.kind === 'quiet' && !c.text) { if (c.act) this.view.tell('resident_act', { id: p.id, act: c.act, you: true }); return }
-    this.view.tell('resident_say', { id: p.id, text: String(c.text || '').slice(0, 400), act: c.act || '', end: !!c.end }); if (c.end) this.talking.ends = Date.now() + 4000 + String(c.text).length * 120 }
+    this.view.tell('resident_say', { id: p.id, text: String(c.text || '').slice(0, 400), act: c.act || '', end: !!c.end, voiced: !!c.voiced }); if (c.end) this.talking.ends = Date.now() + (c.voiced ? 7000 : 4000) + String(c.text).length * 120 }
   bonds (all) { for (const p of this.all) if (all[p.id]) { const was = this.called(p); p.bond = { ...p.bond, ...all[p.id] }; this.view.tell('resident', this._shown(p)); if (this.talking && this.talking.p === p && was !== this.called(p)) this.view.tell('resident_talk', { id: p.id, name: this.called(p) }) } }
   _talk () {
     const t = this.talking; const g = this.guest; const o = g.pos && g.planet()

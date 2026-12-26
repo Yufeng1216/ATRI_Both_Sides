@@ -108,6 +108,7 @@ from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUT
 import reactions
 from smoke import SmokeCloud
 from status import Status
+from subtitles import Subtitles
 import taskbar
 import safe_file
 from voice import Voice
@@ -487,6 +488,8 @@ class Atri(QObject):
 
         self.avatar = AtriWidget()
         self.bubble = SpeechBubble()
+        self.subtitles, self.words_of = Subtitles(self.voice), None  # her words wait for her voice
+        self.playback.began.connect(self.subtitles.began)
         self.input_bar = InputBar()
         self.history = HistoryWindow(config["window_name"])
         self.avatar.clicked.connect(self.toggle_input)
@@ -614,7 +617,7 @@ class Atri(QObject):
         """A fixed line, spoken without the chat model."""
         self.interrupt()
         self.reply_text = text
-        self._show_bubble(text)
+        self.subtitles.put(lambda: self._show_bubble(text))
         self.avatar.set_expression(expression, hold=6.0, flourish=False)
         self.voice.say(self.gen_id, text, expression, [action] if action else [], keep=True)
         if not self.voice.enabled:
@@ -912,6 +915,13 @@ class Atri(QObject):
         self.generating = False
         self.playback.clear()
         self.avatar.stop_lipsync()
+        self.subtitles.anew()
+
+    def _show_reply(self):
+        fresh, self.words_of = self.words_of != self.gen_id, self.gen_id
+        self.bubble.hide_timer.stop()
+        self._show_bubble(self.reply_text.strip() or "…")
+        self.phone.said(self.reply_text, fresh)
 
     def _on_llm_event(self, gen, kind, args):
         if kind == "greet":
@@ -920,11 +930,9 @@ class Atri(QObject):
         if gen != self.gen_id:
             return
         if kind == "text":
-            fresh = not self.reply_text
             self.trace.mark("first_word")
             self.reply_text += args[0].replace("**", "")
-            self._show_bubble(self.reply_text.strip() or "…")
-            self.phone.said(self.reply_text, fresh)
+            self.subtitles.put(self._show_reply)
         elif kind == "expression":
             if not self.playback.busy():
                 self.avatar.set_expression(args[0], flourish=False)  # instant feedback while thinking
@@ -940,7 +948,7 @@ class Atri(QObject):
                 self.filler_played = self.voice.filler(self.gen_id)
             status = f"（{args[1]}）"
             self.history.add_line("系统", args[1])
-            shown = self.reply_text.strip()
+            shown = "" if self.subtitles.show else self.reply_text.strip()
             self._show_bubble(f"{shown}\n{status}" if shown else status)
         elif kind == "sources":
             self.history.add_sources(args[0])

@@ -11,7 +11,7 @@ import os
 import time
 
 import pygame
-from PyQt5.QtCore import QObject, QTimer
+from PyQt5.QtCore import QObject, QTimer, pyqtSignal
 
 SPEAKER_RELEASE = 3.0  # seconds of quiet before the audio device is let go
 MIC_SETTLE = 1.5  # s after the mic closes: Bluetooth headsets leave call mode, output is lost meanwhile
@@ -25,6 +25,8 @@ def remove(path):
 
 
 class Playback(QObject):
+    began = pyqtSignal(str)  # a clip is heard now (subtitles.py)
+
     def __init__(self, host):
         super().__init__()
         self.host = host
@@ -122,6 +124,7 @@ class Playback(QObject):
         if h.call.active:
             h.call.play(path)  # so the call can tell her voice from yours
         h.bubble.hide_timer.stop()
+        self.began.emit(path)
 
     def stop(self):
         self.host.call.play(None)
