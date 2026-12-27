@@ -34,7 +34,7 @@ const Built = (() => {
     const g = new THREE.BufferGeometry(); const set = (name, T, size, norm) => { if (m[name]) g.setAttribute(name, new THREE.BufferAttribute(at(f, T, m[name]), size, norm)) }
     set('position', Float32Array, 3, false); set('normal', Int8Array, 4, true); set('color', Uint8Array, 4, true); set('pane', Float32Array, 4, false); if (m.index) g.setIndex(new THREE.BufferAttribute(at(f, m.wide ? Uint32Array : Uint16Array, m.index), 1))
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3().fromArray(m.ball), m.ball[3]); for (const a of [...Object.values(g.attributes), g.index]) if (a) a.onUpload(function () { this.array = null })
-    const mesh = new THREE.Mesh(g, Shapes.LAID[m.kind]); mesh.userData = { what: m.kind, lies: [new THREE.Vector3(...m.lies), m.lies[3]] }; if (mark) mesh.userData.wear = mark; if (m.kind === 'glass') mesh.renderOrder = 6; (m.small ? s.small : s.root).add(mesh)
+    const mesh = new THREE.Mesh(g, Shapes.LAID[m.kind]); mesh.userData = { what: m.kind, lies: [new THREE.Vector3(...m.lies), m.lies[3]], disk: { file: f.look, from: f.from, mesh: m } }; if (mark) mesh.userData.wear = mark; if (m.kind === 'glass') mesh.renderOrder = 6; (m.small ? s.small : s.root).add(mesh)
   }
   // Everything of the files that `wanted` says, in the order it comes in. wanted(mesh or board): now? marks: whose things are whose
   function * run (s, list, wanted) {

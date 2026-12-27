@@ -2,7 +2,7 @@
 // the session, where your head is, your hands on the pad (vr_hands.js), the pictures (vr_stereo.js, vr_ink.js) and what keeps you well in there:
 // nobody but your own head moves the picture, one turns by steps, it grows dark round the edge while you walk and altogether when you are set
 // down somewhere else. As long as no headset is on, nothing in here is ever called.
-/* global Globe, Worlds, THREE, Ink, Stereo, VrInk, VrCast, VrHands, VrPanels, VrSafe, VrEyes, Measure, Planet, Car, Drowse, before */
+/* global Globe, Worlds, THREE, Ink, Stereo, VrInk, VrCast, VrRound, VrHands, VrPanels, VrSafe, VrEyes, Measure, Planet, Car, Drowse, before */
 'use strict'
 window.Vr = (() => {
   const LATER = { map: 9, town: 2, ears: 3 }; let count = 0; let tight = false // what need not be reckoned anew for every picture: the little map (nobody sees it in here), the crowd and the cars when the processor is short of time
@@ -102,7 +102,7 @@ window.Vr = (() => {
     if (!V.on) return; session.requestAnimationFrame(frame); const p = f.getViewerPose(space); if (!p || !p.views.length || session.visibilityState === 'hidden') return
     count++; const there = document.body.classList.contains('ready') && !!scene; if (first && there && (Worlds.whole(V.here()) || drill)) { if (!drill) drill = everything(); const till = performance.now() + 120; while (first && performance.now() < till) { const step = drill.next(); if (step.done) { first = false; drill = null } else if (step.value) break } } else if (!first && there) later(Math.min(0.1, (time - last) / 1000)); V.hold = first || !there; VrPanels.note(V.hold ? '正在铺开世界…' : time < greet ? (VrHands.kind === 'quest' ? '右摇杆转身 · 按下右摇杆摆正 · 左扳机 + 右摇杆上推 回到平面' : '右摇杆转身 · 按下右摇杆摆正 · LT + Menu 回到平面') : ''); if (V.hold) greet = time + 9000
     const t0 = performance.now(); const dt = Math.min(0.1, (time - last) / 1000); const gap = time - last; last = time; pose(p); sheet(); VrHands.tick(dt, session, f, space); calm(dt, V.me, VrHands.walks && !(V.still && V.still()))
-    busy = true; try { if (scene) renderer.render(scene, camera) } finally { busy = false } keep(gap, performance.now() - t0)
+    busy = true; try { if (scene) renderer.render(scene, camera) } finally { busy = false } if (!V.hold && scene) VrRound.tick(rig.rides ? '' : V.here(), rig.eye, tight && count % 2 !== 0); keep(gap, performance.now() - t0)
   }
   // Smooth comes first: when pictures come late again and again the sheet gets a little coarser, and finer again when there is time for it.
   const SCALES = [1, 0.9, 0.8, 0.7]; let step = 0; let seen = { n: 0, late: 0, t: 0, work: 0 }; let good = 0; let need = 6
