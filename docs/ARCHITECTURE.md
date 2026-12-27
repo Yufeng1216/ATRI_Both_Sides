@@ -213,7 +213,7 @@ flowchart LR
 - **Walking**: `page/resident_gait.js`: the knees bend, the heel lands first, steps grow with the pace.
 - **Voices**: between residents, and between them and ATRI, there are only bubbles. ATRI's voice is for you.
 - While Home is closed nothing happens. While you are on another planet they are only not drawn and live on. Their time is the computer's, whatever hour you turn the sky to.
-- The maps do not show where they live or are, and the prompts do not name anybody who has not told you their name.
+- On the maps of Tokyo and Kyoto every resident who is out has a small comic panel with their head (`page/resident_faces.js`), its corner on the very place: it hops while they walk and has three dots while they talk; a click leads you there, and the way follows when they have gone on. Whoever is at home, asleep or in the bullet train is not shown, nor where they live; neither the map nor the prompts name anybody who has not told you their name.
 
 ### The window
 

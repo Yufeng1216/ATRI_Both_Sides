@@ -28,7 +28,7 @@ const Residents = (() => {
   let held = null; const release = () => { if (!held) return; const { show, timer } = held; held = null; clearTimeout(timer); show() }
   const aloud = (id, voiced, show) => { if (held) clearTimeout(held.timer); held = null; if (!voiced || !Sound.ctx) return show(); const p = R.all[id]; if (p && !p.waits) wait(id); held = { id, show, timer: setTimeout(release, 8000) } }
   ResidentVoice.began = (id) => { if (held && held.id === id) release() }
-  const wait = (id) => { const p = R.all[id]; if (p) { p.b.textContent = '…'; p.until = Infinity; p.says = 0; p.waits = true } }
+  const wait = (id) => { const p = R.all[id]; if (p) { Wait.think(p.b); p.until = Infinity; p.says = 0; p.waits = true } }
   const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }; R.say = say
   form.addEventListener('submit', (e) => { e.preventDefault(); if (say(words.value.trim())) words.value = '' })
   const bye = () => { send('resident_bye'); end() }
@@ -58,6 +58,11 @@ const Residents = (() => {
     const on = !s.secs || ((now - s.t0) / 1000) % (s.secs + 7) < s.secs // what takes a moment is done now and then, with a pause
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pace: 0, pose: on ? s.pose : '', item: on ? s.item : '' }
   }
+  // for the map (globe.js): who is out on this planet, where, and what they are at. Nobody who is at home: where they live is theirs to tell, as their names are
+  R.about = (o, now = Date.now()) => Object.values(R.all).flatMap((p) => {
+    const s = p.s; if (!s || s.kind === 'in' || (s.kind === 'at' && s.feel && s.feel.home) || /sleep/.test(s.pose || '')) return []; const q = at(p, now); if (!q || q.world || !(q.x < 5000) || Planet.of(q.x) !== o) return []
+    return [{ id: p.id, name: s.named ? s.name : '', x: q.x, z: q.z, does: p.waits || performance.now() < p.says || R.talk === p.id ? 'talks' : s.kind === 'ride' ? 'rides' : q.pace ? 'walks' : 'stays' }]
+  })
   // for her_eyes.js: from where, and which way, one of them looks now; null while at home
   R.eyes = (id) => { const p = R.all[id]; if (!p || p.s.kind === 'in' || /sleep/.test(p.s.pose || '')) return null; const q = at(p, Date.now()); return { lives: true, placed: true, pos: new THREE.Vector3(q.x, q.y, q.z), yaw: q.yaw || 0, pose: q.pose || '', size: 1, group: p.who ? p.who.group : {} } }
   // These pictures go to a model on the net: whose maker has not said that this is allowed (`needs`: a bought body) is not in them. → puts them back

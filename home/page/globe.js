@@ -2,7 +2,8 @@
 // pin, always in the middle, ahead is up. On it: the whale bus, the tabby bus and the nearest train where they are just
 // now, the wards, where you are heading, and her while she is on the same planet. M makes it large, with a picture for every place (globe_signs.js): then it can be turned
 // with the mouse, and a click on a place (or anywhere on the ground) shows the way there (guide.js). H puts it away.
-/* global Guide, GlobeArt, GlobeFrame, GlobeSigns, Planet, Walk, Tabby, Train */
+// The residents who are out in Tokyo or Kyoto are on it with their faces (resident_faces.js), hopping while they walk; a click shows the way to them, and goes on showing it when they walk on.
+/* global Residents, ResidentFaces, Guide, GlobeArt, GlobeFrame, GlobeSigns, Planet, Walk, Tabby, Train */
 'use strict'
 const Globe = (() => {
   let R = 58 // points: half of its width, for the planet you are on
@@ -40,14 +41,20 @@ const Globe = (() => {
   const add = (html, kind) => { const e = document.createElement('div'); e.className = kind; e.innerHTML = html; box.append(e); return e }
   const A = GlobeArt.icons; add(A.pin, 'you'); const her = add('<img src="icon.png"><span>亚托莉</span>', 'her'); const goal = add(A.flag + '<span></span>', 'goal')
   let shown = null; let marks = []; let hidden = false; let taken = []; let seats = []; let big = false; let zoom = 1; let lay = null; let drawn = 0; let over = null; let now = null; let mouse = null
-  const small = (e) => !big && /whale|her|you/.test(e.className) // without a name there
+  const faces = {}; let after = null // of the residents, by their id; after: the one being looked for
+  const face = (id) => { const e = add(`<b>${ResidentFaces.of(id)}${ResidentFaces.head(id)}<u class="dots small"><i></i><i></i><i></i></u></b><span></span>`, 'folk'); return { e, who: id, name: '', edge: false } }
+  const people = (o) => {
+    const out = window.Residents && Residents.about && /tokyo|kyoto/.test(o.key) ? Residents.about(o) : []; for (const id in faces) if (!out.some((p) => p.id === id)) { faces[id].e.style.display = 'none'; faces[id].e.at = null }
+    return out.map((p) => { const m = faces[p.id] = faces[p.id] || face(p.id); m.e.style.display = ''; m.e.className = m.e.className.replace(/ ?(talks|rides|walks|stays)/g, '') + ' ' + p.does; if (m.name !== p.name) { m.name = p.name; m.e.lastElementChild.textContent = p.name; m.e.long = 0 } m.at = p; m.v = Walk.way(o, p.x, p.z); return m })
+  }
+  const small = (e) => !big && /whale|her|you|folk/.test(e.className) // without a name there
   const named = (e) => (e.long = e.long || [...e.textContent].reduce((n, c) => n + (c > '\u2e80' ? 14 : 8.5), 0)) // how wide its name is
   // edge: from round the back it waits, paler, at the rim, so that one knows which way to go; the others are not seen from there. quiet: only a dot in the small one.
   function pin (e, at, edge, quiet) {
     let [x, y, near] = at; const out = Math.hypot(x, y) * zoom > 1; if (edge && (near < 0 || out)) { const l = Math.hypot(x, y) || 1; x /= l * zoom; y /= l * zoom }
     x *= zoom; y *= zoom; const seen = near > 0.02 && !(out && !edge); e.style.transform = `translate(${(x * R).toFixed(1)}px, ${(-y * R).toFixed(1)}px) scale(${big ? 1.35 : 1})`; e.style.opacity = seen && !(edge && out) ? 1 : edge ? 0.75 : 0
-    if (e.sign) { const room = seats.every((q) => Math.hypot(q[0] - x * R, q[1] + y * R) > (big ? 33 : 17)) && (!big || taken.every((q) => Math.abs(q[0] - x * R) > q[2] + 12 || Math.abs(q[1] + y * R) > 17)); e.classList.toggle('tiny', !room); if (room && seen) seats.push([x * R, -y * R]) } else if (/whale|you|goal|her/.test(e.className) && (seen || edge)) seats.push([x * R, -y * R]) // a picture only where there is room, else a dot
-    const gap = e.sign && !e.classList.contains('tiny') ? 21 : 11; const scale = big ? 1.35 : 1; const half = named(e) * scale / 2 + 2; const [a, b] = [x * R, -y * R + (e.className.startsWith('ward') ? 0 : y > 0 ? -gap : gap) * scale] // the middle of its name, and no name on top of another
+    if (e.sign) { const room = seats.every((q) => Math.hypot(q[0] - x * R, q[1] + y * R) > (big ? 33 : 17)) && (!big || taken.every((q) => Math.abs(q[0] - x * R) > q[2] + 12 || Math.abs(q[1] + y * R) > 17)); e.classList.toggle('tiny', !room); if (room && seen) seats.push([x * R, -y * R]) } else if (/whale|you|goal|her|folk/.test(e.className) && (seen || edge)) { seats.push([x * R, -y * R]); if (big && seen && /folk/.test(e.className)) { seats.push([x * R, -y * R - 36]); taken.push([x * R, -y * R - 26, 28], [x * R, -y * R - 50, 28]) } } // a picture only where there is room, else a dot
+    const gap = e.sign && !e.classList.contains('tiny') ? 21 : 11; const scale = big ? 1.35 : 1; const half = named(e) * scale / 2 + 2; const [a, b] = [x * R, -y * R + (e.className.startsWith('ward') ? 0 : y > 0 && !/folk/.test(e.className) ? -gap : gap) * scale] // the middle of its name, and no name on top of another
     const free = !quiet && !(small(e)) && (edge || (seen && near > (big ? 0.1 : 0.36))) && taken.every((q) => Math.abs(q[0] - a) > q[2] + half || Math.abs(q[1] - b) > 15 * scale) && (!big || seats.every((q) => Math.hypot(q[0] - x * R, q[1] + y * R) < 1 || Math.abs(q[0] - a) > half + 14 || Math.abs(q[1] - b) > 19)); e.classList.toggle('high', y > 0); e.classList.toggle('bare', !free); if (free) taken.push([a, b, half])
     e.at = seen || edge ? [x * R, -y * R] : null
   }
@@ -66,11 +73,11 @@ const Globe = (() => {
   G.zoom = (d) => { zoom = Math.max(1, Math.min(3.2, zoom * (d < 0 ? 1.18 : 1 / 1.18))); drawn = 0 }
   G.roll = roll
   // what lies under this point (from the middle of the map): a place with a name, else the bare ground
-  G.under = (x, y) => { let best = null; let least = 17; for (const m of marks) if (m.e.at && (!m.from || m.name)) { const d = Math.hypot(m.e.at[0] - x, m.e.at[1] - y); if (d < least) { least = d; best = m } } return best }
+  G.under = (x, y) => { let best = null; let least = 17; for (const m of [...marks, ...Object.values(faces)]) if (m.e.at && (!m.from || m.name)) { const d = big && m.who ? Math.min(Math.hypot(m.e.at[0] - x, m.e.at[1] - 36 - y) * 0.6, Math.hypot(m.e.at[0] - x, m.e.at[1] - y)) : Math.hypot(m.e.at[0] - x, m.e.at[1] - y); if (d < least) { least = d; best = m } } return best }
   G.choose = (x, y) => {
     if (Math.hypot(x, y) > R) { G.open(false); return } const m = G.under(x, y); const v = m ? m.v : ball(x, y); if (!v) return
     if (Guide.goal && Math.hypot(goal.at ? goal.at[0] - x : 99, goal.at ? goal.at[1] - y : 99) < 15) { Guide.pick(null); return } // the flag again: never mind
-    const [gx, gz] = Walk.flat(now.o, v); Guide.pick({ name: m ? m.name : '', x: gx, z: gz, v }); G.open(false)
+    const [gx, gz] = Walk.flat(now.o, v); after = m && m.who ? { who: m.who, x: gx, z: gz, t: performance.now() } : null; Guide.pick({ name: m ? m.name : '', x: gx, z: gz, v }); G.open(false)
   }
   // for the pad: a ring on the map which the stick leads, and what lies in it
   const ring = document.createElement('div'); ring.className = 'ring'; box.append(ring); let spot = [0, 0]
@@ -100,7 +107,9 @@ const Globe = (() => {
     const you = see(Walk.way(o, x, z)); pin(box.querySelector('.you'), you, true); her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
     const to = Guide.goal; goal.style.display = to ? '' : 'none'; if (to) { const l = goal.lastElementChild; const t = to.long === undefined ? to.name : `${to.name} ${to.long}米`.trim(); if (l.textContent !== t) { l.textContent = t; goal.long = 0 } pin(goal, see(Walk.way(o, to.x, to.z)), true) }
     for (const m of marks) if (m.from) { const c = m.from === Car ? Car.mark() : m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
+    const folk = people(o); for (const m of folk) pin(m.e, see(m.v), false) // people first: names of places give way to them
     for (const m of marks) pin(m.e, see(m.v), m.edge, m.quiet && !big)
+    if (after) { const p = folk.find((q) => q.who === after.who); const late = performance.now(); if (!Guide.goal && late - after.t > 3000) after = null; else if (p && late - after.t > 4000 && Math.hypot(p.at.x - after.x, p.at.z - after.z) > 9) { after = { who: after.who, x: p.at.x, z: p.at.z, t: late }; Guide.pick({ name: p.name, x: p.at.x, z: p.at.z, v: p.v }) } }
     const t = performance.now(); if (t - drawn < (big ? 30 : 90)) return; drawn = t
     const face = see(Walk.turned(Walk.way(o, x, z), [-Math.sin(yaw), 0, -Math.cos(yaw)])); GlobeArt.draw(ink, { o, R, zoom, see, lies, big, you, ahead: Math.atan2(face[0], face[1]), line: Guide.road })
   }

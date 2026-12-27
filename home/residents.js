@@ -77,7 +77,7 @@ class Residents {
   }
 
   // ----- what the window is told -----
-  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, model: p.who.model, private: false, outfit: p.outfit, name: this.called(p), stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : [], habits: p.who.habits || [], mood: p.mood || '', feel: this._body(p), ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
+  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, model: p.who.model, private: false, outfit: p.outfit, name: this.called(p), named: !!p.bond.named, stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : [], habits: p.who.habits || [], mood: p.mood || '', feel: this._body(p), ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
   _body (p) { const f = p.feel || {}; const r = (x) => Math.round((x || 0) * 20) / 20; return { tired: r(f.tired), bored: r(f.bored), strain: r(f.strain), lonely: r(f.lonely), social: this.feel.temper(p).social, home: !!(p.place && p.place.home) } } // for page/manner.js
   _to (p, state) { p.state = state; this.view.tell('resident', this._shown(p)) }
   called (p) { return p.bond.named ? p.who.name : p.who.looks } // a stranger has no name yet

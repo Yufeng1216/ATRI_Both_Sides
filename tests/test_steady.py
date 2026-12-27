@@ -217,6 +217,11 @@ class WaitTest(unittest.TestCase):
         out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
         self.assertEqual(out.stdout.strip(), "[false,false,true,false,true,2]", out.stderr)
 
+    def test_everybody_has_a_face_on_the_map(self):
+        here = os.path.join(ROOT, "home", "residents"); ids = sorted(f[:-5] for f in os.listdir(here) if f.endswith(".json") and f != "settings.json")
+        out = subprocess.run(["node", "-e", "global.window = {}; require('./page/resident_faces.js'); console.log(JSON.stringify(window.ResidentFaces.KNOWN.sort()))"], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        self.assertEqual(json.loads(out.stdout), ids)
+
 
 if __name__ == "__main__":
     unittest.main()
