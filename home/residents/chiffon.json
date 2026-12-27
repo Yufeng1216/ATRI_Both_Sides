@@ -112,22 +112,6 @@
    ]
   },
   {
-   "id": "snowknit",
-   "name": "雪绒毛衣",
-   "looks": "毛茸茸的长毛衣、长靴和粉色围巾",
-   "when": [
-    "保暖"
-   ],
-   "wear": [
-    "snowy_knit",
-    "fluffy_bow_scarf"
-   ],
-   "shorts": true,
-   "color": {
-    "fluffy_bow_scarf": 9
-   }
-  },
-  {
    "id": "frog",
    "name": "盘扣外套",
    "looks": "墨绿的盘扣小外套，短波波头",
@@ -140,23 +124,6 @@
     "short_bob",
     "kids_shoes"
    ]
-  },
-  {
-   "id": "sukajan",
-   "name": "横须贺外套",
-   "looks": "绣花的横须贺外套，倒戴着棒球帽",
-   "when": [
-    "保暖",
-    "周末"
-   ],
-   "wear": [
-    "sukajan_jacket",
-    "chain_cap"
-   ],
-   "shorts": true,
-   "color": {
-    "chain_cap": 14
-   }
   },
   {
    "id": "vintage",
@@ -408,8 +375,7 @@
    ],
    "wear": [
     "bell_maid"
-   ],
-   "shorts": true
+   ]
   },
   {
    "id": "maidpink",
@@ -424,8 +390,7 @@
    ],
    "color": {
     "bell_maid": 8
-   },
-   "shorts": true
+   }
   },
   {
    "id": "lovecore",
@@ -515,35 +480,6 @@
    "color": {
     "fluffy_bow_scarf": 10
    }
-  },
-  {
-   "id": "noel",
-   "name": "铃铛圣诞",
-   "looks": "红色的铃铛圣诞裙和圣诞帽，围着白围巾",
-   "when": [
-    "圣诞"
-   ],
-   "wear": [
-    "noel_bell",
-    "fluffy_bow_scarf",
-    "christmas_hat"
-   ],
-   "shorts": true,
-   "color": {
-    "fluffy_bow_scarf": 10
-   }
-  },
-  {
-   "id": "sport",
-   "name": "运动服",
-   "looks": "宽松的运动外套和长裤",
-   "when": [
-    "跑步",
-    "周末"
-   ],
-   "wear": [
-    "training_wear"
-   ]
   },
   {
    "id": "sleep",
@@ -665,33 +601,6 @@
    ]
   },
   {
-   "id": "santa",
-   "name": "圣诞老人",
-   "looks": "圣诞老人的红袍子，头上是驯鹿角",
-   "when": [
-    "圣诞"
-   ],
-   "wear": [
-    "santa_dress",
-    "christmas_boots",
-    "reindeer_antlers"
-   ],
-   "shorts": true
-  },
-  {
-   "id": "boxer",
-   "name": "小拳击手",
-   "looks": "运动外套和大大的拳击手套，说谁都别小看她",
-   "when": [
-    "跑步",
-    "周末"
-   ],
-   "wear": [
-    "training_wear",
-    "boxing_gloves"
-   ]
-  },
-  {
    "id": "robot",
    "name": "机器人",
    "looks": "大毛衣外面装着机器人的铠甲，走路要配音",
@@ -742,21 +651,6 @@
    }
   },
   {
-   "id": "disco",
-   "name": "迪斯科",
-   "looks": "顶着一个巨大的爆炸头，手里拿着撒钱玩具",
-   "when": [
-    "跳舞"
-   ],
-   "wear": [
-    "sukajan_jacket",
-    "afro_hair",
-    "money_gun",
-    "big_glasses"
-   ],
-   "shorts": true
-  },
-  {
    "id": "cub",
    "name": "小兽",
    "looks": "毛茸茸的爪子和另一对大耳朵大尾巴",
@@ -794,9 +688,7 @@
    "塌掉的那边给我，你吃高的这边。"
   ]
  },
- "voice": {
-  "own": true
- },
+ "voice": null,
  "temper": {
   "social": 0.75,
   "novelty": 0.8,

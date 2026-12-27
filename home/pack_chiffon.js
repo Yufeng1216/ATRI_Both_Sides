@@ -12,10 +12,17 @@ const ONLY = process.argv[3] ? process.argv[3].split(',') : null // (a few of th
 const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
 const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }
 
+// The black sports shorts that go under short skirts: among the downloads of the closet, but not in its data. As their maker made them.
+function spats () {
+  const r = JSON.parse(fs.readFileSync(path.join(CLOSET, 'work', 'catalog.json'), 'utf8')).find((x) => x.id === '6588825'); const q = r.parts[0]; const files = [...new Set(Object.values(q.tx))]; const b64 = (f) => fs.readFileSync(path.join(CLOSET, f)).toString('base64'); const plain = (n) => n.replace(/\s/g, '_').replace(/[[\].:/]/g, '')
+  const m = Object.fromEntries(Object.entries(q.m).map(([n, v]) => [plain(n), { ...v, mats: v.mats.map((t) => t && [files.indexOf(q.tx[t[0]]), ...t.slice(1)]) }])); const nd = Object.fromEntries(Object.entries(q.nd).map(([k, v]) => [plain(k), v]))
+  return `G("short_spats",${JSON.stringify({ parts: [{ ...q, fbx: b64(q.f), f: path.basename(q.f), m, nd, tx: undefined }], tex: Object.fromEntries(files.map((f, i) => [i, 'data:image/png;base64,' + b64(f)])), body: r.body || {} })})`
+}
+
 async function inPage (SETS) {
   const T = THREE; const data = {}; window.G = (k, v) => { data[k] = v }; const load = (f) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'closet_data/' + f; s.onload = resolve; s.onerror = () => reject(new Error(f)); document.head.append(s) }); const say = (t) => fetch('/say', { method: 'POST', body: String(t) })
   for (const f of ['catalog.js', 'body.js', 'motions.js']) await load(f); const scene = new T.Scene(); const item = async (id) => { if (!data[id]) await load(id + '.js'); return data[id] }; const colors = async (id) => { await load(id + '.colors.js'); return data[id + '.c'] }
-  const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
+  const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); D.list = [...D.list, { id: 'short_spats', n: '运动打底裤', kind: 'wear', ver: 'Chocolat' }]; const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
   const GROWN = 1.16 // the model is 1.2 m tall; on the planets people are measured by page/measure.js, and at thirteen she is 1.39, all of her alike
   const V = T.Vector3; const NEVER = /^bra$|underwear|pant(y|ies)$|underpants|^drawers|ショーツ|パンティ/i
   const HUMAN = (() => { const m = { Hips: 'hips', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head' }; for (const [s, side] of [['L', 'left'], ['R', 'right']]) { for (const n of ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot']) m[n + s] = side + n; m['Toe' + s] = side + 'Toes'; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) m[f + j + s] = side + f + j } return m })()
@@ -32,8 +39,9 @@ async function inPage (SETS) {
     return [p, q]
   }
 
-  async function pack (name, { wear: worn, color = {}, shorts }) {
-    c.off(); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } c.refresh(); if (c.own.Bottoms && shorts) c.own.Bottoms.visible = true; // (her own shorts stay on under a short dress) c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
+  async function pack (name, { wear, color = {}, shorts }) {
+    const worn = shorts ? [...wear, 'short_spats'] : wear
+    c.off(); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } if (shorts) for (const id of wear) if (!c.worn.includes(id)) c.worn.unshift(id); /* the closet would take a skirt off for other shorts */ c.refresh(); c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
     const pieces = []; const skipped = []; const add = (m, set) => { if (!m.isMesh || !m.visible) return; if (NEVER.test(m.name)) { skipped.push(m.name); return } for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
     // ----- bones: hers, and what the clothes bring along -----
     const bones = []; const by = new Map(); const at = (b) => new V().setFromMatrixPosition(b.matrixWorld); const hers = new Set(Object.values(c.bones))
@@ -90,7 +98,7 @@ async function inPage (SETS) {
       head.parts.push({ name: o.name, wide: n > 65535 ? 4 : 2, pos: put(Uint16Array.from(o.pos, (v, i) => Math.round((v - lo[i % 3]) / hi * 65535))), nor: put(Int8Array.from(o.nor, (v) => Math.round(v * 127))), uv: put(Uint16Array.from(o.uv, (v) => Math.round(Math.max(0, Math.min(1, v)) * 65535))), bone: put((bones.length > 255 ? Uint16Array : Uint8Array).from(o.four)), much: put(much), tri: put(Index.from(o.tri)), moods: Object.fromEntries(Object.entries(o.moods).map(([k, [a, d]]) => [k, [put(Index.from(a)), put(Float32Array.from(d))]])) })
     }
     let text = new TextEncoder().encode(JSON.stringify(head)); const fill = (4 - text.length % 4) % 4; text = new TextEncoder().encode(JSON.stringify(head) + ' '.repeat(fill)); const size = new Uint32Array([text.length]); const blob = new Blob([size, text, ...chunks]); const file = 'chiffon' + (name ? '.' + name : ''); await fetch('/save/' + file + '.bin', { method: 'POST', body: blob }); await fetch('/save/' + file + '.webp', { method: 'POST', body: await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9)) })
-    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, worn [${c.worn}], left out [${skipped}], sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 900)); for (const id of worn) c.drop(id)
+    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, worn [${c.worn}], left out [${skipped}], sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 9000)); for (const id of worn) c.drop(id)
   }
   for (const [name, worn] of Object.entries(SETS)) try { await pack(name, worn) } catch (e) { await say('!! ' + name + ' ' + e.stack) } await fetch('/done')
 }
@@ -120,6 +128,7 @@ const user = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')); let edge
 const server = http.createServer((q, r) => {
   const url = decodeURIComponent(q.url.split('?')[0]); if (url === '/') { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(`<script src="closet_data/three.js"></script><script src="closet_data/chiffon.js"></script><script>window.onerror=(m,s,l)=>fetch('/say',{method:'POST',body:'!! '+m+' '+s+':'+l});(${inPage})(${JSON.stringify(SETS)}).catch(e=>fetch('/say',{method:'POST',body:'!! '+e.stack}).then(()=>fetch('/done')))</script>`) }
   if (q.method === 'POST') { const parts = []; q.on('data', (d) => parts.push(d)); return q.on('end', () => { const b = Buffer.concat(parts); if (url === '/say') console.log(b.toString()); else if (/^\/save\/chiffon[.\w]*\.(bin|webp)$/.test(url)) fs.writeFileSync(path.join(OUT, path.basename(url)), b); r.end() }) }
+  if (url === '/closet_data/short_spats.js') { r.setHeader('content-type', TYPES['.js']); return r.end(spats()) }
   if (url === '/done') { r.end(); return end() } const file = path.normalize(path.join(CLOSET, url)); if (!file.startsWith(path.join(CLOSET, 'closet_data'))) { r.statusCode = 404; return r.end() }
   fs.readFile(file, (e, b) => { if (e) { r.statusCode = 404; return r.end() } r.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream'); r.end(b) })
 })
