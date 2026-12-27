@@ -21,6 +21,7 @@ const Worlds = (() => {
   const lay = (g) => { g.updateMatrix(); g.matrixWorld.multiplyMatrices(g.parent.matrixWorld, g.matrix) }
   W.place = () => {
     lay(root); for (const key in shapes) lay(shapes[key])
+    if (Vr.skip('place')) return // its things have not moved either then
     for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) m.updateMatrixWorld(true); else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
   }
   W.there = (key) => there[key] ? there[key].s : null; W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js

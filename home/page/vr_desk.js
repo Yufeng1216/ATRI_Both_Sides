@@ -13,7 +13,7 @@ window.VrDesk = (() => {
   // the pad, before anybody else gets it. true: it is for the computer alone
   D.takes = (g, dt) => {
     if (!Computer.on) { D.near = false; was = []; return false } if (!listens) { listens = true; socket.on('desk_heard', (d) => { if (Computer.held && d && d.text) send({ text: d.text }) }) }
-    const down = [...g.buttons].map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]; const let_go = (i) => !down[i] && was[i]; 
+    const down = [...g.buttons].map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]; const let_go = (i) => !down[i] && was[i];
     if (!Computer.held) { // before it
       if (parting) { was = down; if (down.some((x) => x)) return true; parting = false } // the press that led away from it opens nothing else
       if (struck(7)) { D.near = true; first = performance.now(); send({ enter: 'anyway' }) } else if (struck(6) || (D.near && struck(3))) D.near = !D.near; was = down; return D.near && down[7]

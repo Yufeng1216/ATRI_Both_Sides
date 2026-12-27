@@ -5,7 +5,7 @@
 /* global Globe, Worlds, THREE, Ink, Stereo, VrInk, VrHands, VrPanels, VrSafe, VrEyes, Measure, Planet, Car, Drowse, before */
 'use strict'
 window.Vr = (() => {
-  const LATER = { map: 9, town: 2 }; let count = 0; let tight = false // what need not be reckoned anew for every picture: the little map (nobody sees it in here), the crowd and the cars when the processor is short of time
+  const LATER = { map: 9, town: 2, place: 2 }; let count = 0; let tight = false // what need not be reckoned anew for every picture: the little map (nobody sees it in here), the crowd and the cars when the processor is short of time
   const METRE = 1.08 // blocks (measure.js)
   const STEP = Math.PI / 6 // one turn of the right stick
   const V = { on: false, can: false, scale: 1, looks: 4, stats: { late: 0, all: 0, hz: 72, work: 0 } }
@@ -15,7 +15,7 @@ window.Vr = (() => {
   V.changed = (f) => { told.push(f) }; const tell = () => { for (const f of told) f(V.can, V.on) }
 
   // ----- is there a headset? -----
-  V.skip = (what) => V.on && count % LATER[what] !== 0 && (what === 'map' ? !Globe.big() : tight)
+  V.skip = (what) => V.on && count % LATER[what] !== 0 && (what === 'map' ? !Globe.big() : tight && !(what === 'place' && (rig.rides || !Worlds.whole(V.here()))))
   V.rests = (pos) => V.on && tight && count % 2 === 0 && !!rig.who && Math.hypot(pos.x - rig.who.x, pos.z - rig.who.z) > 6 // the clothes of somebody further off move with every other picture then
   V.look = async () => { const xr = navigator.xr; let yes = false; try { yes = !!xr && await xr.isSessionSupported('immersive-vr') } catch {} if (yes !== V.can) { V.can = yes; tell() } return yes }
   if (navigator.xr) { navigator.xr.addEventListener('devicechange', V.look); V.look() }
