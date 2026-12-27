@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global Feast, BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global Arches, Feast, BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -116,6 +116,7 @@ const TokyoPlan = (() => {
     const posts = row(Math.round(L / 6.7), (i) => (i + 0.5) * L / Math.round(L / 6.7)).map((s) => { const near = M.WARDS.find((w) => apart(w.s, s) < 5.2); return cross.some((c) => apart(c, s) < 2.2) ? null : [s, near ? -near.side : 1] }).filter(Boolean)
     put(0.5, 0, Rail.pole, posts.map(([s, k]) => on(s, k * 1.86, k > 0 ? PI : 0)))
     put(3.4, 0, (f, i) => Rail.station(f, Train.STOPS[i], i), M.WARDS.map((_, i) => Sites.station(i)))
+    put(5, 8, (f) => Arches.arches(f), [Arches.tokyo()]) // the bars under the old brick arches, beside the expressway (arches.js)
     BulletStop.add(put) // the bullet train's, beside the loop
     Wayfind.add(put, live); ShutoArt.add(put, live) // the expressway over the roofs
     const gates = cross.flatMap((s) => pm.map((k) => ({ s, k }))); put(0.3, 2, (f) => Extras.crossing(f), gates.map(({ s, k }) => on(s - k * 1.75, k * 1.95, k > 0 ? 0 : PI)))

@@ -134,7 +134,7 @@ const KyotoMap = (() => {
   const door = (key, more = 0.9) => { const s = S[key]; return M.flat(go(s.v, s.f, s.front + more)) }; const mark = (name, on, x, z) => [name, ...M.flat(at(on, x, z))]
   M.door = door
   M.MARKS = [mark('清水寺', 'kiyo', 3, -0.4), mark('八坂塔', 'haru', 0, -6.3), ['京都站', 0, 6.6], mark('伏见稻荷', 'inari', 0, -13.2), mark('金阁寺', 'kin', 0, 10.4), mark('渡月桥', 'ogura', 0, -7.2), mark('花见小路', 'gion', 0, 0), mark('鸭川飞石', 'kamo', 5.6, 9.8), mark('石庭', 'yuki', -10.4, -4.8), mark('红叶亭', 'ogura', -0.2, 7), mark('竹林小径', 'take', 3, 1.4), mark('二年坂', 'haru', -7.4, 8), // (where people live is on no map)
-    ['月见庵', ...door('tsukimi')], ['和服店', ...door('kimono')], ['和伞铺', ...door('akane')], ['香与纸', ...door('shizuku')], ['汤豆腐', ...door('toan')], ['山茶汤', ...door('tsubaki')], mark('千本鸟居', 'inari', 6.6, 4), mark('川床', 'kamo', -8.6, 3.3), mark('音羽瀑布', 'kiyo', 12.4, -2.6), mark('四季之树', 'minami', 0, 5.4), mark('大梵钟', 'minami', 0, -7.6)]
+    ['月见庵', ...door('tsukimi')], ['和服店', ...door('kimono')], ['和伞铺', ...door('akane')], ['香与纸', ...door('shizuku')], ['汤豆腐', ...door('toan')], ['山茶汤', ...door('tsubaki')], mark('千本鸟居', 'inari', 6.6, 4), mark('川床', 'kamo', -8.6, 3.3), mark('音羽瀑布', 'kiyo', 12.4, -2.6), mark('四季之树', 'minami', 0, 5.4), mark('大梵钟', 'minami', 0, -7.6), ['月见通商店街', -31.2, -48.1]]
   return M
 })()
 if (typeof module !== 'undefined') module.exports = KyotoMap; else window.KyotoMap = KyotoMap

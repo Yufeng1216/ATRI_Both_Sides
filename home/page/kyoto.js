@@ -1,6 +1,6 @@
 // Kyoto, Tokyo's small neighbour: a quiet town whose four sides lie in four seasons at once. What stands where comes from
 // kyoto_map.js, how it looks from kyoto_kit.js, kyoto_houses.js, kyoto_sights.js, kyoto_station.js and kyoto_inside.js.
-/* global Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, KyotoGion, KyotoMaple, BambooFar */
+/* global Arches, Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, KyotoGion, KyotoMaple, BambooFar */
 'use strict'
 const Kyoto = (() => {
   const M = KyotoMap; const L = KyotoLand; const K = KyotoKit; const T = KyotoSights; const { C, H, both, each } = K; const { sin, cos, PI, max, round, abs } = Math
@@ -76,7 +76,7 @@ const Kyoto = (() => {
 
   function green (S) {
     const { trees, lamps } = KyotoGreen.lists()
-    for (const t of trees) { const f0 = M.unit(M.cross(t.v, [0.3, 0.2, 0.9])); put(S, t.v, f0, (f) => { const o = { seed: t.seed, s: t.s }; if (t.kind === 'pine') K.pine(f, o); else if (t.kind === 'cedar') K.cedar(f, o); else if (t.kind === 'willow') K.willow(f, o); else if (t.kind === 'bamboo') f.at(0, 0, 0, t.seed, t.s, () => BambooFar.bamboo(f, t.seed)); else K.tree(f, { ...o, kind: t.kind }) }) }
+    for (const t of trees) { if (Arches.under(...M.flat(t.v))) continue; const f0 = M.unit(M.cross(t.v, [0.3, 0.2, 0.9])); put(S, t.v, f0, (f) => { const o = { seed: t.seed, s: t.s }; if (t.kind === 'pine') K.pine(f, o); else if (t.kind === 'cedar') K.cedar(f, o); else if (t.kind === 'willow') K.willow(f, o); else if (t.kind === 'bamboo') f.at(0, 0, 0, t.seed, t.s, () => BambooFar.bamboo(f, t.seed)); else K.tree(f, { ...o, kind: t.kind }) }) }
     for (const q of lamps) put(S, q.v, q.f, (f) => q.earth ? K.toro(f, 0, 0, 0, 0.8) : K.lamp(f, 0.95))
     // brushwood fences along the bamboo path, low hoops along the pond
     const free = (d) => (v) => L.lanes(v) < d || L.water(v) < 0.5; const path = L.lane('竹の道'); const seen = (v) => { const [x, z] = M.on('take', v); return M.dot(v, M.SHEETS.take.c) < 0.7 || x < -11.5 || x > 15 || z < -5 || z > 8 }; for (const k of both) run(S, path, k * (path.w + 0.32), 1.5, (f, i, l) => K.fence(f, 0, 0, l * 1.04, 'brush', { h: 0.95, ry: H }), { skip: (v) => seen(v) || free(0.2)(v) })
@@ -84,7 +84,7 @@ const Kyoto = (() => {
   }
   function build (S) {
     S.ground = (x, z) => 64 + L.high(M.from(x - S.o.mid[0], z - S.o.mid[1]))
-    S.later(() => sights(S)); S.later(() => town(S)); S.later(() => lanes(S)); S.later(() => green(S)); doors(S); if (window.KyotoAir) { S.later(() => KyotoAir.build(S, { put, spot, within })); KyotoFolk.build(S) }
+    S.later(() => sights(S)); S.later(() => { const [x, z, a] = Arches.kyoto(); S.put(x, z, a, Arches.market) }); S.later(() => town(S)); S.later(() => lanes(S)); S.later(() => green(S)); doors(S); if (window.KyotoAir) { S.later(() => KyotoAir.build(S, { put, spot, within })); KyotoFolk.build(S) }
   }
   return { build, put, spot, within, ground: (scene, o, U, tools) => { const { glow, fallen } = KyotoGreen.lists(); return KyotoGround.build(scene, o, U, tools, { lamps: glow, trees: fallen }) }, get rise () { return L.rise }, get LAND () { return '' } }
 })()

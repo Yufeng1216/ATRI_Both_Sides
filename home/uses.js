@@ -136,6 +136,7 @@ const USES = {
   ]
 }
 
+{ const A = require('./page/arches'); for (const [key, o, at] of [['tokyo', tokyo, A.tokyo()], ['kyoto', Planet.get('kyoto'), A.kyoto()]]) USES[key].push(...A.USES[key].map(([say, does, x, z, pose, item, secs, told]) => act(say, does, of(o, at, x, z), 1.3, pose, item, secs, told))) } // the bars under the arches, the covered market street
 USES.tokyo.push(...require('./page/tokyo_stair').uses(), ...require('./page/tokyo_nooks').uses(Sites, (place, x, z) => of(tokyo, place, x, z)))
 USES.tokyo.push(...Corners.uses(Sites, Season, (place, x, z) => of(tokyo, place, x, z))) // the small corners, and what the hour brings to them
 
