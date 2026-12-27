@@ -13,7 +13,7 @@
    "wear": [
     "hand_me_down_pajamas"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "loungewear",
@@ -38,7 +38,7 @@
    "wear": [
     "sailor_cardigan"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "tee_wide_jeans",
@@ -51,7 +51,7 @@
    "wear": [
     "lemon_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "frill_top",
@@ -70,14 +70,14 @@
    "wear": [
     "pinafore_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "outfit_g",
    "wear": [
     "outfit_g"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "outfit_k",
@@ -90,14 +90,14 @@
    "wear": [
     "outfit_i"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "lime_summer",
    "wear": [
     "lime_summer"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "lazy_day",
@@ -110,7 +110,7 @@
    "wear": [
     "summer_bloom"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "summer_casual",
@@ -123,35 +123,35 @@
    "wear": [
     "summer_casual_set"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "spring_senpai",
    "wear": [
     "spring_senpai"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "sukajan_jacket",
    "wear": [
     "sukajan_jacket"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "hana_skirt",
    "wear": [
     "hana_skirt"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "z9_anniversary_gift",
    "wear": [
     "z9_anniversary_gift"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "evilfall_armor",
@@ -176,49 +176,49 @@
    "wear": [
     "hydrangea_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "ruche_long_dress",
    "wear": [
     "ruche_long_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "ciel_gown",
    "wear": [
     "ciel_gown"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "little_witch",
    "wear": [
     "little_witch"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "etofelia",
    "wear": [
     "etofelia"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "pom_pom_kiss",
    "wear": [
     "pom_pom_kiss"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "melty_calling",
    "wear": [
     "melty_calling"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "mellow",
@@ -231,21 +231,21 @@
    "wear": [
     "pearl_pink_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "swan_gown",
    "wear": [
     "swan_gown"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "spindle_waltz",
    "wear": [
     "spindle_waltz"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "bell_maid",
@@ -258,56 +258,56 @@
    "wear": [
     "love_core_maid"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "double_breasted_coat",
    "wear": [
     "double_breasted_coat"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "snowy_knit",
    "wear": [
     "snowy_knit"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "snowflare",
    "wear": [
     "snowflare"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "pere_noel",
    "wear": [
     "pere_noel"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "santa_dress",
    "wear": [
     "santa_dress"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "noel_bell",
    "wear": [
     "noel_bell"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "bellivelle",
    "wear": [
     "bellivelle"
    ],
-   "shorts": true
+   "shorts": false
   },
   {
    "id": "pvz_zombie",
@@ -332,12 +332,54 @@
    "wear": [
     "tank_and_shorts"
    ]
+  },
+  {
+   "id": "osiris_light_body2",
+   "wear": [
+    "osiris_light"
+   ]
+  },
+  {
+   "id": "sexy_camisole_body2",
+   "wear": [
+    "sexy_camisole"
+   ]
+  },
+  {
+   "id": "latex_sailor_suit_body2",
+   "wear": [
+    "latex_sailor_suit"
+   ]
+  },
+  {
+   "id": "simple_tape_body2",
+   "wear": [
+    "simple_tape"
+   ]
+  },
+  {
+   "id": "mini_shirts_bikini_body2",
+   "wear": [
+    "mini_shirts_bikini"
+   ]
+  },
+  {
+   "id": "scallop_swimsuit_body2",
+   "wear": [
+    "scallop_swimsuit"
+   ]
+  },
+  {
+   "id": "swimsuit_tryon_body2",
+   "wear": [
+    "swimsuit_tryon"
+   ]
   }
  ],
  "age": 13,
  "looks": "浅色蓬松头发、戴蝴蝶结的小女孩",
  "about": "刚上初中一年级，住在台场塔楼的 36 楼。最喜欢戚风蛋糕，连外号都是蛋糕给的。对楼下的邻居只知道一件事：偶尔半夜会听见一点点钢琴声。生日是五月三十一日。",
- "born": "2013 年 5 月 31 日生在神户，爸爸是远洋邮轮的点心师，妈妈是同一条船上的小提琴手。小时候跟着外婆住，今年春天搬到东京上学。",
+ "born": "2013 年 5 月 31 日生在神户，爸爸是远洋邮轮的点心师，妈妈是同一条船上的小提琴手。",
  "lives": "住在台场那栋塔楼的 36 楼，窗外就是摩天轮。妈妈和爸爸轮流下船陪她，两个人都在海上的日子，外婆每天早晚打视频，楼下前台的叔叔会看着她进电梯。房间是她自己布置的，粉色是跟外婆一起刷的。",
  "why": "爸爸妈妈总在很远的地方，她学会了把想念做成点心：他们回来那天，冰箱里一定有蛋糕。她怕冷清，所以见谁都打招呼；也怕给人添麻烦，难过的时候会先笑一下，再小声说。",
  "worry": "新学校里还没有可以一起吃便当的朋友。做的戚风十次里有三次会塌，她怕爸爸看见。",

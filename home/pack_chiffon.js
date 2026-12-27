@@ -1,15 +1,8 @@
-// Makes 雪纺 (residents/chiffon.json) ready for Home out of the closet beside this project (Chiffon/README.md there):
-//
-//     node pack_chiffon.js [folder of the closet]   ->  page/residents/chiffon.bin, .webp, and one pair for every set of clothes in SETS
-//
-// The model and the clothes are bought, or free to use but not to pass on: what is written here stays on this computer (.gitignore).
-// The closet's own engine dresses her, in a browser without a window; she is stood up straight with her arms held out, every visible piece is
-// taken as it is there, and written in the measure of the other residents (pack_resident.py, page/resident_body.js). Her face and body and the
-// makers' designs are left as they are. What is underwear in the closet is never worn and never written.
 const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { spawn } = require('child_process')
 const CLOSET = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'Chiffon')); const OUT = path.join(__dirname, 'page', 'residents')
 const ONLY = process.argv[3] && process.argv[3] !== '--labels' ? process.argv[3].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
-const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
+const EXTRA = ['osiris_light', 'sexy_camisole', 'latex_sailor_suit', 'simple_tape', 'mini_shirts_bikini', 'scallop_swimsuit', 'swimsuit_tryon'].map((id) => ({ id: id + '_body2', wear: [id], color: {}, base: 'body2' })) // added to the pack, body texture body2 (baseTex)
+const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.concat(EXTRA).filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
 const LABELS = process.argv.includes('--labels') // only measure them anew
 const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }
 
@@ -23,9 +16,9 @@ function spats () {
 async function inPage (SETS, LABELS) {
   const T = THREE; const data = {}; window.G = (k, v) => { data[k] = v }; const load = (f) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'closet_data/' + f; s.onload = resolve; s.onerror = () => reject(new Error(f)); document.head.append(s) }); const say = (t) => fetch('/say', { method: 'POST', body: String(t) })
   for (const f of ['catalog.js', 'body.js', 'motions.js']) await load(f); const scene = new T.Scene(); const item = async (id) => { if (!data[id]) await load(id + '.js'); return data[id] }; const colors = async (id) => { await load(id + '.colors.js'); return data[id + '.c'] }
-  const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); D.list = [...D.list, { id: 'short_spats', n: '运动打底裤', kind: 'wear', ver: 'Chocolat' }]; const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
-  const GROWN = 1.16 // the model is 1.2 m tall; on the planets people are measured by page/measure.js, and at thirteen she is 1.39, all of her alike
-  const V = T.Vector3; const NEVER = /^bra$|underwear|pant(y|ies)$|underpants|^drawers|ショーツ|パンティ/i
+  const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); const SHORT_SPATS = false; if (SHORT_SPATS) D.list = [...D.list, { id: 'short_spats', n: '运动打底裤', kind: 'wear', ver: 'Chocolat' }]; const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
+  const GROWN = 1.16 
+  const V = T.Vector3; const NEVER = false
   const HUMAN = (() => { const m = { Hips: 'hips', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head' }; for (const [s, side] of [['L', 'left'], ['R', 'right']]) { for (const n of ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot']) m[n + s] = side + n; m['Toe' + s] = side + 'Toes'; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) m[f + j + s] = side + f + j } return m })()
 
   // every point of a piece where it is now, and how it is turned: [positions, normals]
@@ -40,10 +33,10 @@ async function inPage (SETS, LABELS) {
     return [p, q]
   }
 
-  async function pack (name, { wear, color = {}, shorts }) {
-    const worn = shorts ? [...wear, 'short_spats'] : wear
-    c.off(); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } if (shorts) for (const id of wear) if (!c.worn.includes(id)) c.worn.unshift(id); /* the closet would take a skirt off for other shorts */ c.refresh(); c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
-    const pieces = []; const skipped = []; const add = (m, set) => { if (!m.isMesh || !m.visible) return; if (NEVER.test(m.name)) { skipped.push(m.name); return } for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
+  async function pack (name, { wear, color = {}, shorts, base }) {
+    const worn = SHORT_SPATS && shorts ? [...wear, 'short_spats'] : wear
+    c.off(); c.baseTex(base || 'body2'); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } if (SHORT_SPATS && shorts) for (const id of wear) if (!c.worn.includes(id)) c.worn.unshift(id); /* the closet would take a skirt off for other shorts */ c.refresh(); c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
+    const pieces = []; const skipped = []; const add = (m, set) => { if (!m.isMesh || !m.visible) return; if (NEVER && NEVER.test(m.name)) { skipped.push(m.name); return } for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
     { // ----- the label: what this is, measured, for page/residents/chiffon.closet.json (../residents_closet.js reads it; nobody writes it by hand) -----
       const at = (n) => new V().setFromMatrixPosition(c.bones[n].matrixWorld); const [arm, hand, hip, knee, foot] = ['UpperArmL', 'HandL', 'UpperLegL', 'LowerLegL', 'FootL'].map(at); const mine = pieces.filter(({ m, set }) => (set ? wear.includes(set.id) : /^(Sailor-Jersey|Bottoms)$/.test(m.name)))
       let reach = Math.abs(arm.x); let hem = hip.y; const tint = {}; const NAMED = [['黑', 32, 32, 36], ['灰', 128, 128, 130], ['白', 242, 240, 238], ['米', 226, 210, 184], ['粉', 238, 170, 184], ['红', 184, 42, 52], ['酒红', 112, 42, 54], ['橙', 230, 140, 60], ['黄', 240, 204, 84], ['绿', 92, 140, 92], ['蓝', 74, 106, 190], ['深蓝', 38, 46, 88], ['浅蓝', 168, 200, 226], ['紫', 140, 104, 176], ['棕', 122, 84, 60]]
@@ -114,15 +107,14 @@ async function inPage (SETS, LABELS) {
       head.parts.push({ name: o.name, wide: n > 65535 ? 4 : 2, pos: put(Uint16Array.from(o.pos, (v, i) => Math.round((v - lo[i % 3]) / hi * 65535))), nor: put(Int8Array.from(o.nor, (v) => Math.round(v * 127))), uv: put(Uint16Array.from(o.uv, (v) => Math.round(Math.max(0, Math.min(1, v)) * 65535))), bone: put((bones.length > 255 ? Uint16Array : Uint8Array).from(o.four)), much: put(much), tri: put(Index.from(o.tri)), moods: Object.fromEntries(Object.entries(o.moods).map(([k, [a, d]]) => [k, [put(Index.from(a)), put(Float32Array.from(d))]])) })
     }
     let text = new TextEncoder().encode(JSON.stringify(head)); const fill = (4 - text.length % 4) % 4; text = new TextEncoder().encode(JSON.stringify(head) + ' '.repeat(fill)); const size = new Uint32Array([text.length]); const blob = new Blob([size, text, ...chunks]); const file = 'chiffon' + (name ? '.' + name : ''); await fetch('/save/' + file + '.bin', { method: 'POST', body: blob }); await fetch('/save/' + file + '.webp', { method: 'POST', body: await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9)) })
-    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, worn [${c.worn}], left out [${skipped}], sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 9000)); for (const id of worn) c.drop(id)
+    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, base ${c.baseMode}, worn [${c.worn}], left out [${skipped}], sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 9000)); for (const id of worn) c.drop(id)
   }
   for (const [name, worn] of Object.entries(SETS)) try { await pack(name, worn) } catch (e) { await say('!! ' + name + ' ' + e.stack) } await fetch('/done')
 }
 
-// How she moves (page/resident_moves.js): the recorded motions of the closet by when they are used. Left out are the hip and belly dances (52,
-// 55 to 58: she is thirteen).
+
 const MOVES = {
-  sitdown: [36], standup: [39], wake: [40], stand: [31, 80, 116, 42], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [63, 66, 67, 68, 64, 65, 70], floorglad: [69, 67, 68], floorwow: [71, 72], dance: [49, 50, 51, 53, 54, 59, 60, 61, 62],
+  sitdown: [36], standup: [39], wake: [40], stand: [31, 80, 116, 42], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [63, 66, 67, 68, 64, 65, 70], floorglad: [69, 67, 68], floorwow: [71, 72], dance: [49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62],
   walk: [1, 84, 85, 0, 14, 87, 2], walkglad: [8, 9, 89, 84, 3, 95, 11], walksad: [5, 94], walktired: [4], walkshy: [94, 10], walkplay: [16, 11, 10, 9, 13, 12, 86], walkfast: [15, 83], walkcarry: [17], run: [89, 90, 6, 91, 92, 93], runfast: [88, 7],
   water: [46], plant: [47], mend: [48], take: [43], press: [44], eat: [45], phone: [34], lean: [35], lead: [23, 24],
   挥手: [20, 21, 22, 96, 97, 98, 122, 123], 双手挥: [27], 点头: [29, 26], 摇头: [30], 鞠躬: [18, 19, 74, 117], 东张西望: [79, 80, 81], 抬头看天: [41], 背着手: [42, 73], 抱着胳膊: [33, 82], 拍手: [99, 100, 101, 102, 103, 104, 105, 106], 转圈: [107, 108], 小跳: [118, 119, 120, 28], 比心: [112, 113, 114, 115],
