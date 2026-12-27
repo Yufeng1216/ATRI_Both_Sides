@@ -13,12 +13,12 @@ const Station = (() => {
   const load = (from, words) => Promise.all(words.map((w) => fetch(`voice/${from}${w}.ogg`).then((r) => { if (!r.ok) throw Error(w); return r.arrayBuffer() }).then((b) => Sound.ctx.decodeAudioData(b)).then((b) => { clips[w] = b })))
   const TUNE = [[0, 76], [0.17, 79], [0.34, 83], [0.51, 86], [0.85, 83], [1.02, 79], [1.36, 81], [1.53, 84], [1.7, 88], [2.04, 86], [2.38, 83], [2.72, 79], [2.89, 83], [3.06, 91]]
   const CHIME = [[0, 83], [0.32, 79], [0.64, 74], [0.96, 79]]
-  function speaker (loud, off) { // a loudspeaker under a roof, duller from further off
+  function speaker (loud, off, at) { // a loudspeaker under a roof, duller from further off
     const { ctx, out, hall } = Sound; const g = ctx.createGain(); g.gain.value = loud; const low = ctx.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 320; const high = ctx.createBiquadFilter(); high.type = 'lowpass'; high.frequency.value = 7500 - 5500 * off
-    low.connect(high); high.connect(g); g.connect(out); const wet = ctx.createGain(); wet.gain.value = 0.5; g.connect(wet); wet.connect(hall); return low
+    low.connect(high); high.connect(g); g.connect(at ? Sound.at(at, out) : out); const wet = ctx.createGain(); wet.gain.value = 0.5; g.connect(wet); wet.connect(hall); return low
   }
-  function call (what, loud, off) {
-    const to = speaker(loud, off); const { ctx } = Sound
+  function call (what, loud, off, at) {
+    const to = speaker(loud, off, at); const { ctx } = Sound
     if (what === 'chime' || (what === 'tune' && !clips.tune)) { for (const [t, n] of what === 'tune' ? TUNE : CHIME) Music.VOICES.box(ctx, to, ctx.currentTime + 0.05 + t * 1.25, Music.pitch(n), 1.2, 0.5); return }
     if (!clips[what]) return
     const s = ctx.createBufferSource(); s.buffer = clips[what]; s.connect(to); s.start()
@@ -38,7 +38,7 @@ const Station = (() => {
           for (const [sec, what, where] of PLAN) {
             const since = (t) => (Train.time(t, k) - s.from - sec + 2 * Train.ROUND) % Train.ROUND; if (since(now) >= since(was)) continue // not just now
             const loud = inside ? (where === 'platform' ? (sec < 0 ? 0 : 0.25) : 0.8) : where === 'car' ? 0 : 0.8 * Math.max(0, 1 - d / NEAR) ** 1.3
-            if (loud > 0.02) call(what + (what === 'here_' ? s.key : what === 'next_' ? Train.STOPS[(i + 1) % N].key : ''), loud, inside ? 0.3 : Math.min(1, d / NEAR))
+            if (loud > 0.02) call(what + (what === 'here_' ? s.key : what === 'next_' ? Train.STOPS[(i + 1) % N].key : ''), loud, inside ? 0.3 : Math.min(1, d / NEAR), inside ? null : { ...Train.platform(i, 0), y: 67.4 }) // from the loudspeaker under the roof
           }
         }
       })

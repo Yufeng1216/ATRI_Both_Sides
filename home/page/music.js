@@ -19,8 +19,8 @@ const Music = (() => {
   let part = null // { key, gain, from: when its round began, round, beat: up to where it has been put down }
   function stage ({ ctx, out, hall }, s, at) { const gain = ctx.createGain(); gain.gain.setValueAtTime(0, at); gain.connect(out); const wet = ctx.createGain(); wet.gain.value = s.wet; gain.connect(wet); wet.connect(hall); return gain }
   // key: the planet, "" in the air; near: you are in there yourself, not looking on
-  function fallback (planet, hour, near) {
-    const { ctx } = Sound; const now = ctx.currentTime; const key = planet && Songs.at(planet, hour)
+  function fallback (planet, hour, near, always = '') {
+    const { ctx } = Sound; const now = ctx.currentTime; const key = always || (planet && Songs.at(planet, hour))
     if (part && part.key !== key) { const g = part.gain; g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 1.8); setTimeout(() => g.disconnect(), 12000); part = null; M.playing = '' }
     if (!key) return
     const s = Songs.get(key); const one = 60 / s.bpm
@@ -85,26 +85,34 @@ const Music = (() => {
     'tokyo.roof': -25.9,
     'tokyo.flat': -23.2,
     'tokyo.rail': -29.3,
+    // the ones that are always there
+    'home.base': -35.4,
+    'prince.base': -26.4,
+    'sponge.base': -28.7,
+    'wars.base': -26.7,
+    'bamboo.base': -28.3,
   }
+  const FILES = { 'home.base': 'home.room', 'prince.base': 'prince.sky', 'sponge.base': 'sponge.beach', 'wars.base': 'wars.wild', 'bamboo.base': 'bamboo.grove' } // under which name they lie there
   const unavailable = new Set()
   const positions = new Map()
   // What there is for one moment, one after the other: the private recording, tokyo.day.mp3, tokyo.day.2.mp3 …
   const turns = new Map()
   M.shelf = key => [
-    ...(levels[key] === undefined ? [] : [{ id: key + '.local.m4a', trim: 10 ** ((-27 - levels[key]) / 20) }]),
+    ...(levels[key] === undefined ? [] : [{ id: (FILES[key] || key) + '.local.m4a', trim: 10 ** ((-27 - levels[key]) / 20) }]),
     ...[key, key + '.2', key + '.3', key + '.4'].filter(k => trims[k] !== undefined).map(k => ({ id: k + '.mp3', trim: trims[k] }))
   ].filter(q => !unavailable.has(q.id))
   const fadeSeconds = 8
   let current = null
   let pending = ''
   let since = 0
-  // One piece, then a few minutes with only the sounds of the place, then another one: nobody hears the same tune all day.
-  // Not where the music belongs to what is going on, nor on the way.
+  // It is never quite silent. One piece of the time of day, then for a few minutes the soft one that every planet has at all hours (its
+  // `base`), then another one; one goes over into the other. Not where the music belongs to what is going on, nor on the way.
   const ALWAYS = /^(space|tokyo\.(live|bar|food|fireworks|wheel|rail))$/
   const LONG = 240 // seconds: whoever goes from one place to the next hears no more than this without a rest
   const rest = { till: 0, on: null, from: 0, over: true }
   M.rests = () => rest.till
-  const pause = (now, planet) => { rest.till = now + 120 + Math.random() * 120; rest.on = planet; rest.over = true; M.playing = '' }
+  const pause = (now, planet) => { rest.till = now + 180 + Math.random() * 180; rest.on = planet; rest.over = true; M.playing = '' }
+  const SOFT = 0.72 // the one that is always there, beside the others
 
   // Resolve special locations before the normal planet/time schedule.
   M.scene = (planet, hour, state) => {
@@ -203,8 +211,12 @@ const Music = (() => {
       turns.set(key, (shelf.findIndex(q => q.id === current.id) + 1) % shelf.length)
       if (!always) { retire(current); current = null; pause(now, planet); return }
     }
-    if (!current && now < rest.till && rest.on === planet && !always && shelf.length) { if (part) fallback('', hour, near); return }
-    const next = shelf[(turns.get(key) || 0) % Math.max(1, shelf.length)]
+    const resting = now < rest.till && rest.on === planet && !always; const base0 = resting ? Songs.base(planet) : ''
+    if (!shelf.length && key && !always && !resting && rest.on !== planet + ' ') { rest.on = planet + ' '; rest.from = now } // nothing but the score: it takes turns with the soft one too
+    if (!shelf.length && key && !always && !resting && now - rest.from > LONG * 0.8) pause(now, planet)
+    const soft = base0 ? M.shelf(base0)[0] : null
+    if (base0 && !soft) { if (current) { retire(current); current = null } fallback(planet, hour, near, base0); M.playing = base0; return }
+    const next = soft || shelf[(turns.get(key) || 0) % Math.max(1, shelf.length)]
     const id = next ? next.id : ''
     if (current && current.failed) {
       unavailable.add(current.id)
@@ -216,7 +228,7 @@ const Music = (() => {
     if (pending !== id) { pending = id; since = now }
     if (current && current.id !== id) {
       if (key && !advance && !space && now - since < 2) return
-      const enough = !always && current.on === planet && now - rest.from > LONG
+      const enough = !always && !current.soft && current.on === planet && now - rest.from > LONG
       retire(current, space ? 5 : fadeSeconds)
       current = null
       M.playing = ''
@@ -225,8 +237,8 @@ const Music = (() => {
     if (!id) return fallback(planet, hour, near)
     const landed = !!part && part.key === 'space'
     if (part) fallback('', hour, near)
-    if (!current) { if (rest.over) { rest.over = false; rest.from = now } current = open(key, next, always && shelf.length < 2); current.on = planet }
-    M.playing = key
+    if (!current) { if (rest.over) { rest.over = false; rest.from = now } current = open(key, soft ? { ...next, trim: next.trim * SOFT } : next, !!soft || (always && shelf.length < 2)); current.on = planet; current.soft = !!soft }
+    M.playing = soft ? base0 : key
     if (near !== current.near) {
       current.near = near
       ramp(current.gain, current.trim * (near ? 1 : 0.62), landed ? 4 : fadeSeconds)

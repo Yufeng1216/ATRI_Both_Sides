@@ -164,11 +164,41 @@ const Songs = (() => {
     }
   }
   SONGS.kyoto.am = { ...SONGS.kyoto.day, bpm: 100, lead: ['marimba', 0.5, 'koto'] }
+  // The soft piece that is always there, whatever the hour, between those of the time of day (music.js): few notes, long chords, on the planet's own instruments
+  const base = (planet, s) => { if (SONGS[planet].bpm) SONGS[planet + '.base'] = s; else SONGS[planet].base = s }
+  base('home', { bpm: 58, beats: 3, wet: 0.8, loud: 0.8,
+    chords: 'd3.f#3.a3 g2.d3.b3 b2.d3.f#3 a2.e3.c#4 g2.d3.b3 d3.f#3.a3 e3.g3.b3 a2.e3.c#4',
+    tune: ['a5:2 f#5:1 | d5:3 | f#5:2 d5:1 | e5:3 | b5:2 g5:1 | a5:3 | g5:1 e5:2 | e5:3', 'r:1 d6:2 | b5:3 | r:1 f#5:2 | a5:3 | r:1 d6:2 | a5:3 | r:1 b5:2 | a5:3'],
+    lead: ['box', 0.34, 'piano'], back: [['pad', 0.4, held(3)], ['piano', 0.14, spread([0, 1, 2], 1, 2.4)]] })
+  base('prince', { bpm: 50, beats: 4, wet: 0.95, loud: 0.62,
+    chords: 'f3.a3.c4 c3.g3.e4 d3.a3.f4 a2.e3.c4 f3.a3.c4 g3.b3.d4 c3.g3.e4 c3.g3.e4',
+    tune: ['c6:2 a5:2 | g5:4 | a5:2 f5:2 | e5:4 | r:1 c6:1 e6:2 | d6:3 b5:1 | c6:4 | r:4'],
+    lead: ['glass', 0.4, 'box'], back: [['pad', 0.36, held(4)], ['box', 0.12, spread([0, 2, 1, 2], 1, 2)]] })
+  base('sponge', { bpm: 62, beats: 4, wet: 0.7, loud: 0.55,
+    chords: 'c3.g3.e4 a2.e3.c4 f2.c3.a3 g2.d3.b3 e3.g3.b3 a2.e3.c4 d3.a3.f4 g2.d3.b3',
+    tune: ['g5:2 e5:1 g5:1 | c6:3 r:1 | a5:2 c6:1 a5:1 | g5:3 r:1 | b5:2 g5:1 e5:1 | e5:3 r:1 | f5:1 a5:1 c6:2 | b5:3 r:1'],
+    lead: ['steel', 0.3, 'marimba'], back: [['pad', 0.34, held(4)], ['surf', 0.42, every(2, 0, () => [[0, 60, 7]])], ['uke', 0.12, spread([0, 1, 2, 3], 1, 1.6, 12)]] })
+  base('wars', { bpm: 56, beats: 4, wet: 0.7, loud: 0.85,
+    chords: 'd2.a3.d4 g2.bb3.d4 c3.g3.c4 d2.a3.d4 bb2.f3.d4 g2.bb3.d4 a2.e3.a3 d2.a3.d4',
+    tune: ['a4:3 g4:1 | bb4:2 a4:2 | g4:3 r:1 | a4:4 | d5:3 c5:1 | bb4:2 g4:2 | a4:4 | r:4'],
+    lead: ['ney', 0.3, 'oud'], back: [['drone', 0.16, every(2, 0, () => [[0, 38, 8]])], ['oud', 0.16, spread([0, 1, 2, 1], 1, 1.6)], ['pad', 0.16, held(4)]] })
+  base('kyoto', { bpm: 56, beats: 4, wet: 0.5, loud: 0.8,
+    chords: 'g3.b3.d4.f#4 c3.e3.g3.b3 e3.g3.b3.d4 d3.a3.d4.f#4 c3.e3.g3.b3 b2.f#3.a3.d4 a2.e3.g3.c4 d3.a3.d4.f#4',
+    tune: ['d5:2 b4:2 | e5:3 r:1 | g5:2 e5:1 d5:1 | a4:3 r:1 | e5:1 g5:1 b5:2 | a5:3 r:1 | g5:1 e5:1 d5:2 | d5:3 r:1'],
+    lead: ['koto', 0.36, 'vibes'], back: [['pad', 0.24, held(4)], ['electric', 0.1, held(3.8, 1)], ['koto', 0.1, every(2, 1, spread([0, 1, 2, 3], 1, 1.8))]] })
+  base('tokyo', { bpm: 60, beats: 4, wet: 0.45, loud: 0.72,
+    chords: 'f3.a3.c4.e4 e3.g3.b3.d4 d3.f3.a3.c4 c3.e3.g3.b3 f3.a3.c4.e4 g3.b3.d4.e4 a2.e3.g3.c4 a2.e3.g3.c4',
+    tune: ['r:1 e5:1 c5:2 | d5:3 r:1 | r:1 c5:1 a4:1 c5:1 | b4:3 r:1 | r:1 e5:1 a5:2 | g5:2 e5:2 | c5:3 r:1 | r:4', 'g5:2 e5:2 | r:2 d5:2 | f5:2 c5:2 | r:2 e5:2 | a5:2 g5:2 | r:2 d5:2 | e5:4 | r:4'],
+    lead: ['electric', 0.32, 'vibes'], back: [['pad', 0.26, held(4)], ['electric', 0.12, spread([0, 1, 2, 3], 1, 2.2)], ['bass', 0.12, (c) => [[0, low(c[0], 48), 3.4]]]] })
+  base('bamboo', { bpm: 54, beats: 4, wet: 0.75, loud: 0.72,
+    chords: 'd3.a3.d4 g2.d3.b3 e3.b3.e4 a2.e3.a3 g2.d3.b3 d3.a3.d4 a2.e3.b3 d3.a3.d4',
+    tune: ['a5:3 f#5:1 | e5:2 d5:2 | e5:1 f#5:1 b5:2 | a5:4 | b5:2 a5:1 f#5:1 | d5:4 | e5:2 f#5:2 | d5:4'],
+    lead: ['shaku', 0.3, 'guzheng'], back: [['pad', 0.3, held(4)], ['guzheng', 0.16, spread([0, 1, 2, 4, 2, 1], 0.66, 1.8)]] })
   const all = {}
   for (const [planet, by] of Object.entries(SONGS)) for (const [when, s] of by.bpm ? [['', by]] : Object.entries(by)) {
     s.chords = chord(s.chords); if (s.open) s.chords = s.chords.map(([n]) => [n, n + 7, n + 12]); s.tune = s.tune.map(line); if (s.tune.length < 2) s.tune.push(thin(s.tune[0], s.beats)); all[when ? `${planet}.${when}` : planet] = s
   }
   const part = (hour) => hour >= 5 && hour < 11 ? 'am' : hour >= 11 && hour < 18 ? 'day' : 'pm'
-  return { all, get: (key) => all[key], part, at: (planet, hour) => all[planet] ? planet : all[`${planet}.${part(hour)}`] ? `${planet}.${part(hour)}` : '' }
+  return { all, get: (key) => all[key], part, base: (planet) => (all[planet + '.base'] ? planet + '.base' : ''), at: (planet, hour) => all[planet] ? planet : all[`${planet}.${part(hour)}`] ? `${planet}.${part(hour)}` : '' }
 })()
 if (typeof module !== 'undefined') module.exports = Songs; else window.Songs = Songs

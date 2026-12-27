@@ -166,7 +166,8 @@ function before (renderer, camera) {
   GlobeLand.tick(renderer, scene, flying ? '' : here, dt)
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) if (o === Worlds.root()) Worlds.place(); else o.updateMatrixWorld(true)
-  if (Sound.tick(dt)) { Music.tick((here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { space: flying, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
+  Sound.hears(flying || !who.placed ? camera.position : Planet.bend(head.set(who.pos.x, who.pos.y + 1.1, who.pos.z)), camera)
+  if (Sound.tick(dt)) { NearSounds.tick(dt, flying ? '' : here, me.on ? you : her); Music.tick((here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { space: flying, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
 
   // her words, over her head; at the edge when she is out of sight
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1) * (her.size || 1))

@@ -9,9 +9,10 @@ const StreetSound = (() => {
   const between = (h, a, b) => h >= a && h < b
 
   // a place a sound comes from: duller and softer from further off
-  function from (loud, off, wet = 0.15) {
-    const { ctx, out, hall } = Sound; const g = ctx.createGain(); g.gain.value = loud; const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 9000 - 7000 * off; low.connect(g); g.connect(out)
-    const w = ctx.createGain(); w.gain.value = wet; g.connect(w); w.connect(hall); setTimeout(() => { low.disconnect(); g.disconnect(); w.disconnect() }, 12000); return low
+  // and with more of the street's echo in it; at: where that is ({ x, z, y }), nothing for what is all round
+  function from (loud, off, wet = 0.15, at = null) {
+    const { ctx, out, hall } = Sound; const g = ctx.createGain(); g.gain.value = loud * (at ? 1.25 : 1); const low = ctx.createBiquadFilter(); low.type = 'lowpass'; low.frequency.value = 9000 - 7000 * off; low.connect(g); const side = at ? Sound.at(at, out) : out; g.connect(side)
+    const w = ctx.createGain(); w.gain.value = wet * (0.6 + 1.6 * off); g.connect(w); w.connect(hall); setTimeout(() => { low.disconnect(); g.disconnect(); w.disconnect(); if (side !== out) side.disconnect() }, 12000); return low
   }
   function slide (to, at, type, pitches, long, peak) { // one note that glides through these pitches
     const { ctx } = Sound; const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(pitches[0], at); pitches.slice(1).forEach((p, i) => o.frequency.linearRampToValueAtTime(p, at + long * (i + 1) / (pitches.length - 1)))
@@ -36,6 +37,7 @@ const StreetSound = (() => {
   // Our own four notes, for whoever steps in.
   const door = (to, t) => [[0, 79], [0.17, 83], [0.34, 86], [0.62, 81]].forEach(([k, n]) => Music.VOICES.box(Sound.ctx, to, t + k, Music.pitch(n), 0.9, 0.34))
 
+  const HIGH = { crow: 71, cicada: 68, cuckoo: 66.8, chick: 66.8, taiko: 65, chimes: 66.2 }; const world = (p, y = 65.2) => { const o = Planet.get('tokyo'); return { x: o.mid[0] + p[0], z: o.mid[1] + p[1], y } }
   function find () { // where all of it comes from: [what, [x, z] on the planet, how far it reaches, when]
     spots = []; const put = (what, p, reach, loud, when = () => true) => spots.push({ what, at: p, reach, loud, when, next: 0 })
     for (const key of ['shibuya', 'ginza', 'shinjuku', 'ikebukuro']) { const list = key === 'shibuya' ? [[-7, 7], [7, 7], [0, -11]] : TokyoGround.zebras(Sites.WARDS[key]).slice(0, 2); list.forEach(([x, z], i) => put(i % 2 ? 'chick' : 'cuckoo', Sites.spot(key, x, z), 9, 0.32, (h, now) => between(h, 7, 23) && Math.floor(now / 14000) % 2 === i % 2)) }
@@ -54,11 +56,11 @@ const StreetSound = (() => {
   S.tick = (dt, here, who, hour) => {
     if (!Sound.ctx) return; const there = here === 'tokyo' && who.placed && who.pos.x < 5000; const under = there && Cellars.of(who.pos); patter(dt, there && !under ? who.pos : null); steps += dt; if (!there || under || steps < 0.12) { if (!there) inside = null; return } steps = 0
     if (!spots) find(); const o = Planet.get('tokyo'); const t = Sound.ctx.currentTime; const now = Date.now(); const far = (p) => Walk.apart(o, who.pos, { x: o.mid[0] + p[0], z: o.mid[1] + p[1] }); const high = max(0, who.pos.y - 66) // up on a roof the street is far below
-    for (const s of spots) { if (t < s.next || !s.when(hour, now, WeatherShow.now)) continue; const d = far(s.at) + high; if (d > s.reach) { s.next = t + 0.4; continue } const off = d / s.reach; s.next = t + PLAY[s.what](from(s.loud * (1 - off) ** 1.4, off), t + 0.03) }
-    for (const c of crossings) { if (t < c.next) continue; const d = far(c.at) + high; if (d > 11 || !Train.soon(now, c.v)) continue; const off = d / 11; c.next = t + PLAY.clang(from(0.4 * (1 - off) ** 1.4, off), t + 0.03) }
-    const into = shops.find((p) => far(p) < 2.1); if (into && into !== inside && inside !== null) door(from(0.4, 0.1), t + 0.05); inside = into || false
+    for (const s of spots) { if (t < s.next || !s.when(hour, now, WeatherShow.now)) continue; const d = far(s.at) + high; if (d > s.reach) { s.next = t + 0.4; continue } const off = d / s.reach; s.next = t + PLAY[s.what](from(s.loud * (1 - off) ** 1.4, off, 0.15, world(s.at, HIGH[s.what])), t + 0.03) }
+    for (const c of crossings) { if (t < c.next) continue; const d = far(c.at) + high; if (d > 11 || !Train.soon(now, c.v)) continue; const off = d / 11; c.next = t + PLAY.clang(from(0.4 * (1 - off) ** 1.4, off, 0.15, world(c.at, 66.5)), t + 0.03) }
+    const into = shops.find((p) => far(p) < 2.1); if (into && into !== inside && inside !== null) door(from(0.4, 0.1, 0.15, world(into, 66)), t + 0.05); inside = into || false
     gates = gates || TokyoMap.WARDS.map((_, i) => Sites.station(i)); const through = gates.find((p) => far(p) < 0.85); if (through && through !== gate) S.beep(); gate = through
-    const h = Math.floor(hour); if (h !== bell) { const d = far(Sites.at('hall', 0, 'asakusa')); if (bell >= 0 && between(h, 6, 19) && hour - h < 0.05 && d < 24) strike(from(0.6 * (1 - d / 24) ** 1.2, d / 30, 0.5), t + 0.05); bell = h }
+    const h = Math.floor(hour); if (h !== bell) { const d = far(Sites.at('hall', 0, 'asakusa')); if (bell >= 0 && between(h, 6, 19) && hour - h < 0.05 && d < 24) strike(from(0.6 * (1 - d / 24) ** 1.2, d / 30, 0.5, world(Sites.at('hall', 0, 'asakusa'), 67)), t + 0.05); bell = h }
   }
   S.tools = { from, slide, puff, noise } // for the sounds of other planets
   S.beep = () => { if (Sound.ctx) slide(from(0.3, 0), Sound.ctx.currentTime + 0.02, 'sine', [2000, 2000], 0.13, 0.4) } // a ticket gate

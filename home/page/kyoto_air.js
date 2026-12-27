@@ -95,13 +95,15 @@ void main(){ float d = length(q), k = a; if (kind < 1.5) { d = length(vec2(q.x, 
     put('warbler', p('haru', 4, 9), 13, 0.4, day); put('warbler', p('kiyo', 5, -9), 14, 0.42, day); put('higurashi', p('take', 6, 6), 15, 0.3, (h) => h > 15.5 && h < 19.5); put('higurashi', p('kamo', 12, 2), 13, 0.24, day); put('frogs', p('kamo', 0, 3), 11, 0.35, night); put('bamboo', p('take', 1, 2), 11, 0.6); put('crickets', p('ogura', -4, 8), 13, 0.4, (h) => h > 17 || h < 5); put('crickets', p('kin', 4, 11), 12, 0.36, (h) => h > 17 || h < 5)
     put('shishi', p('kin', -3, 9), 10, 0.5); put('shishi', KyotoSpots.at('shino', 0, 0).v, 5, 0.3); put('snow', p('inari', 4, 2), 13, 0.5); put('snow', p('yuki', -9, 6), 12, 0.4); put('chime', KyotoSpots.at('akane', 0, 3.4).v, 8, 0.4); put('geta', p('gion', 0, 4), 8, 0.4, (h) => h > 16.5 || h < 1); put('chime', p('kamo', -6, 0), 9, 0.3)
   }
+  const place = (v, y = 65.2) => { const [x, z] = M.flat(v); return { x: planet.mid[0] + x, z: planet.mid[1] + z, y } }
   A.hear = (dt, here, who, hour) => { // like StreetSound.tick
     if (!Sound.ctx || !tools()) return; const there = here === 'kyoto' && who.placed && who.pos.x < 5000; const { ctx } = Sound; steps += dt
     const v = there ? Walk.way(planet, who.pos.x, who.pos.z) : null
-    if (there && !stream) { const s = ctx.createBufferSource(); s.buffer = tools().noise(); s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.4; const g = ctx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(Sound.out); s.start(); stream = { s, g, f } }
+    if (there && !stream) { const s = ctx.createBufferSource(); s.buffer = tools().noise(); s.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.4; const g = ctx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); const at = Sound.at(place(v)); g.connect(at); s.start(); stream = { s, g, f, at } }
+    if (stream && there && random() < 0.1) { let best = null; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; const q = Walk.along(v, Walk.turned(v, [sin(a), 0, Math.cos(a)]), 3 / (planet.r + 1))[0]; const far = max(0, L.river(q)); if (!best || far < best.far) best = { far, q } } if (L.river(v) > 0.6) Sound.move(stream.at, place(best.q), true) } // from where the water is
     if (stream) { const d = there ? min(max(0, L.river(v)), M.apart(v, M.spot('kiyo', 11.6, -1).v) - 1) : 99; stream.g.gain.setTargetAtTime(there ? 0.05 * max(0, 1 - max(0, d) / 9) ** 1.5 : 0, ctx.currentTime, 0.6); stream.f.frequency.setTargetAtTime(850 + 250 * sin(ctx.currentTime * 0.6), ctx.currentTime, 0.5); if (!there && stream.g.gain.value < 0.0004) { stream.s.stop(); stream = null } }
     if (!there || steps < 0.12) return; steps = 0; if (!spots) find(); const t = ctx.currentTime
-    for (const s of spots) { if (t < s.next || !s.when(hour)) continue; const d = M.apart(v, s.v); if (d > s.reach) { s.next = t + 0.5; continue } const off = d / s.reach; s.next = t + PLAY[s.what](tools().from(s.loud * (1 - off) ** 1.4, off, 0.35), t + 0.03) }
+    for (const s of spots) { if (t < s.next || !s.when(hour)) continue; const d = M.apart(v, s.v); if (d > s.reach) { s.next = t + 0.5; continue } const off = d / s.reach; s.next = t + PLAY[s.what](tools().from(s.loud * (1 - off) ** 1.4, off, 0.35, place(s.v, /warbler|higurashi/.test(s.what) ? 68 : 65.3)), t + 0.03) }
   }
   void acos
   return A
