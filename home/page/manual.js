@@ -1,4 +1,4 @@
-// The book in the corner (Menu) and the page of keys and settings. The book lets out the tools (sound, hour, umbrella, scooter, Setting); put
+// The gear in the corner (Menu) and the page of keys and settings. The gear lets out the tools (sound, hour, umbrella, scooter) and the page; put
 // away, a tool still shows itself for a moment when its key is struck. Every tool says under its icon what it is turned with, on whatever
 // is in your hands just now: the keyboard, or a pad as soon as one is connected (gamepad.js: a pad alone must do for everything).
 // / or the pad's Menu button: the tools and the page together. The page is a menu of cut-out letters, a list and a slab (manual.css): a new key is one more line in
@@ -12,7 +12,7 @@ const Manual = (() => {
     menu: { under: ['Menu', 'Menu'] },
     sound: { under: ['- =', '十字 ↑↓'], ends: [['-', '↓'], ['=', '↑']], back: ['N', 'LT ←'], says: '静音' },
     dial: { under: ['[ ]', '十字 ←→'], ends: [['[', '←'], [']', '→']], back: ['\\', 'LT →'], says: '电脑时间' },
-    brolly: { under: ['1', 'LT ↑'] }, scoot: { under: ['2', 'LT ↓'] }, setting: { under: ['Setting', 'Setting'] }, enter: { under: ['Home', 'LT Menu'] }, leave: { under: ['End', 'LT Menu'] }
+    brolly: { under: ['1', 'LT ↑'] }, scoot: { under: ['2', 'LT ↓'] }, enter: { under: ['Home', 'LT Menu'] }, leave: { under: ['End', 'LT Menu'] }
   }
   // what | on the keyboard | on a pad; every word is drawn as a key, but + / and what begins with ~
   const PANELS = [
@@ -29,9 +29,8 @@ const Manual = (() => {
 
   const icon = (id, title, path) => { const l = make('label', 'tool'); l.id = id; l.title = title; l.innerHTML = `<svg viewBox="0 0 24 24">${path}</svg>`; return l }
   const teeth = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => { const at = (r, a) => `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}`; const a = k * Math.PI / 4; return `${k ? 'L' : 'M'}${at(6.6, a - 0.27)}L${at(9.4, a - 0.17)}L${at(9.4, a + 0.17)}L${at(6.6, a + 0.27)}` }).join('')
-  const GEAR = `<path d="${teeth}z"/><circle cx="12" cy="12" r="2.600"/>`; const BOOK = '<path d="M12 6.500c-2.500-1.800-5.500-2-8.500-1.500v13c3-.5 6-.3 8.500 1.500 2.500-1.800 5.500-2 8.500-1.500V5c-3-.5-6-.3-8.500 1.500zM12 6.500v13"/>'
-  const menu = icon('menu', 'Menu', BOOK); corner.prepend(menu) // the book outside: lets the tools out
-  const setting = icon('setting', 'Setting', GEAR); corner.append(setting) // the gear among them: the page with what one can choose
+  const GEAR = `<path d="${teeth}z"/><circle cx="12" cy="12" r="2.600"/>`
+  const menu = icon('menu', 'Menu', GEAR); corner.prepend(menu)
   const enter = icon('enter', '进入世界', '<path d="M13 4h6v16h-6M4 12h10.500M10.500 8l4 4-4 4"/>'); const leave = icon('leave', '退出', '<path d="M11 4H5v16h6M9.500 12H20M16 8l4 4-4 4"/>'); corner.append(enter, leave) // the way in while you only look on; the way out for both of you
   for (const id in CAPS) {
     const tool = document.getElementById(id); if (!tool) continue; const c = CAPS[id]; both(tool, 'i', 'cap', c.under); const pop = tool.querySelector('span'); if (!pop) continue
@@ -73,7 +72,7 @@ const Manual = (() => {
   let open = false; let out = false
   M.gear = (on = !out) => { out = on; corner.classList.toggle('out', on); if (!on) M.open(false) }
   M.open = (on = !open) => { if (on && !open) turn(PANELS.findIndex(([, id]) => id === (Globe.big() ? 'map' : Car.on ? 'car' : 'move'))); open = on; // it opens where you are just now
-    page.classList.toggle('on', on); setting.classList.toggle('used', on); if (!on) apply() }
+    page.classList.toggle('on', on); menu.classList.toggle('used', on); if (!on) apply() }
   let gone = 0; const inside = () => document.body.classList.contains('you')
   M.door = (way = inside() ? 'out' : 'in') => { if (Vr.on) { Vr.stop(); return } if (way === 'in' && inside() || performance.now() - gone < 3000) return; gone = performance.now(); M.say('door', way) }; M.say = () => {} // home.js says it on
   enter.addEventListener('click', (e) => { e.preventDefault(); M.door('in') }); leave.addEventListener('click', (e) => { e.preventDefault(); M.door('out') })
@@ -82,7 +81,7 @@ const Manual = (() => {
   let rested = 0
   M.stick = (x, y, t) => { if (Math.max(Math.abs(x), Math.abs(y)) < 0.5) { rested = 0; return } if (t < rested) return; rested = t + (rested ? 190 : 380); if (M.on()) { if (Math.abs(y) > Math.abs(x)) M.go(0, Math.sign(y)); else M.go(Math.sign(x), 0); return } if (now === SET && x > 0.5 && Math.abs(x) > Math.abs(y)) { M.enter(); rested = t + 500; return } if (Math.abs(y) > Math.abs(x)) turn(now + Math.sign(y)); else { page.classList.toggle('other'); rested = t + 900 } } // the pad's stick or cross
   M.shown = () => open
-  menu.addEventListener('click', (e) => { e.preventDefault(); M.gear() }); setting.addEventListener('click', (e) => { e.preventDefault(); if (open && now === SET) M.open(false); else { M.open(true); turn(SET) } }); page.addEventListener('click', (e) => { if (!e.target.closest('.which, nav a, .slab')) M.open(false) }); page.addEventListener('wheel', (e) => { e.stopPropagation(); const t = performance.now(); if (t > rested) { rested = t + 160; turn(now + Math.sign(e.deltaY)) } }, { passive: true })
+  menu.addEventListener('click', (e) => { e.preventDefault(); M.key('Slash') }); // as / and the pad's Menu do page.addEventListener('click', (e) => { if (!e.target.closest('.which, nav a, .slab')) M.open(false) }); page.addEventListener('wheel', (e) => { e.stopPropagation(); const t = performance.now(); if (t > rested) { rested = t + 160; turn(now + Math.sign(e.deltaY)) } }, { passive: true })
   which.addEventListener('click', () => page.classList.toggle('other')) // the other one's keys, to look at
   const hands = () => { document.body.classList.toggle('pad', Pad.on); page.classList.remove('other') }; Pad.changed(hands); hands()
   return M

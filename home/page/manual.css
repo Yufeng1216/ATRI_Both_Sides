@@ -16,7 +16,7 @@ body:not(.pad) #corner .p, body.pad #corner .k { display: none; }
 #corner:not(.out) .tool:not(#menu):not(.hot) { max-height: 0; margin: 0; opacity: 0; visibility: hidden; pointer-events: none; }
 #corner:not(.out) .tool:not(#menu):not(.hot) { transform: translateX(40px); }
 body.you #enter, body:not(.you) #leave .p { display: none; }
-#menu svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); } #corner.out #menu svg { transform: scale(1.18) rotate(-6deg); color: var(--gold); } #setting svg { transition: transform .6s cubic-bezier(.3, 1.5, .5, 1); } #setting:hover svg, #setting.used svg { transform: rotate(90deg); }
+#menu svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); } #menu:hover svg { transform: rotate(45deg); } #corner.out #menu svg { transform: scale(1.18) rotate(90deg); color: var(--black); }
 /* what slides out of a tool */
 #corner .tool span { height: 32px; top: 2px; padding: 0 16px; border: 0; border-radius: 0; background: var(--black); color: var(--paper); box-shadow: none; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); right: calc(100% + 6px); }
 .tool em { font-style: normal; white-space: nowrap; font-size: 14px; } #corner .tool b { font-weight: 400; font-size: 18px; }
