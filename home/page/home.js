@@ -56,9 +56,9 @@ window.addEventListener('pointerdown', (e) => {
   if (e.target !== canvas()) return
   if (Talk.typing()) $('words').blur()
   if (!me.on) return
+  if (Computer.click(e.button)) return // (one click, whether the browser has given us the mouse or not)
   if (!document.pointerLockElement) { canvas().requestPointerLock(); return }
   if (Car.click()) return
-  if (Computer.click(e.button)) return
   socket.emit(e.button === 2 ? 'use' : 'hit')
 }, true)
 window.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -72,6 +72,7 @@ window.addEventListener('pointermove', (e) => {
 }, true)
 window.addEventListener('wheel', (e) => { if (Computer.wheel(Math.sign(e.deltaY))) return; cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
 function key (e, down) {
+  if (Computer.held) return // it is for the other screen
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
   if (Talk.typing() || (down && (Sound.key(e.code) || (!e.repeat && Manual.key(e.code)) || Dial.key(e.code) || (me.on && !e.repeat && (Rumble.key(e.code) || Car.key(e.code, you.placed && !you.riding ? you.pos : null) || Carry.key(e.code))))) || !me.on) return
   const m = MOVES[e.code]
@@ -106,7 +107,7 @@ function before (renderer, camera) {
   if (!lamps.length) furnish(renderer)
   her.group.visible = her.placed && (me.on || cam.now > 0.9); you.here = youHere; you.group.visible = youHere && !(me.on && cam.now < 1.3) // so near she or you would fill the window, all out of shape
   Whale.tick(scene, t, dt, her, you); Bullet.hold([her, you]); const flying = !!(me.on ? you : her).riding; const rail = flying && (me.on ? you : her).riding.rail || 0 // the one the camera is with; rail: in the bullet train
-  Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on && !Car.on) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
+  Pad.tick(dt, me, cam, keys, (code) => { const e = { code, preventDefault () {} }; key(e, true); key(e, false) }, (what) => { if (me.on && !Car.on && !Computer.click(what === 'use' ? 2 : 0)) socket.emit(what) }, () => { cam.intro = false; cam.far = cam.far < 1.3 ? 5 : 0 })
   Steer.tick(dt, me, keys, you, !!you.riding, cam.far < 1.3, (kind, d) => socket.emit(kind, d), cam)
   Measure.fit(you, her)
   Car.carry(her); her.update(dt, t); you.update(dt, t); Embrace.tick(her, you, t); Carry.show(dt, you); Car.show(scene, dt, here, me.on && cam.far < 1.3, Sky.night || 0, me.on && you.placed && !you.riding ? you.pos : null, (me.on ? you : her).pos)

@@ -58,7 +58,9 @@ class ScreenFeedTest(unittest.TestCase):
             f.told(d)
         self.hands.SetCursorPos.assert_not_called()
         self.s.do.assert_not_called()
+        self.hands.SetForegroundWindow.assert_not_called()
         self.assertEqual(f.told({"enter": True}), {"held": True, "alone": False})
+        self.hands.SetForegroundWindow.assert_called_once()  # and the keys go there too, before any click
         f.told({"move": [9000, 5]})
         self.assertEqual(self.hands.SetCursorPos.call_args[0], (1439, 205))  # it stays on that screen
         f.told({"button": "left", "down": True})
@@ -67,6 +69,23 @@ class ScreenFeedTest(unittest.TestCase):
         self.hands.ClipCursor.assert_called_with(None)
         f.choose(0)
         self.assertEqual(f.told({"enter": True}), {"held": False, "alone": True})  # under Home there is nothing to click
+
+    def test_a_bad_picture_takes_neither_the_pointer_nor_esc_with_it(self):
+        async def go():
+            f, sent = self.s.Feed("w", "o", "Home"), []
+            f.choose()
+            f.told({"enter": True})
+            self.hands.GetAsyncKeyState.return_value = 0x8000
+
+            async def send(what):
+                sent.append(what)
+            with mock.patch.object(self.s.Picture, "look", side_effect=ValueError("size")), mock.patch.object(self.s, "HOLD", 0.2):
+                at = asyncio.ensure_future(f.watch(mock.Mock(send=send)))
+                await asyncio.sleep(1.2)
+                at.cancel()
+            self.assertIn({"held": False}, [json.loads(s) for s in sent if isinstance(s, str)])
+
+        asyncio.run(go())
 
     def test_only_the_page_that_knows_the_word(self):
         import websockets

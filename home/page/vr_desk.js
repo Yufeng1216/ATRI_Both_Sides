@@ -26,6 +26,12 @@ window.VrDesk = (() => {
     for (const i in KEYS) if (struck(i)) send({ key: KEYS[i] }); if (struck(3)) D.zoom = D.zoom === 1 ? 2 : 1; if (struck(4)) Talk.emit('voice', { text: 'desk' }); was = down; return true
   }
 
+  // the same with the pad before the flat window (gamepad.js): RT and LT are the mouse there (computer.js) until you are at it
+  D.flat = (g, dt) => {
+    if (Computer.held) return D.takes(g, dt); was = [...g.buttons].map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); first = performance.now()
+    if (parting && was.some((x) => x)) return true; parting = false; return false
+  }
+
   // its picture, close up: as wide as one can take in; twice as large round the mouse with Y
   D.lay = (group, eye, ground, look, dt) => {
     const s = Computer.on ? Computer.screen() : {}; const on = D.near && !!s.map && !!s.info; if (!on) { if (mesh) mesh.visible = arrow.visible = false; yaw = null; return '' }

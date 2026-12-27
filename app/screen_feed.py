@@ -31,7 +31,8 @@ for f, back, args in ((user.GetDC, wintypes.HDC, [wintypes.HWND]), (user.Release
                       (gdi.DeleteObject, wintypes.BOOL, [wintypes.HGDIOBJ]), (gdi.DeleteDC, wintypes.BOOL, [wintypes.HDC]),
                       (gdi.BitBlt, wintypes.BOOL, [wintypes.HDC, *[ctypes.c_int] * 4, wintypes.HDC, ctypes.c_int, ctypes.c_int, wintypes.DWORD]),
                       (gdi.CreateDIBSection, wintypes.HBITMAP, [wintypes.HDC, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p), wintypes.HANDLE, wintypes.DWORD]),
-                      (user.GetForegroundWindow, wintypes.HWND, []), (user.SetForegroundWindow, wintypes.BOOL, [wintypes.HWND])):
+                      (user.GetForegroundWindow, wintypes.HWND, []), (user.SetForegroundWindow, wintypes.BOOL, [wintypes.HWND]),
+                      (user.WindowFromPoint, wintypes.HWND, [wintypes.POINT]), (user.GetAncestor, wintypes.HWND, [wintypes.HWND, wintypes.UINT])):
     f.restype, f.argtypes = back, args
 
 
@@ -57,7 +58,7 @@ def home(title):
         if user.IsWindowVisible(h) and not user.IsIconic(h):
             text = ctypes.create_unicode_buffer(200)
             user.GetWindowTextW(h, text, 200)
-            if text.value.startswith(title):
+            if text.value == title:  # (not a page or a folder that is called something like it)
                 found.append(h)
         return True
 
@@ -393,7 +394,15 @@ class Feed:
         x, y, w, h = self.picture.screen
         user.SetCursorPos(x + w // 2, y + h // 2)
         self.fence()
+        self.forward(x + w // 2, y + h // 2)
         return True
+
+    def forward(self, x, y):
+        """The window under the pointer gets the keys, else they would still go to Home until you click."""
+        there = user.GetAncestor(user.WindowFromPoint(wintypes.POINT(x, y)), 2)
+        if there and there != home(self.title)[0]:
+            do(key(vk=0x12), key(vk=0x12, flags=2))  # Windows lets only whoever was just typed to bring a window forward
+            user.SetForegroundWindow(there)
 
     def leave(self):
         if not self.held:
@@ -407,7 +416,7 @@ class Feed:
             user.SetCursorPos(*self.before[0])
         window, _ = home(self.title)
         if window:
-            do(key(vk=0x12), key(vk=0x12, flags=2))  # Windows lets only whoever was just typed to bring a window forward
+            do(key(vk=0x12), key(vk=0x12, flags=2))
             user.SetForegroundWindow(window)
 
     def told(self, d):
@@ -465,7 +474,12 @@ class Feed:
             start = time.perf_counter()
             picture = self.picture
             _, at = home(self.title)
-            changed = await loop.run_in_executor(None, picture.look, at)
+            try:
+                changed = await loop.run_in_executor(None, picture.look, at)
+            except Exception as e:  # one bad picture must not take the pointer and Esc with it
+                print(f"no picture: {type(e).__name__} {e}", file=sys.stderr, flush=True)
+                changed, picture.was = [], None
+                await asyncio.sleep(0.3)
             if picture is not self.picture:
                 continue
             for x, y, jpg in changed:

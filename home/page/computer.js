@@ -2,7 +2,7 @@
 // while you sit before it (../computer.js, ../../app/screen_feed.py). Only what has changed is sent and put into the picture on the card, so
 // that it stays quick. One click and you are at it, with your own mouse and keyboard; holding Esc brings you back.
 // What ATRI and the residents see through their eyes has a dark screen (her_eyes.js: C.dark).
-/* global THREE, Shapes, Planet, Walk, Sites, Mansion */
+/* global Pad, THREE, Shapes, Planet, Walk, Sites, Mansion */
 'use strict'
 window.Computer = (() => {
   const C = { on: false, held: false }; const { min, tan, exp, PI } = Math
@@ -42,7 +42,7 @@ window.Computer = (() => {
     if (typeof e.data !== 'string') { const h = new DataView(e.data, 0, 8); if (!info || h.getUint16(0, true) !== info.screen) return; const q = { x: h.getUint16(2, true), y: h.getUint16(4, true), of: info, picture: null }; queue.push(q); createImageBitmap(new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' })).then((b) => { q.picture = b }, () => { q.picture = false }); return }
     const d = JSON.parse(e.data); if (d.wide) begin(d)
     if ('pointer' in d) pointer = d.pointer; if ('pointer' in d && arrow && info) { arrow.visible = !!d.pointer && !!screen.material.map; if (d.pointer) { const [w, h] = size(wide); arrow.position.x = (d.pointer[0] / info.wide - 0.5) * w; arrow.position.y = (0.5 - d.pointer[1] / info.high) * h } }
-    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; say('长按 Esc 回来') } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
+    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; say(Pad.now() ? '右摇杆 鼠标 · A 左键 · B 右键 · 左摇杆 滚动 · LB 说话打字 · X 回车 · Menu 离开' : '长按 Esc 回来') } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
   }
   C.told = (d) => { // from ../computer.js: where it is, or that it is over
     if (ws) { const old = ws; ws = null; old.onclose = null; old.close() } C.held = false; near = false; info = null; queue = []; C.on = !!d; if (!d) { lit(false); if (map) { map.dispose(); map = null } return }
@@ -53,7 +53,7 @@ window.Computer = (() => {
   C.start = (r, socket, tell) => { renderer = r; say = tell; socket.on('computer', C.told) }
 
   // ----- before it -----
-  C.enter = () => { if (!C.on || C.held) return; const go = () => C.send({ enter: true }); if (document.pointerLockElement) { document.addEventListener('pointerlockchange', () => setTimeout(go, 60), { once: true }); document.exitPointerLock() } else go() }
+  C.enter = () => { if (!C.on || C.held) return; let gone = false; const go = () => { if (!gone) C.send({ enter: true }); gone = true }; if (document.pointerLockElement) { document.addEventListener('pointerlockchange', () => setTimeout(go, 60), { once: true }); setTimeout(go, 500); document.exitPointerLock() } else go() } // (the browser puts the mouse back where it was, then it goes over)
   C.click = (button) => { if (!C.on) return false; if (button === 2) { if (info && info.of > 1) C.send({ choose: info.screen + 1 }); else say('只找到一块屏幕') } else C.enter(); return true }
   C.wheel = (way) => { if (!C.on) return false; near = way < 0; return true } // nearer, and back
   const UP = new THREE.Vector3(0, 1, 0); const p = new THREE.Vector3(); const a = new THREE.Vector3(); const b = new THREE.Vector3(); const q = new THREE.Quaternion(); const m = new THREE.Matrix4()
@@ -64,7 +64,7 @@ window.Computer = (() => {
   }
   // once a frame: what has come goes into the picture, in its order
   C.tick = () => {
-    ticks++;     if (!map || !renderer) return; const ready = []; while (queue.length && queue[0].picture !== null && ready.length < 60) ready.push(queue.shift()); const good = ready.filter((r) => r.picture && r.of === info); if (!good.length) return
+    ticks++; if (!map || !renderer || !screen) return; const ready = []; while (queue.length && queue[0].picture !== null && ready.length < 60) ready.push(queue.shift()); const good = ready.filter((r) => r.picture && r.of === info); if (!good.length) return
     if (!screen.material.map) { lit(true); renderer.initTexture(map) }
     good.forEach((r, i) => { map.generateMipmaps = i === good.length - 1; const t = { isTexture: true, image: r.picture }; renderer.copyTextureToTexture(p.set(r.x, r.y, 0), t, map); r.picture.close(); fresh++ }); map.generateMipmaps = true
   }
