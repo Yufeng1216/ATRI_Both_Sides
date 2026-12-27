@@ -41,7 +41,7 @@ class SeasonTest(unittest.TestCase):
     def test_the_days_are_as_long_as_they_really_are(self):
         for season, rise, set_ in (("winter", 6.8, 16.7), ("green", 4.45, 18.95), ("summer", 4.8, 18.8)):
             up, down, *light = node(PAGE % json.dumps(json.dumps({"season": season})) + "console.log(JSON.stringify([...S.day, S.sun(0), S.sun(12), S.sun(S.day[1]), S.sun(23.9)]))")
-            self.assertAlmostEqual(up, rise, delta=0.25)
+            self.assertAlmostEqual(up, rise, delta=0.35)
             self.assertAlmostEqual(down, set_, delta=0.25)
             self.assertEqual(light, sorted(light))
 

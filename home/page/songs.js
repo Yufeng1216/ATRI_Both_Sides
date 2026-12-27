@@ -189,7 +189,7 @@ const Songs = (() => {
   base('tokyo', { bpm: 60, beats: 4, wet: 0.45, loud: 0.72,
     chords: 'f3.a3.c4.e4 e3.g3.b3.d4 d3.f3.a3.c4 c3.e3.g3.b3 f3.a3.c4.e4 g3.b3.d4.e4 a2.e3.g3.c4 a2.e3.g3.c4',
     tune: ['r:1 e5:1 c5:2 | d5:3 r:1 | r:1 c5:1 a4:1 c5:1 | b4:3 r:1 | r:1 e5:1 a5:2 | g5:2 e5:2 | c5:3 r:1 | r:4', 'g5:2 e5:2 | r:2 d5:2 | f5:2 c5:2 | r:2 e5:2 | a5:2 g5:2 | r:2 d5:2 | e5:4 | r:4'],
-    lead: ['electric', 0.32, 'vibes'], back: [['pad', 0.26, held(4)], ['electric', 0.12, spread([0, 1, 2, 3], 1, 2.2)], ['bass', 0.12, (c) => [[0, low(c[0], 48), 3.4]]]] })
+    lead: ['bell', 0.24, 'vibes'], back: [['pad', 0.26, held(4)], ['electric', 0.12, spread([0, 1, 2, 3], 1, 2.2)], ['bass', 0.12, (c) => [[0, low(c[0], 48), 3.4]]]] })
   base('bamboo', { bpm: 54, beats: 4, wet: 0.75, loud: 0.72,
     chords: 'd3.a3.d4 g2.d3.b3 e3.b3.e4 a2.e3.a3 g2.d3.b3 d3.a3.d4 a2.e3.b3 d3.a3.d4',
     tune: ['a5:3 f#5:1 | e5:2 d5:2 | e5:1 f#5:1 b5:2 | a5:4 | b5:2 a5:1 f#5:1 | d5:4 | e5:2 f#5:2 | d5:4'],

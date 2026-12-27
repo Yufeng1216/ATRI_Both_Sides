@@ -19,7 +19,8 @@ async function rehearse (list = Object.keys(DO)) {
   Doors.set({ hers: false, yours: false }); b._set(2.5, 6.5, 0); let was = b.place(); let what = ''
   each = (ms) => {
     b._behind(); const p = b.place(); const o = Planet.of(p.x)
-    if (Planet.of(was.x) === o) { const far = Math.hypot(Walk.apart(o, was, p), Math.max(0, Math.abs(p.y - was.y) - 1.2)); if (far > MOST * Math.max(1, ms / 100)) wrong.push(`${what}: ${far.toFixed(2)} (${ms} ms) from ${was.x.toFixed(1)} ${was.z.toFixed(1)} to ${p.x.toFixed(1)} ${p.z.toFixed(1)}`) }
+    if (Planet.of(was.x) === o) { // (in the bullet train it is the train that goes fast)
+      const far = Math.hypot(Walk.apart(o, was, p), Math.max(0, Math.abs(p.y - was.y) - 1.2)); if (far > MOST * Math.max(1, ms / 100) && !/shin\d/.test(b.pose)) wrong.push(`${what}: ${far.toFixed(2)} (${ms} ms) from ${was.x.toFixed(1)} ${was.z.toFixed(1)} to ${p.x.toFixed(1)} ${p.z.toFixed(1)}`) }
     was = p
   }
   for (what of list) {
