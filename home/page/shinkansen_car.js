@@ -62,8 +62,8 @@ const Bullet = (() => {
   B.tick = (scene, t, camera, own, night) => {
     if (!trains) build(scene); const now = Date.now(); const { from, to } = S.line(); const w = B.uniforms.where.value; B.uniforms.t.value = t % 1000; B.uniforms.size.value = devicePixelRatio
     w[0].set(from, 24, 44, 0.3 + 0.7 * night); w[1].set(to, 24, 44, 0.3 + 0.7 * night); B.dark = own ? S.space(S.at(now, own - 1).s) : 0; if (own) { const q = S.at(now, own - 1); B.way = { from: q.waits ? '' : q.from, to: q.waits ? q.city : q.to } } else B.way = null; B.uniforms.dark.value = B.dark; stars.visible = B.dark > 0.01; way.visible = !!own || Math.min(B.above('tokyo', camera), B.above('kyoto', camera)) < 300 // from the other planets nothing of the line is seen
-    trains.forEach((train, n) => {
-      const at = S.at(now, n); const m = S.car(now, n, 1); const mid = eye.set(...m.pos).clone(); const d = mid.distanceTo(camera); const big = own === n + 1 ? 1 : 1 - smooth(95, 165, d); const far = Math.min(at.k, 1 - at.k) > 0 ? 1 : 0
+    trains.forEach((train, n) => { // (near: whoever stands in the city does not see it go round overhead)
+      const at = S.at(now, n); const m = S.car(now, n, 1); const mid = eye.set(...m.pos).clone(); const d = mid.distanceTo(camera); const near = own ? 1 : 1 - min(smooth(from + 28, from + 52, at.s), smooth(from + 28, from + 52, from + to - at.s)); const big = own === n + 1 ? 1 : (1 - smooth(95, 165, d)) * near; const far = Math.min(at.k, 1 - at.k) > 0 ? 1 : 0
       w[2 + n].set(at.s, 15, 46, big * smooth(from + 8, from + 26, at.s) * (1 - smooth(to - 26, to - 8, at.s)) * (0.45 + 0.55 * max(night, B.dark, 0.3 * far))); if (d < 60) { write(train.text, S.says(now, n)); goes(train.side, at.to); train.paper.color.setScalar(1 - 0.35 * night) }
       train.cars.forEach((c, i) => {
         c.g.visible = big > 0.01; if (!c.g.visible) return; const q = i === 1 ? m : S.car(now, n, i); c.g.position.set(...q.pos).sub(mid).multiplyScalar(big).add(mid); c.g.position.x += Planet.SKY; c.g.quaternion.set(...S.quat(q.dir, q.up, q.right)); c.g.scale.setScalar(big)

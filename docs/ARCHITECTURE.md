@@ -293,7 +293,7 @@ flowchart LR
     SK --> RR["../residents_rail.js<br/>the residents: to the platform, wait, ride, look around, home"]
 ```
 
-Two trains leave both ends at the same moment and pass half way. On either planet the other one and the line are not to be seen; on the way the one left behind fades little by little with the distance and the other comes out of the dark the same way (`apart.js`). If the city ahead is not there yet, it is built during the ride, from the platform outwards. Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
+Two trains leave both ends at the same moment and pass half way. Each time the line goes once round the city it leaves, over the roofs and clear of the towers, and once round the other before it lands; the train goes faster, the ride still takes 64 seconds. On either planet the other one and the line are not to be seen; on the way the one left behind fades little by little with the distance and the other comes out of the dark the same way (`apart.js`). If the city ahead is not there yet, it is built during the ride, from the platform outwards. Near by, the camera sits in your seat; drawn back it flies beside the train. Curtains at the shops' doors must end higher than 1.6 above the floor, or nobody can walk in.
 
 ### Large, and still light
 

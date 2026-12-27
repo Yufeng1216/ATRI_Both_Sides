@@ -1,6 +1,8 @@
 """Kyoto and the bullet train (home/bullet_ride.js, home/residents_rail.js): getting there and back on foot and by the clock,
 for you, for ATRI and for the residents; what is hidden from the other city; that everybody there can reach what their day has."""
+import json
 import os
+import shutil
 import subprocess
 import unittest
 
@@ -96,6 +98,24 @@ class ResidentsTest(unittest.TestCase):
         const G = require('./page/globe'); assert(!JSON.stringify(G.MARKS.kyoto).match(/紫乃|纱月|老町屋|茶铺/))
         process.exit()
         """.replace("const G = require", "global.Walk = W; const G = require"), fast=1)
+
+
+@unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+class LineTest(unittest.TestCase):
+    def test_it_goes_once_round_each_city_softly_and_in_the_same_time(self):
+        code = """const S = require('./page/shinkansen'); const P = require('./page/planet'); const l = S.line(); const out = { ride: S.RIDE, bend: 0 }; const dot = (a, b) => a.reduce((s, q, i) => s + q * b[i], 0)
+            for (let s = l.from; s < l.to - 1; s++) out.bend = Math.max(out.bend, Math.acos(Math.min(1, dot(S.on(s).dir, S.on(s + 1).dir))) * 57.3)
+            for (const [key, a, b] of [['tokyo', l.from, l.off], ['kyoto', l.on, l.to]]) { const o = P.get(key); const at = (s) => { const p = S.on(s).pos.map((q, i) => q - o.space[i]); const n = Math.hypot(...p); return [p.map((q) => q / n), n - o.r - 1] }; let round = 0; let high = 0; for (let s = a; s < b - 1; s++) { const [v, h] = at(s); round += Math.acos(Math.min(1, dot(v, at(s + 1)[0]))) * 57.3; high = Math.max(high, h) } out[key] = [round, high] }
+            const gap = [0, 1, 2, 3].map((k) => { const t = 5e6 + (S.WAIT + 6 + k * 14) * 1000; const [a, b] = [S.car(t, 0, 1).pos, S.car(t, 1, 1).pos]; return Math.hypot(...a.map((q, i) => q - b[i])) }); out.gap = Math.min(...gap); console.log(JSON.stringify(out))"""
+        done = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        got = json.loads(done.stdout or "null")
+        self.assertTrue(got, done.stderr)
+        self.assertEqual(got["ride"], 64, "the ride does not get longer")
+        self.assertLess(got["bend"], 9)
+        for key in ("tokyo", "kyoto"):
+            self.assertGreater(got[key][0], 350, "all the way round")
+            self.assertLess(got[key][1], 26, "and never so high that the city is lost")
+        self.assertGreater(got["gap"], 3)
 
 
 if __name__ == "__main__":
