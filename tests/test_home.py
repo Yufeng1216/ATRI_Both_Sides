@@ -630,6 +630,11 @@ class WorldTest(unittest.TestCase):
             console.log(JSON.stringify(bad))""")
         self.assertEqual(far, [])
 
+    def test_a_nod_is_a_nod(self):
+        said = node("""global.window = {}; global.THREE = require('three'); const E = require('./page/vr_eyes.js'); const T = (pitch, yaw) => Array.from({ length: 90 }, (_, i) => [i * 14, yaw(i * 0.014), pitch(i * 0.014)]); const { sin, min, max } = Math; const still = () => 0
+            console.log(JSON.stringify([E.read(T((t) => 0.12 * sin(t * 14), (t) => 0.01 * sin(t * 5))), E.read(T((t) => 0.02 * sin(t * 9), (t) => 0.2 * sin(t * 12))), E.read(T((t) => 0.1 * t, (t) => 0.6 * t)), E.read(T((t) => -0.4 * min(1, t * 2), still)), E.read(T((t) => (t < 0.63 ? -0.25 * sin(t * 5) : 0), still), true), E.read(T(still, (t) => 0.5 * max(0, sin(t * 4))), true)]))""")
+        self.assertEqual(said, ["nod", "shake", "", "", "nod", ""])  # looking about, down at one's feet, or aside is no answer
+
     def test_every_place_on_the_map_has_its_picture(self):
         r = subprocess.run(["node", "-e", """global.window = {}; require('./page/globe_signs.js'); const G = window.GlobeSigns; const M = require('./page/globe').MARKS; const bad = []
             for (const [k, l] of Object.entries(M)) for (const m of l) if (!G.of(k, m[0])) bad.push(k + ' ' + m[0]); for (const k in G.S) if (/undefined|NaN/.test(G.S[k])) bad.push(k); if (bad.length) { console.log(bad.join()); process.exit(1) }"""], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=60)

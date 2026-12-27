@@ -7,7 +7,7 @@
 window.Computer = (() => {
   const C = { on: false, held: false }; const { min, tan, exp, PI } = Math
   const INCH = 32 * 0.0254 * 1.08; const AT = [2.3, 1.15, -0.255]; const RIM = 0.007; const CHIN = 0.013; const DIM = 0.79 // blocks; its middle over the floor of the flat; how thin the frame is
-  let ticks = 0; let ws = null; let renderer = null; let say = () => {}; let info = null; let word = null; let queue = []; let glass = null; let screen = null; let arrow = null; let body = null; let map = null; let wide = 16 / 9; let close = 0; let near = false; let fresh = 0
+  let ticks = 0; let pointer = null; let ws = null; let renderer = null; let say = () => {}; let info = null; let word = null; let queue = []; let glass = null; let screen = null; let arrow = null; let body = null; let map = null; let wide = 16 / 9; let close = 0; let near = false; let fresh = 0
   const size = (a) => { const h = INCH / Math.hypot(a, 1); return [h * a, h] }
 
   // ----- how it looks -----
@@ -41,7 +41,7 @@ window.Computer = (() => {
   function heard (e) {
     if (typeof e.data !== 'string') { const h = new DataView(e.data, 0, 8); if (!info || h.getUint16(0, true) !== info.screen) return; const q = { x: h.getUint16(2, true), y: h.getUint16(4, true), of: info, picture: null }; queue.push(q); createImageBitmap(new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' })).then((b) => { q.picture = b }, () => { q.picture = false }); return }
     const d = JSON.parse(e.data); if (d.wide) begin(d)
-    if ('pointer' in d && arrow && info) { arrow.visible = !!d.pointer && !!screen.material.map; if (d.pointer) { const [w, h] = size(wide); arrow.position.x = (d.pointer[0] / info.wide - 0.5) * w; arrow.position.y = (0.5 - d.pointer[1] / info.high) * h } }
+    if ('pointer' in d) pointer = d.pointer; if ('pointer' in d && arrow && info) { arrow.visible = !!d.pointer && !!screen.material.map; if (d.pointer) { const [w, h] = size(wide); arrow.position.x = (d.pointer[0] / info.wide - 0.5) * w; arrow.position.y = (0.5 - d.pointer[1] / info.high) * h } }
     if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; say('长按 Esc 回来') } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
   }
   C.told = (d) => { // from ../computer.js: where it is, or that it is over
@@ -49,6 +49,7 @@ window.Computer = (() => {
     ws = new WebSocket(`ws://127.0.0.1:${d.port}/${d.word}`); ws.binaryType = 'arraybuffer'; ws.onmessage = heard; ws.onclose = () => { ws = null; C.on = C.held = false; lit(false) }
   }
   C.send = (d) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)) } // for hands without a mouse (VR): move, button, wheel, text, key; heard only while you are at it
+  C.screen = () => ({ map: screen && screen.material.map ? map : null, info, pointer }) // for a picture of it that hangs elsewhere (vr_desk.js)
   C.start = (r, socket, tell) => { renderer = r; say = tell; socket.on('computer', C.told) }
 
   // ----- before it -----

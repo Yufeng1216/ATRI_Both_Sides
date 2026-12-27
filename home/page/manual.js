@@ -3,7 +3,7 @@
 // is in your hands just now: the keyboard, or a pad as soon as one is connected (gamepad.js: a pad alone must do for everything).
 // / or the pad's Menu button: the tools and the page together. The page is a menu of cut-out letters, a list and a slab (manual.css): a new key is one more line in
 // PANELS, a new tool one more in CAPS.
-/* global Redress, Season, Pad, Globe, Car */
+/* global Redress, Season, Pad, Globe, Car, Vr */
 'use strict'
 const Manual = (() => {
   const M = {}; const corner = document.getElementById('corner'); const make = (tag, name, text, into) => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; if (into) into.append(e); return e }
@@ -53,16 +53,17 @@ const Manual = (() => {
     { title: '东京的季节', now: chosen.season || '', of: [['', '跟着电脑日历'], ...['winter', 'sakura', 'green', 'summer', 'autumn'].map((k) => [k, Season.TITLE[k]])], set: (v) => { chosen.season = v; changed = true } },
     { title: '节日的街景', now: chosen.fest || '', of: [['', '跟着电脑日历'], ['none', '不要'], ...Season.FESTS.map((k) => [k, Season.FEST[k]])], set: (v) => { chosen.fest = v; changed = true } },
     { title: '回到电脑时钟的样子', go: () => { chosen.season = chosen.fest = ''; changed = true; M.say('clock', null); M.open(false) } },
+    ...(window.Vr && (Vr.can || Vr.on) ? [{ title: 'VR', word: Vr.on ? '回到平面' : '戴上头显', go: () => { M.open(false); if (Vr.on) Vr.stop(); else Vr.start().catch((e) => console.warn('VR: ' + e.message)) } }, { title: 'VR 走动时边缘变暗', now: Vr.set.edge ? 'on' : 'off', of: [['on', '开'], ['off', '关']], set: (v) => { Vr.set.edge = v === 'on'; Vr.keep() } }] : []), // (vr.js)
     ...theirs.map((s) => ({ title: s.title, now: s.now, of: s.of, set: (v) => { s.now = v; M.say('setting', { name: s.name, value: v }) } }))
   ]
   const draw = () => {
     const into = sheets[SET]; into.textContent = ''; rowsOf().forEach((r, i) => {
       const e = make('div', 'row pick' + (i === line ? ' lit' : ''), '', into); e.style.setProperty('--i', i); make('b', '', r.title, e); const v = make('i', 'value', '', e)
-      if (r.go) { make('button', '', '回到现在', v).addEventListener('click', r.go) } else { const step = (d) => () => { line = i; move(d) }; make('button', '', '‹', v).addEventListener('click', step(-1)); make('span', '', (r.of.find(([k]) => k === r.now) || r.of[0] || ['', ''])[1], v); make('button', '', '›', v).addEventListener('click', step(1)) }
+      if (r.go) { make('button', '', r.word || '回到现在', v).addEventListener('click', r.go) } else { const step = (d) => () => { line = i; move(d) }; make('button', '', '‹', v).addEventListener('click', step(-1)); make('span', '', (r.of.find(([k]) => k === r.now) || r.of[0] || ['', ''])[1], v); make('button', '', '›', v).addEventListener('click', step(1)) }
     }); make('div', 'note', changed ? '合上手册就换上' : '', into)
   }
   const move = (d) => { const r = rowsOf()[line]; if (!r) return; if (r.go) { if (d > 0) r.go(); return } const n = r.of.findIndex(([k]) => k === r.now); r.set(r.of[(n + d + r.of.length) % r.of.length][0]); draw() }
-  M.settings = (all) => { theirs = Array.isArray(all) ? all : []; draw() }
+  M.fresh = () => draw(); M.settings = (all) => { theirs = Array.isArray(all) ? all : []; draw() }
   const apply = () => { if (!changed) return; changed = false; Redress.pick({ ...chosen }) } // the streets change their dress round you (redress.js)
   M.on = () => open && now === SET && line >= 0; M.enter = () => { if (open && now === SET) { if (line < 0) { line = 0; draw() } else move(1); return true } return false }
   draw()
@@ -74,7 +75,7 @@ const Manual = (() => {
   M.open = (on = !open) => { if (on && !open) turn(PANELS.findIndex(([, id]) => id === (Globe.big() ? 'map' : Car.on ? 'car' : 'move'))); open = on; // it opens where you are just now
     page.classList.toggle('on', on); setting.classList.toggle('used', on); if (!on) apply() }
   let gone = 0; const inside = () => document.body.classList.contains('you')
-  M.door = (way = inside() ? 'out' : 'in') => { if (way === 'in' && inside() || performance.now() - gone < 3000) return; gone = performance.now(); M.say('door', way) }; M.say = () => {} // home.js says it on
+  M.door = (way = inside() ? 'out' : 'in') => { if (Vr.on) { Vr.stop(); return } if (way === 'in' && inside() || performance.now() - gone < 3000) return; gone = performance.now(); M.say('door', way) }; M.say = () => {} // home.js says it on
   enter.addEventListener('click', (e) => { e.preventDefault(); M.door('in') }); leave.addEventListener('click', (e) => { e.preventDefault(); M.door('out') })
   M.key = (code) => { if (code === 'Home' || code === 'End') M.door(code === 'Home' ? 'in' : 'out'); else if (code === 'Slash') { const on = !open; M.gear(on); M.open(on) } else if (code === 'Escape' && open) M.open(false); else if (code === 'Enter' && M.enter()) return true; else if (M.on() && /^(Arrow(Left|Right|Up|Down)|Key[WASD])$/.test(code)) M.go(/Left|KeyA/.test(code) ? -1 : /Right|KeyD/.test(code) ? 1 : 0, /Up|KeyW/.test(code) ? -1 : /Down|KeyS/.test(code) ? 1 : 0); else if (open && now === SET && /^(ArrowRight|KeyD)$/.test(code)) M.enter(); else if (open && /^(ArrowUp|KeyW)$/.test(code)) turn(now - 1); else if (open && /^(ArrowDown|KeyS)$/.test(code)) turn(now + 1); else if (open && /^(Arrow(Left|Right)|Key[AD])$/.test(code)) page.classList.toggle('other'); else return false; return true }
   M.go = (x, y) => { if (y) { line += y; if (line < 0 || line >= rowsOf().length) { const n = now + Math.sign(y); line = -1; if (y > 0) turn(n); else draw() } else draw() } else if (x) move(x) }

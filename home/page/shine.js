@@ -68,13 +68,17 @@ void main() { vec3 k = texture2D(from, at).rgb * .16;
     spread = same(SPREAD, { from: { value: null }, way: { value: new THREE.Vector2() }, sun: { value: new THREE.Vector2() }, reach: { value: 0 }, fine: { value: 1 } })
     page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), find); page.frustumCulled = false; scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }
+  // Where the light comes from for this eye, and how much of everything there is just now
+  S.aim = (eye) => {
+    const sun = S.U.sunAt.value; const d = v3().copy(now.sun).transformDirection(eye.matrixWorldInverse); sun.set(d.x, d.y, d.z, now.much)
+    S.U.out0f.value.copy(eye.matrixWorld); S.U.glow.value.set(0.5 + 1.5 * now.night, now.rays * now.much, Math.max(0.002, now.colours), now.halo); S.night = now.night; return d
+  }
   // The picture is there, its lines are not yet: gather the light of it.
   S.gather = (renderer, draw, picture, U, eye) => {
     if (!S.on) { S.U.glow.value.set(0, 0, 0, 0); return }
     if (!page) make(); const w = Math.max(2, picture.width >> 2); const h = Math.max(2, picture.height >> 2)
     if (size.w !== w || size.h !== h) { for (const t of [small, other]) if (t) t.dispose(); [small, other] = [0, 1].map(() => new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false })); size.w = w; size.h = h }
-    const sun = S.U.sunAt.value; const d = v3().copy(now.sun).transformDirection(eye.matrixWorldInverse); sun.set(d.x, d.y, d.z, now.much)
-    S.U.out0f.value.copy(eye.matrixWorld); S.U.glow.value.set(0.5 + 1.5 * now.night, now.rays * now.much, Math.max(0.002, now.colours), now.halo)
+    const d = S.aim(eye)
     const f = find.uniforms; f.picture.value = U.picture.value; f.deep.value = U.deep.value; f.px.value.set(1 / picture.width, 1 / picture.height); f.wide.value = U.wide.value; f.near.value = eye.near; f.far.value = eye.far; f.least.value = 1 - 0.5 * now.night
     const pass = (m, to) => { page.material = m; renderer.setRenderTarget(to); draw(scene, camera) }; const was = renderer.autoClear; renderer.autoClear = true; pass(find, small)
     const s = spread.uniforms; const front = Math.max(0, Math.min(1, (-d.z - 0.12) / 0.3)); if (d.z < -0.05) s.sun.value.set(d.x / -d.z / U.wide.value.x * 0.5 + 0.5, d.y / -d.z / U.wide.value.y * 0.5 + 0.5); s.reach.value = front * 0.82 * (S.U.glow.value.y > 0.01 ? 1 : 0)

@@ -58,7 +58,7 @@ const Worlds = (() => {
     function upload (end, veiled) {
       if (!queue.length) return
       let bytes = 0; let draws = 0
-      const prev = renderer.getRenderTarget()
+      const prev = renderer.getRenderTarget(); const flat = Vr.on ? Stereo.alike(target) : null // with a headset on: made ready for both eyes
       try {
         renderer.setRenderTarget(target)
         while (queue.length && performance.now() < end && (veiled || (bytes < 5000000 && draws < 40))) {
@@ -77,7 +77,7 @@ const Worlds = (() => {
           g.drawRange.count = 3
           try { W.draw(scene, camera) } finally { g.drawRange.count = count }
         }
-      } finally { renderer.setRenderTarget(prev) }
+      } finally { renderer.setRenderTarget(prev); if (flat) flat() }
     }
     // Only the animation frame touches WebGL. Between frames keep feeding it.
     function script (end) {
@@ -148,12 +148,12 @@ const Worlds = (() => {
     for (const key in there) { const w = there[key]; w.idle = want.includes(key) || (Apart.pair(key) && Apart.pair(here)) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) } // Tokyo and Kyoto are kept, both of them, for whoever goes to and fro by train
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
     if (next) {
-      const w = there[next]; const veiled = !document.body.classList.contains('ready')
+      const w = there[next]; const veiled = !document.body.classList.contains('ready') || !!Vr.hold // (hold: dark in the headset till all is there)
       if (next === 'tokyo') {
         const flight = r && r.to === next; const rail = here !== next && Bullet.wants(PEOPLE()).includes(next); const deals = TokyoPlan.deals
         if (!w.warm) { if ((veiled || rail) && !flight && deals) { const o = Planet.get(next); w.s.order = NearFirst.from(() => { const p = rail ? Shinkansen.platform(next) : W.feet(); return p && Planet.of(p.x) === o ? p : null }, deals) } w.warm = prepare(w.s, renderer, camera) }
         if (flight && r.late) w.late = true
-        w.done = w.warm.work(veiled ? 180 : w.late || w.near ? 14 : flight || rail ? 10.5 : 5, veiled, flight || rail || w.late || w.near); w.near = w.near || (!!w.warm.near && w.warm.near())
+        w.done = w.warm.work(veiled ? 180 : Vr.on ? 2.5 : w.late || w.near ? 14 : flight || rail ? 10.5 : 5, veiled, !Vr.on && (flight || rail || w.late || w.near)); w.near = w.near || (!!w.warm.near && w.warm.near())
         if (w.done) { w.warm.close(); w.warm = null; tidy() }
       } else {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
@@ -161,7 +161,7 @@ const Worlds = (() => {
     }
     if (!next && !(window.Redress && Redress.busy)) Sky.idle(3)
     if (window.Redress && !next) Redress.tick(camera, renderer)
-    for (const key in there) { const { s, done } = there[key]; const near = key === here || Apart.share[key] > 0; s.seen(camera, near); Stories.seen(key); if (near || !done) s.tick(t, dt, night) } // the far ones hold still
+    for (const key in there) { const { s, done } = there[key]; const near = key === here || Apart.share[key] > 0; s.seen(camera, near); Stories.seen(key); if (near || !done) { if (Vr.skip('town')) there[key].owed = (there[key].owed || 0) + dt; else { s.tick(t, dt + (there[key].owed || 0), night); there[key].owed = 0 } } } // the far ones hold still
     // a plain ball only where one stands already while it is still being put up
     Planet.LIST.forEach(({ key }) => { const real = W.ready(key) && !Apart.hidden(key); if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done && !Apart.hidden(key)); if (shapes[key]) shapes[key].visible = !real && !Apart.hidden(key)
       const ground = !Apart.hidden(key) && !(shapes[key] && shapes[key].visible); for (const m of Sky.about(key)) if (!m.userData.key) m.visible = ground }) // else its hills stick out of the round disc

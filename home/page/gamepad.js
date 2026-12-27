@@ -16,7 +16,8 @@ window.Pad = (() => {
   const hands = (on) => { if (P.on !== on) { P.on = on; for (const f of told) f() } }
   window.addEventListener('gamepadconnected', (e) => { if (e.gamepad.mapping === 'standard' && !rest) hands(true) }); window.addEventListener('gamepaddisconnected', () => hands(false))
   for (const e of ['keydown', 'pointerdown']) window.addEventListener(e, () => hands(false), true)
-  P.now = () => (P.on && !rest && document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard')) || null
+  const find = () => (P.hold && P.hold()) ? null : (P.other && P.other()) || (!rest && document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard')) || null // other: a headset is on (vr_hands.js)
+  P.now = () => (P.on && find()) || null
   P.wheel = 0; P.pull = [0, 0] // at the wheel of your car (car.js; 1: it stands, 2: it rolls) the triggers are its pedals
   // left, right: the little motors in the triggers, where a pad has them; where not, a trace of them goes to the grips
   P.rumble = (g, long, weak, strong, left = 0, right = 0) => {
@@ -32,7 +33,7 @@ window.Pad = (() => {
 
   // keys: those of the keyboard; press(code): as if this one were struck; mouse(what); view(): eyes in or out
   P.tick = (dt, me, cam, keys, press, mouse, view) => {
-    keys.stick = null; const g = !rest && document.hasFocus() && [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard'); if (!g) { if (was[0]) keys.jump = false; if (keys.ran) keys.sprint = keys.ran = run = false; was = []; return }
+    keys.stick = null; const g = find(); if (!g) { if (was[0]) keys.jump = false; if (keys.ran) keys.sprint = keys.ran = run = false; was = []; return }
     P.pull = [6, 7].map((i) => { const v = g.buttons[i].value; return v > 0.04 ? v : 0 })
     const down = g.buttons.map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]
     const [lx, ly, far] = stick(g.axes[0], g.axes[1]); const [rx, ry, round] = stick(g.axes[2], g.axes[3]); if (far || round || down.some(Boolean)) hands(true);

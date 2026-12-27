@@ -335,6 +335,9 @@ class DayTest(unittest.TestCase):
         self.assertTrue(Home.spoken(h, "你好"))
         self.assertEqual(sent, [("resident_spoken", {"text": "你好"})])
         self.assertFalse(Home.spoken(h, "ATRI"))  # the next one is hers again
+        h.to_resident = "desk"  # with a headset on, at the computer: only typed there
+        self.assertTrue(Home.spoken(h, "abc"))
+        self.assertEqual(sent[1:], [("desk_spoken", {"text": "abc"})])
 
 
 class VoiceTest(unittest.TestCase):

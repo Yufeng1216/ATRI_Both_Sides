@@ -87,7 +87,7 @@ window.addEventListener('blur', () => { for (const k in keys) keys[k] = false })
 // ----- every frame, just before the picture is drawn -----
 const UP = new THREE.Vector3(0, 1, 0); let last = performance.now()
 function over (el, p, lift = 0) { // an element over a spot in the world; at the edge when that is out of sight
-  const q = p.x > Planet.SKY / 2 && Whale.up ? Planet.bend(p.clone()).addScaledVector(Whale.up, lift) : Planet.bend(p.clone().setY(p.y + lift)); q.project(over.camera)
+  const q = p.x > Planet.SKY / 2 && Whale.up ? Planet.bend(p.clone()).addScaledVector(Whale.up, lift) : Planet.bend(p.clone().setY(p.y + lift)); if (Vr.on) { VrPanels.at(el, q); return } q.project(over.camera)
   const behind = q.z >= 1; const w = el.offsetWidth / 2 + 8
   el.style.left = Math.max(w, Math.min(innerWidth - w, behind ? innerWidth / 2 : (q.x + 1) / 2 * innerWidth)) + 'px'
   el.style.top = Math.max(el.offsetHeight + 8, Math.min(innerHeight - 76, behind ? innerHeight : (1 - q.y) / 2 * innerHeight)) + 'px'
@@ -115,7 +115,7 @@ function before (renderer, camera) {
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
   }
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
-  if (turns) { me.yaw += Math.atan2(Math.sin(turns.yaw - me.yaw), Math.cos(turns.yaw - me.yaw)) * (1 - Math.exp(-dt * 4.5)); me.pitch *= Math.exp(-dt * 3); if (performance.now() > turns.till) turns = null }
+  if (turns && Vr.on) { Vr.face(turns.yaw); turns = null } if (turns) { me.yaw += Math.atan2(Math.sin(turns.yaw - me.yaw), Math.cos(turns.yaw - me.yaw)) * (1 - Math.exp(-dt * 4.5)); me.pitch *= Math.exp(-dt * 3); if (performance.now() > turns.till) turns = null }
   me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); const seated = me.on && cam.now < 1.3 && Car.on; CarRear.draw(renderer, what, Car, seated, you); CarMirrors.draw(renderer, what, eye, Car, seated, you); Piecemeal.run(renderer, draw) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
   for (const o of scene.children) { if (o.isAmbientLight) { const F = HanabiGrand.flash; o.intensity = Sky.light * 0.66 + Thunder.flash * 0.9 + F.much * 0.2; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night); if (F.much > 0.01) o.color.lerp(FIRE.setRGB(F.r, F.g, F.b), Math.min(0.55, F.much * 0.5)) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
@@ -137,7 +137,7 @@ function before (renderer, camera) {
     else if (!me.on) cam.at.lerp(eye, 1 - Math.exp(-dt * 5))
     else { // into a lift and out of it one glides; between two storeys nothing is seen (lift_ride.js)
       const far = Math.hypot(eye.x - (cam.stood || eye).x, eye.z - (cam.stood || eye).z); if (far > 0.3 && far < 2.4 && LiftRide.near(who)) cam.slip = new THREE.Vector3(cam.at.x - eye.x, 0, cam.at.z - eye.z); cam.stood = eye.clone()
-      if (cam.slip) { cam.slip.multiplyScalar(Math.exp(-dt * 6)); if (cam.slip.lengthSq() < 1e-4) cam.slip = null } cam.at.set(eye.x + (cam.slip ? cam.slip.x : 0), (third ? CameraEase.height(cam.at.y, eye.y, dt) : eye.y) + LiftRide.sway(who), eye.z + (cam.slip ? cam.slip.z : 0)) }
+      if (cam.slip) { cam.slip.multiplyScalar(Math.exp(-dt * 6)); if (cam.slip.lengthSq() < 1e-4) cam.slip = null } cam.at.set(eye.x + (cam.slip ? cam.slip.x : 0), (third ? CameraEase.height(cam.at.y, eye.y, dt) : eye.y) + (Vr.on ? 0 : LiftRide.sway(who)), eye.z + (cam.slip ? cam.slip.z : 0)) }
     const at = Planet.bend(cam.at.clone()); const up = rail ? who.riding.up : flying ? Whale.up : Planet.bend(cam.at.clone().add(UP)).sub(at).normalize()
     cam.turn.setFromUnitVectors(UP, up)
     Sky.follow(cam.turn, dt, flying)
@@ -168,7 +168,7 @@ function before (renderer, camera) {
   }
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) + Car.rush // a wide window must not pull things at its sides apart
-  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if (Vr.on && cam.ready) { cam.far = 0; cam.intro = false; Vr.view(camera, me, cam, flying || Car.on, who) } // your own head (vr.js)
   WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); LiftRide.tick(dt); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Apart.tick(!flying ? null : rail ? Bullet.way : Whale.ride, here, camera.position, dt) // no planet sees another
   middle.set(...Planet.get(here === 'kyoto' ? here : 'tokyo').space).applyMatrix4(camera.matrixWorldInverse); Ink.street.set(middle.x, middle.y, middle.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) // wet streets, still ponds
@@ -185,13 +185,14 @@ function before (renderer, camera) {
   over($('bubble'), her.group.position, (/sleep|floor/.test(her.pose) ? 1.2 : /sit|swing/.test(her.pose) ? 1.45 : 1.95) * (her.tall || 1) * (her.size || 1))
   Crowd.follow(youHere && /tokyo|kyoto/.test(here) && you.placed && !you.riding ? you.pos : null) // passers-by fade where you stand
   const mine = me.on && youHere && you.placed && !you.riding && you.pos.x < 5000 ? Planet.of(you.pos.x) : null
-  Globe.tick(mine, you.pos.x, you.pos.z, me.yaw, mine && her.placed && !her.riding && her.pos.x < 5000 && Planet.of(her.pos.x) === mine ? her.pos : null)
+  if (!Vr.skip('map')) Globe.tick(mine, you.pos.x, you.pos.z, me.yaw, mine && her.placed && !her.riding && her.pos.x < 5000 && Planet.of(her.pos.x) === mine ? her.pos : null)
   Guide.tick(scene, t, dt, mine, mine && you)
   if (!document.body.classList.contains('ready') && Worlds.ready(here) && !Signs.busy && who.placed && cam.ready) document.body.classList.add('ready')
 }
 // what is worth all the pictures though nobody touches anything: a ride, words, somebody moving close by
 Drowse.calls = () => !document.body.classList.contains('ready') || !!(me.on ? you : her).riding || Car.on || /cab|sail/.test((me.on ? you : her).pose) || Talk.speaking() || (me.on && her.placed && her.speed > 0.05 && her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 12)
+let drawer = null; Vr.renderer = () => drawer; Vr.me = me; Vr.here = () => here; Vr.still = () => !!you.riding || Car.on || /sit|sleep|cab|floor|swing/.test(you.pose || '')
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {
-  if (this.isScene) { if (Mirror.busy || HerEyes.busy || Piecemeal.busy || GlobeLand.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)
+  if (this.isScene) { if (Mirror.busy || HerEyes.busy || Piecemeal.busy || GlobeLand.busy || Stereo.on) return; scene = this; drawer = renderer; before(renderer, camera) } else plain.apply(this, arguments)
 }

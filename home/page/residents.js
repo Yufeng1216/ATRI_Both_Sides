@@ -29,7 +29,7 @@ const Residents = (() => {
   const aloud = (id, voiced, show) => { if (held) clearTimeout(held.timer); held = null; if (!voiced || !Sound.ctx) return show(); const p = R.all[id]; if (p && !p.waits) wait(id); held = { id, show, timer: setTimeout(release, 8000) } }
   ResidentVoice.began = (id) => { if (held && held.id === id) release() }
   const wait = (id) => { const p = R.all[id]; if (p) { p.b.textContent = '…'; p.until = Infinity; p.says = 0; p.waits = true } }
-  const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }
+  const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }; R.say = say
   form.addEventListener('submit', (e) => { e.preventDefault(); if (say(words.value.trim())) words.value = '' })
   const bye = () => { send('resident_bye'); end() }
   // without a keyboard: spoken instead of typed (ATRI writes it down: app/features/home.py), and a button to leave
@@ -90,7 +90,7 @@ const Residents = (() => {
       // sitting down and getting up: over there within half a second
       const k = Math.min(1, (clock - p.since) / 450); if (k < 1 && p.was && w.placed && p.s.kind !== 'ride' && w.pos.distanceTo(spot.set(q.x, q.y, q.z)) < 3) w.pos.lerp(spot, 1 - Math.exp(-dt * 9)); else w.pos.set(q.x, q.y, q.z)
       if (!q.world && w.riding) w.riding = null; w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ResidentAlive.item(w)); w.pitch = 0
-      const eye = you && (R.talk === p.id || clock < (p.nod || 0) || clock < (p.look || 0)); const to = eye ? Walk.toward(o, q, you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
+      const eye = you && (R.talk === p.id || clock < (p.nod || 0) || clock < (p.look || 0)); const real = window.VrEyes && VrEyes.place; const to = eye ? Walk.toward(o, q, real || you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
       if (R.talk === p.id && !/sit|floor/.test(w.pose)) { w.toYaw = to; w.pose = clock < p.says ? 'talk' : ''; w.hold('') } else { if (q.yaw !== null) w.toYaw = q.yaw; if (clock < p.says && !w.pose && !q.pace) w.pose = 'talk' }
       if (clock < (p.nod || 0) && p.waves && !w.pose && !q.pace) w.pose = 'wave'
       const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
@@ -100,7 +100,7 @@ const Residents = (() => {
       while (p.plan && p.plan.length && clock >= p.plan[0].due) { const q = p.plan.shift(); if (clock - q.due > 1500) continue; if (!w.act && !q.pace && !((ResidentAlive.ACTS[q.act] || {}).hands && w.item)) ResidentAlive.play(w, q.act); if (q.face) w.shows = { look: q.face, till: t + 1 + 2 * Math.random() } }
       const aside = eye ? Manner.eyes(w.eyes || (w.eyes = {}), t, p.waits ? 'think' : clock < p.says ? 'speak' : 'listen', how) : null
       const alive = ResidentAlive.tick(w, t, { acts: p.s.acts, habits: p.s.habits, now: how, you: by < 6 ? [by, Math.atan2(Math.sin(turn), Math.cos(turn))] : null, busy: !!eye || clock < p.says, walking: q.pace > 0 })
-      const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : aside ? aside[1] : 0) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off + (aside ? aside[0] : 0))) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
+      const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : (aside ? aside[1] : 0) + (real && eye ? VrEyes.up(w, Walk.apart(o, q, you.pos)) : 0)) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off + (aside ? aside[0] : 0))) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
       if (q.world) Bullet.hold([w]); [w.floor, w.behind, w.tuck] = under(p); w.update(dt, t); w.settle()
       const hears = clock < p.until && far < 11; p.b.style.opacity = hears ? 1 : 0; if (hears) Stories.over(p.b, spot.set(w.pos.x, w.pos.y + (/sit/.test(w.pose) ? 1.42 : /floor/.test(w.pose) ? 1.2 : 1.98), w.pos.z))
     }

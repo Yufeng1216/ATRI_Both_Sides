@@ -62,7 +62,7 @@ const Car = (() => {
 
     // the camera goes round with it; left alone for a moment it settles behind
     const now = performance.now(); if (abs(me.yaw - look[0]) > 1e-4 || abs(me.pitch - look[1]) > 1e-4) touched = now; me.yaw += Drive.wrap(c.yaw - was)
-    if (now - touched > 1300 && abs(c.v) > 0.6 && !Globe.big()) { const k = 1 - exp(-dt * 2.2); me.yaw += Drive.wrap(c.yaw - me.yaw) * k; me.pitch += ((first ? -0.05 : -0.2) - me.pitch) * k } look = [me.yaw, me.pitch]
+    if (now - touched > 1300 && abs(c.v) > 0.6 && !Globe.big() && !(window.Vr && Vr.on)) { /* with a headset on only your own head looks elsewhere */ const k = 1 - exp(-dt * 2.2); me.yaw += Drive.wrap(c.yaw - me.yaw) * k; me.pitch += ((first ? -0.05 : -0.2) - me.pitch) * k } look = [me.yaw, me.pitch]
     const p = Drive.beside(o(), c, 1, CarModel.SEAT[0] * CarModel.SIZE, -CarModel.SEAT[2] * CarModel.SIZE); you.lead({ x: p.x, y: c.y + (CarModel.SEAT[1] + CarModel.LIFT) * CarModel.SIZE, z: p.z }, c.yaw, 0, first ? me.pitch : 0, 'sit+drive'); you.group.scale.setScalar(Measure.YOU * CarModel.YOU)
     send(); if (abs(Drive.wrap((C.told || 0) - me.yaw)) > 0.03) emit('me', { yaw: C.told = me.yaw, pitch: me.pitch }); return true
   }

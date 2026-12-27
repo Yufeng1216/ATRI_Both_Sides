@@ -132,12 +132,14 @@ void main() { // four looks at every spot, for smooth lines
     target = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.texture.encoding = renderer.outputEncoding; target.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType)
     U.picture.value = target.texture; U.deep.value = target.depthTexture; U.px.value.set(px / size.x, px / size.y); I.dot.value.x = I.dot.value.y = 5 * k * px
   }
+  I.dotOf = I.dot.value; I.uniforms = () => U; I.beams = (eye) => beams(eye) // for the other press, that of the headset (vr_ink.js)
   // From now on what `renderer` draws goes through the press first. resize: called before each picture.
   // after(draw, what, eye): once the picture is done, with the renderer's own way to draw.
   I.wrap = (renderer, resize, after = () => {}) => {
     if (renderer.inked) return
     renderer.inked = true; const draw = renderer.render.bind(renderer); make(renderer)
     renderer.render = (what, eye) => {
+      if (I.elsewhere && I.elsewhere(draw, what, eye, after)) return // it goes to a headset (vr.js)
       resize(renderer); if (!I.on) return draw(what, eye) // (then without the mirror)
       fit(renderer); const page = scene.children[0].material; const v = I.veil; if (v) { // a city that fades: first without it (apart.js)
         const was = v.things.map((m) => m.visible); for (const m of v.things) m.visible = false; press(renderer, draw, what, eye); v.things.forEach((m, i) => { m.visible = was[i] })

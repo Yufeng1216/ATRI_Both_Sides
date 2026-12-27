@@ -556,8 +556,8 @@ class Home(Behavior):
         """What the microphone heard: True if it was for a resident (home/residents.js), not for her."""
         if not (self.to_resident and self.visiting):
             return False
-        self.to_resident = False
-        self.world.send("resident_spoken", text=text)
+        to, self.to_resident = self.to_resident, False
+        self.world.send("desk_spoken" if to == "desk" else "resident_spoken", text=text)
         return True
 
     def _show_talk(self, listening=None):
@@ -575,7 +575,7 @@ class Home(Behavior):
     def _on_talk(self, kind, text):
         h = self.host
         self._converse()
-        self.to_resident = kind == "voice" and text == "resident"  # who is meant: her, or the one you are talking with there
+        self.to_resident = text if kind == "voice" and text in ("resident", "desk") else False  # (desk: typed into this computer, page/vr_desk.js) who is meant: her, or the one you are talking with there
         if kind == "chat":
             h.send(text, text)
             if getattr(h, "dictation", None):
