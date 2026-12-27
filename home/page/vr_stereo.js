@@ -27,6 +27,12 @@ void main() { stereoMain(); highp vec4 p = gl_Position; stereoWay = (stereoBack 
     return `${s.slice(0, k)}\nin highp vec3 stereoWay;${S.NET}\n${s.slice(k).replace(/gl_FragCoord\.xy/g, 'stereoNet(stereoWay)')}`
   }
 
+  // f makes a program (renderer.compile): → the program if the card's driver is still at it, or null. Nobody waits for it; three goes on where it
+  // stopped when it is asked for the same material again
+  const DONE = 0x91b1 /* COMPLETION_STATUS_KHR */; const LATE = new Error('later'); let early = false; let late = null
+  S.early = (f) => { const check = R.debug.checkShaderErrors; R.debug.checkShaderErrors = false; late = null; early = !!gl.getExtension('KHR_parallel_shader_compile'); try { f() } catch (e) { if (e !== LATE) throw e } finally { early = false; R.debug.checkShaderErrors = check } return late }
+  S.made = (p) => { if (!gl.getProgramParameter(p, DONE)) return false; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('VR: a shader does not hold. ' + (gl.getProgramInfoLog(p) || '').slice(0, 300)); return true }
+
   // ----- three's own calls, while it draws for both eyes -----
   function hook () {
     const P = Object.getPrototypeOf(gl); const own = {}; const put = (name, f) => { own[name] = 1; gl[name] = f }; const kind = new WeakMap()
@@ -38,6 +44,7 @@ void main() { stereoMain(); highp vec4 p = gl_Position; stereoWay = (stereoBack 
     put('drawElementsInstanced', (m, n, t, o, k) => drawElementsInstanced.call(gl, m, n, t, o, S.on ? k * 2 : k))
     put('drawArraysInstanced', (m, f, n, k) => drawArraysInstanced.call(gl, m, f, n, S.on ? k * 2 : k))
     put('vertexAttribDivisor', (i, d) => vertexAttribDivisor.call(gl, i, S.on ? d * 2 : d)) // (three keeps these by program, so those of the window are never touched)
+    const { getProgramParameter } = P; put('getProgramParameter', (p, what) => { if (early && what === gl.ACTIVE_UNIFORMS && !getProgramParameter.call(gl, p, DONE)) { late = p; throw LATE } return getProgramParameter.call(gl, p, what) })
     undo = () => { for (const name in own) delete gl[name]; undo = null }
   }
 

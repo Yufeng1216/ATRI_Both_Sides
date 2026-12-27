@@ -144,7 +144,7 @@ function before (renderer, camera) {
     if (flying) {
       const nose = new THREE.Vector3(0, 0, 1).applyQuaternion(who.riding.turn).applyQuaternion(cam.turn.clone().invert())
       const bearing = Math.atan2(nose.x, nose.z)
-      if (cam.bearing !== null && cam.bearing !== undefined && (!reset || rail)) look.yaw += CameraEase.bearing(cam.bearing, bearing); else if (rail) { look.yaw = Math.atan2(-nose.x, -nose.z) + Math.PI; look.pitch = 0 }
+      if (cam.bearing !== null && cam.bearing !== undefined && (!reset || rail)) look.yaw += CameraEase.bearing(cam.bearing, bearing); else if (rail || Vr.on) { look.yaw = Math.atan2(-nose.x, -nose.z) + Math.PI; look.pitch = 0 }
       cam.bearing = bearing
     } else cam.bearing = null
     const yaw = look.yaw
@@ -168,7 +168,7 @@ function before (renderer, camera) {
   }
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) + Car.rush // a wide window must not pull things at its sides apart
-  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if (Vr.on && cam.ready) { cam.far = 0; cam.intro = false; Vr.view(camera, me, cam, flying || Car.on, who) } // your own head (vr.js)
+  camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); if (Vr.on && cam.ready) { cam.far = cam.now = 0; cam.intro = false; Vr.view(camera, me, cam, flying || Car.on, who) } // your own head (vr.js)
   WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); LiftRide.tick(dt); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Apart.tick(!flying ? null : rail ? Bullet.way : Whale.ride, here, camera.position, dt) // no planet sees another
   middle.set(...Planet.get(here === 'kyoto' ? here : 'tokyo').space).applyMatrix4(camera.matrixWorldInverse); Ink.street.set(middle.x, middle.y, middle.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) // wet streets, still ponds

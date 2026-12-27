@@ -26,7 +26,7 @@ window.GlobeLand = (() => {
 
   // renderer, scene: those of the window; key: the planet one is on. A view every now and then, till there are six.
   L.tick = (renderer, scene, key, dt) => {
-    if (!key || key === 'tokyo' || !Worlds.whole(key) || (kept[key] && kept[key].done)) { wait = 1.5; return } if ((wait -= dt) > 0) return
+    if (!key || key === 'tokyo' || !Worlds.whole(key) || (kept[key] && kept[key].done)) { wait = 1.5; return } if ((wait -= dt) > 0 || (window.Vr && Vr.making())) return
     const k = kept[key] || (kept[key] = { views: [] }); if (!k.views) return; wait = 0.12
     if (k.views.length < 6) { k.views.push(look(renderer, scene, Planet.get(key), k.views.length)); return }
     draw(key, k.views); k.views = null
