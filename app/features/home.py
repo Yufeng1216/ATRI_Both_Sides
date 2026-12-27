@@ -550,6 +550,8 @@ class Home(Behavior):
         self.to_resident = kind == "voice" and text == "resident"  # who is meant: her, or the one you are talking with there
         if kind == "chat":
             h.send(text, text)
+            if getattr(h, "dictation", None):
+                h.dictation.learn(text)
         elif kind == "call":
             h.toggle_call()
         elif h.on_call():

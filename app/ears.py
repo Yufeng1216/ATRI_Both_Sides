@@ -7,6 +7,7 @@ import time
 
 import numpy as np
 
+import dictation
 from speaker import bounded, shut
 
 RATE = 16000
@@ -140,6 +141,7 @@ class Ears:
         threading.Thread(target=self._try_load, daemon=True).start()
 
     def _try_load(self):
+        dictation.shared(self.config).preload()
         try:
             self._load()
         except Exception as e:  # noqa: BLE001
@@ -216,7 +218,7 @@ class Ears:
 
     def _recognize(self, audio):
         try:
-            text = self.transcribe(audio)
+            text = dictation.shared(self.config).fix(self.transcribe(audio))
         except Exception as e:  # noqa: BLE001
             self.on_error(f"语音识别失败：{e}")
             text = ""

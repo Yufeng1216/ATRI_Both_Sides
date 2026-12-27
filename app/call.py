@@ -17,6 +17,7 @@ from collections import deque
 
 import numpy as np
 
+import dictation
 from ears import RATE, started, transcribe
 from speaker import bounded, shut
 
@@ -233,7 +234,7 @@ class Call:
 
     def _recognize(self, audio, spoke_until, heard_at):
         try:
-            text = transcribe(self.config, audio, RATE)
+            text = dictation.shared(self.config).fix(transcribe(self.config, audio, RATE))
         except Exception as e:  # noqa: BLE001
             self.on_error(f"语音识别失败：{e}")
             text = ""

@@ -94,6 +94,7 @@ from at_desk import AtDesk
 from brain import ChatEngine, strip_tags
 import selfcheck
 from call import Call
+import dictation
 import hands
 from latency import Trace
 from memory_view import MemoryView
@@ -504,7 +505,10 @@ class Atri(QObject):
         self.avatar.shaken.connect(self._on_shaken)
         self.avatar.menu_requested.connect(lambda pos: self.menus.now().exec_(pos))
         self.avatar.moved.connect(self._reposition)
+        self.dictation = dictation.shared(config, ask=self.engine.ask)  # what the microphone heard is looked over
+        self.dictation.preload()
         self.input_bar.send.connect(self.send)
+        self.input_bar.send.connect(lambda shown, *_: self.dictation.learn(shown))  # and what you type teaches it your words
         self.island = VoiceIsland()
         self.island.clicked.connect(self.toggle_voice)
         self.ears = Ears(config, on_level=self.bridge.voice_level.emit,

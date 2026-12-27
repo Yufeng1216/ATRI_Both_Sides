@@ -130,6 +130,10 @@ asr_model_dir: models/asr
 asr_threshold: 0.02
 asr_language: zh       # zh / en / ja / ko / yue / auto (auto mistakes short sounds for Japanese)
 mic_device: ""         # 用哪个麦克风（名字的一部分，如 "WH-1000XM5"）；空着跟随系统默认。右键 → 设置 → 麦克风 里也能选
+# 录音错别字助手：识别出的文字先在本机按读音校对一遍（名字、地名、程序名、你平时打字用的词），把握大才改。
+dictation: true
+dictation_words: []    # 自己加的词，例如 [某个朋友的名字, 某个游戏名]
+dictation_ai: false    # 看着不对劲的句子再让她正在用的模型看一眼，最多等 1 秒；一般不需要
 
 # 手机通话：右键 → 设置 → 手机通话 → 开启，手机打开显示的地址，输入配对码就能给她打电话。
 # 切到别的 App 时电话先保持 90 秒，回来接着聊；太久没回来才挂断。
