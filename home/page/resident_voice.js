@@ -7,7 +7,7 @@ const ResidentVoice = (() => {
   const bytes = (s) => { const b = atob(s); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer }
   V.stop = () => { for (const s of playing) try { s.stop() } catch {} playing = []; ends = 0; V.who = null }
   V.got = ({ id, n: of, wav }) => {
-    const { ctx } = Sound; if (!ctx || of < n) return; if (of > n) { V.stop(); n = of }
+    const { ctx } = Sound; if (!ctx || of < n) return; if (Sound.resting) { V.began(id); return } if (of > n) { V.stop(); n = of }
     queue = queue.then(() => ctx.decodeAudioData(bytes(wav))).then((b) => {
       if (of !== n) return; if (!out) { out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination) }
       const s = ctx.createBufferSource(); s.buffer = b; s.connect(out); const at = Math.max(ctx.currentTime + 0.04, ends); s.start(at); if (!playing.length) setTimeout(() => { if (of === n) V.began(id) }, (at - ctx.currentTime) * 1000); ends = at + b.duration; playing.push(s); s.onended = () => { playing = playing.filter((q) => q !== s) }; V.who = id

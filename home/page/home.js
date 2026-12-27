@@ -34,6 +34,7 @@ const word = (name) => { const el = $('held'); el.textContent = name; el.style.o
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
 socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
 let gone = 0; socket.on('disconnect', () => { document.body.classList.remove('ready'); clearTimeout(gone); gone = setTimeout(() => window.close(), 25000) }); socket.on('connect', () => clearTimeout(gone)) // her world has ended and does not come back: no white window stays behind
+Sound.front = (on) => socket.emit('front', !!on); socket.on('connect', () => socket.emit('front', !document.hidden && document.hasFocus()))
 Talk.emit = Manual.say = (kind, data) => socket.emit(kind, data)
 
 function furnish (renderer) {

@@ -474,6 +474,7 @@ class Atri(QObject):
         self.generating = False
         self.reply_text = ""
         self.filler_played = False
+        self.unvoiced = False  # this turn is only written (home.aside)
         self.trace = Trace()  # how long she takes to answer on a call (data/latency_log.txt)
         self.last_activity = time.time()
 
@@ -887,6 +888,7 @@ class Atri(QObject):
             return
         self.interrupt()
         gen = self.gen_id
+        self.unvoiced = not from_user and self.home.aside() and not self.call.active
         self.generating = True
         self.reply_text = ""
         self.filler_played = False
@@ -941,7 +943,11 @@ class Atri(QObject):
                 self.avatar.set_expression(args[0], flourish=False)  # instant feedback while thinking
         elif kind == "sentence":
             self.trace.mark("first_sentence")
-            self.voice.say(gen, args[0], args[1], args[2])
+            if self.unvoiced:
+                self.subtitles.release()
+                self.animate(args[1], args[2])
+            else:
+                self.voice.say(gen, args[0], args[1], args[2])
         elif kind == "tool":
             # args: (tool name, status text). Look busy while the tool runs.
             if not self.playback.busy():

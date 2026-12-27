@@ -184,6 +184,8 @@ const Music = (() => {
     return track
   }
 
+  if (typeof Sound !== 'undefined' && Sound.onRest) Sound.onRest((on) => { if (current) { if (on) current.audio.pause(); else current.audio.play().catch(() => {}) } })
+
   M.tick = (planet, hour, near, state) => {
     const space = !!(state && state.space)
     if (space) planet = 'space' // on the way: never silent, never cut off

@@ -20,7 +20,7 @@ const Sound = (() => {
   }
   S.start = () => {
     if (S.ctx || typeof AudioContext === 'undefined') return
-    Object.assign(S, S.wire(new AudioContext({ latencyHint: 'playback' }))); S.out.gain.value = 0 // a longer store of sound: a busy picture must not make it stutter
+    if (away()) return; Object.assign(S, S.wire(new AudioContext({ latencyHint: 'playback' }))); S.out.gain.value = 0 // a longer store of sound: a busy picture must not make it stutter
   }
   S.key = (code) => { // whether it was one of its keys
     if (code === 'KeyN') { off = !off; show() } else if (code === 'Minus' || code === 'NumpadSubtract') S.set(loud - 10); else if (code === 'Equal' || code === 'NumpadAdd') S.set(loud + 10); else return false
@@ -28,16 +28,21 @@ const Sound = (() => {
   }
   // another window in front of the world: silence, at once and by itself, for no more pictures may be drawn then, while a recording plays on
   const away = () => document.hidden || !document.hasFocus()
-  const leave = () => { if (S.ctx && away()) { level = 0; S.out.gain.cancelScheduledValues(0); S.out.gain.setTargetAtTime(0, S.ctx.currentTime, 0.12) } }
-  window.addEventListener('blur', leave); document.addEventListener('visibilitychange', leave)
+  // and a moment later the loudspeaker itself is given back (a Bluetooth headset can then serve another device), till you are here again
+  let going = 0; const rests = []; S.onRest = (f) => { rests.push(f) }; S.resting = false
+  const rest = (on) => { if (!S.ctx || S.resting === on) return; S.resting = on; for (const f of rests) f(on); (on ? S.ctx.suspend() : S.ctx.resume()).catch(() => {}) }
+  const leave = () => { clearTimeout(going); if (S.ctx && away()) { level = 0; S.out.gain.cancelScheduledValues(0); S.out.gain.setTargetAtTime(0, S.ctx.currentTime, 0.12); going = setTimeout(() => { if (away()) rest(true) }, 900) } S.front(!away()) }
+  const back = () => { clearTimeout(going); if (!away()) rest(false); S.front(!away()) }
+  S.front = () => {} // told whether this window is the one in use (home.js)
+  window.addEventListener('blur', leave); window.addEventListener('focus', back); document.addEventListener('visibilitychange', () => (away() ? leave() : back()))
   S.open = () => !off && !away(); S.loud = () => loud; S.aside = () => false // aside: somebody else speaks (resident_voice.js)
   S.tick = (dt) => {
     if (!S.ctx) { if (document.body.classList.contains('ready')) S.start(); return false }
-    if (S.ctx.state === 'suspended' && !document.hidden) S.ctx.resume().catch(() => {}) // till the first click, where the browser wants one
+    if (S.resting && !away()) back(); if (S.ctx.state === 'suspended' && !S.resting) S.ctx.resume().catch(() => {}) // till the first click, where the browser wants one
     const want = off || away() ? 0 : Talk.speaking() || Talk.listening ? 0.35 : S.aside() ? 0.45 : 1
     level += (want - level) * (1 - Math.exp(-dt * (want < level ? 7 : 1.2))); S.out.gain.setTargetAtTime(level * (loud / 60) ** 1.6, S.ctx.currentTime, 0.04); return level > 0.01
   }
-  window.addEventListener('pointerdown', () => { if (S.ctx) S.ctx.resume().catch(() => {}) })
+  window.addEventListener('pointerdown', () => { if (S.ctx && !S.resting) S.ctx.resume().catch(() => {}) })
   return S
 })()
 window.Sound = Sound

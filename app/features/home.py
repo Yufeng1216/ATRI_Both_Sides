@@ -116,6 +116,7 @@ class Home(Behavior):
         self.along = self.beside = False  # you two set out together, from the desktop
         self.talk_at = 0.0        # when you last said something to her there
         self.to_resident = False
+        self.front = True         # the Home window is the one you are using
         self.shown = {}           # what the window's voice buttons show
         self.words, self.words_due = "", False
         self.next_at = 0.0
@@ -493,6 +494,11 @@ class Home(Behavior):
             self._think(step)
 
     # ----- talking on the island: the window's keyboard and microphone -----
+    def aside(self):
+        """You are in there, but busy with another window: what she says of her own accord is only written then, so that it
+        does not take the headset away from what you are doing."""
+        return self.at_home and self.visiting and not self.front
+
     def said(self, text):
         """Her words (and notes for you) while she is at home, as they come in."""
         self.words = text
@@ -656,6 +662,8 @@ class Home(Behavior):
             self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
         elif kind == "door" and self.at_home:  # the gear in the window: 进入世界, 退出
             (self.visit if msg.get("way") == "in" else self.shut)()
+        elif kind == "front":
+            self.front = bool(msg.get("on"))
         elif kind == "entered" and self.at_home:
             self._greet()
         elif kind == "pages":

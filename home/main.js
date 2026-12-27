@@ -17,7 +17,7 @@
 //        {"event":"seen","id":1,"picture":"base64 jpeg","names":[["八公",3]]}
 //        {"event":"residents","who":[...],"places":[...]}  {"event":"resident_ask","id":"vivi","kind":"decide|open|talk|part",...}  {"event":"resident_met","id":"vivi"}
 //        {"event":"resident_did",...}  {"event":"resident_saw",...}  {"event":"resident_meet","who":["vivi","atri"],...}  {"event":"resident_met_done",...}  {"event":"resident_date","kept":true}
-//        {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
+//        {"event":"front","on":true} (whether the window is the one you are using)  {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
 const path = require('path')
 const readline = require('readline')
 
@@ -143,7 +143,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'door') say({ event: 'door', way: d === 'in' ? 'in' : 'out' }); else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_types') { residents.will.types() } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && d.text === 'resident' ? 'resident' : '' }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'door') say({ event: 'door', way: d === 'in' ? 'in' : 'out' }); else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'front') { view.front = !!d; say({ event: 'front', on: !!d }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_types') { residents.will.types() } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && d.text === 'resident' ? 'resident' : '' }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)
