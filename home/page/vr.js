@@ -2,7 +2,7 @@
 // the session, where your head is, your hands on the pad (vr_hands.js), the pictures (vr_stereo.js, vr_ink.js) and what keeps you well in there:
 // nobody but your own head moves the picture, one turns by steps, it grows dark round the edge while you walk and altogether when you are set
 // down somewhere else. As long as no headset is on, nothing in here is ever called.
-/* global Globe, Worlds, THREE, Ink, Stereo, VrInk, VrHands, VrPanels, VrSafe, VrEyes, Measure, Planet, Car, Drowse, before */
+/* global Globe, Worlds, THREE, Ink, Stereo, VrInk, VrCast, VrHands, VrPanels, VrSafe, VrEyes, Measure, Planet, Car, Drowse, before */
 'use strict'
 window.Vr = (() => {
   const LATER = { map: 9, town: 2, ears: 3 }; let count = 0; let tight = false // what need not be reckoned anew for every picture: the little map (nobody sees it in here), the crowd and the cars when the processor is short of time
@@ -66,7 +66,7 @@ window.Vr = (() => {
   // Ink asks here first (ink.js). true: nothing goes to the window.
   Ink.elsewhere = (draw, what, eye, after) => {
     if (!V.on) return false; scene = what; camera = eye; if (!busy) return true
-    before(renderer, eye); if (!V.hold) VrEyes.tick(performance.now(), V.here(), head, rig.eye, eye.quaternion, VrHands.walks, rig.rides); if (!V.hold) Stereo.draw(draw, what, eye, eyes, points()); VrInk.draw(renderer, draw, eye, eyes); VrPanels.draw(renderer, draw, eye, eyes, layer)
+    before(renderer, eye); if (!V.hold) VrEyes.tick(performance.now(), V.here(), head, rig.eye, eye.quaternion, VrHands.walks, rig.rides); if (!V.hold) { Stereo.draw(draw, what, eye, eyes, points()); VrCast.gather(renderer, draw, what, eye) } VrInk.draw(renderer, draw, eye, eyes); VrPanels.draw(renderer, draw, eye, eyes, layer)
     after(draw, what, eye); return true
   }
   const points = () => Stereo.high / Math.max(1, renderer.domElement.height) * Math.tan(28 * Math.PI / 180) * 2 / (eyes[0].span[3] - eyes[0].span[2]) // snow and stars: as large as in the window

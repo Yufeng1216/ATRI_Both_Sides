@@ -1,9 +1,9 @@
 // The press of the headset: the same comic as in the window (ink.js, mist.js, shine.js: their numbers are used here), made for two eyes and little
-// time. One look at every spot instead of four, for the card has already smoothed the edges (vr_stereo.js). Everything is reckoned from the spot
+// time. One look at every spot instead of four, for the card has already smoothed the edges (vr_stereo.js). Shadows are those of vr_cast.js. Everything is reckoned from the spot
 // in the world and from the middle between the eyes, never from the glass before them: so both eyes agree about every line and every dot. Left
 // out: the red and blue edges, rays, what a wet street throws back (each eye would see another picture in it). At the end the quiet things:
 // dark round the edge while you walk, dark altogether while you are set down somewhere.
-/* global THREE, Ink, Shine, Stereo */
+/* global THREE, Ink, Shine, Stereo, VrCast */
 'use strict'
 const VrInk = (() => {
   const V = { calm: 0, shut: 0, glowing: true }; const FULL = 'varying vec2 at; void main(){ at = uv; gl_Position = vec4(position.xy, 0., 1.); }'
@@ -25,6 +25,7 @@ float beam(vec3 p) {
   for (int i = 0; i < 2; i++) { float s = i == 0 ? 1. : -1.; vec3 d = p - beamAt[i].xyz; float ahead = dot(d, beamWay); if (ahead < .04) continue; float a = atan(dot(d, right), ahead) - s * .07; float up = dot(d, beamUp) / ahead; float l = length(d); all += exp(-a * a * 7.5) * (1. - smoothstep(.62, .98, abs(a))) * (1. - smoothstep(-.015, .05, up)) * smoothstep(-1.7, -.28, up) * smoothstep(.04, .5, ahead) / (1. + l * l * .018) * (1. - smoothstep(15., 25., l)); }
   return all * beamAt[0].w;
 }
+${VrCast.GLSL}
 void main() {
   float shut = quiet.y; vec3 look0 = gaze(at); vec3 seat0 = eye < .5 ? seat[0] : seat[1]; if (shut > .995) { gl_FragColor = vec4(.03, .028, .05, 1.); return; }
   // lines: thick round what stands before something further off, thin along folds
@@ -48,6 +49,7 @@ void main() {
     vec3 px1 = abs(r1 - w0) < abs(l1 - w0) ? gaze(at + vec2(px.x, 0.)) / max(r1, 1e-5) - look0 * far0 : look0 * far0 - gaze(at - vec2(px.x, 0.)) / max(l1, 1e-5); vec3 py1 = abs(u1 - w0) < abs(d1 - w0) ? gaze(at + vec2(0., px.y)) / max(u1, 1e-5) - look0 * far0 : look0 * far0 - gaze(at - vec2(0., px.y)) / max(d1, 1e-5);
     vec3 n = normalize(cross(px1, py1)); float near1 = 1. - smoothstep(60., 200., far0); k *= mix(vec3(1.), mix(sunShade, sunLit, smoothstep(-.06, .3, dot(n, sunAt.xyz))), glow.z * near1);
     if (pane > .5) k = mix(k, skyHue, pow(1. - abs(dot(look, n)), 3.) * .34 * near1);
+    k = castVr(k, p, n, seat0, net, far0, mine.a); // shadows (vr_cast.js)
   }
   k = mix(k, pen, strong);
   if (beamAt[0].w > .01 && far0 < 60.) k += (1. - k) * (1. - exp(-1.25 * beam(p) * vec3(1., .93, .78) * (k + .1)));
@@ -74,7 +76,7 @@ void main() { vec3 k = one(vec2(0.)) * .16; k += (one(way * 1.4) + one(-way * 1.
   function make () {
     const I = Ink.uniforms(); const same = { picture: { value: null }, deep: { value: null }, near: { value: 1 }, far: { value: 1 }, eye: { value: 0 }, span: { value: [0, 1].map(() => new THREE.Vector4()) }, seat: { value: [0, 1].map(() => new THREE.Vector3()) }, dot1: { value: new THREE.Vector2() } }
     black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat); black.needsUpdate = true
-    U = { ...same, soft: { value: black }, quiet: { value: new THREE.Vector4() }, dots: { value: 9 } }; for (const k of ['air', 'glow', 'sunAt', 'mistHow', 'sunHue', 'sunLit', 'sunShade', 'skyHue', 'mistLeft', 'mistRight', 'mistHigh', 'mistGlow', 'mistUp', 'mistEast', 'out0f', 'beamAt', 'beamWay', 'beamUp']) U[k] = I[k]
+    U = { ...same, soft: { value: black }, quiet: { value: new THREE.Vector4() }, dots: { value: 9 } }; for (const k of ['air', 'glow', 'sunAt', 'mistHow', 'sunHue', 'sunLit', 'sunShade', 'skyHue', 'mistLeft', 'mistRight', 'mistHigh', 'mistGlow', 'mistUp', 'mistEast', 'out0f', 'beamAt', 'beamWay', 'beamUp', ...VrCast.NAMES]) U[k] = I[k]
     F = { ...same, least: { value: 1 } }; B = { from: { value: null }, way: { value: new THREE.Vector2() } }; press = material(U, PRESS); find = material(F, FIND); spread = material(B, SPREAD)
     page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), press); page.frustumCulled = false; scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera(); out = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false })
   }

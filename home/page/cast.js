@@ -6,7 +6,7 @@
 /* global THREE, Planet, Worlds */
 'use strict'
 const Cast = (() => {
-  const C = { on: true, drawn: 0 }; const FINE = 2048; const QUICK = 1024; const DEEP = 150; const WIDE = [24, 36, 52, 70] // half the patch, in blocks: wider from high up
+  const C = { on: true, round: false, drawn: 0 }; const FINE = 2048; const QUICK = 1024; const DEEP = 150; C.DEEP = DEEP; const WIDE = [24, 36, 52, 70] // half the patch, in blocks: wider from high up
   C.GLSL = `
 // CAST: shadows (cast.js)
 uniform sampler2D castStill, castMoves; uniform mat4 castAt; uniform vec4 castHow; uniform vec3 castHue, castSun; // castHow: how dark, half the patch, how fast they grow loose, how dark the corners
@@ -71,9 +71,9 @@ vec3 castOn(vec3 k, vec2 at) {
   C.gather = (renderer, draw, main, eye) => {
     const U = C.U; const s = now.here && window.Worlds && Worlds.scene(now.here); if (!C.on || !s || !now.dir) { U.castHow.value.set(0, 0, 0, 0); return }
     if (!still) make(); const o = s.o; mid.set(...o.space); up.setFromMatrixPosition(eye.matrixWorld).sub(mid); const high = Math.max(0, up.length() - o.r - 1); up.normalize(); if (high > 90) { U.castHow.value.set(0, 0, 0, 0); return }
-    const half = WIDE.find((q, i) => high < [9, 22, 40, 999][i] + (was && was.half === q ? 2 : 0)); to.set(0, 0, -1).transformDirection(eye.matrixWorld); to.addScaledVector(up, -to.dot(up)); to.multiplyScalar(half * 0.5).addScaledVector(up, o.r + 1).setLength(o.r + 2).add(mid)
+    const half = WIDE.find((q, i) => high < [9, 22, 40, 999][i] + (was && was.half === q ? 2 : 0)); to.set(0, 0, -1).transformDirection(eye.matrixWorld); to.addScaledVector(up, -to.dot(up)); to.multiplyScalar(C.round ? 0 : half * 0.5).addScaledVector(up, o.r + 1).setLength(o.r + 2).add(mid)
     const marks = s.root.children.length + s.small.children.length; const dir = now.dir
-    if (!was || was.half !== half || was.key !== now.here || was.marks !== marks || was.at.distanceTo(to) > half * 0.05 || was.flat.angleTo(now.flat) > 0.004) {
+    if (!was || was.half !== half || was.key !== now.here || was.marks !== marks || was.at.distanceTo(to) > half * (C.round ? 0.16 : 0.05) || was.flat.angleTo(now.flat) > 0.004) {
       was = { half, key: now.here, marks, at: to.clone(), dir: dir.clone(), flat: now.flat.clone() }; now.half = half
       eye0.left = eye0.bottom = -half; eye0.right = eye0.top = half; eye0.updateProjectionMatrix(); eye0.up.set(0, 1, 0); if (Math.abs(dir.y) > 0.95) eye0.up.set(1, 0, 0); eye0.position.copy(to).addScaledVector(dir, DEEP * 0.5); eye0.lookAt(to); eye0.updateMatrixWorld(true); eye0.matrixWorldInverse.copy(eye0.matrixWorld).invert()
       const list = []; const shown = []; for (const g of [s.root, s.small]) for (const m of g.children) if (m.userData.what === 'body' || m.userData.what === 'small') { const b = m.geometry.boundingSphere; if (!b) continue; p.copy(b.center); if (inside(b.radius)) { list.push(m); shown.push(m.visible); m.visible = true } }
