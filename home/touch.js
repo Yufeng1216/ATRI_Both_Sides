@@ -40,7 +40,7 @@ class Touch {
     guest.sit({ at: [you.x, you.y, you.z], yaw: guest.face, pose: kind === 'hug' ? 'embrace' : 'stroke', does: kind === 'hug' ? '抱着你' : '摸你的头', until })
     if (body.seated || c === 'asleep') this._bend(o, heart, you, until, c === 'asleep' ? 0.42 : kind === 'pat' ? 0.55 : Math.abs(Math.atan2(Math.sin(Walk.toward(o, her, you) - body.at.yaw), Math.cos(Walk.toward(o, her, you) - body.at.yaw))) < 0.9 ? 0.44 : 0.32)
     const list = WORDS[c === 'asleep' ? c : kind].filter((w) => w !== this.last); this.last = list[Math.floor(Math.random() * list.length)]
-    setTimeout(() => this.view.tell('say', this.last), 500)
+    if (hers || Math.random() < 0.5) setTimeout(() => this.view.tell('say', this.last), 500) // often her face and arms say it all
     if (!hers) this.told({ event: 'touch', kind, asleep: c === 'asleep' })
     return true
   }

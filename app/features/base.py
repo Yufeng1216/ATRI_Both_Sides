@@ -26,6 +26,7 @@ import functools
 import time
 import traceback
 
+from silence import with_leave
 from PyQt5.QtCore import QObject, QTimer
 from PyQt5.QtWidgets import QAction
 
@@ -57,6 +58,8 @@ class Floor:
             return False
         if not getattr(h, "with_you", h.visible)() or h.busy() or h.typing():
             return False
+        if getattr(h, "asleep", lambda: False)():
+            return False  # you lie asleep in Home: nobody wakes you to chat
         if h.on_call() and not during_call:
             return False
         if self.in_a_row >= self.max_in_a_row:
@@ -73,7 +76,7 @@ class Floor:
     def speak(self, prompt, record_as, kind="", images=None):
         self.in_a_row += 1
         self.last = self.last_by[kind] = time.time()
-        self.host.send("", prompt, record_as=record_as, from_user=False, images=images)
+        self.host.send("", with_leave(prompt), record_as=record_as, from_user=False, images=images)
 
 
 def guarded(method):

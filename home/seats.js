@@ -52,7 +52,7 @@ const SEATS = {
   tokyo: [
     ...[0, 1, 2].map((i) => inside('tokyo', Sites.at('picnic', i), [0, -0.02, 0], 0, { say: '坐下赏花', does: '坐在上野公园的蓝垫子上赏花', pose: 'floor' })),
     // your flat, ひまわり荘 101
-    inside('tokyo', Spots.tokyo.flat, [-1.86, 0.34, -0.3], PI, { say: '躺下睡觉', does: '躺在东京公寓自己的床上', pose: 'sleep', look: 0.9 }),
+    inside('tokyo', Spots.tokyo.flat, [-1.86, 0.58, -0.42], PI, { say: '躺下睡觉', does: '躺在东京公寓自己的床上', pose: 'sleep', look: 0.9 }),
     inside('tokyo', Spots.tokyo.flat, [0.05, 0.14, 0.45], 0, { say: '坐进暖桌打游戏', does: '坐在东京公寓的暖桌边打游戏', pose: 'floor+write', item: 'pad' }),
     inside('tokyo', Spots.tokyo.flat, [0.95, 0.14, -0.35], PI / 2, { say: '坐进暖桌', does: '坐在东京公寓的暖桌边吃橘子', pose: 'floor+tea', item: 'orange', look: 0.5 }),
     inside('tokyo', Spots.tokyo.flat, [-1.5, 0.35, 0.98], PI, { say: '坐到书桌前', does: '坐在东京公寓的书桌前', pose: 'sit+write' }),

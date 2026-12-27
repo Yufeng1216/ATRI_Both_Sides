@@ -1,6 +1,7 @@
-"""What the residents think with: Gemini Helium, low effort, through the agy program you are signed in to (agy_acp.py), whatever
-ATRI herself runs on. It sees pictures, and says in a few words what was on them (resident_sight.py). When it does not answer, the DeepSeek model of `modes: cloud` takes over for a
-while, with the same pictures; without that either they keep to their day.
+"""What the residents think with: DeepSeek, the one of `modes: cloud` in config.yaml, or, while ATRI herself runs on a cloud model
+over the same kind of address, that one. It sees pictures, and says in a few words what was on them (resident_sight.py). When it does
+not answer, Gemini Helium takes over for a while, through the agy program you are signed in to (agy_acp.py), with the same pictures;
+with "model": "gemini-helium-low" in home/residents/settings.json it is the other way round. Without either they keep to their day.
 
     m.open("vivi", system); m.say("vivi", "text", [jpeg]); m.shut("vivi")     a conversation, remembered till it is shut
     m.once("decide", system, text)                                           one question"""
@@ -19,7 +20,9 @@ from brain import cloud_api_key
 from cli_backend import CliError, find
 from context_fold import Fold, told as folded
 
-REST = 600   # s without Helium after a failure (out of quota, signed out)
+CLOUD = "deepseek"  # in settings.json: the cloud model first
+HELIUM = "gemini-helium-low"
+REST = 600   # s without a model after it failed (out of quota, signed out, no network)
 IDLE = 900   # s after which the unused program is closed
 FAILS = (CliError, OSError, requests.RequestException, KeyError, ValueError, TypeError, IndexError)
 
@@ -27,22 +30,30 @@ FAILS = (CliError, OSError, requests.RequestException, KeyError, ValueError, Typ
 class Model:
     def __init__(self, config, folder):
         self.config, self.folder = config, folder
-        self.set = {"model": "gemini-helium-low", "effort": "low"}
+        self.set = {"model": CLOUD, "effort": "low"}
+        self.cloud_rest = 0.0  # till then the cloud model is not asked
         self.lock, self.agy, self.rest_until, self.used = threading.RLock(), None, 0.0, 0.0
         self.talks = {}  # key: [system, messages, whether Helium has it, what no longer fits (for DeepSeek)]
 
     # ----- which -----
+    def cloud_first(self):
+        return self.set["model"].startswith(CLOUD) and time.time() > self.cloud_rest and bool(self.cloud())
+
     def helium(self):
+        """The agy program, when it is its turn."""
+        if self.cloud_first():
+            return None
         with self.lock:
             if time.time() < self.rest_until or not find("agy"):
                 return None
             if self.agy is None:
-                self.agy = Agy(self.set["model"], self.set["effort"], "residents")
+                self.agy = Agy(HELIUM if self.set["model"].startswith(CLOUD) else self.set["model"], self.set["effort"], "residents")
             self.used = time.time()
             return self.agy
 
     def cloud(self):
-        c = {**self.config, **((self.config.get("modes") or {}).get("cloud") or {})}
+        now = self.config
+        c = now if now.get("api") == "openai" and not now.get("cli") and now.get("chat_model") else {**now, **((now.get("modes") or {}).get("cloud") or {})}
         return c if c.get("api") == "openai" and cloud_api_key(self.config) else None
 
     def ready(self):
@@ -67,6 +78,12 @@ class Model:
 
     # ----- asking -----
     def once(self, kind, system, text, images=()):
+        cloud = lambda: self._cloud(kind, [{"role": "system", "content": system}, {"role": "user", "content": text}], images, resident_sight.IN_JSON)
+        if self.cloud_first():
+            try:
+                return cloud()
+            except FAILS as e:
+                self._cloud_failed(e)
         agy = self.helium()
         if agy:
             try:
@@ -76,7 +93,26 @@ class Model:
                     return answer
             except (CliError, OSError) as e:
                 self.failed(e)
-        return self._cloud(kind, [{"role": "system", "content": system}, {"role": "user", "content": text}], images, resident_sight.IN_JSON)
+        return cloud()
+
+    def _helium_takes_over(self, key, text, images):
+        """In the middle of a talk: it is told what was said so far."""
+        talk, agy = self.talks[key], self.helium()
+        if not agy:
+            raise CliError("没有可用的模型")
+        before = "\n".join(f"{'他' if m['role'] == 'user' else '你'}：{m['content'][:300]}" for m in talk[1][-13:-1])
+        agy.begin(key, talk[0] + (f"\n\n【你们刚才说到】\n{before}" if before else ""))
+        answer, usage = agy.say(key, text + (resident_sight.IN_TALK if images else ""), images)
+        self.count("talk", usage, len(images))
+        talk[2] = True
+        return answer
+
+    def _cloud_failed(self, e):
+        """Helium in its place for a while, if it is there; else the error is whoever asked's."""
+        print(f"[residents] cloud: {type(e).__name__}")
+        if not find("agy") or time.time() < self.rest_until:
+            raise e
+        self.cloud_rest = time.time() + REST
 
     def open(self, key, system):
         self.shut(key)
@@ -102,7 +138,11 @@ class Model:
         if not answer:
             talk[2] = False
             earlier, last = talk[3].window(talk[1], 24)
-            answer = self._cloud("talk", [{"role": "system", "content": talk[0] + folded(earlier)}, *last], images, resident_sight.IN_TALK)
+            try:
+                answer = self._cloud("talk", [{"role": "system", "content": talk[0] + folded(earlier)}, *last], images, resident_sight.IN_TALK)
+            except FAILS as e:
+                self._cloud_failed(e)
+                answer = self._helium_takes_over(key, text, images)
             talk[3].later(talk[1], 24, lambda system, words: self._cloud("fold", [{"role": "system", "content": system}, {"role": "user", "content": words}]))
         talk[1].append({"role": "assistant", "content": answer})
         return answer

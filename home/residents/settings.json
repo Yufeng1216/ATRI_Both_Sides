@@ -1,6 +1,6 @@
 {
   "enabled": true,
-  "model": "gemini-helium-low",
+  "model": "deepseek",
   "effort": "low",
   "decisions_per_hour": 24,
   "think_every_minutes": 8,

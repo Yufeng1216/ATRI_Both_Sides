@@ -52,7 +52,7 @@ class Body {
   }
 
   async join () {
-    const bot = this.bot = mineflayer.createBot({ host: '127.0.0.1', port: this.port, username: this.name, version: '1.19', auth: 'offline', viewDistance: 6, checkTimeoutInterval: 60000 })
+    const bot = this.bot = mineflayer.createBot({ host: '127.0.0.1', port: this.port, username: this.name, version: '1.19', auth: 'offline', viewDistance: 6, checkTimeoutInterval: 60000, hideErrors: true }) // (what an animal wears is written in a way the library cannot read: it only filled the log)
     this.view.show(bot)
     await new Promise((resolve, reject) => { bot.once('spawn', resolve); bot.once('error', reject); bot.once('kicked', (why) => reject(new Error(String(why)))) })
     this.server.run(`gamemode survival ${this.name}`, `tp ${this.name} ${Planet.LIST[0].spawn.join(' ')}`)

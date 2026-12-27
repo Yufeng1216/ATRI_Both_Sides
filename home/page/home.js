@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
+/* global Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -15,6 +15,7 @@ const socket = io({ query: { page: 1 } })
 socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
+socket.on('gesture', ({ who, name }) => Gestures.start(who === 'you' ? you : her, name))
 socket.on('doors', (d) => { Doors.set(d); if (me.on && document.body.classList.contains('ready')) Rumble.door() })
 socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket); Residents.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
@@ -32,7 +33,7 @@ const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = 
 const word = (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) }; socket.on('held', word); Car.start(socket, word, her); Rumble.start(word)
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
 socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
-socket.on('disconnect', () => { document.body.classList.remove('ready') })
+let gone = 0; socket.on('disconnect', () => { document.body.classList.remove('ready'); clearTimeout(gone); gone = setTimeout(() => window.close(), 25000) }); socket.on('connect', () => clearTimeout(gone)) // her world has ended and does not come back: no white window stays behind
 Talk.emit = Manual.say = (kind, data) => socket.emit(kind, data)
 
 function furnish (renderer) {

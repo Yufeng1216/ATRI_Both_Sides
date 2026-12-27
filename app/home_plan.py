@@ -88,8 +88,10 @@ RULES = """【现在要做的】
 主人叫你做的事做完了，就多在那里待一会儿，或者去找他，别马上走开。困了也有个过程：先回家，梳头、换睡衣，最后才睡；深夜没人陪的时候再去睡。
 想去别的星球玩就去，会自动坐大肥鱼巴士（东京和京都之间是新干线）；去了就在那里多待一两件事再走，别老待在一颗星球上，也别总不回家。
 主人也来玩的时候，跟不跟着他看你自己的心情：有时想黏着他（follow），有时想自己玩自己的；你们可以在不同的星球上，不用总凑在一起。
-只输出一个 JSON：{"do": "事情的英文名", "say": "动身时说的一句话，带出为什么想去做", "then": "做到一半时自言自语的一句话"}
-两句话都在 20 个字以内，自然、像你；主人不在时是说给自己听的，不要跟他对话。
+人不会每做一件事都说出口：“say”和“then”多数时候都留空字符串，安安静静地做就好；真的冒出一句想说的才写。主人在睡觉时两句都留空。
+玩要换着花样：吃东西只是其中很小的一部分，看风景、玩、逛、找人、坐车、待着都一样好。累不累、饿不饿不用挂在嘴边。
+只输出一个 JSON：{"do": "事情的英文名", "say": "动身时说的一句话，带出为什么想去做；不说就空", "then": "做到一半时自言自语的一句话；不说就空"}
+话都在 20 个字以内，自然、像你；主人不在时是说给自己听的，不要跟他对话。
 do 只能从【能做的事】里选（整个英文名，下划线也要）；选 dress 时再加 "outfit"（sailor / sundress / yukata / swimsuit / pajamas / spring / summer / autumn / winter，最后四套按季节穿）。不要输出别的。"""
 WRITE = {
     "letter": "你正在给主人写一封信，写好会投进鲸鱼信箱，等主人来了自己看。60 到 150 字，像你平时的口吻，可以提到今天做过的事，不要编造和主人的经历。只输出信的正文。",
@@ -117,6 +119,25 @@ def now(planet, ride="", what="", goal=""):
 
 INKS = set("wbsdpryogevkn")
 
+with open(os.path.join(HOME, "her.json"), encoding="utf-8") as _f:
+    KINDS = {k: re.compile(f"^({v})$") for k, v in json.load(_f)["kinds"].items()}  # what each thing is good for
+FEW = 5  # of the places to eat, that many are named to the model at a time
+
+
+def kinds(what):
+    return [k for k, v in KINDS.items() if v.match(what)]
+
+
+def varied(can, recent, pulls=None):
+    """What she may choose from this time: nobody eats twice in a row, and the many places to eat do not crowd out everything
+    else. pulls: what would do her good (home/her_senses.js): somebody hungry may eat all the same."""
+    eats = [w for w in can if "eat" in kinds(w)]
+    ate = any("eat" in kinds(w) for w in list(recent)[-4:])
+    hungry = max([(pulls or {}).get(w, 0) for w in eats] or [0]) > 0.6
+    keep = set() if ate else set(random.sample(eats, min(len(eats), FEW if hungry or not pulls else 2)))
+    out = [w for w in can if w not in eats or w in keep]
+    return out or can
+
 
 def night(hour):
     return hour >= 23 or hour < 7
@@ -130,11 +151,11 @@ def habit(can, hour, recent, near=(), pulls=None):
     if night(hour) and "sleep" in can and random.random() < 0.9:
         what = "sleep"
     else:
-        names = [w for w in can if w in WHAT and w not in list(recent)[-4:]] or ["sea"]
+        names = [w for w in varied(can, recent, pulls) if w in WHAT and w not in list(recent)[-4:]] or ["sea"]
         stays = 0.5 if len(recent) > 2 and all(w in near for w in list(recent)[-3:]) else 4
         weights = [6 if w == "follow" else WHAT[w][2 if late else 1] * (stays if w in near else 1) * (0.6 + 2 * (pulls or {}).get(w, 0.2)) for w in names]
         what = random.choices(names, weights)[0] if any(weights) else random.choice(names)
-    return what, "" if what == "sleep" else random.choice(THOUGHTS), {}
+    return what, "" if what == "sleep" or random.random() < 0.8 else random.choice(THOUGHTS), {}
 
 
 def _json(answer):
@@ -184,7 +205,7 @@ def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
 def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from="", pulls=None):
     """What she does next: (what, thought, more). ask: brain.ChatEngine.ask; where: the planet
     each thing is on ("" anywhere); you: where you are, in words (home_company.py)."""
-    can = [w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)]
+    can = varied([w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)], recent, pulls)
     here = [w for w in can if where.get(w, planet) == planet]
     groups = {}
     for w in random.sample(can, len(can)):  # no fixed favourites from the order

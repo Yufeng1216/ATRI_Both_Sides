@@ -1,10 +1,10 @@
 {
   "likes": "大海、螃蟹、星星、草莓、兔子、猫、烟花、贝壳、唱歌",
   "wish": "把每颗星球都走遍，写信告诉主人",
-  "temper": { "social": 0.75, "novelty": 0.7, "stamina": 0.7, "quiet": 0.25, "unwind": ["play", "quiet"], "off": [] },
+  "temper": { "social": 0.75, "novelty": 0.7, "stamina": 1, "tires": 0.35, "quiet": 0.25, "unwind": ["play", "quiet"], "off": [] },
   "speech": "活泼，句子短，偶尔嘴硬。",
   "manner": {
-    "tired": "声音软下来，还是要逞强说高性能的机器人不会累",
+    "tired": "话变少，声音软一点；累不累自己知道就行，不挂在嘴边",
     "happy": "话变多，得意地夸自己",
     "shy": "嘴硬，马上转开话题",
     "upset": "先安静一下，再小声说出来"

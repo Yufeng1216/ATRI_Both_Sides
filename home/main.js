@@ -2,7 +2,7 @@
 // app/features/home.py starts it and talks to it in lines of JSON:
 //   in:  {"cmd":"do","what":"paint","say":"...","then":"...","asked":true,"more":{...}} (she says one, and the other a little later)  {"cmd":"stop"}  {"cmd":"hour","hour":18.5}
 //        {"cmd":"have","outfit":"sundress","picture":[12 rows],"letters":["..."]} (what she has from before)
-//        {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you  {"cmd":"mine","text":"..."} what you said
+//        {"cmd":"gesture","names":["nod"]} (an answer without words)  {"cmd":"say","text":"..."} to herself  {"cmd":"reply","text":"..."} her answer to you  {"cmd":"mine","text":"..."} what you said
 //        {"cmd":"look","id":1} (a picture of what she sees, or "who", one of the residents; answered by "seen")  {"cmd":"remark","text":"..."} to herself, about that
 //        {"cmd":"talk","mic":true,"call":false}  {"cmd":"listen"}  {"cmd":"enter"}  {"cmd":"leave"}
 //        {"cmd":"resident_answer","id":"vivi","kind":"decide|open|talk",...}  {"cmd":"resident_bonds","all":{"vivi":{"stage":1,"named":true}}} (residents.js)
@@ -21,8 +21,7 @@
 const path = require('path')
 const readline = require('readline')
 
-process.stdout.on('error', () => {}) // ATRI is gone already
-const say = (o) => process.stdout.write(JSON.stringify(o) + '\n')
+const { tell: say } = require('./tell')
 console.log = console.info = console.warn = (...a) => process.stderr.write(a.join(' ') + '\n') // the libraries' chatter
 const { Server, PORT } = require('./server')
 const { View } = require('./view')
@@ -46,14 +45,14 @@ const Planet = require('./page/planet')
 require('./bake').load(path.join(__dirname, 'ground.bin'))
 require('./page/doors').set({ hers: false, yours: false })
 
-const WEB = 25580
+const WEB = Number(process.env.HOME_WEB) || 25580 // (other ports: to try things out beside the one in use)
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '../data/home/server'))
 const server = new Server(dir, process.argv[3] || 'java', (t) => say({ event: 'note', text: t }))
 const view = new View(WEB)
 const body = new Body(PORT, view, server)
-const hush = body.hush = new Hush(() => view.talking)
-const mutter = (text) => { if (!hush.on()) view.tell('say', String(text).slice(0, 80)) } // to herself
 const guest = new Guest(view)
+const hush = body.hush = new Hush(() => view.talking, () => guest.asleep() && apart() < 20)
+const mutter = (text) => { if (String(text || '').trim() && hush.aloud()) view.tell('say', String(text).slice(0, 80)) } // to herself
 const bus = body.bus = new Bus(view)
 body.master = () => guest.pos
 body.car = guest.car; body.driven = () => guest.inCab === guest.car
@@ -79,7 +78,7 @@ guest.onBullet = () => { const along = !!body.at && !body.riding && Planet.of(bo
 guest.onCar = () => { if (!body.at || body.riding || body.inCar || Planet.of(body.place().x) !== guest.planet()) return; const far = Math.hypot(body.place().x - guest.pos.x, body.place().z - guest.pos.z); say({ event: 'ride', to: 'tokyo', car: true, along: far < 20 && (/follow|greet|hug/.test(body.what) || (far < 10 && Math.random() < 0.6)) }) }
 let near = ''; let hers = ''; let air = ''
 setInterval(() => { // where you are and where she is, whenever that changes
-  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', food: '在银座的地下食品街里逛', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
+  const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, asleep: guest.asleep(), does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', food: '在银座的地下食品街里逛', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
   const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, car: body.inCar, ...(body.riding ? {} : nearby(body.place())) }) : ''
   if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at
@@ -125,6 +124,7 @@ async function command (c) {
     const r = await body.do(c.what, more)
     if (!r.stopped) { say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r }); body.rest(!!c.asked) }
   } else if (c.cmd === 'say') mutter(c.text)
+  else if (c.cmd === 'gesture') { for (const [i, name] of (Array.isArray(c.names) ? c.names : []).slice(0, 2).entries()) setTimeout(() => view.tell('gesture', { who: 'her', name: String(name) }), i * 1700) } // an answer without words (page/gestures.js)
   else if (c.cmd === 'mine') hush.talk(), view.tell('mine', String(c.text).slice(0, 300))
   else if (c.cmd === 'reply') { hush.talk(); body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
   else if (c.cmd === 'have') have(c, true)

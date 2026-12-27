@@ -7,6 +7,8 @@ import time
 
 import numpy as np
 
+from speaker import bounded, shut
+
 RATE = 16000
 BLOCK = 1600  # 0.1 s
 MAX_SECONDS = 20
@@ -57,6 +59,13 @@ def open_mic(config, **kw):
         if not found:
             print(f"[mic] {want} not found, using the default mic")
     return sd.InputStream(**kw)
+
+
+def started(config, block, callback):
+    """The microphone, listening."""
+    stream = open_mic(config, samplerate=RATE, channels=1, dtype="float32", blocksize=block, callback=callback)
+    stream.start()
+    return stream
 
 
 _shared = {"recognizer": None}
@@ -146,9 +155,7 @@ class Ears:
         self.loud_blocks = 0
         self.started = self.last_voice = time.time()
         try:
-            self.stream = open_mic(self.config, samplerate=RATE, channels=1, dtype="float32",
-                                   blocksize=BLOCK, callback=self._callback)
-            self.stream.start()
+            self.stream = bounded(lambda: started(self.config, BLOCK, self._callback), shut)
         except Exception as e:  # noqa: BLE001
             self.stream = None
             self.on_error(f"打不开麦克风：{e}")
@@ -194,11 +201,7 @@ class Ears:
             self.listening = False
         stream, self.stream = self.stream, None
         if stream is not None:
-            try:
-                stream.stop()
-                stream.close()
-            except Exception:  # noqa: BLE001
-                pass
+            shut(stream)
         audio = np.concatenate(self.frames) if self.frames else np.zeros(0, dtype=np.float32)
         self.frames = []
         if not recognize or not self.speech_started or len(audio) < RATE * 0.3:

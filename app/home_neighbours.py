@@ -44,6 +44,7 @@ class Neighbours:
             mind.lived(f"听{name}说：{x}", event=f"{a['event']} heard {n}", source="听说", weight=2, **more)
         what = f"在{a['ward']}遇见{name}，{a['what']}"
         self.home.did.append(what)
+        self.home.time.done(what)
         self.home.host.engine.lived(what)
 
     def tells(self, name):

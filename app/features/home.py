@@ -28,7 +28,9 @@ import home_plan
 import home_residents
 import home_truth
 import home_world
+import passing
 import resident_manner
+import silence
 from brain import now_text
 from home_icon import HomeIcon
 from home_residents import HER_FILE
@@ -41,6 +43,7 @@ STUCK = 300         # s after which an outing is given up
 SIZE = (960, 660)
 TALKING = 120       # s after the last word of either of you during which she starts nothing new and says nothing to herself (home/hush.js)
 TOUCH = 40          # s between two answers in words to being patted or hugged
+FEELS = 1800        # s after which how she feels is mentioned again though it has not changed
 TOOL = "at_home"
 TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
 AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|上|下|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
@@ -95,6 +98,8 @@ class Home(Behavior):
         self.user_at = time.time()
         self.unused_since = 0.0
         self.life = home_life.Life(home_world.DATA)
+        self.time = passing.Passing(self.life.last)  # how long everything has been going on
+        self.felt = ("", 0.0)     # how she felt when it was last told to the model, and when
         self.step = None          # (what, thought, more) to do next
         self.did, self.recent = [], []
         self.planet = "home"      # which planet she is on
@@ -137,9 +142,9 @@ class Home(Behavior):
 
     def context(self):
         if self.at_home:
-            return (f"{home_plan.PLACE}\n" + (f"你刚才：{'；'.join(self.did[-5:])}。" if self.did else "")
+            return (f"{home_plan.PLACE}\n" + (f"你做过：{self.time.lately()}。" if self.time.did else "") + self.time.words(self._talked())
                     + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "") + (f"你注意到{self.sensed}。" if self.sensed else "")
-                    + (f"你现在{self.feel}。{resident_manner.moment(HER_FILE, self.feel)}" if self.feel else "")
+                    + self._feels() + (silence.ASLEEP if self.you.asleep else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
                     + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
                     + home_truth.RULE + self.truth.now()
@@ -150,6 +155,18 @@ class Home(Behavior):
         if self.enabled and not self.missing_now:
             return f"{home_plan.STORY}；" + ("主人很久不理你时你就回去待着。你现在在他桌面上，不在家。" if self.life.seen else "你还没去看过，很期待。")
         return ""
+
+    def _talked(self):
+        """When you last said something to her."""
+        return getattr(self.host.engine, "last_talk", 0) or 0
+
+    def _feels(self):
+        """How she is, only when it is news: told with every message, she would speak of nothing else."""
+        feel, now = "；".join(f for f in self.feel.split("；") if f and f != "精神很好"), time.time()
+        if not feel or (feel == self.felt[0] and now - self.felt[1] < FEELS):
+            return ""
+        self.felt = (feel, now)
+        return f"你现在{feel}（只是背景，不用说出来，更别每次都提）。{resident_manner.moment(HER_FILE, feel)}"
 
     def status(self):
         """How it is with her while she is here, for status.py."""
@@ -188,6 +205,7 @@ class Home(Behavior):
             self.neighbours.tick()
             self.residents.now_and_then()
         if self.at_home:
+            self.life.last = now
             self._live(now)
             return
         if quiet >= self.after and self._may_leave():
@@ -208,6 +226,8 @@ class Home(Behavior):
             self.visited.emit()
         if visit:
             self.you.enter()
+            if self.at_home:
+                self.time.visit()
         if self.at_home:
             if self.world.ready and visit:
                 self._enter()
@@ -217,6 +237,11 @@ class Home(Behavior):
         self.went.emit(True)
         self.stay += 1
         self.left_at = self.there_at = time.time()
+        self.time.last = self.life.last
+        self.time.arrive()
+        if visit:
+            self.time.visit()
+        self.felt = ("", 0.0)
         self.step, self.did, self.doing, self.thinking, self.next_at, self.had_page = None, [], None, False, 0.0, False
         self.talk_at, self.shown, self.heard, self.sensed, self.feel = 0.0, {}, [], "", ""
         self.done_at, self.asked_at, self.wish = 0.0, 0.0, False
@@ -288,6 +313,8 @@ class Home(Behavior):
         if not self.host.visible():
             self.host.toggle_avatar()
         self.back_at, self.told = time.time(), "；".join(self.did[-8:])
+        self.life.last = self.back_at
+        self.life.save()
         self.host.engine.lived("从小星球回到了主人的桌面上")
         minutes = int((time.time() - self.left_at) // 60)
         self.host.system_line(f"她从 Home 回来了（待了 {minutes} 分钟）" + (f"：{self.told}" if self.told else ""))
@@ -376,7 +403,7 @@ class Home(Behavior):
         engine, life, stay = self.host.engine, self.life, self.stay
         can, recent, did = list(self.world.can), list(self.recent), self.did[-8:]
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
-        you = self.you.words(planet) + self.you.air(planet) + self.you.daylight() + (f"。你刚刚注意到：{self.sensed}（常常就是这些勾起下一件想做的事）" if self.sensed else "") + (f"。你现在{self.feel}" if self.feel else "")
+        you = self.you.words(planet) + self.time.words(self._talked()) + self.you.air(planet) + self.you.daylight() + (f"。你刚刚注意到：{self.sensed}（常常就是这些勾起下一件想做的事）" if self.sensed else "") + (f"。你现在{self.feel}" if self.feel else "")
         pulls = dict(self.pulls)
         where = dict(self.world.where)
         awake = home_pace.awake(self.visiting, time.time() - max(self.talk_at, self.asked_at))
@@ -481,6 +508,12 @@ class Home(Behavior):
             self.truth.heard()
             self.world.send("mine", text=text)
 
+    def gesture(self, expression, actions):
+        """What she shows without a word, or along with one (playback.py)."""
+        names = silence.gestures(expression, actions)
+        if self.at_home and names:
+            self.world.send("gesture", names=names)
+
     def _say_on(self):
         self.words_due = False
         self.world.send("reply", text=self.words)
@@ -534,7 +567,7 @@ class Home(Behavior):
         self.talk_at = now
         if speaks:
             self.touched_at = now
-            h.send("", f"（主人走过来，{did}。按你此刻的心情和正在做的事自然地回应，一句话就好，别描述动作。）", record_as=f"（主人{did}）", from_user=False)
+            h.send("", f"（主人走过来，{did}。按你此刻的心情和正在做的事自然地回应，最多一句话，别描述动作。{silence.MAY}）", record_as=f"（主人{did}）", from_user=False)
 
     def _greet(self):
         """You walk in: she runs to you and says something."""
@@ -572,6 +605,7 @@ class Home(Behavior):
                 self.life.made(msg["what"], more)
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
                 self.did.append(msg["text"])
+                self.time.done(msg["text"])
                 self.host.engine.lived(re.sub(r"^坐(大肥鱼巴士|新干线)去了[^，]*，", "", msg["text"]))
         elif kind.startswith("resident"):
             self.residents.heard(msg)
@@ -605,7 +639,8 @@ class Home(Behavior):
         elif kind == "you" and self.visiting:
             if self.you.planet and msg["planet"] != self.you.planet:
                 self.host.engine.lived(f"主人去了{home_plan.NAMES.get(msg['planet'], '')}")
-            self.you.moved(msg["planet"], msg["near"], msg.get("does", ""))
+            self.you.moved(msg["planet"], msg["near"], msg.get("does", ""), msg.get("asleep"))
+            self.time.lies(self.you.asleep)
         elif kind == "sky":
             self.you.sky = msg.get("hour")
         elif kind == "weather":

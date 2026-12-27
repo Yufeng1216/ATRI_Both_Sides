@@ -8,7 +8,7 @@ const { commands } = require('./island')
 const { LIST } = require('./page/planet')
 const { ANIMALS } = require('./planets')
 
-const PORT = 25599
+const PORT = Number(process.env.HOME_PORT) || 25599
 const ISLAND = 24 // raise it to have the island built again over the old one
 
 const PROPERTIES = {

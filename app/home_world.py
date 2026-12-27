@@ -11,6 +11,7 @@ import webbrowser
 from PyQt5.QtCore import QObject, pyqtSignal
 
 import browser
+from pipe import Pipe
 import quiet_window
 import taskbar
 
@@ -44,6 +45,7 @@ class World(QObject):
     def __init__(self):
         super().__init__()
         self.proc = None
+        self.pipe = None    # its input (pipe.py)
         self.ending = None  # the one before it, still saving
         self.due = False    # to be started as soon as that one is gone
         self.url = ""       # the window's address, there within a second
@@ -75,6 +77,7 @@ class World(QObject):
             self.proc = subprocess.Popen(["node", os.path.join(CODE, "main.js"), SERVER, shutil.which("java")],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                          cwd=CODE, creationflags=NO_WINDOW)
+        self.pipe = Pipe(self.proc.stdin)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
 
     def _read(self, proc):
@@ -97,11 +100,9 @@ class World(QObject):
     def send(self, cmd, **more):
         if not self.running:
             return
-        try:
-            self.proc.stdin.write(json.dumps(dict(more, cmd=cmd)).encode("utf-8") + b"\n")
-            self.proc.stdin.flush()
-        except (OSError, ValueError):
-            pass  # it is ending
+        if not self.pipe.send(json.dumps(dict(more, cmd=cmd)).encode("utf-8") + b"\n"):
+            print("[home] the world does not answer any more: ended")
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.proc.pid)], capture_output=True, creationflags=NO_WINDOW)
 
     def quit(self):
         """The world is saved and everything ends by itself once its input is closed; what hangs is ended by force."""
@@ -109,10 +110,7 @@ class World(QObject):
         proc, self.proc, self.url, self.up = self.proc, None, "", False
         if proc is not None:
             self.ending = proc
-            try:
-                proc.stdin.close()
-            except OSError:
-                pass
+            self.pipe.close()
             threading.Thread(target=self._gone, args=(proc,), daemon=True).start()
 
     def _gone(self, proc):

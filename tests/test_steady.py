@@ -1,0 +1,138 @@
+"""What keeps her from standing still, what lets her stay silent, and how time goes by for her (pipe, heartbeat, speaker, silence, passing)."""
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, "app"), os.path.join(ROOT, "tests")]
+
+import home_plan  # noqa: E402
+import passing  # noqa: E402
+import pipe  # noqa: E402
+import silence  # noqa: E402
+import speaker  # noqa: E402
+
+
+class PipeTest(unittest.TestCase):
+    def test_a_program_that_does_not_read_keeps_nobody_waiting(self):
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], stdin=subprocess.PIPE)
+        out = pipe.Pipe(p.stdin)
+        try:
+            start = time.time()
+            sent = [out.send(b"x" * 5000 + b"\n") for _ in range(pipe.MOST + 50)]
+            out.close()
+            self.assertLess(time.time() - start, 1.5)
+            self.assertFalse(sent[-1])  # and it is noticed
+        finally:
+            p.kill()
+            p.wait()
+
+    def test_all_arrives_in_order_and_then_it_is_closed(self):
+        p = subprocess.Popen([sys.executable, "-c", "import sys; print(sys.stdin.read().split())"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        out = pipe.Pipe(p.stdin)
+        for i in range(50):
+            out.send(b"%d\n" % i)
+        out.close()
+        self.assertEqual(eval(p.stdout.read()), [str(i) for i in range(50)])
+        p.stdout.close()
+        p.wait()
+
+    def test_the_world_goes_on_while_the_desktop_does_not_read(self):
+        code = "const { tell } = require('./tell'); const fs = require('fs'); let n = 0; setInterval(() => { for (let i = 0; i < 20; i++) tell({ x: 'x'.repeat(2000) }); fs.writeFileSync(process.argv[1], String(++n)) }, 20)"
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "n")
+            p = subprocess.Popen(["node", "-e", code, path], cwd=os.path.join(ROOT, "home"), stdout=subprocess.PIPE)
+            try:
+                time.sleep(2.5)
+                with open(path) as f:
+                    self.assertGreater(int(f.read()), 20)
+            finally:
+                p.kill()
+                p.stdout.close()
+                p.wait()
+
+
+class SpeakerTest(unittest.TestCase):
+    def test_a_device_that_hangs_does_not_hang_her(self):
+        free = threading.Event()
+        with mock.patch.object(speaker.pygame.mixer, "init", side_effect=lambda: free.wait(5)), mock.patch.object(speaker.pygame.mixer, "quit"):
+            s, start = speaker.Speaker(), time.time()
+            self.assertFalse(s.open())
+            self.assertFalse(s.open())
+            self.assertLess(time.time() - start, 0.5)
+            free.set()
+            while not s.open() and time.time() - start < 5:
+                time.sleep(0.01)
+            self.assertTrue(s.there)
+            s.close()
+            while s.there and time.time() - start < 5:
+                time.sleep(0.01)
+            self.assertFalse(s.there)
+
+    def test_a_microphone_that_comes_too_late_is_closed_again(self):
+        gone, free = [], threading.Event()
+        with self.assertRaises(TimeoutError):
+            speaker.bounded(lambda: free.wait(5) and "mic", gone.append, 0.1)
+        free.set()
+        time.sleep(0.3)
+        self.assertEqual(gone, ["mic"])
+        self.assertEqual(speaker.bounded(lambda: "mic", gone.append), "mic")
+        with self.assertRaises(OSError):
+            speaker.bounded(mock.Mock(side_effect=OSError), gone.append)
+
+
+class SilenceTest(unittest.TestCase):
+    def test_she_may_leave_it_at_a_gesture(self):
+        p = silence.with_leave("（主人安静了。）")
+        self.assertTrue(p.startswith("（") and p.endswith("）") and silence.MAY in p)
+        self.assertEqual(silence.with_leave(p), p)
+        self.assertFalse(silence.words("[微笑][点头]"))
+        self.assertTrue(silence.words("[微笑]嗯"))
+
+    def test_every_gesture_there_is_can_be_seen(self):
+        out = subprocess.run(["node", "-e", "global.window = {}; require('./page/gestures.js'); console.log(JSON.stringify(window.Gestures.names))"],
+                             cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        there = set(eval(out.stdout))
+        self.assertLessEqual({*silence.HOME.values(), *silence.FACE.values()}, there)
+        self.assertEqual(silence.gestures("开心", ["点头", "蹦跳", "挥手"]), ["nod", "hop"])
+        self.assertEqual(silence.gestures("困倦", []), ["yawn"])
+
+
+class PassingTest(unittest.TestCase):
+    def test_she_knows_how_long_it_has_been(self):
+        noon = time.mktime((2026, 12, 20, 15, 0, 0, 0, 0, -1))
+        p = passing.Passing(noon - 2 * 86400)
+        p.arrive(noon)
+        self.assertIn("上次来是 2 天前", p.words(0, noon + 60))
+        p.visit(noon + 3600)
+        p.lies(True, noon + 4 * 3600)
+        self.assertIn("主人躺下睡了 2 个小时", p.words(noon, noon + 6 * 3600))
+        self.assertIn("那时还是下午，现在已经是晚上了", p.words(noon, noon + 6 * 3600))
+        p.lies(False, noon + 6 * 3600)
+        self.assertIn("主人刚睡醒，睡了 2 个小时", p.words(noon, noon + 6 * 3600 + 60))
+        self.assertIn("你们已经 1 个半小时没说话了", p.words(noon + 6 * 3600, noon + 7.5 * 3600))
+        p.done("弹了钢琴", noon)
+        self.assertEqual(p.lately(now=noon + 2400), "40 分钟前弹了钢琴")
+
+
+class VariedTest(unittest.TestCase):
+    def test_she_does_not_only_eat(self):
+        can = [w for w in home_plan.WHAT]
+        eats = lambda some: [w for w in some if "eat" in home_plan.kinds(w)]  # noqa: E731
+        self.assertGreater(len(eats(can)), 15)
+        self.assertEqual(eats(home_plan.varied(can, ["sushi", "zoo"])), [])
+        self.assertLessEqual(len(eats(home_plan.varied(can, ["zoo"], {"sushi": 0.1}))), 2)
+        self.assertLessEqual(len(eats(home_plan.varied(can, [], {"sushi": 0.9}))), home_plan.FEW)
+        self.assertEqual(home_plan.varied(["sushi"], ["ramen"]), ["sushi"])  # better that than nothing
+
+
+if __name__ == "__main__":
+    unittest.main()

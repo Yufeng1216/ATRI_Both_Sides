@@ -76,7 +76,7 @@ const Doll = (() => {
     // after people.js has set the pose: what only a doll has
     who.finish = (t) => {
       const pose = who.pose; const sits = /sit|floor|swing/.test(pose); const lies = /sleep/.test(pose); if (on.skirt) on.skirt.visible = !sits || !on.lap; if (on.lap) on.lap.visible = sits
-      const glad = /patted|hugged/.test(pose); const shut = !glad && (/sleep|hug/.test(pose) || t % 4.3 < 0.13); const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0; const mood = shut ? 'shut' : talks ? 'talk' : glad || /dance|wave|tea/.test(pose) ? 'happy' : 'open'
+      const glad = /patted|hugged/.test(pose); const shut = !glad && (/sleep|hug/.test(pose) || t % 4.3 < 0.13 || (who.look === 'shut' && !who.talking)); const talks = who.talking && Math.sin(t * 9) + Math.sin(t * 5.7) > 0; const mood = shut ? 'shut' : talks ? 'talk' : glad || who.look === 'happy' || /dance|wave|tea/.test(pose) ? 'happy' : 'open'
       face.show(mood)
       const wide = look.spread || 0; if (!/dance|wave|swing|sleep/.test(pose)) { const down = Math.max(0, 1 - Math.abs(who.rarm.rotation.x)); who.rarm.rotation.z += wide * down; who.larm.rotation.z -= wide * Math.max(0, 1 - Math.abs(who.larm.rotation.x)) } // sleeves clear of the skirt
       const step = who.speed; const air = Math.sin(t * 1.6)

@@ -17,7 +17,8 @@ from collections import deque
 
 import numpy as np
 
-from ears import RATE, open_mic, transcribe
+from ears import RATE, started, transcribe
+from speaker import bounded, shut
 
 BLOCK = RATE // 20            # 50 ms
 PRE_ROLL = 0.8                # seconds kept from before speech was confirmed (slower over her voice)
@@ -90,9 +91,7 @@ class Call:
             self._open_log()
             return True
         try:
-            self.stream = open_mic(self.config, samplerate=RATE, channels=1, dtype="float32",
-                                   blocksize=BLOCK, callback=self._callback)
-            self.stream.start()
+            self.stream = bounded(lambda: started(self.config, BLOCK, self._callback), shut)
         except Exception as e:  # noqa: BLE001
             self.stream = None
             self.on_error(f"打不开麦克风：{e}")
@@ -114,11 +113,7 @@ class Call:
         self.remote = False
         stream, self.stream = self.stream, None
         if stream is not None:
-            try:
-                stream.stop()
-                stream.close()
-            except Exception:  # noqa: BLE001
-                pass
+            shut(stream)
         self._reset()
         log, self.log = self.log, None
         if log:

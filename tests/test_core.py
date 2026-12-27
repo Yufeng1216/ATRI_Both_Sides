@@ -138,7 +138,7 @@ class PhoneCallTest(unittest.TestCase):
                           on_speech=lambda: heard.append("speech"), on_text=lambda t: None, on_error=print)
         import tempfile
         log = os.path.join(tempfile.mkdtemp(), "call_log.txt")
-        with mock.patch.object(call_mod, "open_mic") as mic, mock.patch.object(call_mod, "LOG_FILE", log):
+        with mock.patch.object(call_mod, "started") as mic, mock.patch.object(call_mod, "LOG_FILE", log):
             self.assertTrue(c.start(remote=True))
             mic.assert_not_called()  # no device is opened here
         c.feed(np.zeros(1000, dtype=np.float32))

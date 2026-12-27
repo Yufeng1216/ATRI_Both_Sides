@@ -11,6 +11,7 @@ together; the parts live in their own modules:
 import json
 import os
 import random
+import re
 import sys
 import threading
 import time
@@ -102,6 +103,7 @@ from playback import Playback
 from voice_chat import VoiceChat
 from features import Browse, CameraGlance, Floor, Home, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears
+from heartbeat import Heartbeat
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
 from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
@@ -111,6 +113,7 @@ from status import Status
 from subtitles import Subtitles
 import taskbar
 import safe_file
+import silence
 from voice import Voice
 from widgets import (
     FloatingText, HistoryWindow, Hotkeys, InputBar, PreviewPanel, SpeechBubble, VoiceIsland,
@@ -960,9 +963,12 @@ class Atri(QObject):
             self.generating = False
             self.last_activity = time.time()
             if args[0]:
-                self.history.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip())
+                self.history.add_line(config["chat_robot_name"], strip_tags(args[0]).replace("**", "").strip()
+                                      or f"（{'、'.join(re.findall(r'[一-鿿]+', args[0]))}）")
                 self.home.truth.said(strip_tags(args[0]))
-            if not self.voice.enabled:
+            if args[0] and not silence.words(args[0]):  # a gesture was her answer
+                self._show_bubble("") if self.home.at_home else self.bubble.hide()
+            elif not self.voice.enabled:
                 self.bubble.hide_later(8000)
 
     def _on_status(self, msg):
@@ -979,6 +985,8 @@ class Atri(QObject):
     # ----- her face and moves -----
     def _animate(self, expression, actions):
         flourish = None
+        if self.home.at_home:
+            self.home.gesture(expression, actions)
         if expression:
             # A flourish (e.g. 害羞 -> 扭捏) only plays when the model gave no action itself.
             flourish = self.avatar.set_expression(expression, hold=14.0, flourish=not actions)
@@ -1017,6 +1025,10 @@ class Atri(QObject):
 
     def away(self):
         return self.home.at_home
+
+    def asleep(self):
+        """You lie in a bed in Home."""
+        return self.home.visiting and self.home.you.asleep
 
     def animate(self, expression, actions):
         self._animate(expression, actions)
@@ -1096,7 +1108,7 @@ class Atri(QObject):
                 what += f"（{'三分钟' if window >= 180 else '一分钟'}里第 {repeats} 次了）"
             self.send(display, f"（{what}。这一次你{way}，脸上是[{expression}]的表情。"
                                f"用你自己的话简短反应，开头的表情标签用 [{expression}] 或相近的，{limits}"
-                               "不要重复你之前说过的句子。）")
+                               f"不要重复你之前说过的句子。{silence.MAY}）")
 
     def _on_poke(self, region):
         if self.gated:
@@ -1378,6 +1390,9 @@ class Atri(QObject):
         if getattr(self, "quitting", False):
             return
         self.quitting = True
+        heartbeat = getattr(self, "heartbeat", None)
+        if heartbeat:
+            heartbeat.last()  # whatever hangs, it ends
         for behavior in self.behaviors:
             behavior.stop()
         self.interrupt()
@@ -1452,4 +1467,5 @@ if __name__ == "__main__":
     app = moved.application(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     atri = Atri(app)
+    atri.heartbeat = Heartbeat()  # data/hang.log, should she ever stand still
     sys.exit(app.exec_())

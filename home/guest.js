@@ -23,6 +23,7 @@ class Guest {
   constructor (view) { this.view = view; this.pos = null; this.yaw = this.face = 0; this.pitch = 0; this.wet = false; this.puts = 0; this.by = ''; this.letters = []; this.her = () => null; this.onRide = () => {}; this.onBullet = () => {}; this.onCar = () => {}; this.onHeard = () => {}; this.close = () => ''; this.onTouch = () => {}; this.lines = {}; this.goal = 0; this.sat = null; this.residents = null; this.hint = ''; this.car = new Car(view) }
 
   planet () { return Planet.of(this.pos ? this.pos.x : 0) }
+  asleep () { return !!this.sat && /sleep/.test(this.sat.pose || '') }
   taken (o) { this.inCab = false; this.sat = null; this.put(o, o.stop[0] + 1.5, o.stop[2] + 0.5) } // along on the whale
   put (o, x, z, yaw = this.yaw) { const p = Walk.open(o, { x, z }); const k = Walk.at(o, Walk.way(o, p.x, p.z)); this.pos = new Vec3(p.x, k && k !== 255 ? Walk.high(k) : 64, p.z); this.yaw = this.face = yaw; this.puts++; this.by = '' } // the window does as it is told here
 

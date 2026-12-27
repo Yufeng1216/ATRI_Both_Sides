@@ -13,7 +13,10 @@ import time
 import pygame
 from PyQt5.QtCore import QObject, QTimer, pyqtSignal
 
+from speaker import Speaker
+
 SPEAKER_RELEASE = 3.0  # seconds of quiet before the audio device is let go
+NO_SPEAKER = 8.0  # s one waits for the device before the clip is let go
 MIC_SETTLE = 1.5  # s after the mic closes: Bluetooth headsets leave call mode, output is lost meanwhile
 
 
@@ -34,7 +37,7 @@ class Playback(QObject):
         self.playing = None  # (gen_id, path, on the phone)
         self.quiet_since = time.time()  # the speaker is opened only while she talks
         self.mic_closed_at = 0.0  # when voice input last closed the mic (see pump)
-        self.mixer_opened_at = 0.0
+        self.speaker = Speaker()  # opened and closed in a thread of its own
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.pump)
         self.timer.start(50)
@@ -63,7 +66,7 @@ class Playback(QObject):
     def _still_playing(self):
         if self.playing and self.playing[2]:  # on the phone
             return self.host.phone.still_playing()
-        return pygame.mixer.get_init() and pygame.mixer.music.get_busy()
+        return self.speaker.there and pygame.mixer.get_init() and pygame.mixer.music.get_busy()
 
     def pump(self):
         h = self.host
@@ -72,8 +75,8 @@ class Playback(QObject):
         if not (h.generating or self.busy()):
             # Let the audio device go when she is quiet, so Bluetooth headphones can
             # switch to another device instead of staying held by an idle stream.
-            if pygame.mixer.get_init() and time.time() - self.quiet_since > SPEAKER_RELEASE:
-                pygame.mixer.quit()
+            if self.speaker.want and time.time() - self.quiet_since > SPEAKER_RELEASE:
+                self.speaker.close()
         else:
             self.quiet_since = time.time()
         if self.playing:
@@ -87,16 +90,24 @@ class Playback(QObject):
             # hands-free mode: wait, then open the output afresh, or the line is not heard.
             if not h.call.active and time.time() - self.mic_closed_at < MIC_SETTLE:
                 return
-            if pygame.mixer.get_init() and self.mixer_opened_at < self.mic_closed_at:
-                pygame.mixer.quit()
-            gen, path, expression, actions = self.queue.pop(0)
             if h.phone.takes_audio():
-                self._play_on_phone(gen, path, expression, actions)
+                self._play_on_phone(*self.queue.pop(0))
                 return
+            if self.speaker.there and self.speaker.opened_at < self.mic_closed_at:
+                self.speaker.close()
+                return
+            if not self.speaker.open():
+                if self.speaker.problem or self.speaker.waiting() > NO_SPEAKER:
+                    _, path, expression, actions = self.queue.pop(0)
+                    print("[audio] no speaker: not heard")
+                    h.animate(expression, actions)
+                    remove(path)
+                    if not self.queue:
+                        self.speaker.close()
+                        self.speaker.problem = ""
+                return
+            gen, path, expression, actions = self.queue.pop(0)
             try:
-                if not pygame.mixer.get_init():
-                    pygame.mixer.init()
-                    self.mixer_opened_at = time.time()
                 pygame.mixer.music.load(path)
                 pygame.mixer.music.play()
             except pygame.error as e:
@@ -131,7 +142,7 @@ class Playback(QObject):
         if self.playing:
             if self.playing[2]:
                 self.host.phone.stop_clip()
-            elif pygame.mixer.get_init():
+            elif self.speaker.there and pygame.mixer.get_init():
                 pygame.mixer.music.stop()
                 try:
                     pygame.mixer.music.unload()

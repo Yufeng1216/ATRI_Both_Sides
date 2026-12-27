@@ -18,7 +18,7 @@ const WHY = { // in their own head; [while wound up or worn out, any other time]
   eat: ['累了一阵子，想吃点好的', '肚子有点饿了'], shop: ['忙了好多天，想逛逛街松口气', '想随便逛逛，看看有什么新鲜的'], play: ['绷了好几天，想痛快玩一下', '有点闷，想找点好玩的'],
   rest: ['这几天真的累了，想坐下来歇歇', '走累了，想歇一会儿'], quiet: ['这阵子太满了，想一个人静一静', '想找个安静的地方待一会儿']
 }
-const IN = { social: 0.5, novelty: 0.5, stamina: 0.5, quiet: 0.5, unwind: ['shop', 'eat'], off: [0, 6] }
+const IN = { social: 0.5, novelty: 0.5, stamina: 0.5, tires: 1, quiet: 0.5, unwind: ['shop', 'eat'], off: [0, 6] }
 const HOUR = 3600000; const pairs = (s) => { const t = String(s || '').replace(/[^\u4e00-\u9fff]/g, ' '); const out = new Set(); for (let i = 0; i + 1 < t.length; i++) if (!/ /.test(t.slice(i, i + 2))) out.add(t.slice(i, i + 2)); return out }
 
 class Feel {
@@ -31,16 +31,16 @@ class Feel {
 
   // ----- the hours go by -----
   start (p, now = Date.now()) { // the last five days, by the timetable alone
-    p.feel = { tired: 0.3, hungry: 0.3, bored: 0.3, lonely: 0.3, loud: 0.1, strain: 0.2, at: now }
+    p.feel = { tired: 0.3, hungry: 0.3, bored: 0.3, lonely: 0.3, loud: 0.1, strain: 0.2, at: now }; const meals = p.day.some((b) => /饭|早餐|吃|午休/.test(b.name)) // a timetable without them (hers): she has eaten and played all the same
     for (let h = 120; h > 0; h--) {
       const d = new Date(now - h * HOUR); const on = d.getHours() + d.getMinutes() / 60; const kind = [0, 6].includes(d.getDay()) ? 'weekend' : 'weekday'; const day = p.day.filter((b) => !b.on || b.on === kind); const b = day.filter((b) => b.from <= on).pop() || day[day.length - 1]
-      const free = this.off(p, d.getDay()); this._drift(p, 1, { asleep: !b.go.length, work: !!b.work && !free, run: false, walk: !!b.go.length && h % 3 === 0, kinds: /饭|早餐|吃|午休/.test(b.name) ? ['eat', 'rest'] : free && b.go.length && h % 2 ? this.temper(p).unwind : [], company: h % 4 === 0 })
+      const free = this.off(p, d.getDay()); this._drift(p, 1, { asleep: !b.go.length, work: !!b.work && !free, run: false, walk: !!b.go.length && h % 3 === 0, kinds: /饭|早餐|吃|午休/.test(b.name) || (!meals && b.go.length && [8, 12, 18, 21].includes(d.getHours())) ? ['eat', 'rest'] : !meals && b.go.length ? (h % 3 ? [] : this.temper(p).unwind) : free && b.go.length && h % 2 ? this.temper(p).unwind : [], company: h % 4 === 0 })
     }
   }
   _drift (p, dt, { asleep, work, run, walk, kinds, company }) {
     const f = p.feel; const t = this.temper(p); const add = (k, x) => { f[k] = Math.max(0, Math.min(1, f[k] + x * dt)) }; const has = (k) => kinds.includes(k); const eases = t.unwind.some((k) => k !== 'eat' && has(k)) ? 1 : t.unwind.includes('eat') && has('eat') ? 0.25 : 0 // a meal is only a meal
     if (asleep) { add('tired', -0.15); add('hungry', 0.05); add('strain', -0.006); add('loud', -0.3); add('bored', -0.05); return }
-    add('tired', (0.04 + (work ? 0.015 : 0) + (run ? 0.3 : walk ? 0.08 : 0)) * (1.4 - 0.8 * t.stamina) - (has('rest') && !walk ? 0.16 : 0)); add('hungry', has('eat') ? -3 : 0.15 + (run ? 0.15 : 0))
+    add('tired', (0.04 + (work ? 0.015 : 0) + (run ? 0.3 : walk ? 0.08 : 0)) * (1.4 - 0.8 * t.stamina) * t.tires - (has('rest') && !walk ? 0.16 : 0)); add('hungry', has('eat') ? -3 : 0.15 + (run ? 0.15 : 0))
     add('strain', (work ? 0.035 : 0) - (eases ? 0.12 * eases : has('quiet') || has('rest') ? 0.03 : 0)); add('bored', eases ? -0.8 * eases : has('play') || has('shop') ? -0.5 : 0.05 + 0.12 * t.novelty)
     add('lonely', company ? -0.7 : 0.03 + 0.13 * t.social); add('loud', has('quiet') ? -0.6 : (has('play') || has('shop') || work ? 0.22 : 0) * t.quiet - 0.05)
   }
@@ -55,7 +55,8 @@ class Feel {
     const f = p.feel; const t = this.temper(p); const u = (k) => (t.unwind.includes(k) ? 1 : 0); const w = { eat: f.hungry ** 2 * 1.3, rest: f.tired ** 2, shop: 0.3 * f.bored, play: 0.35 * f.bored * (1 - f.tired), quiet: 0.8 * f.loud * t.quiet }
     for (const k in w) w[k] += u(k) * (0.8 * f.strain + 0.4 * f.bored + (this.off(p) ? 0.25 : 0)); return w
   }
-  pull (p, place, wants = this.wants(p)) { const ks = Feel.kinds(place).map((k) => wants[k]).sort((a, b) => b - a); return (ks[0] || 0) + 0.15 * (ks[1] || 0) + 0.35 * this.fond(p, place) - (p.did.includes(place.does) ? 0.9 : 0) - (/站的小卖部/.test(place.does) ? 0.4 : 0) }
+  pull (p, place, wants = this.wants(p)) { if (Feel.kinds(place).includes('eat') && p.feel.hungry < 0.35 && !/站|咖啡|茶/.test(place.does)) return -0.5 // they have only just eaten
+    const ks = Feel.kinds(place).map((k) => wants[k]).sort((a, b) => b - a); return (ks[0] || 0) + 0.15 * (ks[1] || 0) + 0.35 * this.fond(p, place) - (p.did.includes(place.does) ? 0.9 : 0) - (/站的小卖部/.test(place.does) ? 0.4 : 0) }
   // the places that would do them good now, the best first
   fits (p, most = 8) {
     const { all } = this; const h = Clock.real(); const o = Planet.get(p.key); const at = all.where(p); const w = this.wants(p)

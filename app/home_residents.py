@@ -21,6 +21,7 @@ import resident_manner
 import resident_talks
 import resident_voice
 import resident_will
+import passing
 from resident_memory import HIM, STAGES, Mind
 from resident_model import FAILS, Model, object_in
 
@@ -46,6 +47,7 @@ TALKING = (
     "约他或答应他见面时，说清楚地点和时间；你会真的去。\n"
     "让人听得出是你在说话：有自己的口头习惯、看法和小脾气，说具体的东西，不说“挺好的”“还不错”这种谁都能说的话，也不要像客服。话可以短，但不能空。\n"
     "想配一个动作时，在最前面写一个标签，例如 <点头>；只能用：{acts}。多数话不需要。\n"
+    "不是每句话都要开口回答：点个头、笑一下就够的时候，只写标签、不写字也很自然；他问了你问题、在等你说话时才一定要说。\n"
     "对话会自然结束：该说的说完了、你还有事、或者他道别时，说一句道别的话，并在最后加上 <走>。和陌生人通常说几个来回就各走各的，越熟聊得越久。")
 DECIDING = (
     "你在替一个人决定：接下来是照自己的日程过，还是临时去做点别的。按这个人的性格、心情、天气、时间、记得的事和刚发生的事来想，像真人那样有理由地偶尔改变主意；照日程过也很正常，但人会走神，会被眼前的东西吸引，会忽然想起一件事，也会想偷个懒：有一点点理由就可以换一换。"
@@ -233,7 +235,7 @@ class Residents(QObject):
         return (f"现在是{time.strftime('%m月%d日')}，星期{'一二三四五六日'[time.localtime().tm_wday]}，{time.strftime('%H:%M')}，{msg.get('weather') or '天气晴朗'}" + ("，两国的河边正在放烟花" if msg.get("fireworks") else "")
                 + (f"。你在{msg.get('ward')}，{msg.get('doing')}" if msg.get("doing") else f"。地点：{msg.get('ward')}") + (f"。你{msg['wears']}" if msg.get("wears") else "") + (f"。旁边有{near}" if near else "")
                 + (f"。【身体和心里】{msg['feel']}" if msg.get("feel") else "") + (f"。【刚才看见、听见的】{msg['sensed']}" if msg.get("sensed") else "")
-                + ("。（钟点以这个为准，天色看着不像也别在意）" if msg.get("turned") else "。"))
+                + (f"。{msg['since']}" if msg.get("since") else "") + ("。（钟点以这个为准，天色看着不像也别在意）" if msg.get("turned") else "。"))
 
     def beside(self, who, msg):
         """Those standing near, as they know them: by name, or by their looks."""
@@ -327,7 +329,8 @@ class Residents(QObject):
             t["minded"] |= {x["id"] for x in minded}
             t["said"].append((HIM, text))
             resident_talks.keep(m, t)  # before the model is asked: it may never answer
-            cue = ("（你想起：" + "；".join(m.line(x) for x in minded) + "。合适才提。）\n" if minded else "") + "".join(f"（{x}）\n" for x in t.pop("aside", [])) + self._meanwhile(t, msg) + resident_manner.remind(self.who[who], self.name(who), t["said"]) + text
+            gap = passing.quiet(t.get("last"), time.time())
+            cue = (f"（{gap}。）\n" if gap else "") + ("（你想起：" + "；".join(m.line(x) for x in minded) + "。合适才提。）\n" if minded else "") + "".join(f"（{x}）\n" for x in t.pop("aside", [])) + self._meanwhile(t, msg) + resident_manner.remind(self.who[who], self.name(who), t["said"]) + text
         pictures = []
         if kind == "open" or time.time() - t["looked"] > 90 or LOOKS.search(text):
             pictures, t["looked"] = self.eyes(who), time.time()
@@ -336,11 +339,14 @@ class Residents(QObject):
         act = next((x for x in re.findall(r"<([^>]*)>", answer) if x in self.acts), "")
         way = re.search(r"<带路[：: ]*([^>]+)>", answer)
         lead = self.find(msg.get("city") or self.who[who]["home"]["city"], way.group(1)) if way and m.stage > 0 else None
-        silent = "<安静>" in answer
         end = "<走>" in answer or bool(PARTS.search(text))
         answer = re.sub(r"<[^>]*>|^[\"“]|[\"”]$", "", answer).strip()
-        if kind == "quiet" and (silent or not answer):
-            return {"id": who, "kind": kind, "text": "", "act": act, "end": False}
+        t["last"] = time.time()
+        if not answer and (act or kind == "quiet"):  # a gesture says enough
+            if act and kind != "quiet":
+                t["said"].append((self.name(who), f"（{act}）"))
+                resident_talks.keep(m, t)
+            return {"id": who, "kind": "quiet" if not end else kind, "text": "", "act": act, "end": end}
         answer = answer or "……"
         t["said"].append((self.name(who), answer))
         if any(n.startswith(HIM) for n, _ in t["said"]):

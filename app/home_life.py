@@ -15,18 +15,19 @@ class Life:
         self.path = os.path.join(folder, "life.json")
         self.outfit, self.picture, self.title, self.letters = "sailor", None, "", []
         self.seen = False  # she has been there before
+        self.last = 0.0    # when she was there last (passing.py)
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
             self.outfit, self.picture = d.get("outfit", "sailor"), d.get("picture")
             self.title, self.letters = d.get("title", ""), list(d.get("letters", []))
-            self.seen = bool(d.get("seen"))
+            self.seen, self.last = bool(d.get("seen")), float(d.get("last") or 0)
         except (OSError, ValueError, AttributeError):
             pass
 
     def save(self):
         safe_file.write_json(self.path, {"outfit": self.outfit, "picture": self.picture, "title": self.title, "letters": self.letters[-5:],
-                                         "seen": self.seen})
+                                         "seen": self.seen, "last": self.last})
 
     def made(self, what, more):
         """Something she wrote or painted is finished."""

@@ -33,11 +33,11 @@ const HotelUp = (() => {
   // `at`: the feet, or where one sits, on the very top of the mattress or cushion (../seats.js goes 0.16 below that); one lies with the head away from `look`
   const H = '涩谷城堡酒店'
   const SEATS = [
-    { floor: 1, at: [-2.6, FLOORS[0] + 0.5, -0.86], look: [0, 1], say: '躺进卧铺', does: `躺在${H}201列车房的卧铺上休息`, pose: 'sleep' },
+    { floor: 1, at: [-2.6, FLOORS[0] + 0.63, -0.86], look: [0, 1], say: '躺进卧铺', does: `躺在${H}201列车房的卧铺上休息`, pose: 'sleep' },
     { floor: 1, at: [-1.3, FLOORS[0] + 0.45, -1.6], look: [-1, 0], say: '坐到窗边', does: `坐在${H}201列车房的窗边长椅上`, pose: 'sit' },
-    { floor: 1, at: [-0.58, FLOORS[0] + 0.52, -0.76], look: [0, 1], say: '躺上草莓蛋糕', does: `躺在${H}202甜点房的草莓蛋糕床上休息`, pose: 'sleep' },
+    { floor: 1, at: [-0.58, FLOORS[0] + 0.65, -0.76], look: [0, 1], say: '躺上草莓蛋糕', does: `躺在${H}202甜点房的草莓蛋糕床上休息`, pose: 'sleep' },
     { floor: 1, at: [-0.62, FLOORS[0] + 0.43, 0], look: [1, 0], say: '坐到马卡龙上', does: `坐在${H}202甜点房的马卡龙凳子上`, pose: 'sit' },
-    { floor: 1, at: [2.36, FLOORS[0] + 0.46, -0.84], look: [0, 1], say: '钻进树洞睡觉', does: `躺在${H}203树屋房的树洞床上休息`, pose: 'sleep' },
+    { floor: 1, at: [2.36, FLOORS[0] + 0.52, -0.84], look: [0, 1], say: '钻进树洞睡觉', does: `躺在${H}203树屋房的树洞床上休息`, pose: 'sleep' },
     { floor: 1, at: [1.38, FLOORS[0] + 0.43, -2.2], look: [0.3, 1], say: '坐到蘑菇上', does: `坐在${H}203树屋房的红蘑菇上`, pose: 'sit' },
     { floor: 1, at: [2.55, FLOORS[0] + 0.43, 0.08], look: [-1, -0.2], say: '坐到蘑菇上', does: `坐在${H}203树屋房的树桩桌旁`, pose: 'sit' },
     { floor: 1, at: [1.2, FLOORS[0] + 0.45, 1.76], look: [0, -1], say: '坐到窗下', does: `坐在${H}二楼走廊的窗下`, pose: 'sit' },

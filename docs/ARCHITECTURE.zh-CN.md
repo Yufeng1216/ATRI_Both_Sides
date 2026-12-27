@@ -96,6 +96,8 @@ flowchart TD
 
 `gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。`genie_data.py` 在安装时下载语音要用的数据；`convert_voice.py` 把 GPT-SoVITS 的声音模型转换成她用的格式；`moved.py` 让整个文件夹换了位置也能启动。
 
+界面线程从不等别人：往 Home 写消息（`pipe.py`、`home/tell.js`）、打开和关闭音箱与麦克风（`speaker.py`）都在自己的线程里，一边卡住不会拖住另一边。万一还是停住了，`heartbeat.py` 把当时每个线程停在哪写进 `data/hang.log`；点了退出，最迟一分多钟一定会结束。
+
 ## Home
 
 很久没人理她（`home_after_minutes`，默认 45 分钟）或者你点「进入 Home」时：
@@ -132,7 +134,7 @@ flowchart TD
 
 按键：`Shift` 跑、`E` 互动和开关门、`Q` 摸头、`F` 拥抱、`H` 收起地图（按 `Esc` 放出鼠标后，点小地图上的地点就给你带路，拖动可以转到背面）、`N` 静音、`-` `=` 音量。Xbox 手柄（`gamepad.js`）：左摇杆走、推到底再按下跑，右摇杆看，A 跳，X 互动，Y 摸头，B 拥抱，View 键地图，菜单键看全部按键；屏幕上的提示会跟着换。
 
-你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。`hush.js`：你们说话时和说完后的一阵子她不自己开口，你安静久了才恢复。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
+你没进去的时候只能看，窗口里没有输入框；她照样自言自语、自己去别的星球。`hush.js`：你们说话时和说完后的一阵子她不自己开口，你安静久了才恢复；自言自语之间至少隔几分钟，你躺下睡着时她不出声。没有人逼她说话：`silence.py` 让她和居民都可以只用动作或表情回应，在 Home 里由 `page/gestures.js` 演出来。`passing.py` 把时间的流逝告诉她：来了多久、多久没说话、你睡了多久。你进去以后才有输入框和字幕，她有时跟着你，有时不跟，你们可以在不同的星球上，说的话都进桌面上同一份聊天记录。除了对话和记忆，里外互不影响：语音聊天和麦克风在哪边开的就只在哪边，进门、出门都会关掉，她没说完的话也停在里面。
 
 七颗星球：萝卜星（她家）、B-612、比奇堡、双日星、东京（你的公寓在这里）、旁边的京都、和平谷。名字只写在 `home/page/planet.js` 里，她的设定（`home_plan.py`）从那里读。
 
@@ -180,7 +182,7 @@ flowchart LR
     RS --> DA["dates.js<br/>和你约好的时间地点"]
     HE["her_meets.js<br/>ATRI 什么时候能被叫住"] --> ME
     RS <-- "要想一想的时候才问" --> HR["app/home_residents.py<br/>决定、聊天、相遇"]
-    HR --> RM["resident_model.py<br/>Gemini Helium low；<br/>没回答就先用 DeepSeek，照样看得见"]
+    HR --> RM["resident_model.py<br/>DeepSeek（modes 里的 cloud，或她正在用的云端模型）；<br/>没回答就先用 Gemini Helium，照样看得见"]
     HR --> MEM["resident_memory.py<br/>每人一个文件：data/home/residents/"]
     HR --> HP["happenings.py<br/>真的发生过的事，由程序记"]
     HP --> MEM

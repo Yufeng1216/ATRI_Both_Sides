@@ -96,6 +96,8 @@ flowchart TD
 
 `gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`. `genie_data.py` fetches what the voice needs during setup; `convert_voice.py` turns a GPT-SoVITS voice into the form she speaks with; `moved.py` keeps everything starting after the folder has been moved.
 
+The window's thread never waits for anybody: writing to Home (`pipe.py`, `home/tell.js`) and opening or closing the speaker and the microphone (`speaker.py`) happen in threads of their own, so one side that hangs does not hold up the other. Should she stand still all the same, `heartbeat.py` writes to `data/hang.log` where every thread was; and once 退出 is chosen the program ends within a good minute, whatever hangs.
+
 ## Home
 
 After you have left her alone for long (`home_after_minutes`, 45 by default), or when you click 进入 Home:
@@ -132,7 +134,7 @@ All keys are in the book under the gear, top right in Home (`/`, or `Menu` on a 
 
 Keys: `Shift` run, `E` use things and doors, `Q` pat her head, `F` hug, `H` puts the map away (with the mouse freed by `Esc`, a click on a place of the little map shows the way there, dragging turns it), `N` mute, `-` `=` volume. Xbox controller (`gamepad.js`): left stick walks, pressed runs, right stick looks, A jump, X use, Y pat, B hug, View map, Menu all buttons; the hints on screen follow.
 
-While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. `hush.js`: while you two talk, and for a while after, she does not start by herself. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
+While you have not walked in you only watch: there is no input bar, and she goes on talking to herself and visiting other planets. `hush.js`: while you two talk, and for a while after, she does not start by herself; between two words to herself lie some minutes, and while you lie asleep she makes no sound. Nobody makes her talk: with `silence.py` she and the residents may answer with a gesture or a face alone, which `page/gestures.js` shows in Home. `passing.py` tells her how time goes by: since when she is there, how long you two have been silent, how long you slept. Once you are in, the bar and the subtitles are there; sometimes she follows you, sometimes not, and the two of you can be on different planets. What you say there goes into the same history as on the desktop. Beyond the conversation and her memory the two sides leave each other alone: a voice chat or the microphone stays where it was opened and ends when you walk in or out, and so does what she was just saying.
 
 The seven planets: 萝卜星 (her home), B-612, 比奇堡, 双日星, 东京 (with your flat), 京都 beside it and 和平谷. The names are written only in `home/page/planet.js`; her story (`home_plan.py`) reads them from there.
 
@@ -180,7 +182,7 @@ flowchart LR
     RS --> DA["dates.js<br/>a time and place agreed with you"]
     HE["her_meets.js<br/>when ATRI may be stopped"] --> ME
     RS <-- "asked only when there is something to think about" --> HR["app/home_residents.py<br/>deciding, talking, meeting"]
-    HR --> RM["resident_model.py<br/>Gemini Helium low;<br/>DeepSeek for a while when it does not answer,<br/>with the same pictures"]
+    HR --> RM["resident_model.py<br/>DeepSeek (modes: cloud, or the cloud model she runs on);<br/>Gemini Helium for a while when it does not answer,<br/>with the same pictures"]
     HR --> MEM["resident_memory.py<br/>a file each: data/home/residents/"]
     HR --> HP["happenings.py<br/>what really happened, written by the program"]
     HP --> MEM
