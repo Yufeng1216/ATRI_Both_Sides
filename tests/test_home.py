@@ -275,6 +275,20 @@ class HomeTest(unittest.TestCase):
             self.home._on_world({"event": "pages", "n": 1})
             self.assertFalse(self.home.icon.isVisible())
 
+    def test_a_page_that_begins_again_does_not_end_the_visit(self):  # however long it takes, as long as Edge has the window
+        waits = []
+        with mock.patch.object(self.home, "available", lambda: True), mock.patch("features.home.QTimer.singleShot", lambda ms, f: waits.append(f)):
+            self.home.visit()
+            self.home._on_world({"event": "pages", "n": 1})
+            self.home.window.open = True
+            self.home._on_world({"event": "pages", "n": 0})
+            for _ in range(12):
+                waits.pop()()
+            self.assertTrue(self.home.visiting)
+            self.home.window.open = False  # and now it is really shut
+            waits.pop()()
+            self.assertFalse(self.home.visiting)
+
     def test_the_gear_in_the_window_leads_in_and_out(self):
         self.home.go()
         with mock.patch.object(self.home, "available", lambda: True):

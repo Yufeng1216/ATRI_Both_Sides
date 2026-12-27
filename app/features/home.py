@@ -37,6 +37,7 @@ from home_residents import HER_FILE
 
 from .base import Behavior, guarded
 
+RELOAD = 40         # s a page may take to come back while its window is still open
 WARM_UP = 60        # s before she leaves: the world starts already, so the window opens at once
 KEEP = 180          # s an unused world stays up
 STUCK = 300         # s after which an outing is given up
@@ -709,7 +710,7 @@ class Home(Behavior):
                     self.icon.hide()
             elif self.had_page and self.at_home:
                 self.had_page = False
-                QTimer.singleShot(2500, self._window_gone)  # a reload is not a goodbye
+                QTimer.singleShot(2500, lambda: self._window_gone(RELOAD))  # a reload is not a goodbye
         elif kind in ("failed", "ended") and self.at_home:
             print(f"[home] {msg.get('why', 'ended')} (data/home/home.log)")
             self.host.on_status("Home 没能打开，详情在 data/home/home.log")
@@ -717,9 +718,11 @@ class Home(Behavior):
             self.come_back(tell=False)
 
     @guarded
-    def _window_gone(self):
+    def _window_gone(self, tries=0):
         """You closed the window: after a visit she comes back with you, else she stays there, and her icon is the way in."""
-        if self.at_home and not self.had_page:
+        if self.at_home and not self.had_page and tries and self.window.open:  # Edge still has it: the page only begins again, which takes a while
+            QTimer.singleShot(1000, lambda: self._window_gone(tries - 1))
+        elif self.at_home and not self.had_page:
             if self.visiting:
                 self.come_back()
             else:
