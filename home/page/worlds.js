@@ -16,6 +16,8 @@ const Worlds = (() => {
   W.scene = (key) => W.ready(key) ? there[key].s : null
   W.things = (key) => (there[key] ? [there[key].s.root] : []) // what of it is hung up here
   // Where everything is now. Thousands of things of a city stand still for good: those are reckoned out once.
+  // A city leaves several hundred megabytes behind that nobody needs any more; Edge would clear them away in its own good time (app/home_world.py lets us ask)
+  const tidy = () => { if (window.gc) for (const ms of [1500, 9000]) setTimeout(() => { try { window.gc({ type: 'major', execution: 'async' }) } catch { window.gc() } }, ms) }
   const lay = (g) => { g.updateMatrix(); g.matrixWorld.multiplyMatrices(g.parent.matrixWorld, g.matrix) }
   W.place = () => {
     lay(root); for (const key in shapes) lay(shapes[key])
@@ -27,7 +29,7 @@ const Worlds = (() => {
   W.feet = () => null // where one stands (home.js)
   const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {
-    const { s, warm } = there[key]; if (warm) warm.close(); delete there[key]; if (key === 'home') Props.close(); else Stories.close(key)
+    const { s, warm } = there[key]; if (warm) warm.close(); delete there[key]; tidy(); if (key === 'home') Props.close(); else Stories.close(key)
     root.remove(s.root); s.root.traverse((o) => { if (!o.geometry) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.map) m.map.dispose() }) // (the materials themselves are next to nothing, and their programs are needed again)
   }
   // Draw a triangle with the real buffers and lights, even for things out of sight.
@@ -149,7 +151,7 @@ const Worlds = (() => {
         if (!w.warm) { if ((veiled || rail) && !flight && deals) { const o = Planet.get(next); w.s.order = NearFirst.from(() => { const p = rail ? Shinkansen.platform(next) : W.feet(); return p && Planet.of(p.x) === o ? p : null }, deals) } w.warm = prepare(w.s, renderer, camera) }
         if (flight && r.late) w.late = true
         w.done = w.warm.work(veiled ? 180 : w.late || w.near ? 14 : flight || rail ? 10.5 : 5, veiled, flight || rail || w.late || w.near); w.near = w.near || (!!w.warm.near && w.warm.near())
-        if (w.done) { w.warm.close(); w.warm = null }
+        if (w.done) { w.warm.close(); w.warm = null; tidy() }
       } else {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }

@@ -151,6 +151,7 @@ class Window:
             [edge, f"--app={url}", f"--user-data-dir={PROFILE}", f"--window-size={width},{height}",
              f"--window-position={x},{y}", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
              "--disable-sync", "--disable-domain-blocking-for-3d-apis", "--hide-crash-restore-bubble", "--disable-background-mode", "--autoplay-policy=no-user-gesture-required",
+             "--js-flags=--expose-gc",  # so that what putting up a city leaves behind can be cleared at once (page/worlds.js)
              "--disable-features=msEdgeSidebarV2,Translate,msImplicitSignin"], startupinfo=info)
         self.proc = browser.Browser(proc, PROFILE)
         quiet_window.watch(self.proc)
