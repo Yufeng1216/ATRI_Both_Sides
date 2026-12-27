@@ -68,7 +68,7 @@ window.addEventListener('pointermove', (e) => {
   const look = me.on ? !!document.pointerLockElement : e.buttons & 1 && e.target === canvas()
   if (!look || (me.on && performance.now() - locked < 180 && Math.max(Math.abs(e.movementX), Math.abs(e.movementY)) > 100)) return
   const o = me.on ? me : cam; const k = me.on ? 0.0026 : 0.006
-  o.yaw -= e.movementX * k; o.pitch = Math.max(-1.5, Math.min(me.on ? 1.5 : 0.6, o.pitch - e.movementY * k))
+  o.yaw -= e.movementX * k; o.pitch = Math.max(-1.5, Math.min(1.5, o.pitch - e.movementY * k))
 }, true)
 window.addEventListener('wheel', (e) => { if (Computer.wheel(Math.sign(e.deltaY))) return; cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
 function key (e, down) {

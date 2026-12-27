@@ -47,7 +47,7 @@ window.Pad = (() => {
     if (struck(10)) run = !run; if (run !== !!keys.ran) { keys.sprint = run; keys.ran = run }
     if (down[0] !== !!was[0]) keys.jump = down[0]
     const ease = 1 - Math.exp(-dt * 18); turn = [turn[0] + (rx * round - turn[0]) * ease, turn[1] + (ry * round - turn[1]) * ease] // gentle near the middle, no jerk
-    if (down[6] && P.wheel < 2 && Math.abs(turn[1]) > 0.05) { used = true; cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far * (1 + turn[1] * 1.6 * dt) + turn[1] * dt)) } else if (Math.abs(turn[0]) + Math.abs(turn[1]) > 0.001) { const o = me.on ? me : cam; o.yaw -= turn[0] * 3 * dt; o.pitch = Math.max(-1.5, Math.min(me.on ? 1.5 : 0.6, o.pitch - turn[1] * 2 * dt)) }
+    if (down[6] && P.wheel < 2 && Math.abs(turn[1]) > 0.05) { used = true; cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far * (1 + turn[1] * 1.6 * dt) + turn[1] * dt)) } else if (Math.abs(turn[0]) + Math.abs(turn[1]) > 0.001) { const o = me.on ? me : cam; o.yaw -= turn[0] * 3 * dt; o.pitch = Math.max(-1.5, Math.min(1.5, o.pitch - turn[1] * 2 * dt)) }
     for (const i in KEYS) if (struck(i)) { if (down[6] && HELD[i] && !(P.wheel && i < 4)) { used = true; press(HELD[i]) } else press(KEYS[i]) }
     if (struck(7)) mouse('hit'); if (!down[6] && was[6]) { if (!used) mouse('use'); used = false } if (struck(11)) view()
     if (struck(1) && !down[6] && !P.wheel && /抱抱/.test(document.getElementById('held').textContent)) P.rumble(g, 380, 0.35, 0.12); was = down
