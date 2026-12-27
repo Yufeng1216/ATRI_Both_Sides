@@ -121,7 +121,7 @@ const Signs = (() => {
       const xyz = new Float32Array(mine.length * 18); const way = new Float32Array(mine.length * 18); const uv = []
       mine.forEach(([b, g], k) => { const [, x, y, w, h] = at.get(keys.get(b)); xyz.set(g.attributes.position.array, k * 18); way.set(g.attributes.normal.array, k * 18); for (const [i, j] of CORNERS) uv.push((x + 0.5 + i * (w - 1)) / WIDE, 1 - (y + 0.5 + (1 - j) * (h - 1)) / tall[n]) })
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(xyz, 3)); g.setAttribute('normal', new THREE.BufferAttribute(way, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-      const m = new THREE.Mesh(g, new THREE[dim ? 'MeshLambertMaterial' : 'MeshBasicMaterial']({ map, alphaTest: 0.5 })); if (straight) m.material.defines = { ...m.material.defines, STRAIGHT: '' }
+      const m = new THREE.Mesh(g, new THREE[dim ? 'MeshLambertMaterial' : 'MeshBasicMaterial']({ map, alphaTest: 0.5, opacity: dim ? 1 : 0.98 })); if (straight) m.material.defines = { ...m.material.defines, STRAIGHT: '' }
       if (stop) {
         const v = new THREE.Vector3(); let near = Infinity
         for (let k = 0; k < xyz.length; k += 18) near = Math.min(near, v.fromArray(xyz, k).distanceToSquared(stop))

@@ -109,17 +109,18 @@ vec3 lamps(vec3 k, vec2 at) {
   vec3 d = normalize(look); vec3 c = (beamAt[0].xyz + beamAt[1].xyz) * .5 + beamWay * 2.6; float near0 = max(.1, dot(c, d)); if (length(c - d * near0) > 4.) return k; float end = min(z * length(look), near0 + 3.4); float from = max(.1, near0 - 3.4); if (end < from) return k;
   float air0 = 0.; float jump = fract(sin(dot(at, vec2(127.1, 311.7))) * 4375.5); for (int i = 0; i < 9; i++) air0 += beam(d * mix(from, end, (float(i) + jump) / 9.), .02); return k + warm * air0 / 9. * (end - from) * .02;
 }
+${window.Cast ? Cast.GLSL : 'vec3 castOn(vec3 k, vec2 at) { return k; }'}
 ${window.Shine ? Shine.GLSL : 'vec3 shine(vec3 k, vec2 at) { return k; }'}
 ${window.Mist ? Mist.GLSL : 'vec3 mist(vec3 k, vec2 at) { return k; }'}
 void main() { // four looks at every spot, for smooth lines
-  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(mist(lamps(gl_FragColor.rgb, at), at), at), vec3(1.)); gl_FragColor.a = share;
+  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(mist(lamps(castOn(gl_FragColor.rgb, at), at), at), at), vec3(1.)); gl_FragColor.a = share;
 }`
   const v3 = () => new THREE.Vector3(); I.beam = { much: 0, at: [v3(), v3()], way: v3(), up: v3() } // out in the world
   const beams = (eye) => { const b = I.beam; const m = eye.matrixWorldInverse; b.at.forEach((p, i) => { const q = ray.copy(p).applyMatrix4(m); U.beamAt.value[i].set(q.x, q.y, q.z, b.much) }); U.beamWay.value.copy(b.way).transformDirection(m); U.beamUp.value.copy(b.up).transformDirection(m) }; const ray = v3()
   I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
     I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, share: { value: 1 }, near: { value: 1 }, far: { value: 1 }, wide: { value: new THREE.Vector2() }, beamAt: { value: [0, 1].map(() => new THREE.Vector4()) }, beamWay: { value: new THREE.Vector3() }, beamUp: { value: new THREE.Vector3() } }
-    if (window.Shine) Object.assign(U, Shine.uniforms()); if (window.Mist) Object.assign(U, Mist.uniforms())
+    if (window.Shine) Object.assign(U, Shine.uniforms()); if (window.Mist) Object.assign(U, Mist.uniforms()); if (window.Cast) Object.assign(U, Cast.uniforms())
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }
@@ -147,6 +148,7 @@ void main() { // four looks at every spot, for smooth lines
   }
   function press (renderer, draw, what, eye, last = () => {}) {
       renderer.setRenderTarget(target); const auto = what.autoUpdate; what.autoUpdate = false; try { draw(what, eye) } finally { what.autoUpdate = auto } U.near.value = eye.near; U.far.value = eye.far; U.wide.value.y = Math.tan(eye.fov * Math.PI / 360); U.wide.value.x = U.wide.value.y * eye.aspect; beams(eye)
+      if (window.Cast) Cast.gather(renderer, draw, what, eye)
       if (window.Shine) Shine.gather(renderer, draw, target, U, eye)
       renderer.setRenderTarget(null); last(); draw(scene, camera)
   }

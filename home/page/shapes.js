@@ -13,7 +13,7 @@ const Shapes = (() => {
   const MATS = {
     body: new THREE.MeshLambertMaterial(white),
     small: new THREE.MeshLambertMaterial({ ...white, opacity: 0.15 }), // little plants and pebbles: hardly any ink (ink.js goes by the opacity), or they would be black blots
-    glow: new THREE.MeshBasicMaterial(white),
+    glow: new THREE.MeshBasicMaterial({ ...white, opacity: 0.98 }),
     glass: new THREE.MeshLambertMaterial({ ...white, transparent: true, opacity: 0.3, depthWrite: false }),
     shade: new THREE.MeshBasicMaterial({ color: 0x2a2440, transparent: true, opacity: 0.075, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2 })
   }
@@ -24,7 +24,7 @@ const Shapes = (() => {
   MATS.pane = lit(new THREE.MeshBasicMaterial(white)); if (LIVE && window.Depths) window.Depths.lit(MATS.pane)
   // 'room': like body, but inside a house whose lamps are on: at night it keeps its own colours (tokyo_flank.js)
   const warm = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vColor * vec3(.74, .66, .54) * night;') }; m.customProgramCacheKey = () => 'room'; return m }
-  MATS.room = warm(new THREE.MeshLambertMaterial(white))
+  MATS.room = warm(new THREE.MeshLambertMaterial({ ...white, opacity: 0.98 })) // .98: no shadow of the sun falls on it (cast.js)
   // 'flood': what has floodlights on it (the red tower, the great dome). By day its own colour; at night the hue in that colour comes out, pure: orange burns, cream turns to gold, a breath of lilac to violet.
   const flood = (m) => { m.onBeforeCompile = (s) => { s.uniforms.night = S.night; s.fragmentShader = 'uniform float night;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float most = max(vColor.r, max(vColor.g, vColor.b)), least = min(vColor.r, min(vColor.g, vColor.b)) * .9; totalEmissiveRadiance += (vColor - least) / max(most - least, .02) * most * .92 * night; diffuseColor.rgb *= 1. - .6 * night;') }; m.customProgramCacheKey = () => 'flood'; return m }
   MATS.flood = flood(new THREE.MeshLambertMaterial(white))

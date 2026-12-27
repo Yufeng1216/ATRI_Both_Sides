@@ -36,6 +36,14 @@ const TokyoGround = (() => {
 uniform highp sampler2D plan;
 vec4 at(int row,int i){ return texelFetch(plan,ivec2(i,row),0); }
 vec3 slabs(vec2 p,float s){ vec2 uv=p*s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=abs(fract(uv)-.5); return mix(c(0xb3b7bd),c(0xdadee3),hash(floor(uv)))*(.84+.16*on(max(j.x,j.y)-.46,.03)); }
+// asphalt as it is drawn: one flat tone, little stones in it, a gutter along the kerb, here and there a mended place; the stones go before they would flicker
+vec3 tarmac(vec2 q,float d,vec3 k){
+  float see=1.-smoothstep(.006,.022,max(fwidth(q.x),fwidth(q.y))); k*=.985+.05*smoothstep(.35,.65,noise(q*.33));
+  vec2 e=mat2(.94,.34,-.34,.94)*q/vec2(7.3,5.7), i=floor(e); vec2 z=(e-i-.3-.4*hash2(i))*vec2(7.3,5.7); vec2 r=vec2(.5,.35)+vec2(.7,.5)*hash2(i+3.); float m=max(abs(z.x)-r.x,abs(z.y)-r.y);
+  if(hash(i+8.)<.34){ k*=mix(1.,.9,on(m,.015)); k=mix(k,k*.72,on(abs(m)-.012,.012)*(.35+.65*see)); }
+  vec2 a=dots(q,.13,.011,.5), b=dots(q+3.7,.19,.017,.55); k*=1.+see*(.2*a.x-.24*b.x);
+  return mix(k,k*.84,on(abs(d+.1)-.05,.03));
+}
 // Ginza: great slabs of pale granite, a strip of brass now and then and small lights in the ground. Roppongi: long bars of basalt, some of them pale, with a thin line of light.
 vec3 rich(vec2 p,int w){
   if(w==9){ vec2 s=vec2(1.9,.95), uv=p/s; uv.x+=mod(floor(uv.y),2.)*.5; vec2 j=(.5-abs(fract(uv)-.5))*s; vec3 k=mix(c(0xc2c8d2),c(0xe6e7e9),hash(floor(uv)))*(.96+.07*noise(p*vec2(3.,11.))); k=mix(k,c(0x8590a0),on(min(j.x,j.y)-.012,.012));
@@ -73,7 +81,7 @@ vec3 ground(vec2 p){
   { vec2 b=floor(q*1.1); col=mix(col,mod(b.x+b.y,2.)<.5?c(0xffc9dc):c(0xd8eefc),on(pink,.03)); }
   // asphalt, its kerbs and lines
   float tar=min(min(road,avenue),cross1);
-  col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,fine1?mix(c(0x3b4252),c(0x464e60),fine):mix(c(0x565c6d),c(0x666c7e),fine),on(tar,.03)); if(fine1) col=mix(col,c(0xe8ebf0),on(abs(tar+.32)-.035,.012));
+  col=mix(col,c(0xd9d6d0),on(tar-.13,.02)); col=mix(col,tarmac(q,tar,fine1?c(0x404758):c(0x5e6475)),on(tar,.03)); if(fine1) col=mix(col,c(0xe8ebf0),on(abs(tar+.32)-.035,.012));
   col=mix(col,c(0xf4f1e6),on(abs(avenue+.3)-.045,.015)*on(-road,.05)*step(0.,road)); col=mix(col,c(0xf4f1e6),on(abs(avenue+${n(Sites.AVENUE)})-.05,.015)*step(.45,fract((q.x+q.y)*.4))*step(road,20.)*step(0.,road));
   col=mix(col,c(0xf4f1e6),on(mid-.045,.015)*step(.45,fract(line1*.42))*step(.1,avenue)*step(.1,cross1));
   float z=9.; for(int i=int(more.y);i<int(more.z);i++){ vec4 s=at(4,i); vec2 e=q-s.xy; float u=dot(e,s.zw), k=dot(e,vec2(-s.w,s.z)); z=min(z,max(max(abs(u)-.62,abs(k)-at(5,i).x+.2),bars(k))); } col=mix(col,c(0xfaf7ee),on(z,.02));

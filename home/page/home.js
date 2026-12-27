@@ -123,6 +123,7 @@ function before (renderer, camera) {
   const light = /tokyo|kyoto/.test(here) ? Season.sun(hour) : hour // long days in summer, short ones in winter
   Thunder.tick(dt, flying ? '' : here, me.on ? you : her)
   Shine.tick(t, dt, light, here, Sky.turn || cam.turn, scene.children.find((o) => o.isDirectionalLight), { night: Sky.night, cover: (WeatherShow.cover || 0), air: Sky.air, flying })
+  Cast.tick(dt, here, flying, scene.children.find((o) => o.isDirectionalLight), Sky.turn || cam.turn, { night: Sky.night || 0, cover: WeatherShow.cover || 0, dusk: Math.min(1, Sky.glow || 0) })
 
   const who = eyes()
   if (who.placed) {

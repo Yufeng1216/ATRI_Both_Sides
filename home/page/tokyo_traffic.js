@@ -306,7 +306,7 @@ const Traffic = (() => {
       }
       const base = attr('base',3), up = attr('upAxis',3), front = attr('front',3), state = attr('state',4), coat = attr('coat',3)
       for (const [n,c] of cars.entries()) if (!c.coat) c.coat = window.Autos ? Autos.coat(kind,n) : new THREE.Color(0xffffff)
-      const mesh = new THREE.Mesh(g,mat)
+      const mesh = new THREE.Mesh(g,mat); mesh.userData.casts = true // (cast.js)
       mesh.frustumCulled = false
       root.add(mesh); batches.push({cars,base,up,front,state,coat,fine,mesh,g})
     }

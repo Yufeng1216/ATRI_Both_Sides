@@ -272,7 +272,7 @@ const Crowd = (() => {
           p.long = p.far[p.far.length-1]
         }
       })
-      const mesh = new THREE.Mesh(g,mat)
+      const mesh = new THREE.Mesh(g,mat); mesh.userData.casts = true // (cast.js)
       if (!batches.length) g.addEventListener('dispose',() => mat.dispose())
       mesh.frustumCulled = false
       if (indoor) mesh.userData.wide = 3+Math.max(...people.map((p) => Math.max(...p.route.map(([x,z]) => hypot(x,z)))))
