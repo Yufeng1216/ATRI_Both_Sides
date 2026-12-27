@@ -24,6 +24,8 @@ Ask her about the weather, to look something up or to open a program. When you a
 
 She remembers what you tell her, even if the network or the power goes out. And if you have been quiet for too long, she comes to you first.
 
+She does not have a word for everything, though. While you are asleep she keeps quiet, and sometimes a nod is enough.
+
 ## The other side: Home
 
 <img src="docs/assets/home.webp" alt="Leaving Radish Star on the whale bus, a walk in Bikini Bottom, a drive through Tokyo, the Shinkansen, Kyoto in the snow" width="100%" />
