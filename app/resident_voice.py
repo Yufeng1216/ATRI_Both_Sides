@@ -63,7 +63,7 @@ class Voices:
         if self.ready() and not self.at_work:
             self.at_work = threading.Thread(target=self._work, daemon=True)
             self.at_work.start()
-        if who and self.ready():
+        if who and self.ready() and (self.gsv is None or (self.gsv and (who, "calm") not in self.gsv.clips)):
             self.jobs.put((0, who, "", {}))
 
     def say(self, who, text, voice):
@@ -105,7 +105,9 @@ class Voices:
         """Which of the two speaks for somebody; loaded when first needed."""
         if self.gsv is not False and resident_gsv.Gsv.ready() and resident_gsv.Gsv.knows(who):
             try:
-                self.gsv = self.gsv or resident_gsv.Gsv().load()
+                if not self.gsv:
+                    self.gsv = resident_gsv.Gsv().load()
+                    self.gsv.speak(who, "calm", "你好。")  # to nobody: much of it is only loaded at the first word, and by whoever listens
                 self.gsv.clip(who, "calm")
                 return True
             except Exception as e:  # noqa: BLE001  then the other one speaks

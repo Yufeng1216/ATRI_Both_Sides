@@ -22,6 +22,7 @@ from context_fold import Fold, told as folded
 
 CLOUD = "deepseek"  # in settings.json: the cloud model first
 HELIUM = "gemini-helium-low"
+AGAIN = (requests.ConnectionError, requests.ConnectTimeout)  # as a rule nobody has heard the question then: it is asked once more
 REST = 600   # s without a model after it failed (out of quota, signed out, no network)
 IDLE = 900   # s after which the unused program is closed
 FAILS = (CliError, OSError, requests.RequestException, KeyError, ValueError, TypeError, IndexError)
@@ -34,6 +35,7 @@ class Model:
         self.choice = ""  # what you chose in 设置 → 居民模型: "api:<mode>", "agy:<mode>", or "" for what settings.json says
         self.cloud_rest = 0.0  # till then the cloud model is not asked
         self.lock, self.agy, self.rest_until, self.used = threading.RLock(), None, 0.0, 0.0
+        self.web = requests.Session()  # the line stays open from one question to the next
         self.talks = {}  # key: [system, messages, whether Helium has it, what no longer fits (for DeepSeek)]
 
     # ----- which -----
@@ -211,7 +213,11 @@ class Model:
             last = messages[-1]
             messages = [*messages[:-1], {**last, "content": [{"type": "text", "text": last["content"] + ask}, *({"type": "image_url", "image_url": {"url": vision.data_url(i)}} for i in images)]}]
         body = {"model": c["chat_model"], "messages": messages, "stream": False, "max_tokens": 3000, "thinking": {"type": "enabled"}, "reasoning_effort": self.set["effort"]}
-        r = requests.post(c["chat_url"], json=body, headers={"Authorization": f"Bearer {cloud_api_key(self.config)}"}, timeout=(5, 40))
+        ask = lambda: self.web.post(c["chat_url"], json=body, headers={"Authorization": f"Bearer {cloud_api_key(self.config)}"}, timeout=(4, 40))
+        try:
+            r = ask()
+        except AGAIN:
+            r = ask()
         r.raise_for_status()
         data = r.json()
         u = data.get("usage") or {}

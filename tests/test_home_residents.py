@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -135,7 +136,7 @@ class MindTest(unittest.TestCase):
         model = resident_model.Model({}, self.dir)
         model.helium, model.cloud, model.count = lambda: None, lambda: {"chat_model": "m", "chat_url": "u"}, mock.Mock()
         answer = mock.Mock(**{"json.return_value": {"choices": [{"message": {"content": "好"}}]}})
-        with mock.patch.object(resident_model.requests, "post", return_value=answer) as post, mock.patch.object(resident_model, "cloud_api_key", return_value="k"):
+        with mock.patch.object(model.web, "post", return_value=answer) as post, mock.patch.object(resident_model, "cloud_api_key", return_value="k"):
             sent = lambda: post.call_args[1]["json"]["messages"]
             model.open("vivi", "s")
             for call, ask in ((lambda: model.once("decide", "s", "t", ["jpeg"]), resident_sight.IN_JSON), (lambda: model.say("vivi", "t", ["jpeg"]), resident_sight.IN_TALK)):
@@ -145,6 +146,13 @@ class MindTest(unittest.TestCase):
             model.say("vivi", "u")  # only with its own turn
             self.assertEqual([m["content"] for m in sent()], ["s", "t", "好", "u"])
         self.assertEqual([c[0][2] for c in model.count.call_args_list], [1, 1, 0])
+
+    def test_a_line_that_broke_is_tried_once_more(self):  # and not another model for ten minutes
+        model = resident_model.Model({}, self.dir)
+        model.helium, model.cloud, model.count = lambda: None, lambda: {"chat_model": "m", "chat_url": "u"}, mock.Mock()
+        answer = mock.Mock(**{"json.return_value": {"choices": [{"message": {"content": "好"}}]}})
+        with mock.patch.object(model.web, "post", side_effect=[resident_model.requests.ConnectTimeout(), answer]), mock.patch.object(resident_model, "cloud_api_key", return_value="k"):
+            self.assertEqual(model.once("decide", "s", "t"), "好")
 
     def test_a_talk_is_remembered_once_and_corrected(self):
         self.m.learn({"summary": "他说他养了一只狗", "facts": ["他养了一只狗", "他怕打雷"], "name": "小枫", "told_name": "yes", "closer": "x"}, "talk 1")
@@ -335,6 +343,30 @@ class VoiceTest(unittest.TestCase):
         from resident_gsv import feel
         for text, mood in (("你来了！太好了！", "happy"), ("没关系，慢慢来。", "soft"), ("今天有点冷。", "calm"), ("诶，等一下！", "lively"), ("我有点想哭。", "sad"), ("你别笑我……", "shy")):
             self.assertEqual(feel(text), mood, text)
+
+    def test_a_long_sentence_begins_at_its_comma(self):
+        from resident_gsv import begin
+        self.assertEqual(begin(["我早上去河边走了一大圈，看到好多人在放风筝。", "好玩。"]), ["我早上去河边走了一大圈，", "看到好多人在放风筝。", "好玩。"])
+        self.assertEqual(begin(["你好呀，今天的风好舒服。"]), ["你好呀，今天的风好舒服。"])  # short enough, or too little before the comma
+        self.assertEqual(begin(["嗯，我刚才一直在想晚上到底吃点什么。"]), ["嗯，我刚才一直在想晚上到底吃点什么。"])
+        self.assertEqual(begin([]), [])
+
+    def test_a_clip_made_ready_is_kept(self):
+        import numpy as np
+        import resident_gsv
+        a = SimpleNamespace(sound=(np.ones((1, 4), "f4"), np.ones((1, 2), "f4")), **{k: np.arange(3) for k in resident_gsv.KEPT[:-1]}, global_emb_advanced=None)
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("prompt_encoder_fp16.bin", "vivi.calm.flac"):
+                with open(os.path.join(d, name), "wb") as f:
+                    f.write(b"x")
+            with mock.patch.object(resident_gsv, "MODEL", d), mock.patch.object(resident_gsv, "CLIPS", d):
+                g = resident_gsv.Gsv()
+                g.said = {"calm": "你好"}
+                g._keep("vivi", "calm", a)
+                b = g._kept("vivi", "calm")
+                self.assertEqual((b.ssl_content.tolist(), b.global_emb_advanced, b.sound[1].shape), ([0, 1, 2], None, (1, 2)))
+                g.said = {"calm": "再见"}
+                self.assertIsNone(g._kept("vivi", "calm"))  # other words: it has to be made again
 
     def test_whole_sentences(self):
         from resident_gsv import sentences

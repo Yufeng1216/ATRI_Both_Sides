@@ -4,10 +4,12 @@ home/residents/voices/<id>.<mood>.flac are the clips a voice is made from: five 
 from a description (Qwen3-TTS VoiceDesign), nobody's real voice; said.json holds their words. The engine copies how a clip speaks;
 what it sounds like it takes from the calm clip as well, so that somebody stays the same person in every mood.
 The model is the untrained one, turned to ONNX into models/voices/residents-gsv (docs/ARCHITECTURE.md). Used by resident_voice.py."""
+import hashlib
 import json
 import os
 import re
 import threading
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -19,6 +21,7 @@ CLIPS = os.path.join(ROOT, "home", "residents", "voices")
 RATE = 32000
 SAME = 0.55  # how much of the sound of a voice comes from the calm clip
 TAKES = 2
+KEPT = ("phonemes_seq", "text_bert", "ssl_content", "audio_32k", "global_emb", "global_emb_advanced")  # what the engine takes from a clip
 
 # what a reply feels like, by its own words; the first that fits
 FEELS = [
@@ -46,6 +49,16 @@ def sentences(text, least=5):
         last = out.pop()
         out[-1] += last
     return out
+
+
+def begin(parts, least=5, long=12):
+    """The first sentence up to its comma, if it is a long one: so the voice begins sooner."""
+    first = parts[0] if parts else ""
+    if len(re.sub(r"\W", "", first)) > long:
+        for comma in re.finditer(r"[，,、—]+", first):
+            if len(re.sub(r"\W", "", first[:comma.end()])) >= least and len(re.sub(r"\W", "", first[comma.end():])) >= least:
+                return [first[:comma.end()], first[comma.end():], *parts[1:]]
+    return parts
 
 
 class Gsv:
@@ -94,6 +107,8 @@ class Gsv:
         """The clip of somebody in a mood, ready to be copied. Kept here, not among ATRI's (hers are looked up in a cache of ten)."""
         mood = mood if os.path.isfile(os.path.join(CLIPS, f"{who}.{mood}.flac")) else "calm"
         with self.lock:
+            if (who, mood) not in self.clips and self._kept(who, mood):
+                self.clips[who, mood] = self._kept(who, mood)
             if (who, mood) not in self.clips:
                 from genie_tts.Audio.ReferenceAudio import ReferenceAudio
                 path = os.path.join(CLIPS, f"{who}.{mood}.flac")
@@ -115,7 +130,39 @@ class Gsv:
                     a.audio_32k, a.audio_16k = both
                 a.update_global_emb(self.parts[4])
                 self.clips[who, mood] = a
+                self._keep(who, mood, a)
             return self.clips[who, mood]
+
+    def _file(self, who, mood):
+        """Where a clip made ready lies: another name as soon as anything it is made from changes."""
+        h = hashlib.sha1(repr((self.told(who, mood), SAME, os.path.getsize(os.path.join(MODEL, "prompt_encoder_fp16.bin")))).encode())
+        for m in (mood, "calm"):
+            with open(os.path.join(CLIPS, f"{who}.{m}.flac"), "rb") as f:
+                h.update(f.read())
+        return os.path.join(MODEL, "ready", f"{who}.{mood}.{h.hexdigest()[:12]}.npz")
+
+    def _keep(self, who, mood, a):
+        """Seconds of work, the same every time: kept on this computer."""
+        try:
+            path = self._file(who, mood)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            for old in os.listdir(os.path.dirname(path)):
+                if old.startswith(f"{who}.{mood}."):
+                    os.remove(os.path.join(os.path.dirname(path), old))
+            part = path[:-4] + ".part.npz"
+            np.savez(part, sound_32k=a.sound[0], sound_16k=a.sound[1], **{k: getattr(a, k) for k in KEPT if getattr(a, k, None) is not None})
+            os.replace(part, path)
+        except OSError as e:
+            print(f"[resident voice] not kept: {type(e).__name__}")
+
+    def _kept(self, who, mood):
+        try:
+            with np.load(self._file(who, mood), allow_pickle=False) as f:
+                a = SimpleNamespace(**{k: f[k] if k in f.files else None for k in KEPT}, sound=(f["sound_32k"], f["sound_16k"]))
+            a.update_global_emb = lambda **_: None
+            return a
+        except (OSError, ValueError, KeyError):
+            return None
 
     def told(self, who, mood):
         """(what a clip says, in which language): said.json, or <who>.said.json for a voice that was not made for this."""
@@ -134,7 +181,7 @@ class Gsv:
         """What can be spoken of a line, sentence by sentence, and the mood of the whole."""
         import voice
         said = voice.clean_for_tts(text)
-        return [p for s in sentences(said) for p in voice.split_for_tts(s)], feel(text)
+        return begin([p for s in sentences(said) for p in voice.split_for_tts(s)]), feel(text)
 
     def speak(self, who, mood, text, stop=lambda: False):
         best = None

@@ -28,6 +28,7 @@ from resident_memory import HIM, STAGES, Mind
 from resident_model import FAILS, Model, object_in
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "home", "residents")
+EARLY = 25  # s after they are there their voices are made ready
 HER = "atri"
 HER_NAME = "亚托莉"
 MANNER = (
@@ -174,6 +175,11 @@ class Residents(QObject):
         for i in self.who:
             self._dates(i)
         self.tidy()
+        first = next((i for i, w in self.who.items() if w.get("voice")), None)
+        if first:  # their voices are ready before you meet the first of them, but not while the city is still being put up
+            later = threading.Timer(EARLY, self.voices.warm, (first,))
+            later.daemon = True
+            later.start()
 
     def _bonds(self):
         self.world.send("resident_bonds", all={i: m.bond() for i, m in self.mind.items()})
