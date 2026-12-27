@@ -80,7 +80,7 @@ window.Vr = (() => {
     own.fog = scene.fog; own.environment = scene.environment; own.children = list; const flat = plain ? () => {} : Stereo.alike(spot); renderer.setRenderTarget(spot); try { return f() } catch (e) { console.warn('VR: ' + e.message); return null } finally { renderer.setRenderTarget(null); flat(); own.children = [] }
   }
   const lamps = () => { const all = []; scene.traverseVisible((o) => { if (o.isLight) all.push(o) }); return all }
-  const begin = (lights, o, k, plain) => apart([...lights, Object.create(o, { material: { value: k }, children: { value: [] } })], () => Stereo.early(() => renderer.compile(own, camera)), plain) // → what is still being made, or null
+  const begin = (lights, o, k, plain) => apart([...lights, Object.create(o, { material: { value: k }, children: { value: [] } })], () => { const p = Stereo.early(() => renderer.compile(own, camera)); if (p) renderer.properties.get(k).outputEncoding = null; /* else three would take it for done, and go on with the window's */ return p }, plain) // → what is still being made, or null
   function touch (lights, o, plain) { // three corners of it, on a sheet of one dot
     const range = o.geometry.drawRange; const count = range.count; const seen = o.visible; const cull = o.frustumCulled; o.visible = true; o.frustumCulled = false; range.count = Math.min(count, 3); apart([...lights, o], () => Worlds.draw(own, camera), plain); range.count = count; o.visible = seen; o.frustumCulled = cull
   }
