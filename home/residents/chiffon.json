@@ -245,7 +245,9 @@
    "塌掉的那边给我，你吃高的这边。"
   ]
  },
- "voice": null,
+ "voice": {
+  "own": true
+ },
  "temper": {
   "social": 0.75,
   "novelty": 0.8,
