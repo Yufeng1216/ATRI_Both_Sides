@@ -145,6 +145,17 @@ class PlaceTest(unittest.TestCase):
         self.assertEqual(d[1], [[True, False, True, True, True, 1, True, True, doors] for doors in
                                 [["shibu", "shibu.room"], ["vivi", "vivi.room"], ["victoria"], ["maya"], ["chiffon"]]])
 
+    def test_their_own_words_and_cupboard(self):  # what they say they do finds a motion; what they choose to wear they wear, but not to bed
+        d = node("""
+            const M = require('./page/motions'); const { names, ACTS } = require('./page/resident_alive'); const C = require('./residents_closet'); const R = require('./residents').Residents.prototype
+            for (const n in M.ALSO) if (!ACTS[n]) wrong.push(n); for (const n of names) if (M.find(n, names) .split('|')[0] !== n) wrong.push('itself ' + n)
+            const said = ['踮着脚四处张望', '害羞地拉拉衣角', '轻轻点了点头', '吐了吐舌头', '盯着烤箱看'].map((t) => M.find(t, names)); const vivi = { ...require('./residents/vivi.json'), id: 'vivi' }
+            const dress = (picked, bed) => { const p = { who: vivi, picked, outfit: '', at: {}, key: 'tokyo' }; R._dress.call({ guest: {}, _here: () => false }, p, { home: true, bed, does: bed ? '睡觉' : '烤面包' }, true); return p.outfit }
+            say([wrong, said, M.find('在空中转三圈蹲下种花', names, { 47: '蹲下种花' }), C.shown(vivi).length > 3, dress({ id: 'knit', at: Date.now() }), dress({ id: 'knit', at: Date.now() }, true) !== 'knit', dress({ id: 'gone', at: Date.now() }) !== 'gone'])""")
+        self.assertEqual(d[0], [])
+        self.assertEqual(d[1], ["东张西望", "拉衣角|shy", "点头", "|tongue", ""])
+        self.assertEqual(d[2:], ["#47", True, "knit", True, True])
+
     def test_manner(self):  # sad, tired or before a stranger nobody skips about; the eyes look away as long as people's do; words bring their gestures
         d = node("""
             const M = require('./page/manner'); const { ACTS } = require('./page/resident_alive')

@@ -16,6 +16,7 @@ import time
 from PyQt5.QtCore import QObject, pyqtSignal
 
 from happenings import Happenings
+import resident_choice
 import resident_sight
 from home_eyes import left_out
 import resident_manner
@@ -47,8 +48,8 @@ TALKING = (
     "你和他之间只会是普通的朋友情谊：不谈恋爱，不说暧昧或性的话题，对方提起就自然地岔开。不要索要他的住址、电话、证件、密码这类信息。\n"
     "约他或答应他见面时，说清楚地点和时间；你会真的去。\n"
     "让人听得出是你在说话：有自己的口头习惯、看法和小脾气，说具体的东西，不说“挺好的”“还不错”这种谁都能说的话，也不要像客服。话可以短，但不能空。\n"
-    "想配一个动作时，在最前面写一个标签，例如 <点头>；只能用：{acts}。多数话不需要。\n"
-    "不是每句话都要开口回答：点个头、笑一下就够的时候，只写标签、不写字也很自然；他问了你问题、在等你说话时才一定要说。\n"
+    "身体会跟着话动：想配一个动作时，在最前面写一个标签，用自己的话说此刻怎么动，不超过十个字，例如 <歪着头想了想>。多数话不需要。\n"
+    "不是每句话都要开口回答：点个头、笑一下就够的时候，只写标签、不写别的也很自然；他问了你问题、在等你说话时才一定要说。\n"
     "对话会自然结束：该说的说完了、你还有事、或者他道别时，说一句道别的话，并在最后加上 <走>。和陌生人通常说几个来回就各走各的，越熟聊得越久。")
 DECIDING = (
     "你在替一个人决定：接下来是照自己的日程过，还是临时去做点别的。按这个人的性格、心情、天气、时间、记得的事和刚发生的事来想，像真人那样有理由地偶尔改变主意；照日程过也很正常，但人会走神，会被眼前的东西吸引，会忽然想起一件事，也会想偷个懒：有一点点理由就可以换一换。"
@@ -56,12 +57,12 @@ DECIDING = (
     "下雨未必还想去户外，爱热闹的人看见烟花会多留一会儿，约好的事会放在心上，刚做过的事不会马上再做。附来的图片是这个人此刻眼前看到的画面。\n"
     "只能从给出的清单里选，清单是现在真实能做的事，格式是“编号 做什么”。也可以去找清单里写着的熟人。\n"
     '只输出 JSON：{"place": 编号或 null（null 就是照日程）, "find": "要去找的人的名字，不找就空字符串", "minutes": 在那里待几分钟（3 到 40）, "run": 是否跑着去, "why": "一句第一人称的理由，二十字以内", "mood": "此刻心情，六个字以内", '
-    '"acts": [到了以后会有的小动作，从【小动作】里选 2 到 4 个，要像这个人此刻的样子], "mutter": "到了那里小声嘀咕的一句话，十五字以内，具体、像真人，没有就空字符串"}')
+    '"acts": [到了以后会有的 2 到 4 个小动作，' + resident_choice.ACT + '，要像这个人此刻的样子], "mutter": "到了那里小声嘀咕的一句话，十五字以内，具体、像真人，没有就空字符串"}')
 NOTICING = (
     "有个人走到下面这个人旁边，站着没说话，已经好几秒了。按这个人的性格、心情、手上的事和两人的关系，写出此刻自然的反应。\n"
     "陌生人：多半只是看一眼、让一让或者继续忙自己的；性格外向，或者觉得对方像是迷路了、想看自己手上的东西时，才会先开口，客气、简短。认识的人：会打招呼，可以接上次聊过的事。熟人和朋友：自然地说起眼前的事，不客套。\n"
     "先开口的话要具体，和眼前看到的、手上在做的事有关，不要问“有什么可以帮您”这种客服话，不催对方回答，对方不接也没关系。附来的图片是这个人此刻眼前看到的画面。\n"
-    '只输出 JSON：{"act": "从【小动作】里选一个，没有就空", "say": "说出口的一句话，二十字以内，不说就空字符串"}')
+    '只输出 JSON：{"act": "此刻身体的一个动作，' + resident_choice.ACT + '，没有就空", "say": "说出口的一句话，二十字以内，不说就空字符串"}')
 PARTING = (
     "下面是一个人和“他”刚结束的一次对话。请站在这个人的角度，写下留在心里的东西。只根据对话里真的说过的话，不猜，不补。\n"
     '只输出 JSON：{"summary": "第一人称，一句话，这次和他聊了什么", "feeling": "当时的感受，十个字以内，没有就空", "weight": 1 到 5（大多数是 2，影响很久的才 4 以上）, '
@@ -112,7 +113,7 @@ class Residents(QObject):
         self.who, self.places, self.mind, self.talk, self.meets = {}, {}, {}, {}, {}
         self.asked = {"decide": [], "talk": [], "meet": [], "notice": []}  # when, for the limits of an hour
         self.set = {"enabled": True, "decisions_per_hour": 24, "talk_replies_per_hour": 120, "meetings_per_hour": 6, "notices_per_hour": 12}
-        self.acts, self.opened = [], {}  # the small acts there are (home/page/resident_alive.js); who spoke first: (when, what)
+        self.opened = {}  # who spoke first: (when, what)
         self.voices = resident_voice.Voices(lambda **d: self.world.send("resident_voice", **d))
         self.her_memory = lambda name: []  # [(id, text)] what she may tell somebody of her days in Home
         self.night, self.tidied = threading.Lock(), 0.0
@@ -166,7 +167,6 @@ class Residents(QObject):
         except (OSError, ValueError):
             pass
         self.voices.on, self.voices.threads = bool(self.set.get("voices", True)), int(self.set.get("voice_threads", 2))
-        self.acts = [str(a) for a in msg.get("acts") or []]
         self.who = {w["id"]: w for w in msg.get("who") or []}
         self.places = {p["key"]: {n: (ward, does) for n, ward, does in p["list"]} for p in msg.get("places") or []}
         self.mind = {i: Mind(os.path.join(self.folder, f"{i}.db"), w) for i, w in self.who.items()}
@@ -276,16 +276,16 @@ class Residents(QObject):
         user = (f"{self.person(who)}\n\n{self.now(msg, self.beside(who, msg))}\n刚才：{msg.get('why')}。\n日程现在这一段：{msg.get('plan')}。下一段：{msg.get('next')}。\n"
                 f"今天做过：{m.today() or '刚出门'}。" + (f"\n想起的事：{'；'.join(m.line(x) for x in minded)}。" if minded else "")
                 + "".join(f"\n约好了{d['text']}（{time.strftime('%m月%d日 %H:%M', time.localtime(d['due']))}），到时候会去。" for d in dates)
-                + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + f"\n\n【小动作】{'、'.join(self.acts)}")
+                + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + resident_choice.cupboard(msg))
         pictures, more = self.eyes(who)
-        a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING, user + more, pictures))
+        a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING + (resident_choice.WEAR if msg.get("closet") else ""), user + more, pictures))
         resident_will.learn(m, a)
         resident_sight.keep(m, a.get("seen"))
         place, find = a.get("place"), str(a.get("find") or "").strip()
         return {"id": who, "kind": "decide", "n": msg.get("n"), "place": place if isinstance(place, int) and not isinstance(place, bool) else None,
                 "find": resident_will.YOU if find == HIM and resident_will.in_sight(msg, m) else next((i for i in known if find and self.name(i) == find), None),
                 "minutes": a.get("minutes") if isinstance(a.get("minutes"), (int, float)) else 10, "run": a.get("run") is True, "why": str(a.get("why") or ""), "mood": str(a.get("mood") or ""),
-                "acts": [x for x in a.get("acts") or [] if x in self.acts], "mutter": self.spoken(a.get("mutter"))}
+                "acts": resident_choice.acts(a.get("acts")), "wear": resident_choice.chosen(msg, a.get("wear")), "mutter": self.spoken(a.get("mutter"))}
 
     @staticmethod
     def spoken(text):
@@ -295,14 +295,14 @@ class Residents(QObject):
         """You stand beside them and say nothing: one act, perhaps a few words."""
         who, m = msg["id"], self.mind[msg["id"]]
         user = (f"{self.person(who, whole=m.stage > 0)}\n\n{self.now(msg, self.beside(who, msg))}" + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + (f"\n为什么过来：{msg['came']}。" if msg.get("came") else "") + "\n" + resident_will.told(m)
-                + f"\n和站在旁边的人的关系：{STAGES[m.stage][1]}。\n{m.about_you()}\n\n【小动作】{'、'.join(self.acts)}")
+                + f"\n和站在旁边的人的关系：{STAGES[m.stage][1]}。\n{m.about_you()}")
         pictures, more = self.eyes(who)
         a = object_in(self.model.once("notice", resident_will.COMING if msg.get("came") else NOTICING, user + more, pictures))
         resident_sight.keep(m, a.get("seen"))
         text = self.spoken(a.get("say"))
         if text:
             self.opened[who] = (time.time(), text)
-        return {"id": who, "kind": "notice", "act": a.get("act") if a.get("act") in self.acts else "", "text": text}
+        return {"id": who, "kind": "notice", "act": resident_choice.act(a.get("act")), "text": text}
 
     # ----- talking with you -----
     def _say(self, msg):
@@ -316,7 +316,7 @@ class Residents(QObject):
             minded = m.comes_to_mind(f"{msg.get('weather')} {msg.get('ward')} {msg.get('doing')}", place=msg.get("ward") or "", weather=msg.get("weather") or "", limit=2)
             t["minded"] |= {x["id"] for x in minded}
             self.model.open(who, "\n\n".join(filter(None, [
-                "【你是谁】\n" + (TALKING + resident_will.TALKING).replace("{acts}", "、".join(self.acts)), self.person(who, whole=m.stage > 0),
+                "【你是谁】\n" + TALKING + resident_will.TALKING, self.person(who, whole=m.stage > 0),
                 f"{self.now(msg, self.beside(who, msg))}" + ("这里是你自己家，是他进来了。" if msg.get("guest") else "") + (f"你来这里是因为：{msg['why']}" if msg.get("why") else f"这是你的日程：{msg.get('plan')}。") + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + f"今天你{m.today() or '刚出门'}。",
                 f"你和他现在的关系：{STAGES[m.stage][1]}。{MANNER[m.stage]}\n{m.about_you()}",
                 resident_will.told(m), resident_sight.told(m), "眼前让你想起：" + "；".join(m.line(x) for x in minded) if minded else "",
@@ -343,7 +343,7 @@ class Residents(QObject):
             cue += more
         answer, seen = resident_sight.apart(self.model.say(who, cue, pictures))
         resident_sight.keep(m, seen)
-        act = next((x for x in re.findall(r"<([^>]*)>", answer) if x in self.acts), "")
+        act = resident_choice.said(answer)
         way = re.search(r"<带路[：: ]*([^>]+)>", answer)
         lead = self.find(msg.get("city") or self.who[who]["home"]["city"], way.group(1)) if way and m.stage > 0 else None
         end = "<走>" in answer or bool(PARTS.search(text))

@@ -8,8 +8,9 @@
 // makers' designs are left as they are. What is underwear in the closet is never worn and never written.
 const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { spawn } = require('child_process')
 const CLOSET = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'Chiffon')); const OUT = path.join(__dirname, 'page', 'residents')
-const ONLY = process.argv[3] ? process.argv[3].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
+const ONLY = process.argv[3] && process.argv[3] !== '--labels' ? process.argv[3].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
 const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
+const LABELS = process.argv.includes('--labels') // only measure them anew
 const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }
 
 // The black sports shorts that go under short skirts: among the downloads of the closet, but not in its data. As their maker made them.
@@ -19,7 +20,7 @@ function spats () {
   return `G("short_spats",${JSON.stringify({ parts: [{ ...q, fbx: b64(q.f), f: path.basename(q.f), m, nd, tx: undefined }], tex: Object.fromEntries(files.map((f, i) => [i, 'data:image/png;base64,' + b64(f)])), body: r.body || {} })})`
 }
 
-async function inPage (SETS) {
+async function inPage (SETS, LABELS) {
   const T = THREE; const data = {}; window.G = (k, v) => { data[k] = v }; const load = (f) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'closet_data/' + f; s.onload = resolve; s.onerror = () => reject(new Error(f)); document.head.append(s) }); const say = (t) => fetch('/say', { method: 'POST', body: String(t) })
   for (const f of ['catalog.js', 'body.js', 'motions.js']) await load(f); const scene = new T.Scene(); const item = async (id) => { if (!data[id]) await load(id + '.js'); return data[id] }; const colors = async (id) => { await load(id + '.colors.js'); return data[id + '.c'] }
   const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); D.list = [...D.list, { id: 'short_spats', n: '运动打底裤', kind: 'wear', ver: 'Chocolat' }]; const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
@@ -43,6 +44,21 @@ async function inPage (SETS) {
     const worn = shorts ? [...wear, 'short_spats'] : wear
     c.off(); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } if (shorts) for (const id of wear) if (!c.worn.includes(id)) c.worn.unshift(id); /* the closet would take a skirt off for other shorts */ c.refresh(); c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
     const pieces = []; const skipped = []; const add = (m, set) => { if (!m.isMesh || !m.visible) return; if (NEVER.test(m.name)) { skipped.push(m.name); return } for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
+    { // ----- the label: what this is, measured, for page/residents/chiffon.closet.json (../residents_closet.js reads it; nobody writes it by hand) -----
+      const at = (n) => new V().setFromMatrixPosition(c.bones[n].matrixWorld); const [arm, hand, hip, knee, foot] = ['UpperArmL', 'HandL', 'UpperLegL', 'LowerLegL', 'FootL'].map(at); const mine = pieces.filter(({ m, set }) => (set ? wear.includes(set.id) : /^(Sailor-Jersey|Bottoms)$/.test(m.name)))
+      let reach = Math.abs(arm.x); let hem = hip.y; const tint = {}; const NAMED = [['黑', 32, 32, 36], ['灰', 128, 128, 130], ['白', 242, 240, 238], ['米', 226, 210, 184], ['粉', 238, 170, 184], ['红', 184, 42, 52], ['酒红', 112, 42, 54], ['橙', 230, 140, 60], ['黄', 240, 204, 84], ['绿', 92, 140, 92], ['蓝', 74, 106, 190], ['深蓝', 38, 46, 88], ['浅蓝', 168, 200, 226], ['紫', 140, 104, 176], ['棕', 122, 84, 60]]
+      for (const { m } of mine) {
+        const [p] = points(m, m.morphTargetInfluences || []); const high = []; const wide = []; for (let i = 0; i < p.length; i += 3) { high.push(p[i + 1]); if (Math.abs(p[i + 1] - arm.y) < 0.09) wide.push(Math.abs(p[i])) } high.sort((a, b) => a - b); wide.sort((a, b) => a - b)
+        const low = high[Math.floor(high.length * 0.03)]; if (high[high.length - 1] > hip.y - 0.02 && low < hem) hem = low; if (wide.length > 40 && wide[0] < (Math.abs(arm.x) + Math.abs(hand.x)) / 2) reach = Math.max(reach, wide[Math.floor(wide.length * 0.97)]) // (a ring is no sleeve, a strap no hem)
+        const uv = m.geometry.attributes.uv; const ix = m.geometry.index; const mats = [].concat(m.material); const groups = m.geometry.groups.length ? m.geometry.groups : [{ start: 0, count: ix ? ix.count : p.length / 3, materialIndex: 0 }]; if (!uv) continue; const wrap = (v) => Math.min(127, Math.floor((v - Math.floor(v)) * 128))
+        for (const g of groups) {
+          const mt = mats[g.materialIndex || 0] || mats[0]; const img = mt.map && mt.map.image; const by = mt.color.clone().convertLinearToSRGB(); let px = null; if (img) { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 128, 128); px = x.getImageData(0, 0, 128, 128).data }
+          for (let i = g.start; i < g.start + g.count; i += 21) { const v = ix ? ix.getX(i) : i; if (v >= uv.count) break; const k = (wrap(1 - uv.getY(v)) * 128 + wrap(uv.getX(v))) * 4; if (px && px[k + 3] < 128) continue; const q = [by.r, by.g, by.b].map((f, e) => f * (px ? px[k + e] : 255)); const near = NAMED.map(([n, a, b, d]) => [n, (q[0] - a) ** 2 + (q[1] - b) ** 2 + (q[2] - d) ** 2]).sort((a, b) => a[1] - b[1])[0][0]; tint[near] = (tint[near] || 0) + 1 }
+        }
+      }
+      const all = Object.values(tint).reduce((a, b) => a + b, 0) || 1; const names = mine.map(({ m }) => m.name).join(' '); const item = D.list.find((i) => i.id === wear[0]); const share = (v) => +Math.max(0, Math.min(1, v)).toFixed(2)
+      await fetch('/label/' + (name || 'original'), { method: 'POST', body: JSON.stringify({ name: item ? item.n : '她自己的大毛衣', group: item ? item.g : '日常', sleeve: share((reach - Math.abs(arm.x)) / (Math.abs(hand.x) - Math.abs(arm.x))), leg: share((hip.y - hem) / (hip.y - foot.y)), knee: share((hip.y - knee.y) / (hip.y - foot.y)), colours: Object.entries(tint).sort((a, b) => b[1] - a[1]).filter(([, n], i) => i < 2 && n / all > 0.15).map(([n]) => n), pieces: names.slice(0, 200) }) }); if (LABELS) { for (const id of worn) c.drop(id); return }
+    }
     // ----- bones: hers, and what the clothes bring along -----
     const bones = []; const by = new Map(); const at = (b) => new V().setFromMatrixPosition(b.matrixWorld); const hers = new Set(Object.values(c.bones))
     const bone = (b, set) => { // → its number
@@ -104,9 +120,9 @@ async function inPage (SETS) {
 }
 
 // How she moves (page/resident_moves.js): the recorded motions of the closet by when they are used. Left out are the hip and belly dances (52,
-// 55 to 58: she is thirteen) and sitting down and getting up (36, 39, 40: they are made for a chair and a bed of other heights).
+// 55 to 58: she is thirteen).
 const MOVES = {
-  stand: [31, 80, 116, 42], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [63, 66, 67, 68, 64, 65, 70], floorglad: [69, 67, 68], floorwow: [71, 72], dance: [49, 50, 51, 53, 54, 59, 60, 61, 62],
+  sitdown: [36], standup: [39], wake: [40], stand: [31, 80, 116, 42], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [63, 66, 67, 68, 64, 65, 70], floorglad: [69, 67, 68], floorwow: [71, 72], dance: [49, 50, 51, 53, 54, 59, 60, 61, 62],
   walk: [1, 84, 85, 0, 14, 87, 2], walkglad: [8, 9, 89, 84, 3, 95, 11], walksad: [5, 94], walktired: [4], walkshy: [94, 10], walkplay: [16, 11, 10, 9, 13, 12, 86], walkfast: [15, 83], walkcarry: [17], run: [89, 90, 6, 91, 92, 93], runfast: [88, 7],
   water: [46], plant: [47], mend: [48], take: [43], press: [44], eat: [45], phone: [34], lean: [35], lead: [23, 24],
   挥手: [20, 21, 22, 96, 97, 98, 122, 123], 双手挥: [27], 点头: [29, 26], 摇头: [30], 鞠躬: [18, 19, 74, 117], 东张西望: [79, 80, 81], 抬头看天: [41], 背着手: [42, 73], 抱着胳膊: [33, 82], 拍手: [99, 100, 101, 102, 103, 104, 105, 106], 转圈: [107, 108], 小跳: [118, 119, 120, 28], 比心: [112, 113, 114, 115],
@@ -123,15 +139,16 @@ function moves () {
   let text = Buffer.from(JSON.stringify(head)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]); const size = Buffer.alloc(4); size.writeUInt32LE(text.length); fs.writeFileSync(path.join(OUT, 'chiffon.moves.bin'), Buffer.concat([size, text, ...out])); console.log('moves: ' + Object.keys(head.clips).length + ', ' + Object.entries(head.clips).filter(([i]) => Object.keys(MOVES).some((k) => /walk|run/.test(k) && MOVES[k].includes(+i))).map(([, c]) => c.n + ' ' + c.goes))
 }
 if (!fs.existsSync(path.join(CLOSET, 'closet_data', 'chiffon.js'))) { console.log('no closet at ' + CLOSET); process.exit(1) }
-moves()
-const user = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')); let edge
+moves(); if (process.argv.includes('--moves')) process.exit()
+const labels = {}; const user = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-')); let edge
 const server = http.createServer((q, r) => {
-  const url = decodeURIComponent(q.url.split('?')[0]); if (url === '/') { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(`<script src="closet_data/three.js"></script><script src="closet_data/chiffon.js"></script><script>window.onerror=(m,s,l)=>fetch('/say',{method:'POST',body:'!! '+m+' '+s+':'+l});(${inPage})(${JSON.stringify(SETS)}).catch(e=>fetch('/say',{method:'POST',body:'!! '+e.stack}).then(()=>fetch('/done')))</script>`) }
-  if (q.method === 'POST') { const parts = []; q.on('data', (d) => parts.push(d)); return q.on('end', () => { const b = Buffer.concat(parts); if (url === '/say') console.log(b.toString()); else if (/^\/save\/chiffon[.\w]*\.(bin|webp)$/.test(url)) fs.writeFileSync(path.join(OUT, path.basename(url)), b); r.end() }) }
+  const url = decodeURIComponent(q.url.split('?')[0]); if (url === '/') { r.setHeader('content-type', 'text/html; charset=utf-8'); return r.end(`<script src="closet_data/three.js"></script><script src="closet_data/chiffon.js"></script><script>window.onerror=(m,s,l)=>fetch('/say',{method:'POST',body:'!! '+m+' '+s+':'+l});(${inPage})(${JSON.stringify(SETS)}, ${LABELS}).catch(e=>fetch('/say',{method:'POST',body:'!! '+e.stack}).then(()=>fetch('/done')))</script>`) }
+  if (q.method === 'POST') { const parts = []; q.on('data', (d) => parts.push(d)); return q.on('end', () => { const b = Buffer.concat(parts); if (url === '/say') console.log(b.toString()); else if (/^\/label\/\w+$/.test(url)) labels[path.basename(url)] = JSON.parse(b); else if (/^\/save\/chiffon[.\w]*\.(bin|webp)$/.test(url)) fs.writeFileSync(path.join(OUT, path.basename(url)), b); r.end() }) }
   if (url === '/closet_data/short_spats.js') { r.setHeader('content-type', TYPES['.js']); return r.end(spats()) }
   if (url === '/done') { r.end(); return end() } const file = path.normalize(path.join(CLOSET, url)); if (!file.startsWith(path.join(CLOSET, 'closet_data'))) { r.statusCode = 404; return r.end() }
   fs.readFile(file, (e, b) => { if (e) { r.statusCode = 404; return r.end() } r.setHeader('content-type', TYPES[path.extname(file)] || 'application/octet-stream'); r.end(b) })
 })
-const end = () => { setTimeout(() => { if (edge) edge.kill(); server.close(); setTimeout(() => { try { fs.rmSync(user, { recursive: true, force: true }) } catch {} process.exit() }, 800) }, 100) }
+const closet = path.join(OUT, 'chiffon.closet.json') // what there is to wear, by itself
+const end = () => { if (Object.keys(labels).length) { let had = {}; try { had = JSON.parse(fs.readFileSync(closet, 'utf8')) } catch {} fs.writeFileSync(closet, JSON.stringify({ ...(ONLY ? had : {}), ...labels }, null, 1)) } setTimeout(() => { if (edge) edge.kill(); server.close(); setTimeout(() => { try { fs.rmSync(user, { recursive: true, force: true }) } catch {} process.exit() }, 800) }, 100) }
 server.listen(PORT, '127.0.0.1', () => { edge = spawn(process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--user-data-dir=${user}`, '--no-first-run', '--mute-audio', '--disable-extensions', `http://127.0.0.1:${PORT}/`], { stdio: 'ignore' }) })
 setTimeout(() => { console.log('took too long'); end() }, 1500000).unref()

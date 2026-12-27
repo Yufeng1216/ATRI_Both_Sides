@@ -72,19 +72,21 @@ const ResidentAlive = (() => {
   const OPEN = /^(sit|floor|talk)?$/ // poses in which head and hands are free
   const STANDING = /转圈|小跳|鞠躬|背着手|拉衣角|双手挥/ // not from a chair
   const hash = (a, b) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }
-  const long = (w, name) => (typeof window !== 'undefined' && window.ResidentMoves && window.ResidentMoves.secs(w, name)) || ACTS[name].secs
-  A.play = (w, name) => { if (ACTS[name]) w.act = { name, t0: 0, secs: long(w, name) } }
+  // name: one of these; '#number': a recorded motion of their own; '|look' after it, or alone: with what face (motions.js)
+  const own = { secs: 5, hands: 1, f: () => {} }; const act = (name) => (name[0] === '#' ? own : ACTS[name])
+  const long = (w, name) => (typeof window !== 'undefined' && window.ResidentMoves && window.ResidentMoves.secs(w, name)) || act(name).secs
+  A.play = (w, said) => { const [name, look] = String(said || '').split('|'); if (look) w.shows = { look, till: (w.now || 0) + 2.6 }; if (act(name) && (name[0] !== '#' || w.moves)) w.act = { name, t0: 0, secs: long(w, name) } }
 
   // Between two frames: what they are at, and [turn, lift] of the head. t: seconds; acts: what goes with what they do now;
   // you: [how far, how far to turn to you] or null; waits: they are thinking of an answer; busy: a talk, a nod
   // now: how they are and where, as manner.js wants it; habits: what they tend to do
   A.tick = (w, t, { acts, habits = [], you, busy, walking, now = {} }) => {
-    const seed = w.seed || 0; if (w.act && !w.act.t0) w.act.t0 = t
+    w.now = t; const seed = w.seed || 0; if (w.act && !w.act.t0) w.act.t0 = t
     if (w.act && t - w.act.t0 > w.act.secs) w.act = null
     const free = OPEN.test(w.pose || '') && !w.riding
-    const m = w.manner || (w.manner = { when: t + 1 + seed + 4 * Math.random() }); const sits = /sit|floor/.test(w.pose || ''); const can = (n) => !!ACTS[n] && !(ACTS[n].hands && w.item) && !(sits && STANDING.test(n))
+    const m = w.manner || (w.manner = { when: t + 1 + seed + 4 * Math.random() }); const sits = /sit|floor/.test(w.pose || ''); const can = (n) => !!act(n) && !(n[0] === '#' && !w.moves) && !(act(n).hands && w.item) && !(sits && STANDING.test(n))
     if (w.act || busy) m.when = Math.max(m.when, t + 1.2)
-    if (!w.act && !busy && free && !walking && t > m.when) { const n = Manner.next(m, t, { ...now, sits }, { habits, chosen: acts || [], can }); m.when = t + Manner.pause({ ...now, sits }) + (n ? ACTS[n].secs : 0); if (n) A.play(w, n) }
+    if (!w.act && !busy && free && !walking && t > m.when) { const n = Manner.next(m, t, { ...now, sits }, { habits, chosen: (acts || []).map((a) => a.split('|')[0]), can }); m.when = t + Manner.pause({ ...now, sits }) + (n ? act(n).secs : 0); if (n) A.play(w, n) }
     if (busy || !free) return null
     if (you && you[0] < 4.5 && Math.abs(you[1]) < 2) { // somebody has come near: a look, and later another
       if (!w.saw && !w.act && !walking) { const n = Manner.greets(now); if (n && can(n)) A.play(w, n) }
@@ -97,11 +99,11 @@ const ResidentAlive = (() => {
   // after people.js has set the pose, before the bones take it over (resident_body.js)
   A.show = (w, t) => {
     if (!w.pose || w.pose === 'talk') { const h = hang(w); const a = w.rarm.rotation; const b = w.larm.rotation; if (a.z < h && a.x < 0.6) a.z = h; if (-b.z < h && b.x < 0.6) b.z = -h }
-    w.bow = w.lean = 0; if (w.relbow) w.relbow.rotation.z = w.lelbow.rotation.z = 0; w.mood = ''; w.head.rotation.x += w.lift || 0; const a = w.act && w.act.t0 && ACTS[w.act.name]; if (!a) return
+    w.bow = w.lean = 0; if (w.relbow) w.relbow.rotation.z = w.lelbow.rotation.z = 0; w.mood = ''; w.head.rotation.x += w.lift || 0; const a = w.act && w.act.t0 && act(w.act.name); if (!a) return
     const s = t - w.act.t0; const ease = Math.max(0, Math.min(1, s / 0.45, (w.act.secs - s) / 0.45)); const k = ease * ease * (3 - 2 * ease); if (w.speed > 0.15 && a.hands && !a.item) return
     if (!(w.moves && window.ResidentMoves.does(w))) a.f(w, s, k); if (k > 0.5 && a.face) w.mood = a.face
   }
-  A.item = (w) => { const a = w.act && ACTS[w.act.name]; return a && a.item ? a.item : '' }
+  A.item = (w) => { const a = w.act && act(w.act.name); return a && a.item ? a.item : '' }
   return A
 })()
 if (typeof module !== 'undefined') module.exports = ResidentAlive; else window.ResidentAlive = ResidentAlive

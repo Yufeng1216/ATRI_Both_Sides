@@ -10,13 +10,17 @@ window.ResidentMoves = (() => {
   // her other looks, by the names of the closet: for the face mesh of whatever she wears
   const looks = new Map(); const faces = (name) => { if (!looks.has(name)) looks.set(name, fetch(`residents/${name}.faces.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() }).then((b) => { const n = new DataView(b).getUint32(0, true); const h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); const out = {}; for (const k in h.looks) { const [[i, c], [f, d]] = h.looks[k]; out[k] = [new Uint16Array(b, 4 + n + i, c), new Float32Array(b, 4 + n + f, d)] } return { points: h.points, out } }).catch((e) => { looks.delete(name); console.warn('looks', name, String(e)); return null })); return looks.get(name) }
   M.on = (who, name) => { if (!HAVE.has(name)) return; faces(name).then((l) => { if (l && !who.gone) for (const { p } of who.meshes || []) if (p.still && p.still.length === l.points * 3) Object.assign(p.moods, l.out) })
-    read(name).then((d) => { if (d && !who.gone) who.moves = { d, now: '', id: 0, at: 0, k: 1, nth: 0, was: d.bones.map(() => new THREE.Quaternion()), high: 0, turn: d.bones.map(() => new THREE.Quaternion()) } }) }
+    read(name).then((d) => { if (d && !who.gone) who.moves = { d, now: '', id: -1, at: 0, k: 1, nth: 0, was: d.bones.map(() => new THREE.Quaternion()), high: 0, turn: d.bones.map(() => new THREE.Quaternion()) } }) }
   // how long she is at an act, if she has a motion for it
-  M.secs = (who, act) => { const m = who.moves; const l = m && m.d.moves[act]; if (!l) return 0; return Math.min(LONGEST, ...l.map((n) => (m.d.clips[n].k - 1) / m.d.clips[n].f)) }
+  const of = (d, name) => (name[0] === '#' ? (d.clips[+name.slice(1)] ? [+name.slice(1)] : null) : d.moves[name]) // '#number': just that one
+  M.secs = (who, act) => { const m = who.moves; const l = m && of(m.d, act); if (!l) return 0; return Math.min(LONGEST, ...l.map((n) => (m.d.clips[n].k - 1) / m.d.clips[n].f)) }
   // which motion now: [name, 'all' | 'top' (sitting: the seat says how the legs lie) | '' none]
   const POSE = { floor: 'floor', dance: 'dance', wave: '挥手', pour: 'water', pick: 'take', plant: 'plant', mend: 'mend', lean: 'lean', call: 'phone' }
   const which = (who, pace) => {
-    const p = who.pose || ''; if (who.riding || /sleep|cab/.test(p)) return ['', '']; const has = who.moves.d.moves; const act = who.act && who.act.t0 && has[who.act.name] ? who.act.name : ''; const says = who.talking || p === 'talk'; const how = who.resting || ''
+    const p = who.pose || ''; if (/sleep/.test(p)) who.moves.was0 = 'bed'; if (who.riding || /sleep|cab/.test(p)) return ['', '']; const act = who.act && who.act.t0 && of(who.moves.d, who.act.name) ? who.act.name : ''; const says = who.talking || p === 'talk'; const how = who.resting || ''
+    { // between standing, a seat and the bed: down and up again, whatever the seat's height
+      const m = who.moves; const is = /sleep/.test(p) ? 'bed' : /^sit|^floor/.test(p) ? 'seat' : 'up'; if (m.was0 && m.was0 !== is && is !== 'bed') { const n = m.was0 === 'bed' ? 'wake' : is === 'seat' ? 'sitdown' : 'standup'; const l = m.d.moves[n]; if (l) m.pass = { n, till: performance.now() + (m.d.clips[l[0]].k - 1) / m.d.clips[l[0]].f * 1000 } } m.was0 = is
+      if (m.pass) { if (performance.now() < m.pass.till && pace <= 0.12 && is !== 'bed') return [m.pass.n, 'all']; m.pass = null } }
     if (pace > 0.12) { // how one goes says how one is; a child also goes on tiptoe, like a cat, like a penguin
       if (pace > 2.1) return [pace > 3.2 ? 'runfast' : 'run', 'all']; if (who.item) return ['walkcarry', 'all']; if (who.strides && who.strides[1] > performance.now()) return [who.strides[0], 'all']
       const dice = Math.random(); const name = who.tired > 0.72 ? 'walktired' : how === 'sad' ? 'walksad' : how === 'shy' ? 'walkshy' : pace > 1.75 ? 'walkfast' : how === 'glad' && dice < 0.6 ? 'walkglad' : dice > 0.82 ? 'walkplay' : 'walk'; who.strides = [name, performance.now() + 6000 + 9000 * Math.random()]; return [name, 'all'] }
@@ -29,10 +33,10 @@ window.ResidentMoves = (() => {
   // after the pose and before hair and cloth: who, their bones, seconds
   M.show = (who, bone, t) => {
     const m = who.moves; if (!m) return; const d = m.d; const N = d.bones.length; const dt = Math.min(0.1, Math.max(0, t - (m.t || t))); m.t = t; const pace = who.speed * 4.3 * (who.size || 1); const [name, part] = which(who, pace); const hips = bone.hips; const rest = who.rest.y
-    const start = () => { m.nth++; const l = d.moves[name]; m.now = name; m.part = part; m.k = 0; m.at = 0; const all = l && l.length > 1 ? l.filter((n) => n !== (m.had || {})[name]) : l; m.id = name ? all[Math.floor(Math.random() * all.length)] : 0; (m.had = m.had || {})[name] = m.id; m.was.forEach((q, i) => q.copy(m.turn[i])); m.from = m.high }
+    const start = () => { m.nth++; const l = of(d, name); m.now = name; m.part = part; m.k = 0; m.at = 0; const all = l && l.length > 1 ? l.filter((n) => n !== (m.had || {})[name]) : l; m.id = name ? all[Math.floor(Math.random() * all.length)] : -1; (m.had = m.had || {})[name] = m.id; m.was.forEach((q, i) => q.copy(m.turn[i])); m.from = m.high }
     if (!m.begun) { m.begun = true; m.turn.forEach((q, i) => q.copy(bone[d.bones[i]].quaternion)); m.high = hips.position.y }
     if (name !== m.now || part !== m.part) start()
-    let clip = d.clips[m.id]; if (clip) { const loop = d.moves[name].length > 1 || clip.k > 60; const go = /^(walk|run)/.test(name) ? Math.max(0.6, Math.min(1.9, pace / Math.max(0.2, clip.goes * rest))) : 1; m.at += dt * clip.f * go; if (m.at >= clip.k - 1) { if (loop) { start(); clip = d.clips[m.id] } else m.at = clip.k - 1.001 } }
+    let clip = d.clips[m.id]; if (clip) { const loop = !/^(sitdown|standup|wake)$/.test(name) && (of(d, name).length > 1 || clip.k > 60); const go = /^(walk|run)/.test(name) ? Math.max(0.6, Math.min(1.9, pace / Math.max(0.2, clip.goes * rest))) : 1; m.at += dt * clip.f * go; if (m.at >= clip.k - 1) { if (loop) { start(); clip = d.clips[m.id] } else m.at = clip.k - 1.001 } }
     m.k = Math.min(1, m.k + dt / 0.33); const k = m.k * m.k * (3 - 2 * m.k); let high = hips.position.y
     if (clip) {
       const i = Math.floor(m.at); const j = Math.min(clip.k - 1, i + 1); const f = m.at - i; const all = []

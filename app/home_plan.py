@@ -56,11 +56,11 @@ WHAT = {  # name in home/life.js: (what it is, how likely without a model by day
 SIGHTS = {"stars", "sunset", "sea", "suns", "temple", "lighthouse", "hanami", "crossing", "train", "tabby", "busstop", "panda", "rockgarden", "stagelook", "maplebridge", "maplefall", "torii", "wheel", "zoo", "sky", "fireworks"}  # she stops to look, and says what she sees (home_eyes.py)
 WITH_YOU = ("greet", "follow", "hug")
 ON_YOUR_WORD = ("car", "getout")  # never by her own idea alone: when you ask, or when you get into the car close by (home/main.js)
-OUTFITS = {"sailor": "水手服", "sundress": "蓝色连衣裙配草帽", "yukata": "牵牛花浴衣", "swimsuit": "水手领连体泳装", "pajamas": "星星睡衣",
-           "spring": "春天的樱花野餐裙", "summer": "夏天的海风裙裤和船锚帽", "autumn": "秋天的橡果斗篷", "winter": "冬天的牛角扣大衣和红围巾"}
 THOUGHTS = ["今天的海风好舒服", "主人现在在忙什么呀", "好——开始吧", "萝卜子一个人也能过得很好哦"]
 
 HOME = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "home")
+with open(os.path.join(HOME, "life.js"), encoding="utf-8") as _f:  # her cupboard is there and nowhere else
+    OUTFITS = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const OUTFITS = \{(.*?)\}", _f.read(), re.S).group(1)))
 with open(os.path.join(HOME, "npcs.json"), encoding="utf-8") as _f:
     NPCS = json.load(_f)
 for _k, _n in NPCS.items():
@@ -92,7 +92,7 @@ RULES = """【现在要做的】
 玩要换着花样：吃东西只是其中很小的一部分，看风景、玩、逛、找人、坐车、待着都一样好。累不累、饿不饿不用挂在嘴边。
 只输出一个 JSON：{"do": "事情的英文名", "say": "动身时说的一句话，带出为什么想去做；不说就空", "then": "做到一半时自言自语的一句话；不说就空"}
 话都在 20 个字以内，自然、像你；主人不在时是说给自己听的，不要跟他对话。
-do 只能从【能做的事】里选（整个英文名，下划线也要）；选 dress 时再加 "outfit"（sailor / sundress / yukata / swimsuit / pajamas / spring / summer / autumn / winter，最后四套按季节穿）。不要输出别的。"""
+do 只能从【能做的事】里选（整个英文名，下划线也要）；选 dress 时先看一眼【你的衣柜】，按季节、天气、等下要做的事和心情自己挑，再加 "outfit"（那件的英文名）。不要输出别的。"""
 WRITE = {
     "letter": "你正在给主人写一封信，写好会投进鲸鱼信箱，等主人来了自己看。60 到 150 字，像你平时的口吻，可以提到今天做过的事，不要编造和主人的经历。只输出信的正文。",
     "bottle": "你正在写一张要装进漂流瓶的小纸条，不知道谁会捡到。40 字以内。只输出纸条内容。",
@@ -202,6 +202,11 @@ def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
             + "\n【刚才做过】" + ("；".join(did[-8:]) or "（刚到家）") + (f"\n{comes_from}" if comes_from else ""))
 
 
+def cupboard(wearing=""):
+    """What she could put on now, as it hangs there."""
+    return "；".join(f"{name} {what}" for name, what in OUTFITS.items() if name != wearing)
+
+
 def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from="", pulls=None):
     """What she does next: (what, thought, more). ask: brain.ChatEngine.ask; where: the planet
     each thing is on ("" anywhere); you: where you are, in words (home_company.py)."""
@@ -212,7 +217,7 @@ def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", wit
         groups.setdefault(where.get(w, ""), []).append(f"{w} {WHAT[w][0]}")
     menu = "\n".join(f"{PLANETS.get(k, '在哪都行')}{'，你就在这里' if k == planet else ''}：{'；'.join(v)}" for k, v in groups.items())
     try:
-        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}\n【能做的事】\n{menu}",
+        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}\n【能做的事】\n{menu}" + (f"\n【你的衣柜】{cupboard(outfit)}" if "dress" in can else ""),
                         max_tokens=200, temperature=1.0, timeout=(5, 60)), can)
         if step:
             return step

@@ -12,6 +12,7 @@ Values are written with short semantic keys and converted to this model's parame
 
 import math
 import random
+import re
 
 # ---------------------------------------------------------------- calibration
 # Directions, checked on close-up renders of this model (flip a sign if you swap models).
@@ -271,7 +272,21 @@ def resolve_tag(tag):
         return "expression", tag
     if tag in ACTIONS:
         return "action", tag
-    return None
+    near = nearest(tag)
+    return ("action", near) if near else None
+
+
+def nearest(words):
+    """The motion that comes nearest to what she said in her own words (the residents: home/page/motions.js), or ""."""
+    if not re.fullmatch(r"[\u4e00-\u9fff]{3,12}", words):
+        return ""
+    pairs = lambda s: {s[i:i + 2] for i in range(len(s) - 1)}
+    mine, best = pairs(words), ("", 0.0)
+    for name, (what, *_) in ACTIONS.items():
+        much = 2 * len(mine & pairs(name)) + len(mine & pairs(what)) + (2 if name in words else 0)
+        if much > best[1]:
+            best = (name, much)
+    return best[0] if best[1] >= 2 else ""
 
 
 def prompt_section():
@@ -287,7 +302,7 @@ def prompt_section():
 规则：
 1. 每次回复的最开头必须先写一个表情标签。
 2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合（同意→[点头]，拒绝→[摇头]或[NO枕头]，困了→[打哈欠]）。
-3. 只能用上面列出的标签，不要自己编新的。
+3. 表情只能用上面列出的。动作里没有正合适的，就用自己的话写，比如 [轻轻挥了挥手]，会找最接近的来做。
 4. [病娇][黑化] 只在吃醋、被冷落、隐藏性格爆发时偶尔使用。
 例子：
 [开心][蹦跳]主人回来啦！[撒娇]今天有没有想萝卜子呀~

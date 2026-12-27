@@ -171,7 +171,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who), acts: require('./page/resident_alive').names }); residents.start()
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 

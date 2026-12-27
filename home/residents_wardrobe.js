@@ -1,9 +1,10 @@
 // Which of the clothes in their own file (residents/<id>.json, wardrobe) a resident wears, and that in words.
-// No clock or random source. Supply a local date (YYYY-MM-DD), month 1..12,
+// They choose for themselves when a model answers (residents_closet.js); this is for when none does. No clock or random source. Supply a local date (YYYY-MM-DD), month 1..12,
 // hour 0..23, weather.kind or a string, and optional warmth in C or cold/warm/hot.
 // when is an editable list of occasion and temperature tags.
 'use strict'
-const profile = (who) => ({ id: who.id, list: who.wardrobe || [] })
+const Closet = require('./residents_closet')
+const profile = (who) => ({ id: who.id, list: Closet.list(who) })
 
 function pick (who, { hour = 12, month, date = '', weather = '', warmth, place = '', block = '' } = {}) {
   const { id, list } = profile(who)

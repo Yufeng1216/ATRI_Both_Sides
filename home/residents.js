@@ -22,6 +22,8 @@ const { Dates } = require('./dates')
 
 const Home = require('./residents_home')
 const Wardrobe = require('./residents_wardrobe')
+const Closet = require('./residents_closet')
+const Motions = require('./page/motions')
 const Rail = require('./residents_rail')
 const Kyoto = require('./kyoto_words')
 const Alive = require('./page/resident_alive')
@@ -96,7 +98,8 @@ class Residents {
   // They change at home, or where nobody of you sees it; never before your eyes
   _dress (p, place, first) {
     const now = new Date(); const want = Wardrobe.pick(p.who, { hour: Clock.real(), month: now.getMonth() + 1, date: `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`, weather: Weather.at(Date.now()).kind, place: place ? { does: place.does, home: !!place.home, bed: place.bed } : { home: true }, block: p.block })
-    if (want === p.outfit) return; const g = this.guest; const seen = this._here(p) && Walk.apart(Planet.get(p.key), g.pos, p.at) < (Home.inside(p.at) && !Home.together(p.at, g.pos) ? 4 : 25); if (first || !seen) p.outfit = want
+    const own = p.picked && now - p.picked.at < 10 * 3600000 && Closet.list(p.who).find((o) => o.id === p.picked.id); const bed = !!(place && place.bed); const wears = own && Closet.sleeps(own) === bed ? own.id : want // what they chose themselves holds for the day; to bed one goes in what is for bed
+    if (wears === p.outfit) return; const g = this.guest; const seen = this._here(p) && Walk.apart(Planet.get(p.key), g.pos, p.at) < (Home.inside(p.at) && !Home.together(p.at, g.pos) ? 4 : 25); if (first || !seen) { p.outfit = wears; p.wore = [...(p.wore || []).filter((id) => id !== wears), wears].slice(-6) }
   }
 
   _place (p) { // where the hour has them
@@ -126,8 +129,11 @@ class Residents {
     p.extra = null; if (!big && now - p.asked < (this._here(p) ? this.set.think_every_minutes : this.set.think_every_minutes_alone) * 60000) { this._next(p); return }
     p.asked = now; p.wait = now + 45000; p.ask = (p.ask || 0) + 1; const h = Clock.real(); const b = this._block(p); const i = p.day.indexOf(b); const later = p.day[(i + 1) % p.day.length]
     const o = Planet.get(p.key); const at = this.where(p); const free = places(p.key).filter((q) => this._open(q, h, p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, at, s))), q.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
-    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: this.feel.fits(p).map((q) => q.id) })
+    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: this.feel.fits(p).map((q) => q.id), ...this._closet(p) })
   }
+  moves (p, text) { return Motions.find(text, Alive.names, Motions.clips(p.who.model)) } // what they said they do → what their body can (page/motions.js)
+  // At home, before the open cupboard: all there is, and what they have worn of late
+  _closet (p) { const home = p.state.kind === 'in' || (p.place && p.place.home && Home.inside(p.at)); const all = home ? Closet.shown(p.who) : []; return all.length > 1 ? { closet: all, wore: (p.wore || []).slice(), wearing: p.outfit } : {} }
   _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told() + (Season.festOf(new Date()) ? `，街上挂着${Season.FEST[Season.festOf(new Date())]}的装饰` : ''), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, since: this._since(p), deeds: this.guest.deeds ? this.guest.deeds.seen(this.guest, this.where(p)) : '', near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
   _since (p, now = Date.now()) { const m = p.state.kind === 'at' && p.since ? Math.round((now - p.since) / 60000) : 0; return m > 9 ? `你在这里已经${m < 55 ? Math.round(m / 5) * 5 + '分钟' : Math.round(m / 30) / 2 + '个小时'}了` : '' } // they feel time go by
   _near (p) { const o = Planet.get(p.key); const at = this.where(p); const her = this.her.place(); const by = (q, far) => q && Planet.of(q.x) === o && Walk.apart(o, at, q) < far && Home.together(at, q); return [...this.all.filter((q) => q !== p && Home.about(q) && by(this.where(q), 6)).map((q) => q.id), ...(by(her, 6) ? [HER] : [])] }
@@ -137,7 +143,8 @@ class Residents {
     if (her && Planet.of(her.x).key === p.key && this.her.free()) list.push({ id: HER, doing: this.her.doing() || '四处走走', ward: this.ward({ key: p.key, at: her, state: {} }) }); return list
   }
   decided (c) { // { id, n, place: number or null, minutes, why, mood, run }
-    const p = this.get(c.id); if (!p || c.n !== p.ask || !p.wait) return; p.wait = 0; p.why = String(c.why || '').slice(0, 80); p.mood = String(c.mood || '').slice(0, 20); p.acts = (Array.isArray(c.acts) ? c.acts : []).filter((a) => Alive.ACTS[a]).slice(0, 4); p.mutter = String(c.mutter || '').slice(0, 40)
+    const p = this.get(c.id); if (!p || c.n !== p.ask || !p.wait) return; p.wait = 0; p.why = String(c.why || '').slice(0, 80); p.mood = String(c.mood || '').slice(0, 20); p.acts = (Array.isArray(c.acts) ? c.acts : []).map((a) => this.moves(p, a)).filter((a) => a && a[0] !== '|').slice(0, 4); p.mutter = String(c.mutter || '').slice(0, 40)
+    if (c.wear && Closet.list(p.who).some((o) => o.id === c.wear)) p.picked = { id: c.wear, at: Date.now() }
     const q = places(p.key).find((q) => q.id === c.place); if (q && this._open(q, Clock.real(), p)) { const minutes = Math.max(3, Math.min(40, Number(c.minutes) || 10)); p.extra = { place: q, until: Date.now() + minutes * 60000 + 6e5, stay: minutes, run: !!c.run } } // (as long again to get there)
     if (c.find && this._others(p).some((q) => q.id === c.find)) p.extra = { place: this._person_at(p, c.find), until: Date.now() + 1.2e6, stay: 0, run: false }
     if (this.talking && this.talking.p === p) return; if (this.will.stays(p, p.extra)) this._to(p, p.state); else this._next(p)
@@ -254,7 +261,7 @@ class Residents {
     this.tell({ event: 'resident_ask', kind, id: p.id, text, ...more, ...this._now(p), doing: p.held ? `${this.doing({ ...p, state: p.held })}，被对方叫住停了下来` : this.doing(p), why: p.why || '', mood: p.mood || '', plan: this._block(p).name })
   }
   said (d) { const t = this.talking; if (!t || !d || typeof d.text !== 'string') return; const text = d.text.trim().slice(0, 300); if (text) { this.will.yours(t); this._ask(t.p, 'talk', text) } } // from the window
-  answer (c) { const p = this.get(c.id); if (p && c.kind === 'notice') { this.notice.answer(p, c); return } if (!p || !this.talking || this.talking.p !== p) return; this.will.heard(this.talking, c.text); if (c.lead) this.will.lead(p, c.lead); if (c.kind === 'quiet' && !c.text) { if (c.act) this.view.tell('resident_act', { id: p.id, act: c.act, you: true }); return }
+  answer (c) { const p = this.get(c.id); if (p && c.act) c.act = this.moves(p, c.act); if (p && c.kind === 'notice') { this.notice.answer(p, c); return } if (!p || !this.talking || this.talking.p !== p) return; this.will.heard(this.talking, c.text); if (c.lead) this.will.lead(p, c.lead); if (c.kind === 'quiet' && !c.text) { if (c.act) this.view.tell('resident_act', { id: p.id, act: c.act, you: true }); return }
     this.view.tell('resident_say', { id: p.id, text: String(c.text || '').slice(0, 400), act: c.act || '', end: !!c.end, voiced: !!c.voiced }); if (c.end) this.talking.ends = Date.now() + (c.voiced ? 7000 : 4000) + String(c.text).length * 120 }
   bonds (all) { for (const p of this.all) if (all[p.id]) { const was = this.called(p); p.bond = { ...p.bond, ...all[p.id] }; this.view.tell('resident', this._shown(p)); if (this.talking && this.talking.p === p && was !== this.called(p)) this.view.tell('resident_talk', { id: p.id, name: this.called(p) }) } }
   _talk () {

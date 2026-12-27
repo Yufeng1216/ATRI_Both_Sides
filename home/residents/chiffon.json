@@ -6,22 +6,10 @@
  "wardrobe": [
   {
    "id": "original",
-   "name": "大毛衣",
-   "looks": "袖子盖住手指的粉白水手领大毛衣",
-   "when": [
-    "日常",
-    "周末",
-    "跑步"
-   ],
    "wear": []
   },
   {
    "id": "hand_me_down_pajamas",
-   "name": "姐姐给的睡衣",
-   "looks": "以前的邻居姐姐送的珊瑚粉旧睡衣",
-   "when": [
-    "睡觉"
-   ],
    "wear": [
     "hand_me_down_pajamas"
    ],
@@ -29,57 +17,30 @@
   },
   {
    "id": "loungewear",
-   "name": "白色家居服",
-   "looks": "宽宽大大的白色家居服",
-   "when": [
-    "居家"
-   ],
    "wear": [
     "loungewear"
    ]
   },
   {
    "id": "cat_sweat",
-   "name": "猫猫卫衣",
-   "looks": "粉色的猫猫卫衣，头上推着眼罩",
-   "when": [
-    "居家"
-   ],
    "wear": [
     "cat_sweat"
    ]
   },
   {
    "id": "night_cozy",
-   "name": "夜晚家居服",
-   "looks": "黑色软软的长袖家居服",
-   "when": [
-    "睡觉",
-    "居家"
-   ],
    "wear": [
     "night_cozy"
    ]
   },
   {
    "id": "sleep_pants_socks",
-   "name": "睡裤和袜子",
-   "looks": "大毛衣和软软的长睡裤",
-   "when": [
-    "睡觉"
-   ],
    "wear": [
     "sleep_pants_socks"
    ]
   },
   {
    "id": "sailor_cardigan",
-   "name": "水手开衫",
-   "looks": "奶油色的水手领开衫和格子裙",
-   "when": [
-    "上学",
-    "日常"
-   ],
    "wear": [
     "sailor_cardigan"
    ],
@@ -87,25 +48,12 @@
   },
   {
    "id": "tee_wide_jeans",
-   "name": "T恤和阔腿牛仔裤",
-   "looks": "宽松的T恤和阔腿牛仔裤",
-   "when": [
-    "日常",
-    "周末",
-    "跑步"
-   ],
    "wear": [
     "tee_wide_jeans"
    ]
   },
   {
    "id": "lemon_dress",
-   "name": "柠檬连衣裙",
-   "looks": "柠檬花边的黄色连衣裙",
-   "when": [
-    "轻装",
-    "周末"
-   ],
    "wear": [
     "lemon_dress"
    ],
@@ -113,60 +61,19 @@
   },
   {
    "id": "frill_top",
-   "name": "荷叶边上衣",
-   "looks": "橘色格子的荷叶边上衣和短裤",
-   "when": [
-    "轻装"
-   ],
    "wear": [
     "frill_top"
    ]
   },
   {
    "id": "friends_fit",
-   "name": "Friends Fit",
-   "looks": "灰色的长毛衣和过膝袜",
-   "when": [
-    "日常",
-    "万圣节"
-   ],
    "wear": [
     "friends_fit"
    ],
    "shorts": true
   },
   {
-   "id": "short_hoodie",
-   "name": "短款连帽衫",
-   "looks": "大毛衣外面套着短短的连帽衫，帽子戴着",
-   "when": [
-    "保暖",
-    "周末"
-   ],
-   "wear": [
-    "short_hoodie"
-   ]
-  },
-  {
-   "id": "short_hoodie_hood_down",
-   "name": "短款连帽衫（帽子放下）",
-   "looks": "大毛衣外面套着短短的连帽衫",
-   "when": [
-    "保暖",
-    "日常"
-   ],
-   "wear": [
-    "short_hoodie_hood_down"
-   ]
-  },
-  {
    "id": "pinafore_dress",
-   "name": "简约背带裙",
-   "looks": "简简单单的黑背带裙",
-   "when": [
-    "上学",
-    "日常"
-   ],
    "wear": [
     "pinafore_dress"
    ],
@@ -174,12 +81,6 @@
   },
   {
    "id": "outfit_g",
-   "name": "奶油洋装",
-   "looks": "奶油黄的洋装，裙边一层一层像蛋糕",
-   "when": [
-    "烘焙",
-    "周末"
-   ],
    "wear": [
     "outfit_g"
    ],
@@ -187,24 +88,12 @@
   },
   {
    "id": "outfit_k",
-   "name": "格子披肩装",
-   "looks": "格子裙、小披肩和贝雷帽，像从旧画册里走出来的",
-   "when": [
-    "保暖",
-    "日常"
-   ],
    "wear": [
     "outfit_k"
    ]
   },
   {
    "id": "outfit_i",
-   "name": "大蛋糕裙",
-   "looks": "一层层蓬起来的黄色大裙子",
-   "when": [
-    "祭典",
-    "跳舞"
-   ],
    "wear": [
     "outfit_i"
    ],
@@ -212,12 +101,6 @@
   },
   {
    "id": "lime_summer",
-   "name": "Lime 夏装",
-   "looks": "白衬衫、小领带和蓝紫色的裙子",
-   "when": [
-    "上学",
-    "轻装"
-   ],
    "wear": [
     "lime_summer"
    ],
@@ -225,12 +108,6 @@
   },
   {
    "id": "summer_casual_set",
-   "name": "夏日休闲套装",
-   "looks": "白T恤和黑裙子",
-   "when": [
-    "轻装",
-    "日常"
-   ],
    "wear": [
     "summer_casual_set"
    ],
@@ -238,24 +115,12 @@
   },
   {
    "id": "basic_tee",
-   "name": "基础T恤",
-   "looks": "普普通通的蓝T恤",
-   "when": [
-    "日常",
-    "轻装",
-    "跑步"
-   ],
    "wear": [
     "basic_tee"
    ]
   },
   {
    "id": "spring_senpai",
-   "name": "春天学姐装",
-   "looks": "灰上衣配黑裙子，像借了学姐的衣服",
-   "when": [
-    "上学"
-   ],
    "wear": [
     "spring_senpai"
    ],
@@ -263,36 +128,18 @@
   },
   {
    "id": "frog_button_jacket",
-   "name": "盘扣外套",
-   "looks": "墨绿的盘扣小外套",
-   "when": [
-    "保暖",
-    "日常"
-   ],
    "wear": [
     "frog_button_jacket"
    ]
   },
   {
    "id": "vintage_long_dress",
-   "name": "怀旧长裙",
-   "looks": "黑色的怀旧长裙和小斗篷",
-   "when": [
-    "保暖",
-    "周末",
-    "圣诞"
-   ],
    "wear": [
     "vintage_long_dress"
    ]
   },
   {
    "id": "hydrangea_dress",
-   "name": "紫阳花裙",
-   "looks": "紫阳花颜色的雨天连衣裙和小披肩",
-   "when": [
-    "雨天"
-   ],
    "wear": [
     "hydrangea_dress"
    ],
@@ -300,12 +147,6 @@
   },
   {
    "id": "ruche_long_dress",
-   "name": "黑纱长裙",
-   "looks": "拖到地上的黑纱长裙和小礼帽",
-   "when": [
-    "祭典",
-    "万圣节"
-   ],
    "wear": [
     "ruche_long_dress"
    ],
@@ -313,13 +154,6 @@
   },
   {
    "id": "etofelia",
-   "name": "Etofelia",
-   "looks": "黑白蕾丝的小洋装和厚底鞋",
-   "when": [
-    "周末",
-    "跳舞",
-    "万圣节"
-   ],
    "wear": [
     "etofelia"
    ],
@@ -327,12 +161,6 @@
   },
   {
    "id": "pom_pom_kiss",
-   "name": "Pom Pom Kiss",
-   "looks": "粉紫色的上衣和蓬蓬的小裙子，挂着毛球",
-   "when": [
-    "周末",
-    "日常"
-   ],
    "wear": [
     "pom_pom_kiss"
    ],
@@ -340,11 +168,6 @@
   },
   {
    "id": "melty_calling",
-   "name": "Melty Calling",
-   "looks": "巧克力色的小洋装和毛毛帽",
-   "when": [
-    "周末"
-   ],
    "wear": [
     "melty_calling"
    ],
@@ -352,24 +175,12 @@
   },
   {
    "id": "mellow",
-   "name": "Mellow",
-   "looks": "宽宽的条纹连帽外套和条纹袜子",
-   "when": [
-    "保暖",
-    "日常"
-   ],
    "wear": [
     "mellow"
    ]
   },
   {
    "id": "pearl_pink_dress",
-   "name": "珍珠粉白裙装",
-   "looks": "珍珠粉白的小裙子",
-   "when": [
-    "周末",
-    "跳舞"
-   ],
    "wear": [
     "pearl_pink_dress"
    ],
@@ -377,12 +188,6 @@
   },
   {
    "id": "swan_gown",
-   "name": "天鹅纱礼服",
-   "looks": "黑天鹅一样的长纱裙和大帽子",
-   "when": [
-    "祭典",
-    "跳舞"
-   ],
    "wear": [
     "swan_gown"
    ],
@@ -390,23 +195,12 @@
   },
   {
    "id": "bell_maid",
-   "name": "铃铛围裙",
-   "looks": "像甜品店店员的铃铛围裙裙",
-   "when": [
-    "烘焙"
-   ],
    "wear": [
     "bell_maid"
    ]
   },
   {
    "id": "love_core_maid",
-   "name": "爱心围裙",
-   "looks": "白色蕾丝的小围裙裙，胸前有蝴蝶结",
-   "when": [
-    "烘焙",
-    "跳舞"
-   ],
    "wear": [
     "love_core_maid"
    ],
@@ -414,13 +208,6 @@
   },
   {
    "id": "double_breasted_coat",
-   "name": "双排扣大衣",
-   "looks": "圆圆的双排扣小大衣和格子裙",
-   "when": [
-    "上学",
-    "保暖",
-    "圣诞"
-   ],
    "wear": [
     "double_breasted_coat"
    ],
@@ -428,12 +215,6 @@
   },
   {
    "id": "snowflare",
-   "name": "Snowflare",
-   "looks": "毛茸茸的白斗篷外套和雪地靴",
-   "when": [
-    "保暖",
-    "圣诞"
-   ],
    "wear": [
     "snowflare"
    ],
@@ -455,12 +236,12 @@
   "length": "一两句短话，常常想到一半又补一句",
   "tired": "话尾拖长，说着说着就打哈欠",
   "happy": "一个词说两遍，然后开始讲蛋糕",
-  "shy": "把袖子举到嘴边，声音变小，只回半句",
+  "shy": "低下头，声音变小，只回半句",
   "upset": "先说“没事的”，隔一会儿才说真话",
   "never": "不说大人的客套话，不说脏话，不装作什么都懂",
   "says": [
    "诶、诶，它长高了！你看你看。",
-   "袖子长是故意的，这样手就不冷了呀。",
+   "蝴蝶结歪一点，才认得出是我系的呀。",
    "塌掉的那边给我，你吃高的这边。"
   ]
  },

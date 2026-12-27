@@ -76,6 +76,16 @@ class MindTest(unittest.TestCase):
         self.m.note("points", 60)
         self.assertIn("垃圾桶", self.m.comes_to_mind("你给妈妈做过蛋糕吗")[0]["text"])
 
+    def test_they_look_into_their_own_cupboard(self):
+        import resident_choice as c
+        msg = {"closet": [["a", "毛衣"], ["b", "裙子"]], "wore": ["a", "b"], "wearing": "a"}
+        self.assertIn("1 毛衣；2 裙子", c.cupboard(msg))
+        self.assertIn("最近穿过：裙子", c.cupboard(msg))
+        self.assertEqual([c.chosen(msg, x) for x in (2, "1", 3, 0, None, True)], ["b", "a", "", "", "", ""])
+        self.assertEqual(c.cupboard({}), "")
+        self.assertEqual([c.said(x) for x in ("<歪着头，想了想>诶？", "<走>", "<带路 面包店><点头>走吧")], ["歪着头想了想", "", "点头"])
+        self.assertEqual(c.acts(["伸懒腰", "", None, "（笑）", "看云"]), ["伸懒腰", "笑"])
+
     def test_what_they_saw_stays_in_words(self):
         self.r.eyes = lambda who: (["jpeg"], "")
         self.answer = "雪好大。<挥手><看到 银座的街上积着雪>"
