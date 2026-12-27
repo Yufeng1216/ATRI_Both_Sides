@@ -66,7 +66,7 @@ window.Vr = (() => {
   // ----- the pictures -----
   // Ink asks here first (ink.js). true: nothing goes to the window.
   Ink.elsewhere = (draw, what, eye, after) => {
-    if (!V.on) return false; scene = what; camera = eye; if (!busy) return true
+    scene = what; camera = eye; if (!V.on) return false; if (!busy) return true // (kept from the window's own pictures: once you are in, the window may be covered and draw no more)
     before(renderer, eye); if (!V.hold) VrEyes.tick(performance.now(), V.here(), head, rig.eye, eye.quaternion, VrHands.walks, rig.rides); if (!V.hold) { Stereo.draw(draw, what, eye, eyes, points()); VrCast.gather(renderer, draw, what, eye) } VrInk.draw(renderer, draw, eye, eyes); VrPanels.draw(renderer, draw, eye, eyes, layer)
     after(draw, what, eye); return true
   }
