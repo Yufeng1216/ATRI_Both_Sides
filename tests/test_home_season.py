@@ -52,6 +52,21 @@ class SeasonTest(unittest.TestCase):
         wet = node("const W = require('./page/weather'); const n = [0, 7].map((m) => { W.month = m; const k = {}; for (let i = 0; i < 2000; i++) { const w = W.at(1.8e12 + i * 108e5); k[w.kind] = (k[w.kind] || 0) + 1 } return k }); console.log(JSON.stringify(n))")
         self.assertTrue(wet[0].get("snow", 0) > 100 and not wet[1].get("snow") and wet[1]["rain"] > 200, wet)
 
+    def test_every_festival_dresses_the_whole_city(self):  # each has something for every place of a house, a great piece, a flower bed and the pavement
+        out = node("""global.window = global; global.Season = require('./page/season'); const S = global.Season; const T = require('./page/tokyo_feast_town');
+            const bad = []; for (const k of S.FESTS) { const q = T.KIT[k]; if (!q || !T.GREAT[k] || ['eave', 'wall', 'roof', 'foot'].some((n) => typeof q[n] !== 'function') || q.tint.length !== 2) bad.push(k) }
+            console.log(JSON.stringify([bad, S.FESTS.length, T.HOUSE.test('shibuya.3'), T.HOUSE.test('luxe.2'), T.HOUSE.test('dome')]))""")
+        self.assertEqual(out, [[], 12, True, True, False])
+
+    def test_the_great_fireworks_fill_the_night(self):  # every place of the city sends up shells in every part of the four minutes, most of all at the end, and leaves one silence
+        out = node("""global.window = global; global.THREE = { Vector3: class {} }; global.Shapes = { random: (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 } }; const G = require('./page/hanabi_grand'); const all = [];
+            for (let site = 0; site < 24; site++) { const E = G.programme(site, 0); const n = (a, b) => E.filter((e) => e.t >= a && e.t < b).length; all.push([n(0, 15), n(18, 60), n(60.5, 65.5), n(80, 118), n(120, 150), n(150, 182), n(186, 226), E.every((e) => e.t < G.LONG && e.R > 0 && e.R < 45 && Number.isFinite(e.x + e.y + e.z)), JSON.stringify(E) === JSON.stringify(G.programme(site, 0))]) }
+            console.log(JSON.stringify(all))""")
+        for first, waves, silence, flowers, falls, gold, finale, sound, same in out:
+            self.assertTrue(sound and same)
+            self.assertEqual(silence, 0)
+            self.assertTrue(first > 20 and waves > 34 and flowers > 20 and falls > 25 and gold >= 7 and finale > 75, out[0])
+
     def test_she_knows_it_only_looks_so(self):
         c = home_company.Company()
         c.weather = "晴"

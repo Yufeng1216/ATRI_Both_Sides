@@ -164,7 +164,8 @@ function before (renderer, camera) {
   WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Apart.tick(!flying ? null : rail ? Bullet.way : Whale.ride, here, camera.position, dt) // no planet sees another
   middle.set(...Planet.get(here === 'kyoto' ? here : 'tokyo').space).applyMatrix4(camera.matrixWorldInverse); Ink.street.set(middle.x, middle.y, middle.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) // wet streets, still ponds
-  if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
+  Mist.tick(dt, here, flying, camera, cam.turn, { night: Sky.night || 0, dusk: Math.min(1, Sky.glow || 0), fall: here === 'tokyo' ? WeatherShow.now.fall || 0 : 0 }) // coloured haze, further off (mist.js)
+  if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? (Mist.on ? 0.12 : 0.55) + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance
   GlobeLand.tick(renderer, scene, flying ? '' : here, dt)
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) if (o === Worlds.root()) Worlds.place(); else o.updateMatrixWorld(true)

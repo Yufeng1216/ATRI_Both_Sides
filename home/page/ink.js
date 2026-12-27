@@ -5,7 +5,7 @@
 /* global THREE */
 'use strict'
 const Ink = (() => {
-  const I = { on: true, air: { value: { x: 0, y: 0, z: 0, w: 0 } }, dot: { value: { x: 5, y: 5 } } } // dot: a plain object, so that every material shares it
+  const I = { on: true, street1: { value: { x: 1, y: 0.7, z: 0.4 } }, street2: { value: { x: 0.8, y: 0.4, z: 1 } }, street3: { value: 0 }, air: { value: { x: 0, y: 0, z: 0, w: 0 } }, dot: { value: { x: 5, y: 5 } } } // dot: a plain object, so that every material shares it
   I.install = () => {
     const lib = THREE.ShaderLib.lambert; const mark = 'reflectedLight.directDiffuse *= BRDF_Diffuse_Lambert'
     lib.fragmentShader = lib.fragmentShader.replace('void main() {', `
@@ -23,7 +23,7 @@ void main() {`)
       .replace(mark, 'reflectedLight.directDiffuse = comic(reflectedLight.directDiffuse);\n\t' + mark); lib.uniforms.inkDot = I.dot
     // people (doll.js): light from over the onlooker's left shoulder, whichever way they turn, so that a face is never in the dark, and only a little of the hour's own light; one soft warm shadow
     const soft = THREE.ShaderLib.phong; const end = '#include <aomap_fragment>'
-    soft.fragmentShader = soft.fragmentShader.replace(end, `#if defined( DOLL ) && NUM_DIR_LIGHTS > 0
+    soft.uniforms.inkStreet1 = I.street1; soft.uniforms.inkStreet2 = I.street2; soft.uniforms.inkStreet3 = I.street3; soft.fragmentShader = soft.fragmentShader.replace('void main() {', '#ifdef DOLL\nuniform vec3 inkStreet1, inkStreet2; uniform float inkStreet3;\n#endif\nvoid main() {').replace(end, `#if defined( DOLL ) && NUM_DIR_LIGHTS > 0
 	float tone = smoothstep(.02, .2, dot(normal, normalize(vec3(-.42, .72, .56)))); vec3 full = mix(vec3(1.), pow(clamp(directionalLights[0].color / .51, 0., 1.), vec3(.42)), .18) * 1.07; tone = .3 + .7 * tone;
 	#ifdef MILD
 	tone = .55 + .45 * tone;
@@ -31,7 +31,16 @@ void main() {`)
 	#ifdef FACE
 	tone = 1.;
 	#endif
-	reflectedLight.indirectDiffuse = vec3(0.); reflectedLight.directDiffuse = diffuseColor.rgb * full * mix(pow(diffuseColor.rgb, vec3(.35, .75, .6)) * vec3(.97, .92, .96), vec3(1.), tone); reflectedLight.directSpecular = vec3(0.); diffuseColor.a = .92; // .92: a person, to the press
+	reflectedLight.indirectDiffuse = vec3(0.); reflectedLight.directDiffuse = diffuseColor.rgb * full * mix(pow(diffuseColor.rgb, vec3(.35, .75, .6)) * vec3(.97, .92, .96), vec3(1.), tone); reflectedLight.directSpecular = vec3(0.);
+	{ // the light of the street on them: a shop's warmth from the one side, the violet of the evening from the other; hardly any of it on a face (mist.js)
+	#ifdef FACE
+	float held = .16;
+	#else
+	float held = .5;
+	#endif
+	float side = smoothstep(-.75, .75, normal.x), edge = smoothstep(.2, .85, abs(normal.x)); vec3 hue = mix(inkStreet2, inkStreet1, side); vec3 own = reflectedLight.directDiffuse; float much = inkStreet3 * held * (.35 + .65 * edge);
+	own = mix(own, own * (.45 + .75 * hue), much); reflectedLight.directDiffuse = own + (1. - min(own, 1.)) * hue * much * .16 * edge; }
+	diffuseColor.a = .92; // .92: a person, to the press
 #endif
 	` + end)
   }
@@ -101,15 +110,16 @@ vec3 lamps(vec3 k, vec2 at) {
   float air0 = 0.; float jump = fract(sin(dot(at, vec2(127.1, 311.7))) * 4375.5); for (int i = 0; i < 9; i++) air0 += beam(d * mix(from, end, (float(i) + jump) / 9.), .02); return k + warm * air0 / 9. * (end - from) * .02;
 }
 ${window.Shine ? Shine.GLSL : 'vec3 shine(vec3 k, vec2 at) { return k; }'}
+${window.Mist ? Mist.GLSL : 'vec3 mist(vec3 k, vec2 at) { return k; }'}
 void main() { // four looks at every spot, for smooth lines
-  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(lamps(gl_FragColor.rgb, at), at), vec3(1.)); gl_FragColor.a = share;
+  vec2 q = px * .25; gl_FragColor = vec4((press(at + vec2(q.x, q.y * 1.5)) + press(at + vec2(-q.x * 1.5, q.y)) + press(at - vec2(q.x, q.y * 1.5)) + press(at + vec2(q.x * 1.5, -q.y))) * .25, 1.); vec4 back = glance(at); gl_FragColor.rgb = mix(gl_FragColor.rgb, back.rgb, back.a); gl_FragColor.rgb = min(shine(mist(lamps(gl_FragColor.rgb, at), at), at), vec3(1.)); gl_FragColor.a = share;
 }`
   const v3 = () => new THREE.Vector3(); I.beam = { much: 0, at: [v3(), v3()], way: v3(), up: v3() } // out in the world
   const beams = (eye) => { const b = I.beam; const m = eye.matrixWorldInverse; b.at.forEach((p, i) => { const q = ray.copy(p).applyMatrix4(m); U.beamAt.value[i].set(q.x, q.y, q.z, b.much) }); U.beamWay.value.copy(b.way).transformDirection(m); U.beamUp.value.copy(b.up).transformDirection(m) }; const ray = v3()
   I.street = new THREE.Vector4(0, 0, 0, 0); let target = null; let scene; let camera; let U; const size = new THREE.Vector2()
   function make (renderer) {
     I.air.value = new THREE.Vector4(I.air.value.x, I.air.value.y, I.air.value.z, I.air.value.w); U = { air: I.air, street: { value: I.street }, picture: { value: null }, deep: { value: null }, px: { value: new THREE.Vector2() }, share: { value: 1 }, near: { value: 1 }, far: { value: 1 }, wide: { value: new THREE.Vector2() }, beamAt: { value: [0, 1].map(() => new THREE.Vector4()) }, beamWay: { value: new THREE.Vector3() }, beamUp: { value: new THREE.Vector3() } }
-    if (window.Shine) Object.assign(U, Shine.uniforms())
+    if (window.Shine) Object.assign(U, Shine.uniforms()); if (window.Mist) Object.assign(U, Mist.uniforms())
     const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERTEX, fragmentShader: FRAGMENT, depthTest: false, depthWrite: false })); page.frustumCulled = false
     scene = new THREE.Scene(); scene.onBeforeRender = () => {}; scene.add(page); camera = new THREE.Camera()
   }
