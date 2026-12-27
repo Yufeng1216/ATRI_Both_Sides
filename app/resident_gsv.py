@@ -78,10 +78,12 @@ class Gsv:
         import onnxruntime as ort
         genie_data.words()
         from genie_tts.Core.Inference import GENIE
-        from genie_tts.ModelManager import GSVModelFile as F, load_session_with_fp16_conversion
+        from genie_tts.ModelManager import GSVModelFile as F
         import voice
         import voice_card
+        import voice_memory
         import voice_steps
+        voice_memory.ease()
         try:
             voice.enable_mixed_english()
         except Exception as e:  # noqa: BLE001  English words are then left out
@@ -92,7 +94,7 @@ class Gsv:
             o.intra_op_num_threads, o.inter_op_num_threads = self.threads, 1
             path = os.path.join(MODEL, file)
             if weights:
-                return load_session_with_fp16_conversion(path, os.path.join(MODEL, weights), providers, o)
+                return voice_memory.load(path, os.path.join(MODEL, weights), providers, o)
             return ort.InferenceSession(path, o, providers=providers)
 
         self.engine = GENIE()  # one of its own: what stops ATRI does not stop them

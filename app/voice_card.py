@@ -66,8 +66,9 @@ class Sound:
 
 def hers(name, folder):
     """ATRI's voice is loaded by Genie, all of it for the processor: this part is put in place of its own."""
-    from genie_tts.ModelManager import GSVModelFile as F, load_session_with_fp16_conversion, model_manager
+    from genie_tts.ModelManager import GSVModelFile as F, model_manager
+    import voice_memory
     weights = os.path.join(folder, F.VITS_WEIGHT_FP16)
     if there() and os.path.isfile(weights):
         parts = model_manager.character_to_model[name.lower()]
-        parts[F.VITS_FP32] = Sound(lambda p: load_session_with_fp16_conversion(os.path.join(folder, F.VITS_FP32), weights, p))
+        parts[F.VITS_FP32] = Sound(lambda p: voice_memory.load(os.path.join(folder, F.VITS_FP32), weights, p))

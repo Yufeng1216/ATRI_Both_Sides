@@ -644,8 +644,10 @@ class Voice:
         genie_data.words()
         import genie_tts as genie
         import voice_card
+        import voice_memory
         import voice_steps
         from genie_tts.Core.Inference import tts_client
+        voice_memory.ease()
         self._genie = genie
         self._client = tts_client
         voice_steps.quicken(tts_client)
