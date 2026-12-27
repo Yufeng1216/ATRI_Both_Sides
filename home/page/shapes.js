@@ -107,11 +107,11 @@ const Shapes = (() => {
 
     shade (r, x = 0, z = 0, rz = r) { return this.as('shade', () => { for (const k of [1.12, 0.96, 0.8, 0.6]) this.add(new THREE.RingGeometry(0, 1, r > 1 ? 28 : 18, r > 1 ? 6 : 1), 0xffffff, x, 0.02, z, -Math.PI / 2, 0, 0, { scale: [r * k, rz * k, 1] }) }) } // the soft shadow a thing stands in
 
-    meshes () {
+    meshes (still = false) { // still: for the city, which keeps no corner twice (what moves is read corner by corner elsewhere)
       const all = []
       for (const kind in this.parts) {
         const parts = this.parts[kind]; if (!parts.length) continue
-        const g = LIVE ? weld(join(parts)) : join(parts); const m = new THREE.Mesh(g, MATS[kind]); m.userData.kind = kind; if (kind === 'glass') m.renderOrder = 6; all.push(m)
+        const g = LIVE && still ? weld(join(parts)) : join(parts); const m = new THREE.Mesh(g, MATS[kind]); m.userData.kind = kind; if (kind === 'glass') m.renderOrder = 6; all.push(m)
       }
       return all
     }
@@ -208,7 +208,7 @@ const Shapes = (() => {
       const x = this.mid[0] + dx; const z = this.mid[1] + dz; const f = new Form(); let wide = 0; let tall = 0; const done = []
       const lies = this.ground && Number.isInteger(y) ? this.ground(x, z) : 0; if (lies) y = lies - 64 // on a planet with hills and a shore: wherever the ground really is
       f.at(x, 64 + y, z, ry, s, fn); Planet.frame(x, 64 + y, z, spot)
-      for (const m of f.meshes()) { // laid on the ball here and now; the light goes on falling as if it stood on top
+      for (const m of f.meshes(true)) { // laid on the ball here and now; the light goes on falling as if it stood on top
         const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) { wide = Math.max(wide, Math.hypot(p.getX(i) - x, p.getZ(i) - z)); if (m.userData.kind !== 'shade') tall = Math.max(tall, p.getY(i) - 64 - y) }
         this.bed(p, x, y, z, lies); p.applyMatrix4(spot); done.push(m)
       }

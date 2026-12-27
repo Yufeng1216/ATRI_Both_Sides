@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global Gado, Feast, BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global Gado, Feast, FeastTown, BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -104,10 +104,11 @@ const TokyoPlan = (() => {
     for (const kind in things) {
       const mine = things[kind]; if (kind === 'folk' || kind === 'wheel' || kind === 'hanabi' || kind === 'timely') continue
       const size = /^family/.test(kind) ? [7.6, 0, 0, 0] : SIZE[kind]; const r = size ? Math.max(size[0], size[2]) * 0.8 : { bush: 0.5, chain: 0.4, cycle: 0.5, lamp: 0.5, ginkgo: 0.9, tree: 1 }[kind] || (/^(street|flat)/.test(kind) ? 0.7 : 2.3)
-      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = f.ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = /^family/.test(kind) ? draw : Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
+      const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = f.ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = /^family/.test(kind) ? draw : Facades.coat(kind, ward, draw); const own = Dress.on(kind, ward, coat, mine[i][2]); (FeastTown.HOUSE.test(kind) ? FeastTown.wear(kind, ward, own) : Sites.SHOPS.includes(kind) && kind !== 'footbath' ? FeastTown.shop(ward, SIZE[kind][0], own) : own)(f, i) }
       put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, worn, mine.map(([p]) => p))
     }
     Feast.add(put, (P.plan.things.lamp || []).map(([p]) => p)) // what the festival of these days hangs up (tokyo_feast.js)
+    FeastTown.add(put, P.plan.things) // and what the whole city wears for it (tokyo_feast_town.js)
     for (const run of P.plan.lines) list.push(Old.poles(run))
     // the railway: its bed and wire, its posts, stations and level crossings (train.js, tokyo_rail.js)
     const L = M.rail.LONG; const n = Math.round(L / 2.4); const on = (s, off = 0, a = 0) => { const p = M.rail.at(s, off); return [p.x, p.z, p.yaw + a] }
@@ -115,7 +116,7 @@ const TokyoPlan = (() => {
     put(1.4, 0, (f, i) => Rail.track(f, i, (i + 0.5) * L / n, L / n), row(n, (i) => on((i + 0.5) * L / n)))
     const posts = row(Math.round(L / 6.7), (i) => (i + 0.5) * L / Math.round(L / 6.7)).map((s) => { const near = M.WARDS.find((w) => apart(w.s, s) < 5.2); return cross.some((c) => apart(c, s) < 2.2) ? null : [s, near ? -near.side : 1] }).filter(Boolean)
     put(0.5, 0, Rail.pole, posts.map(([s, k]) => on(s, k * 1.86, k > 0 ? PI : 0)))
-    put(3.4, 0, (f, i) => Rail.station(f, Train.STOPS[i], i), M.WARDS.map((_, i) => Sites.station(i)))
+    put(3.4, 0, (f, i) => FeastTown.shop(M.WARDS[i].key, 2.6, (g) => Rail.station(g, Train.STOPS[i], i), 9)(f, i), M.WARDS.map((_, i) => Sites.station(i)))
     put(2.4, 5, (f, i) => Gado.draw(f, i), Gado.BAYS.map((_, i) => Gado.at(i))) // the bars under the expressway, in Ueno (gado.js)
     BulletStop.add(put) // the bullet train's, beside the loop
     Wayfind.add(put, live); ShutoArt.add(put, live) // the expressway over the roofs
