@@ -194,8 +194,10 @@ const FamilyHomes = (() => {
       if (moves) moves(t, dt, night)
     }
   }
+  R.lit = (make) => (g) => { const tick = make(g); indoors(g); return tick } // what hangs in a room whose lamps are on
   R.add = (put, live) => {
     for (const id of Family.IDS) {
+      if (Family.ALL[id].site) { live(0.5, R.lit(window.Doors.leaf(id, (f) => window.ChiffonHome.leaf(f))), [Family.place(id)]); continue } // a storey of a house drawn elsewhere (tokyo_mansion.js)
       live(1.5, R.room(id), [Family.place(id)])
       const leaves = [window.Doors.leaf(id, R.leaf(id))]
       if (Family.ALL[id].room) leaves.push(window.Doors.leaf(id + '.room', (f) => {

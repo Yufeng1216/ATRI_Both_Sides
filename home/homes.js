@@ -8,8 +8,10 @@ const Walk = require('./page/walk')
 
 const Storeys = require('./page/storeys')
 const Levels = require('./levels')
+// who lives up in a tower: which (storeys.js), on which of its storeys, and what levels.js calls that
+const UP = { victoria: [Storeys.tower, 1, 'tower1'], chiffon: [Storeys.mansion, 3, 'mansion3'] }
 const NEAR = 1.5 // blocks: so close to their door it opens
-const Homes = { IDS: Family.IDS }
+const Homes = { IDS: Family.IDS, UP }
 const made = {}; const opened = new Set() // the doors that were opened for somebody here, not by you
 const o = () => Planet.get('tokyo')
 const flat = (p) => ({ x: p.x, z: p.z })
@@ -30,19 +32,19 @@ Homes.of = (id) => {
 Homes.at = (x, z) => Family.IDS.find((id) => Family.holds(id, { x, z })) || null // whose home that is, if anybody's
 
 Homes.lift = (id) => {
-  if (id !== 'victoria') return null
-  const h = Storeys.tower; const { x, y, z, yaw } = h.door(1)
+  if (!UP[id]) return null
+  const [h, n] = UP[id]; const { x, y, z, yaw } = h.door(n)
   return { foot: flat(h.door(0)), secs: Storeys.SECS, y, top: { x, z, yaw } }
 }
-Homes.path = (id, from, to) => id === 'victoria'
-  ? Doors.through(() => Levels.way('tower1', from, to).map(({ x, z }) => [x, z]))
+Homes.path = (id, from, to) => UP[id]
+  ? Doors.through(() => Levels.way(UP[id][2], from, to).map(({ x, z }) => [x, z]))
   : []
 
 // Homes.pass([{ id, x, z }, …], [{ x, z }, …]) → null, or what is open now, to be told to the window: view.tell('doors', open).
 // First the residents who are on Tokyo, then anybody else who might stand in a doorway (you, ATRI). To be called about twice a
 // second. A door opens for whoever lives behind it and shuts again behind them; one that you opened stays open.
 Homes.pass = (list, others = []) => {
-  let changed = false; const away = (id, p) => p.y !== undefined && Math.abs(p.y - 64 - (Family.DOORS[id].y || 0)) > 3 ? Infinity : Walk.apart(o(), p, Doors.middle(id)); const set = (id, open) => { Doors.set({ [id]: open }); changed = true }
+  let changed = false; const away = (id, p) => p.y !== undefined && Math.abs(p.y - 64 - (Family.DOORS[id].y || 0)) > 1.5 ? Infinity : Walk.apart(o(), p, Doors.middle(id)); const set = (id, open) => { Doors.set({ [id]: open }); changed = true }
   for (const [id, door] of Object.entries(Family.DOORS)) {
     const near = list.some((p) => p.id === door.home && away(id, p) < NEAR)
     if (!Doors.open[id]) { opened.delete(id); if (near) { set(id, true); opened.add(id) } } else if (opened.has(id) && !near && ![...list, ...others].some((p) => away(id, p) < 0.9)) { set(id, false); opened.delete(id) }

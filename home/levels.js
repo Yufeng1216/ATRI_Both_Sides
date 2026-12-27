@@ -6,6 +6,7 @@ const Walk = require('./page/walk')
 const Cellars = require('./page/cellars')
 const Storeys = require('./page/storeys')
 const Roof = require('./roof')
+const Doors = require('./page/doors')
 const { sleep } = require('./sleep')
 
 const tokyo = () => Planet.get('tokyo'); const G = 0.16
@@ -24,7 +25,8 @@ function room (key) {
   const tower = key === 'tower1'; const n = tower ? 1 : storey(key); if (!n) return null; const h = tower ? Storeys.tower : Storeys.mansion; return { local: (p) => h.local(p, n), at: (x, z) => y()(h.at(n, [x, z])), free: (x, z) => h.free(n, x, z), door: h.exit }
 }
 // from one spot of a floor to another: the corners of the way, in the world's numbers; the last is as near as one gets
-function way (key, from, to) {
+const way = (key, from, to) => Doors.through(() => find(key, from, to)) // what is shut one opens
+function find (key, from, to) {
   const r = room(key); if (!r) return []; const cell = ([x, z]) => [Math.round(x / G), Math.round(z / G)]; const near = (p) => { const [i, j] = cell(p); for (let k = 0; k < 14; k++) { let best = null; for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== k || !r.free((i + a) * G, (j + b) * G)) continue; const far = Math.hypot((i + a) * G - p[0], (j + b) * G - p[1]); if (!best || far < best[0]) best = [far, i + a, j + b] } if (best) return [best[1], best[2]] } return [i, j] }
   const a = near(r.local(from)); const b = near(r.local(to)); const id = (p) => p[0] + ',' + p[1]; const came = new Map([[id(a), null]]); let edge = [a]; let last = a; let least = 1e9
   while (edge.length) { const next = []; for (const p of edge) { const far = Math.hypot(p[0] - b[0], p[1] - b[1]); if (far < least) { least = far; last = p } for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = [p[0] + u, p[1] + v]; if (came.has(id(q)) || !r.free(q[0] * G, q[1] * G) || (u && v && !(r.free(p[0] * G, q[1] * G) && r.free(q[0] * G, p[1] * G)))) continue; came.set(id(q), p); next.push(q) } } if (!least) break; edge = next }
@@ -35,9 +37,12 @@ function way (key, from, to) {
 }
 const steps = async (body, turn, list, pace = 1.9) => { for (const p of list) await body.glide(turn, p.x, p.y, p.z, pace) }
 
+// the door of the flat over the bay: she opens it on her way through, and shuts it again unless you had it open
+function pass (body, n, on) { if (n !== 2) return; if (on) { body.found = !!Doors.open.bay; if (body.found) return } else if (body.found) return; Doors.set({ bay: on }); body.view.tell('doors', Doors.open) }
+
 // shut in the cabin from one storey to another; no getting out on the way
 async function lift (body, turn, from, to) {
-  const h = Storeys.mansion; const a = h.cabin(from); const b = h.cabin(to); const d = h.door(to); await body.emptyHand(); await body.glide(turn, a.x, a.y, a.z, 1.6); body.at.yaw = a.yaw
+  const h = Storeys.mansion; const a = h.cabin(from); const b = h.cabin(to); const d = h.door(to); await body.emptyHand(); await body.glide(turn, a.x, a.y, a.z, 1.6); body.at.yaw = a.yaw; body.view.tell('lift', { house: h.name, from, to, secs: Storeys.SECS })
   body.lifting = (async () => {
     await sleep(Storeys.SECS * 500); Object.assign(body.at.pos, { x: b.x, y: b.y, z: b.z, fall: 0 }); await sleep(Storeys.SECS * 500)
     const me = body.at.pos; const s = { ...me }; body.walks = true; body.at.yaw = me.yaw = Math.atan2(-(d.x - me.x), -(d.z - me.z)); for (let k = 0; k < 1;) { k = Math.min(1, k + 0.07); Object.assign(me, { x: s.x + (d.x - s.x) * k, y: s.y + (d.y - s.y) * k, z: s.z + (d.z - s.z) * k, fall: 0 }); await sleep(45) } body.walks = false
@@ -48,7 +53,7 @@ async function lift (body, turn, from, to) {
 async function leave (body, turn) { // to the street, from wherever she is
   const key = of(body.at.pos); if (!key) return; if (key === 'sky') return Roof.down(body, turn)
   const c = cellar(key); if (c) { const me = body.at.pos; if (!c.above(me)) { await steps(body, turn, way(key, me, room(key).at(0, c.room.long - 0.3))); await steps(body, turn, [c.stair(-2.6)]) } return steps(body, turn, [c.stair(1.3), c.door()], 1.6) }
-  const n = storey(key); if (n) { await steps(body, turn, way(key, body.at.pos, Storeys.mansion.door(n))); await lift(body, turn, n, 0) }
+  const n = storey(key); if (n) { pass(body, n, true); try { await steps(body, turn, way(key, body.at.pos, Storeys.mansion.door(n))) } finally { pass(body, n, false) } await lift(body, turn, n, 0) }
 }
 async function enter (body, turn, key) { // from the street
   if (key === 'sky') return Roof.up(body, turn); const c = cellar(key); const o = tokyo()
@@ -57,8 +62,8 @@ async function enter (body, turn, key) { // from the street
 }
 async function go (body, turn, key, spot = null) {
   await body._rise(turn); const was = of(body.at.pos); if (was !== key) { await leave(body, turn); if (key) await enter(body, turn, key) }
-  if (spot && key && key !== 'sky') await steps(body, turn, way(key, body.at.pos, spot))
+  if (spot && key && key !== 'sky') { const n = storey(key); if (n) pass(body, n, true); try { await steps(body, turn, way(key, body.at.pos, spot)) } finally { if (n) pass(body, n, false) } }
 }
 // where she can stand up from a seat there: [x, y, z]
 const stand = (key, p) => { const [q] = way(key, p, p).slice(-1); return q }
-module.exports = { of, way, go, leave, stand, hers: (key) => !/^(hotel|tower|bar)/.test(key) } // hers: whether she goes there
+module.exports = { of, way, go, leave, stand, hers: (key) => !/^(hotel|tower|bar|mansion3)/.test(key) } // hers: whether she goes there

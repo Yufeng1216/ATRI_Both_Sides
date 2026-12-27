@@ -43,7 +43,7 @@ window.HerMotion = (() => {
   M.idle = (who, dt, t) => {
     const i = who.idles || (who.idles = { next: t + 3 + 5 * Math.random(), last: '' }); const sits = /^(sit|floor)$/.test(who.pose); const free = (!who.pose || sits) && !who.riding && !who.item && who.speed < 0.04 && !who.gesture
     who.body.rotation.x += 0.012 * sin(t * 1.7); who.head.rotation.x -= 0.008 * sin(t * 1.7 - 0.4) // breath
-    if (!free) { if (i.now) i.end = min(i.end, t + 0.3); if (!i.now) i.next = max(i.next, t + 1.5) } else if (!i.now && t > i.next) { const all = M.small.filter((n) => n !== i.last && (!sits || SMALL[n][1])); const name = all[floor(Math.random() * all.length)]; i.now = i.last = name; i.at = t; i.end = t + SMALL[name][0] * (0.85 + 0.4 * Math.random()); i.side = Math.random() < 0.5 ? 1 : -1 }
+    if (!free) { if (i.now) i.end = min(i.end, t + 0.3); if (!i.now) i.next = max(i.next, t + 1.5) } else if (!i.now && t > i.next) { const all = M.small.filter((n) => n !== i.last && (!sits || SMALL[n][1])); const name = Manner.fresh(i.done || (i.done = {}), t, all); i.now = i.last = name; i.at = t; i.end = t + SMALL[name][0] * (0.85 + 0.4 * Math.random()); i.side = Math.random() < 0.5 ? 1 : -1 }
     if (!i.now) return; if (t > i.end) { i.now = ''; i.next = t + 2 + 7 * Math.random(); return } SMALL[i.now][2](who, t - i.at, soft(0, 0.6, t - i.at) * soft(0, 0.55, i.end - t), i.side)
   }
 
@@ -52,7 +52,8 @@ window.HerMotion = (() => {
     const g = who.sees || (who.sees = { yaw: 0, up: 0, till: 0, off: 0 }); let yaw = 0; let up = 0
     if (you && you.placed && !who.riding && !/sleep|swim|hug|patted/.test(who.pose) && you.pos.x < 5000 && Planet.of(you.pos.x) === Planet.of(who.pos.x) && abs(you.pos.y - who.pos.y) < 2.5) {
       const o = Planet.of(who.pos.x); const far = Walk.apart(o, who.pos, you.pos); const turn = wrap(Walk.toward(o, who.pos, you.pos) - who.yaw)
-      if (far < 7 && abs(turn) < 1.5) { if (t > g.off) { g.till = t + (who.talking ? 6 : 1.6 + 2.6 * Math.random()); g.off = g.till + (who.talking ? 0.7 : 2.5 + 5 * Math.random()) } if (t < g.till) { yaw = max(-0.95, min(0.95, turn)); up = max(-0.3, min(0.35, atan2((you.pos.y + 1.45 * (you.size || 1)) - (who.pos.y + 1.45 * (who.size || 1)), max(0.6, far)))) } }
+      const talks = who.talking ? 'speak' : t - (g.spoke || -99) < 15 ? 'listen' : ''; if (who.talking) g.spoke = t; const aside = talks && far < 7 && abs(turn) < 1.5 ? Manner.eyes(g.eyes || (g.eyes = {}), t, talks, { close: 0.9, shy: 0.2 }) : null // the same eyes as the residents' while you two talk
+      if (talks && far < 7 && abs(turn) < 1.5) { g.till = t; yaw = max(-0.95, min(0.95, turn + (aside ? aside[0] : 0))); up = max(-0.3, min(0.35, atan2((you.pos.y + 1.45 * (you.size || 1)) - (who.pos.y + 1.45 * (who.size || 1)), max(0.6, far)))) + (aside ? aside[1] : 0) } else if (far < 7 && abs(turn) < 1.5) { if (t > g.off) { g.till = t + (who.talking ? 6 : 1.6 + 2.6 * Math.random()); g.off = g.till + (who.talking ? 0.7 : 2.5 + 5 * Math.random()) } if (t < g.till) { yaw = max(-0.95, min(0.95, turn)); up = max(-0.3, min(0.35, atan2((you.pos.y + 1.45 * (you.size || 1)) - (who.pos.y + 1.45 * (who.size || 1)), max(0.6, far)))) } }
     }
     const k = 1 - exp(-dt * 6); g.yaw += (yaw - g.yaw) * k; g.up += (up - g.up) * k; who.head.rotation.y += g.yaw * 0.78; who.head.rotation.x += g.up; if (!who.pose) who.body.rotation.y += g.yaw * 0.2
   }

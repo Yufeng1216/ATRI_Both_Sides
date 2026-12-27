@@ -42,6 +42,7 @@ const { places } = require('./places')
 const Clock = require('./world_clock')
 const Weather = require('./page/weather')
 const Planet = require('./page/planet')
+const Manner = require('./page/manner')
 require('./bake').load(path.join(__dirname, 'ground.bin'))
 require('./page/doors').set({ hers: false, yours: false })
 
@@ -77,9 +78,17 @@ guest.onBullet = () => { const along = !!body.at && !body.riding && Planet.of(bo
 // and in your car: she comes from close by, as she likes, and always when she was walking with you
 guest.onCar = () => { if (!body.at || body.riding || body.inCar || Planet.of(body.place().x) !== guest.planet()) return; const far = Math.hypot(body.place().x - guest.pos.x, body.place().z - guest.pos.z); say({ event: 'ride', to: 'tokyo', car: true, along: far < 20 && (/follow|greet|hug/.test(body.what) || (far < 10 && Math.random() < 0.6)) }) }
 // you wave at somebody: they wave back, at once and by themselves; what else you do is told with the next question (deeds.js)
-let back = 0
+let back = 0; let mirrored = 0; const HERS = { 点头: 'nod', 歪头: 'tilt', 小跳: 'hop', 笑: 'laugh', 转圈: 'sway', 偷笑: 'glad' }
+// a nod, a jump, a turn: a second or three later whoever stands with you does the like, friends sooner than strangers (page/manner.js)
+function answers (what) {
+  if (!guest.pos || Date.now() - mirrored < 12000) return; const seen = (at) => at && Planet.of(at.x) === guest.planet() && Math.hypot(at.x - guest.pos.x, at.z - guest.pos.z) < 6 && guest.deeds.facing(guest, at)
+  if (seen(body.place()) && !body.riding && !/sleep/.test(body.pose)) { const b = Manner.back(what, { close: 1 }); if (b) { mirrored = Date.now(); setTimeout(() => view.tell('gesture', { who: 'her', name: HERS[b[0]] }), b[1] * 1000) } return }
+  const p = residents.all.filter((q) => q.key === guest.planet().key && residents.about(q, guest.pos) && q.state.kind === 'at' && !/sleep/.test(q.state.pose || '') && seen(residents.where(q)))[0]; if (!p) return
+  const b = Manner.back(what, { close: Math.min(1, p.bond.stage / 3), shy: 1 - residents.feel.temper(p).social, tired: (p.feel || {}).tired || 0 }); if (b) { mirrored = Date.now(); setTimeout(() => view.tell('resident_act', { id: p.id, act: b[0], you: true }), b[1] * 1000) }
+}
 guest.deeds.on = (what) => {
-  if (what !== 'wave' || !guest.pos || Date.now() - back < 9000) return; const seen = (at) => at && Planet.of(at.x) === guest.planet() && Math.hypot(at.x - guest.pos.x, at.z - guest.pos.z) < 9 && guest.deeds.facing(guest, at)
+  if (what !== 'wave') { answers(what); return }
+  if (!guest.pos || Date.now() - back < 9000) return; const seen = (at) => at && Planet.of(at.x) === guest.planet() && Math.hypot(at.x - guest.pos.x, at.z - guest.pos.z) < 9 && guest.deeds.facing(guest, at)
   if (seen(body.place()) && !body.riding && !/sleep/.test(body.pose)) { back = Date.now(); if (!body.what && !body.seated) body.listen(4000); setTimeout(() => view.tell('gesture', { who: 'her', name: 'wave' }), 500); return }
   const p = residents.all.filter((q) => q.key === guest.planet().key && residents.about(q, guest.pos) && residents.free(q) && seen(residents.where(q)))[0]; if (p) { back = Date.now(); setTimeout(() => view.tell('resident_act', { id: p.id, act: p.bond.stage > 0 ? '挥手' : '点头', you: true }), 700) }
 }
@@ -152,7 +161,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
 ;(async () => {
   try {
     view.onPage = (kind, d, page) => {
-      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'door') say({ event: 'door', way: d === 'in' ? 'in' : 'out' }); else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [] }) } else if (kind === 'front') { view.front = !!d; say({ event: 'front', on: !!d }) } else if (kind === 'scene') { Weather.month = d && Number.isInteger(d.month) && d.month >= 0 && d.month < 12 ? d.month : null; if (d) say({ event: 'scene', season: String(d.season || ''), fest: String(d.fest || ''), shows: String(d.shows || '') }) } else if (kind === 'setting') { if (d && typeof d.name === 'string') say({ event: 'setting', name: d.name.slice(0, 30), value: String(d.value || '').slice(0, 60) }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_types') { residents.will.types() } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && d.text === 'resident' ? 'resident' : '' }) } else guest.on(kind, d, page)
+      if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'door') say({ event: 'door', way: d === 'in' ? 'in' : 'out' }); else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [], hidden: residents.unseen(d.hidden) }) } else if (kind === 'front') { view.front = !!d; say({ event: 'front', on: !!d }) } else if (kind === 'scene') { Weather.month = d && Number.isInteger(d.month) && d.month >= 0 && d.month < 12 ? d.month : null; if (d) say({ event: 'scene', season: String(d.season || ''), fest: String(d.fest || ''), shows: String(d.shows || '') }) } else if (kind === 'setting') { if (d && typeof d.name === 'string') say({ event: 'setting', name: d.name.slice(0, 30), value: String(d.value || '').slice(0, 60) }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_types') { residents.will.types() } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && d.text === 'resident' ? 'resident' : '' }) } else guest.on(kind, d, page)
     }
     view.onCount = (n) => say({ event: 'pages', n })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)

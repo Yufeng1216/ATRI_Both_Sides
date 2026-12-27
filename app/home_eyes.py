@@ -18,6 +18,12 @@ SCHEMA = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {}, "required": []}}}
 
 
+def left_out(seen):
+    """Who stands there though the picture does not show them (home/page/her_eyes.js), as a sentence, or ""."""
+    who = "；".join(f"{side}约 {far} 步有{name}，{doing}" for name, far, side, doing in seen.get("hidden") or [])
+    return f"\n（画面里没有画出来、但确实在那里的人：{who}。当作亲眼看见，别提画面里没有。）" if who else ""
+
+
 class Eyes:
     def __init__(self, home, tools, vision):
         self.home, self.vision = home, vision
@@ -51,6 +57,7 @@ class Eyes:
         where = "；".join(f"{k}：{v}" for k, v in self.home.status()[:2] if v)
         names = "、".join(f"{name}（约 {far} 步）" for name, far in seen.get("names") or [])
         text = where + (f"。这个方向从左到右有：{names}（可能被挡住）" if names else "")
+        text += left_out(seen)
         return text, [seen["picture"]] if self.vision and seen.get("picture") else []
 
     def tool(self):

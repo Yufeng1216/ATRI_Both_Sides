@@ -77,7 +77,7 @@ class MindTest(unittest.TestCase):
         self.assertIn("垃圾桶", self.m.comes_to_mind("你给妈妈做过蛋糕吗")[0]["text"])
 
     def test_what_they_saw_stays_in_words(self):
-        self.r.eyes = lambda who: ["jpeg"]
+        self.r.eyes = lambda who: (["jpeg"], "")
         self.answer = "雪好大。<挥手><看到 银座的街上积着雪>"
         got = self.r._say({"id": "vivi", "kind": "open"})
         self.assertEqual(got["text"], "雪好大。")
@@ -339,6 +339,9 @@ class VoiceTest(unittest.TestCase):
             moods = json.load(f)
         folder = os.path.join(ROOT, "home", "residents")
         for who in (f[:-5] for f in os.listdir(folder) if f.endswith(".json") and f != "settings.json"):
+            with open(os.path.join(folder, who + ".json"), encoding="utf-8") as f:
+                if not json.load(f).get("voice"):
+                    continue  # only words over the head
             for mood in moods:
                 self.assertTrue(os.path.isfile(os.path.join(resident_gsv.CLIPS, f"{who}.{mood}.flac")), (who, mood))
 

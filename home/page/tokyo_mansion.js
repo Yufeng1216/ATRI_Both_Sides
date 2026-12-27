@@ -1,21 +1,27 @@
 // The tower of flats at the bay in Odaiba: a white frame with glass from floor to ceiling, after those that stand along the real
 // shore. Three of its storeys are open: the lobby, the residents' lounge with bar, piano and running machines, and flat 3505, which
-// is yours to sleep in. The lift and the walking are in storeys.js; HIGH, IN, SOLID, SEATS, USES and LIFT are plain numbers, for node too.
+// is yours to sleep in; over it, 3605, somebody else lives (tokyo_family.js: chiffon). The lift stands in a core of its own behind the house: on
+// every storey one steps out into a small hall, and from there through a door. The lift and the walking are in storeys.js; HIGH, IN, SOLID, SEATS, USES and LIFT are plain numbers, for node too.
 /* global Depths */
 'use strict'
 const Mansion = (() => {
-  const Q = Math.PI / 2; const pm = [-1, 1]; const STEP = 2.7; const LEVELS = 7; const LOUNGE = 3; const HOME = 5 // which of the levels one sees outside they are
-  const HIGH = [0.1, 0.1 + LOUNGE * STEP, 0.1 + HOME * STEP]; const IN = [-3.05, 3.05, -2.75, 2.75]; const TALL = 2.46 // under the ceiling
-  const LIFT = { x: -2.55, z: -2.2 }; const NAMES = ['1楼 大堂', '20楼 天空会所', '35楼 3505室']
-  const SHAFT = [-2.56, -2.22, 0.5, 0.52]
+  const Q = Math.PI / 2; const pm = [-1, 1]; const STEP = 2.7; const LEVELS = 7; const LOUNGE = 3; const HOME = 5; const HERS = 6 // which of the levels one sees outside they are
+  const HIGH = [0.1, 0.1 + LOUNGE * STEP, 0.1 + HOME * STEP, 0.1 + HERS * STEP]; const IN = [-3.05, 3.05, -4.88, 2.75]; const TALL = 2.46 // under the ceiling
+  const LIFT = { x: -2.45, z: -3.85 }; const NAMES = ['1楼 大堂', '20楼 天空会所', '35楼 3505室', '36楼 3605室']
+  const BACK = -2.78; const WAY = [-2.03, -1.07] // the wall between the hall and the house, and the way through it
+  const CORE = [[-2.54, BACK, 0.51, 0.07], [0.99, BACK, 2.06, 0.07], [1.56, -3.85, 1.52, 1.1]] // that wall on both sides of it, and where there is no hall
+  const SHAFT = [-2.47, -3.87, 0.52, 0.53]
   // what one cannot walk through: [x, z, half x, half z]
   const SOLID = [[
-    SHAFT, [0.3, -2.02, 1.3, 0.2], [0.3, -2.62, 1.3, 0.14], [2.2, -1.5, 0.6, 0.55], [1.2, 0.95, 1.12, 0.36], [1.2, 1.95, 0.5, 0.24], [-2.45, 0.1, 0.32, 0.66], [-2.45, 1.75, 0.32, 0.66], [2.76, 2.48, 0.2, 0.2], [-1.2, 2.55, 0.62, 0.14]
+    SHAFT, ...CORE, [0.3, -2.02, 1.3, 0.2], [0.3, -2.62, 1.3, 0.14], [2.2, -1.5, 0.6, 0.55], [1.2, 0.95, 1.12, 0.36], [1.2, 1.95, 0.5, 0.24], [-2.45, 0.1, 0.32, 0.66], [-2.45, 1.75, 0.32, 0.66], [2.76, 2.48, 0.2, 0.2], [-1.2, 2.55, 0.62, 0.14]
   ], [
-    SHAFT, [-1.7, -1.68, 0.36, 0.05], [-1.36, -1.15, 0.05, 0.5], [-1.36, 0.1, 0.05, 0.12], [-2.2, 0.17, 0.86, 0.05], [-2.68, -0.8, 0.36, 0.76], [-1.72, -1.46, 0.3, 0.18], // the bathroom
+    SHAFT, ...CORE, [-2.62, -2.5, 0.4, 0.22], [-1.7, -1.68, 0.36, 0.05], [-1.36, -1.15, 0.05, 0.5], [-1.36, 0.1, 0.05, 0.12], [-2.2, 0.17, 0.86, 0.05], [-2.68, -0.8, 0.36, 0.76], [-1.72, -1.46, 0.3, 0.18], // the bathroom
     [-2.76, 1.55, 0.3, 1.2], [-1.62, 1.6, 0.27, 0.66], // kitchen
     [1.95, -1.75, 0.82, 1], [0.92, -2.52, 0.2, 0.2], [2.92, -2.52, 0.12, 0.2], [2.22, -0.4, 0.84, 0.05], [-0.25, -2.5, 0.72, 0.25], // bed, wardrobe, screen
     [0.4, 1.35, 0.36, 1], [1.5, 1.35, 0.27, 0.48], [2.62, 2.36, 0.16, 0.16], [2.3, -0.1, 0.62, 0.24], [0.3, 2.56, 0.14, 0.14]
+  ], [
+    SHAFT, ...CORE, [-2.7, -2.5, 0.32, 0.2], [2.0, -1.72, 0.84, 1.02], [0.1, -2.5, 0.72, 0.24], [0.98, -2.55, 0.18, 0.17], // shoes, bed, wardrobe, night table
+    [-2.78, -1.0, 0.26, 0.52], [-2.24, -1.0, 0.17, 0.17], [-2.74, 1.3, 0.3, 1.12], [-0.6, 1.25, 0.4, 0.4], [1.95, 1.45, 0.4, 0.4], [2.62, 2.3, 0.38, 0.38], [0.75, 2.52, 0.42, 0.2] // mirror and stool, oven, table, swing, bears, the little piano
   ]]
   const [L, Y] = [HIGH[1], HIGH[2]]; const T = '台场塔楼公寓'
   const seat = (at, look, say, does, pose = 'sit', item = '') => ({ at, look, say, does, pose, ...(item ? { item } : {}) })
@@ -55,28 +61,52 @@ const Mansion = (() => {
   function pendant (f, x, top, z, long, r = 0.11) { small(f, () => f.rod(0.008, 0.008, long, STEEL, x, top - long / 2, z)); f.rod(r * 0.35, r, r * 0.9, SLATE, x, top - long - r * 0.4, z); f.as('glow', () => f.ball(r * 0.55, WARM, x, top - long - r * 0.85, z)) }
   const label = (f, t, x, y, z, w, h, fg = '#f4f7fa', bg = null, more = {}) => f.sign({ t, at: [x, y, z], w, h, bg, fg, dim: true, ...more })
 
-  function lift (f, n, y, shaft = LIFT, floor = [1, 20, 35][n]) { // a closed cabin in brushed steel; its doors look into the room, to +x
+  function lift (f, n, y, shaft = LIFT) { // a cabin in brushed steel; it opens to +x, and its doors and the number over them are alive (lift_ride.js)
     f.at(shaft.x, y, shaft.z, () => room(f, () => {
       f.box(0.05, TALL, 1.0, SLATE, -0.47, TALL / 2, 0); for (const s of pm) f.box(0.94, TALL, 0.05, SLATE, 0, TALL / 2, s * 0.49).box(0.06, TALL, 0.18, STONE, 0.47, TALL / 2, s * 0.41); f.box(0.06, TALL - 2.05, 0.64, STONE, 0.47, (TALL + 2.05) / 2, 0)
       f.box(0.88, 0.02, 0.94, 0x59616e, 0, 0.012, 0).box(0.88, 0.03, 0.94, LINEN, 0, 2.3, 0); lit(f, 0.6, 0.02, 0.6, COOL, 0, 2.28, 0)
       for (const [a, w] of [[0, 0.88], [Q, 0.94], [2 * Q, 0.88]]) f.at(0, 0, 0, a, () => { f.box(w, 1.3, 0.012, [0xb9c6d2, 0xf0f6fa], 0, 1.55, -0.435).box(w, 0.8, 0.014, WALNUT, 0, 0.42, -0.435); f.box(w - 0.1, 0.03, 0.03, STEEL, 0, 0.88, -0.41) })
-      for (const s of pm) { f.box(0.024, 2.04, 0.315, [0x8e9cab, 0xdfe7ee], 0.455, 1.02, s * 0.159); small(f, () => f.box(0.03, 1.9, 0.006, STEEL, 0.457, 1.02, s * 0.02)) }
-      f.at(0.505, 0, 0, Q, () => { f.box(0.76, 0.05, 0.03, BRASS, 0, 2.08, 0); for (const s of pm) f.box(0.05, 2.08, 0.03, BRASS, s * 0.355, 1.04, 0); f.box(0.09, 0.2, 0.02, STEEL, 0.46, 1.1, -0.01); lit(f, 0.035, 0.035, 0.02, WARM, 0.46, 1.13, 0.004); label(f, floor + 'F', 0, 2.2, 0.0, 0.4, 0.17, '#ffe3b0', '#1e2634') })
+      f.at(0.505, 0, 0, Q, () => { f.box(0.76, 0.05, 0.03, BRASS, 0, 2.08, 0); for (const s of pm) f.box(0.05, 2.08, 0.03, BRASS, s * 0.355, 1.04, 0); f.box(0.09, 0.2, 0.02, STEEL, 0.46, 1.1, -0.01); lit(f, 0.035, 0.035, 0.02, WARM, 0.46, 1.13, 0.004) })
     }))
+  }
+
+  // a wall across the back with the way through it, from -w to w
+  const way = (y) => (y < 1 ? [-2.36, -0.74] : WAY) // (down in the lobby it is an open archway)
+  const behind = (f, y, h, deep, c, z, w) => { const WAY = way(y); if (w) f.box(WAY[0] + w, h, deep, c, (WAY[0] - w) / 2, y + h / 2, z).box(w - WAY[1], h, deep, c, (WAY[1] + w) / 2, y + h / 2, z); f.box(WAY[1] - WAY[0], h - 2.12, deep, c, (WAY[0] + WAY[1]) / 2, y + (h + 2.12) / 2, z) }
+
+  // The hall before the lift, x from -3.0 to 0.04, z from -4.88 to -2.86. Each storey has one of its own kind.
+  const HALL = [[STONE, [0xb9bec7, 0xdde1e6], BRASS], [WALNUT, OAK, BRASS], [[0x24344c, 0x46608a], [0x5a6472, 0x8a96a6], BRASS], [[0xa87888, 0xc898a4], [0xa88488, 0xc09ca0], 0xb87890]]
+  function hall (f, n) {
+    const y = HIGH[n]; const WAY = way(y); const [wall, floor, trim] = HALL[n]; const [x0, x1, z0, z1] = [-3.0, 0.04, -4.88, -2.86]; const [w, d, x, z] = [x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2]
+    room(f, () => {
+      f.box(w + 0.1, 0.08, d + 0.24, floor, x, y - 0.04, z + 0.05).box(w + 0.1, 0.06, d + 0.1, LINEN, x, y + TALL + 0.03, z); f.box(w, TALL, 0.06, wall, x, y + TALL / 2, z0 - 0.02); for (const [u, k] of [[x0, -1], [x1, 1]]) f.box(0.06, TALL, d, wall, u + k * 0.02, y + TALL / 2, z); behind(f, y, TALL, 0.05, wall, z1 + 0.015, 0); f.box(WAY[0] - x0, TALL, 0.05, wall, (WAY[0] + x0) / 2, y + TALL / 2, z1 + 0.015).box(x1 - WAY[1], TALL, 0.05, wall, (WAY[1] + x1) / 2, y + TALL / 2, z1 + 0.015)
+      for (const s of [WAY[0] - 0.03, WAY[1] + 0.03]) f.box(0.07, 2.16, 0.2, trim, s, y + 1.08, BACK); f.box(WAY[1] - WAY[0] + 0.2, 0.08, 0.2, trim, (WAY[0] + WAY[1]) / 2, y + 2.16, BACK); lit(f, 0.7, 0.02, 0.05, WARM, (WAY[0] + WAY[1]) / 2, y + 2.24, BACK - 0.1); lit(f, 1.5, 0.02, 0.08, n === 3 ? 0xffe0ea : COOL, -1.0, y + TALL - 0.01, z); small(f, () => row(7, (a) => f.box(w, 0.004, 0.006, 0x8a929c, x, y + 0.002, z + a * 0.3)))
+      f.box(0.02, 0.09, d, trim, x1 - 0.02, y + 0.05, z); f.box(w, 0.09, 0.02, trim, x, y + 0.05, z0 + 0.02)
+      if (n === 0) { f.sign({ t: 'BAY TERRACE', at: [-0.9, y + 1.6, z0 + 0.03], w: 1.3, h: 0.17, bg: null, fg: '#5b4a30', dim: true, dots: 150 }); plant(f, -0.28, y, z0 + 0.32, 1.05, 2) }
+      if (n === 1) { f.at(-0.95, y, z0 + 0.04, () => { f.box(1.2, 0.72, 0.03, BRASS, 0, 1.5, 0).box(1.12, 0.64, 0.02, [0x1f3f66, 0xf0a878], 0, 1.5, 0.012); f.ball(0.07, 0xfff0c8, 0.25, 1.55, 0.02); for (let i = 0; i < 9; i++) f.box(0.07, 0.1 + 0.07 * (i * 5 % 4), 0.01, 0x16243c, -0.48 + i * 0.12, 1.24, 0.03) }); plant(f, -0.28, y, z0 + 0.32, 1.1, 1) }
+      if (n === 2) { // before yours: the sea at night; a chart, a lamp off a ship, an umbrella stand
+        f.at(-0.95, y, z0 + 0.03, () => { f.box(1.16, 0.8, 0.03, BRASS, 0, 1.5, 0).box(1.08, 0.72, 0.02, [0x16305a, 0x3a6a9a], 0, 1.5, 0.012); small(f, () => { for (let i = 0; i < 6; i++) f.box(1.04, 0.004, 0.004, 0x8ab4d8, 0, 1.2 + i * 0.12, 0.026).box(0.004, 0.7, 0.004, 0x8ab4d8, -0.45 + i * 0.18, 1.5, 0.026) }); f.egg(0.2, 0.08, 0.012, 0xe8d8a8, -0.2, 1.42, 0.03).egg(0.12, 0.05, 0.012, 0xe8d8a8, 0.26, 1.62, 0.03); f.star(0.06, 0xf2c83a, 0.36, 1.3, 0.035) })
+        f.at(-0.3, y, z0 + 0.3, () => { f.rod(0.13, 0.11, 0.5, SLATE, 0, 0.25, 0); for (const [a, c] of [[-0.04, 0x3f7ac0], [0.05, 0xf2c83a]]) { f.rod(0.03, 0.05, 0.62, c, a, 0.52, 0, 0, 0, a * 2); f.tube([[a, 0.84, 0], [a, 0.92, 0], [a + 0.06, 0.92, 0]], 0.012, WALNUT) } }); f.box(1.0, 0.012, 0.56, [0x2a3f60, 0x4a688f], -1.55, y + 0.008, z1 - 0.34); f.sign({ t: 'WELCOME', at: [-1.55, y + 0.016, z1 - 0.34], rx: -Q, ry: 0, w: 0.72, h: 0.2, bg: null, fg: '#f2dca0', dim: true, dots: 150 })
+      }
+      if (n === 3) { // before hers: rose stripes, a shelf with a cake that nobody may eat, a mat like a slice of strawberry
+        for (let i = 0; i < 9; i++) f.box(0.16, TALL - 0.1, 0.012, [0xb87c90, 0xd8a0b0], x0 + 1.25 + i * 0.32 - 0.6, y + TALL / 2, z0 + 0.02); f.at(-0.95, y, z0 + 0.14, () => { f.box(0.9, 0.04, 0.24, 0xffffff, 0, 1.12, 0); for (const s of pm) f.tube([[s * 0.36, 1.1, 0.08], [s * 0.36, 1.0, 0], [s * 0.3, 0.98, -0.06]], 0.014, 0xe8a0b8); f.rod(0.14, 0.14, 0.02, 0xffffff, 0, 1.16, 0); f.rod(0.11, 0.11, 0.1, [0xf0c070, 0xffe4a8], 0, 1.22, 0); f.rod(0.115, 0.115, 0.03, 0xffffff, 0, 1.28, 0); f.ball(0.032, [0xd8263c, 0xff6a70], 0, 1.32, 0); for (const s of pm) { f.rod(0.05, 0.04, 0.1, [0xa8d8c8, 0xe0f8ec], s * 0.3, 1.19, 0); for (let i = 0; i < 4; i++) f.ball(0.028, i % 2 ? 0xffb8cc : 0xffffff, s * 0.3 + 0.03 * Math.cos(i * 1.6), 1.27, 0.03 * Math.sin(i * 1.6)) } })
+        f.egg(0.46, 0.008, 0.3, [0xe84a62, 0xff8a98], -1.55, y + 0.012, z1 - 0.36); small(f, () => { for (let i = 0; i < 14; i++) f.egg(0.018, 0.006, 0.028, 0xffe9a0, -1.55 + 0.34 * Math.cos(i * 2.4) * Math.sqrt(i / 14), y + 0.02, z1 - 0.36 + 0.21 * Math.sin(i * 2.4) * Math.sqrt(i / 14)) }); plant(f, -0.28, y, z0 + 0.32, 0.9, 1); for (let i = 0; i < 7; i++) f.ball(0.035, i % 2 ? 0xffa8c0 : 0xffffff, -0.28 + 0.13 * Math.cos(i * 0.9), y + 0.55 + 0.05 * (i % 3), z0 + 0.32 + 0.13 * Math.sin(i * 0.9))
+      }
+    }); lift(f, n, y)
   }
 
   // the shell of an open storey: floor, ceiling, back wall; the other sides are glass
   function shell (f, y, floor, wall, planks = 0) {
     room(f, () => {
-      f.box(6.12, 0.08, 5.52, floor, 0, y - 0.04, 0); f.box(6.12, 0.06, 5.52, LINEN, 0, y + TALL + 0.03, 0); f.box(6.1, TALL, 0.08, wall, 0, y + TALL / 2, -2.76)
+      f.box(6.12, 0.08, 5.52, floor, 0, y - 0.04, 0); f.box(6.12, 0.06, 5.52, LINEN, 0, y + TALL + 0.03, 0); behind(f, y, TALL, 0.08, wall, -2.76, 3.05)
       small(f, () => { if (planks) row(planks, (a) => f.box(6.08, 0.004, 0.008, 0x7d5a3c, 0, y + 0.002, a * 5.5 / planks)); else { row(6, (a) => f.box(0.008, 0.004, 5.5, 0x9aa1ab, a * 1.02, y + 0.002, 0)); row(5, (a) => f.box(6.08, 0.004, 0.008, 0x9aa1ab, 0, y + 0.002, a * 1.02)) } })
-      f.box(6.08, 0.1, 0.02, SLATE, 0, y + 0.05, -2.71); for (const s of pm) lit(f, 0.05, 0.02, 5.2, WARM, s * 2.86, y + TALL - 0.02, 0)
+      f.box(0.96, 0.1, 0.02, SLATE, -2.54, y + 0.05, -2.71).box(4.08, 0.1, 0.02, SLATE, 0.99, y + 0.05, -2.71); for (const s of pm) lit(f, 0.05, 0.02, 5.2, WARM, s * 2.86, y + TALL - 0.02, 0)
       row(3, (a) => row(2, (b) => { f.as('glow', () => f.rod(0.07, 0.07, 0.015, COOL, a * 1.7 + 0.4, y + TALL - 0.008, b * 2.4)); f.ring(0.08, 0.012, STEEL, a * 1.7 + 0.4, y + TALL - 0.01, b * 2.4, Q) }))
     })
   }
 
   function lobby (f) {
-    const y = HIGH[0]; shell(f, y, [0xb9bec7, 0xdde1e6], STONE); lift(f, 0, y)
+    const y = HIGH[0]; shell(f, y, [0xb9bec7, 0xdde1e6], STONE); hall(f, 0)
     room(f, () => {
       f.at(0.9, y, -2.7, () => { // the wall of stone with water running down it, and the desk before it
         row(7, (a, i) => f.box(0.42, 2.1, 0.06 + (i % 3) * 0.02, i % 2 ? SLATE : [0x3a4557, 0x5b6779], a * 0.44, 1.2, 0.04)); f.as('glass', () => row(14, (a, i) => f.box(0.03, 2.05, 0.01, 0xbfe4ff, a * 0.22, 1.2, 0.13 + (i % 2) * 0.006))); lit(f, 3.1, 0.03, 0.05, 0xbfe4ff, 0, 0.12, 0.14); lit(f, 3.1, 0.03, 0.05, WARM, 0, 2.28, 0.14)
@@ -95,7 +125,7 @@ const Mansion = (() => {
   }
 
   function lounge (f) {
-    const y = L; shell(f, y, OAK, WALNUT, 22); lift(f, 1, y)
+    const y = L; shell(f, y, OAK, WALNUT, 22); hall(f, 1)
     room(f, () => {
       f.at(0.3, y, -2.62, () => { // books above, glasses and bottles between them
         f.box(2.6, 2.2, 0.04, WALNUT, 0, 1.15, -0.08); for (const x of [-1.29, -0.43, 0.43, 1.29]) f.box(0.035, 2.2, 0.26, WALNUT, x, 1.15, 0.04); for (const h of [0.62, 1.02, 1.42, 1.82, 2.24]) f.box(2.6, 0.03, 0.26, WALNUT, 0, h, 0.04)
@@ -119,8 +149,9 @@ const Mansion = (() => {
   }
 
   function flat (f) {
-    const y = Y; const wall = LINEN; shell(f, y, OAK, wall, 24); lift(f, 2, y)
+    const y = Y; const wall = LINEN; shell(f, y, OAK, wall, 24); hall(f, 2)
     room(f, () => {
+      f.at(-2.62, y, -2.5, () => { f.box(0.78, 0.86, 0.4, WALNUT, 0, 0.43, 0).box(0.82, 0.04, 0.44, [0xdfe3e8, 0xffffff], 0, 0.88, 0); small(f, () => row(3, (a) => f.box(0.7, 0.008, 0.01, 0x2c1e16, 0, 0.44 + a * 0.24, 0.204))); f.rod(0.07, 0.05, 0.05, BRASS, -0.2, 0.925, 0); f.box(0.07, 0.012, 0.03, 0xf2c83a, -0.2, 0.95, 0); f.box(0.5, 0.7, 0.02, [0xb9d2e2, 0xeef7fc], 0.04, 1.5, -0.2); f.box(0.56, 0.04, 0.03, BRASS, 0.04, 1.87, -0.2) }); f.box(0.9, 0.012, 0.62, [0x4a6583, 0x7d9bb8], -1.55, y + 0.007, -2.36) // where one takes one's shoes off
       // the bathroom behind glass and tiles
       f.box(0.72, TALL, 0.08, STONE, -1.7, y + TALL / 2, -1.68).box(0.08, TALL, 1.02, STONE, -1.36, y + TALL / 2, -1.15).box(0.08, TALL, 0.24, STONE, -1.36, y + TALL / 2, 0.1).box(0.08, TALL - 2.05, 0.7, STONE, -1.36, y + (TALL + 2.05) / 2, -0.3).box(1.72, TALL, 0.08, STONE, -2.2, y + TALL / 2, 0.17)
       f.box(1.66, 0.014, 1.78, [0x7f8894, 0xaab2bd], -2.2, y + 0.008, -0.76); small(f, () => { row(7, (a) => f.box(1.64, 0.004, 0.008, 0x69727e, -2.2, y + 0.017, -0.76 + a * 0.25)); row(7, (a) => f.box(1.62, 0.006, 0.006, 0xaab2bd, -2.2, y + 1.23 + a * 0.33, 0.128)) })
@@ -168,13 +199,15 @@ const Mansion = (() => {
       const u = w / many; const x = b * u; if (gap && gap(i)) return
       if (open) f.as('glass', () => f.box(u - 0.03, h, 0.02, 0xd4ecf6, x, h / 2, d)); else f.as('pane', () => f.box(u - 0.04, h, 0.03, [0x8ab0cc, 0xf2f8fc], x, h / 2, d)); f.box(0.045, h, 0.09, SLATE, x - u / 2, h / 2, d + 0.01)
     }))
-    if (!open) f.box(5.9, h, 5.3, SLATE, 0, y + h / 2, 0); side(0, 5.92, 2.8, 6, k ? null : (i) => i === 2 || i === 3); side(Q, 5.24, 3.1, 5); side(-Q, 5.24, 3.1, 5)
-    f.at(0, y, 0, 2 * Q, () => { f.box(5.92, h, 0.06, WHITE, 0, h / 2, 2.83); row(4, (b) => { f.box(0.7, 0.9, 0.05, SLATE, b * 1.4, 1.35, 2.87); f.as('pane', () => f.box(0.62, 0.82, 0.03, [0x86aac8, 0xf4faff], b * 1.4, 1.35, 2.89)) }); f.box(0.5, h, 0.26, WHITE, 0, h / 2, 2.98) })
+    if (!open) f.box(5.9, h, 5.3, SLATE, 0, y + h / 2, 0); core(f, y, h, k); side(0, 5.92, 2.8, 6, k ? null : (i) => i === 2 || i === 3); side(Q, 5.24, 3.1, 5); side(-Q, 5.24, 3.1, 5)
+    if (open) behind(f, y, h, 0.06, WHITE, -2.83, 2.96); f.at(0, y, 0, 2 * Q, () => { if (!open) f.box(5.92, h, 0.06, WHITE, 0, h / 2, 2.83); row(4, (b) => { if (b > 0) return; f.box(0.7, 0.9, 0.05, SLATE, b * 1.4, 1.35, 2.87); f.as('pane', () => f.box(0.62, 0.82, 0.03, [0x86aac8, 0xf4faff], b * 1.4, 1.35, 2.89)) }); f.box(0.5, h, 0.26, WHITE, -0.7, h / 2, 2.98) })
   }
+  // the core at the back with the lift in it: a slender white slab, a slit of light from top to bottom
+  function core (f, y, h, k) { const H1 = STEP + 0.02; for (const x of [-3.14, 0.18]) f.box(0.14, H1, 2.2, WHITE, x, y - 0.05 + H1 / 2, -3.98); f.box(3.44, H1, 0.12, WHITE, -1.48, y - 0.05 + H1 / 2, -5.03); f.box(3.5, 0.16, 2.3, WHITE, -1.48, y - 0.13 + (k ? 0 : 0.02), -3.98); lit(f, 0.07, H1, 0.03, COOL, -1.1, y - 0.05 + H1 / 2, -5.1); f.box(0.3, H1, 0.05, SLATE, -1.1, y - 0.05 + H1 / 2, -5.09); void h }
 
   function build (f) {
     const was = f.deep; f.deep = typeof window !== 'undefined' && window.Depths ? 905 : 0
-    for (let k = 0; k < LEVELS; k++) storey(f, k, k === 0 || k === LOUNGE || k === HOME)
+    for (let k = 0; k < LEVELS; k++) storey(f, k, k === 0 || k === LOUNGE || k === HOME || k === HERS)
     // the way in: a deep canopy of timber, glass doors drawn back, a hedge, the name
     f.box(3.2, 0.14, 1.1, WALNUT, 0, 2.5, 3.3).box(3.3, 0.06, 1.16, SLATE, 0, 2.6, 3.3); row(14, (a) => lit(f, 0.05, 0.02, 0.9, a % 2 ? WARM : COOL, a * 0.22, 2.42, 3.3)); for (const s of pm) { f.box(0.12, 2.42, 0.12, SLATE, s * 1.5, 1.21, 3.74); f.box(0.05, 2.1, 0.05, STEEL, s * 0.98, 1.15, 2.86); f.as('glass', () => f.box(0.9, 2.1, 0.02, 0xd4ecf6, s * 1.42, 1.15, 2.88)) }
     f.box(2.1, 0.04, 1.2, [0x59616e, 0x7a8390], 0, 0.06, 3.3); for (const s of pm) f.at(s * 2.45, 0, 3.4, () => { f.box(1.3, 0.34, 0.42, [0x59687a, 0x8294a7], 0, 0.17, 0); row(7, (a, i) => f.rock(0.2, 0.2 + (i % 3) * 0.04, 0.18, LEAF, a * 0.18, 0.46, 0, { fine: 1, seed: i + 3 })); lit(f, 1.2, 0.02, 0.02, WARM, 0, 0.05, 0.22) })
@@ -183,8 +216,13 @@ const Mansion = (() => {
     const top = HIGH[0] + LEVELS * STEP - 0.05; f.box(6.7, 0.2, 6.0, WHITE, 0, top, 0); for (const [a, w, d] of [[0, 6.6, 2.96], [Q, 5.9, 3.3], [2 * Q, 6.6, 2.96], [-Q, 5.9, 3.3]]) f.at(0, top, 0, a, () => { row(24, (b) => f.box(0.07, 1.3, 0.16, WHITE, b * w / 24, 0.72, d - 0.05)); f.box(w, 0.09, 0.22, WHITE, 0, 1.4, d - 0.05); lit(f, w, 0.05, 0.05, COOL, 0, 0.14, d + 0.05); lit(f, w, 0.04, 0.05, COOL, 0, 1.33, d + 0.06) })
     f.box(5.4, 0.7, 4.7, SLATE, 0, top + 0.4, 0).box(4.2, 0.12, 4.0, [0x59616e, 0x7a8390], 0, top + 0.98, 0); f.ring(1.5, 0.06, 0xf2c83a, 0, top + 1.05, 0, Q); f.box(0.18, 0.02, 1.2, 0xffffff, -0.42, top + 1.05, 0).box(0.18, 0.02, 1.2, 0xffffff, 0.42, top + 1.05, 0).box(0.84, 0.02, 0.18, 0xffffff, 0, top + 1.05, 0)
     for (const s of pm) for (const t of pm) { f.box(0.07, 0.3, 0.07, SLATE, s * 3.1, top + 1.6, t * 2.76); lit(f, 0.13, 0.13, 0.13, 0xff4a3c, s * 3.1, top + 1.8, t * 2.76) }
-    lobby(f); lounge(f); flat(f); f.deep = was
+    f.box(3.5, 1.5, 2.3, WHITE, -1.48, top + 0.7, -3.98); lit(f, 0.07, 1.4, 0.03, COOL, -1.1, top + 0.7, -5.14)
+    lobby(f); lounge(f); flat(f); shell(f, HIGH[3], [0xa8807a, 0xc09a92], [0xa87484, 0xc4909e], 24); hall(f, 3); if (typeof window !== 'undefined' && window.ChiffonHome) window.ChiffonHome.draw(f, HIGH[3], { room, lit, small, cushion, plant, row }); f.deep = was
   }
-  return { HIGH, IN, SOLID, LIFT, NAMES, SEATS, USES, build, STEP, lift }
+  // the two doors of the halls, seen from outside: from the hinge to -x, outside to +z (doors.js)
+  const DOOR = { hinge: [WAY[0], BACK], wide: WAY[1] - WAY[0], face: Math.PI, turn: 1.6 }
+  const yours = (f) => { // the door of a cabin: deep blue, a porthole, a wheel to open it
+    room(f, () => { const W = DOOR.wide; f.box(W, 2.1, 0.05, [0x1f3a66, 0x3f6aa8], -W / 2, 1.07, 0); for (const s of pm) { f.box(W - 0.1, 0.05, 0.02, BRASS, -W / 2, 0.3, s * 0.03).box(W - 0.1, 0.05, 0.02, BRASS, -W / 2, 1.0, s * 0.03); f.ring(0.2, 0.035, BRASS, -W / 2, 1.5, s * 0.03); f.as('pane', () => f.rod(0.185, 0.185, 0.012, [0x8ab0cc, 0xfff0c8], -W / 2, 1.5, s * 0.026, Q)); for (let i = 0; i < 8; i++) f.ball(0.014, BRASS, -W / 2 + 0.2 * Math.cos(i * Q / 2), 1.5 + 0.2 * Math.sin(i * Q / 2), s * 0.062); f.at(-W + 0.16, 0.76, s * 0.07, () => { f.ring(0.085, 0.014, WALNUT, 0, 0, 0); for (let i = 0; i < 6; i++) f.turn(0, 0, 0, 0, 0, i * Math.PI / 3, () => f.box(0.012, 0.13, 0.012, BRASS, 0, 0.075, 0)); f.ball(0.025, BRASS, 0, 0, 0) }) } f.sign({ t: '3 5 0 5', at: [-W / 2, 1.18, 0.028], w: 0.5, h: 0.13, bg: null, fg: '#f2dca0', dim: true, dots: 170 }); f.star(0.05, 0xf2c83a, -W / 2, 1.86, 0.03) }) }
+  return { HIGH, IN, SOLID, LIFT, NAMES, SEATS, USES, DOOR, yours, build, STEP, lift }
 })()
 if (typeof module !== 'undefined') module.exports = Mansion; else window.Mansion = Mansion

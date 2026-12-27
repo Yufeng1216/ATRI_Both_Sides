@@ -17,6 +17,7 @@ from PyQt5.QtCore import QObject, pyqtSignal
 
 from happenings import Happenings
 import resident_sight
+from home_eyes import left_out
 import resident_manner
 import resident_talks
 import resident_voice
@@ -212,10 +213,11 @@ class Residents(QObject):
         elif answer.get("cmd"):
             self.world.send(answer.pop("cmd"), **answer)
         else:
-            aloud = bool(answer.get("text") and answer.get("kind") in ("open", "talk", "quiet", "notice") and not answer["text"].startswith("（"))
+            voice = self.who[answer["id"]].get("voice") if answer["id"] in self.who else None  # without one: only the words over their head
+            aloud = bool(voice and answer.get("text") and answer.get("kind") in ("open", "talk", "quiet", "notice") and not answer["text"].startswith("（"))
             self.world.send("resident_answer", **answer, voiced=aloud and self.voices.ready())  # voiced: the words wait for it
             if aloud:
-                self.voices.say(answer["id"], answer["text"], self.who[answer["id"]].get("voice"))
+                self.voices.say(answer["id"], answer["text"], voice)
 
     # ----- who one is -----
     def person(self, who, whole=True):
@@ -244,9 +246,9 @@ class Residents(QObject):
                         for i in msg.get("near") or [] if i == HER or i in self.who)
 
     def eyes(self, who):
-        """[what is before their eyes, as a JPEG], or [] while their town is not drawn."""
-        picture = (self.look(who) or {}).get("picture")
-        return [picture] if picture else []
+        """([what is before their eyes, as a JPEG], or [] while their town is not drawn; who is there but not in it, in words)"""
+        seen = self.look(who) or {}
+        return ([seen["picture"]], left_out(seen)) if seen.get("picture") else ([], "")
 
     # ----- what to do next -----
     def choice(self, who, msg):
@@ -273,7 +275,8 @@ class Residents(QObject):
                 f"今天做过：{m.today() or '刚出门'}。" + (f"\n想起的事：{'；'.join(m.line(x) for x in minded)}。" if minded else "")
                 + "".join(f"\n约好了{d['text']}（{time.strftime('%m月%d日 %H:%M', time.localtime(d['due']))}），到时候会去。" for d in dates)
                 + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + f"\n\n【小动作】{'、'.join(self.acts)}")
-        a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING, user, self.eyes(who)))
+        pictures, more = self.eyes(who)
+        a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING, user + more, pictures))
         resident_will.learn(m, a)
         resident_sight.keep(m, a.get("seen"))
         place, find = a.get("place"), str(a.get("find") or "").strip()
@@ -291,7 +294,8 @@ class Residents(QObject):
         who, m = msg["id"], self.mind[msg["id"]]
         user = (f"{self.person(who, whole=m.stage > 0)}\n\n{self.now(msg, self.beside(who, msg))}" + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + (f"\n为什么过来：{msg['came']}。" if msg.get("came") else "") + "\n" + resident_will.told(m)
                 + f"\n和站在旁边的人的关系：{STAGES[m.stage][1]}。\n{m.about_you()}\n\n【小动作】{'、'.join(self.acts)}")
-        a = object_in(self.model.once("notice", resident_will.COMING if msg.get("came") else NOTICING, user, self.eyes(who)))
+        pictures, more = self.eyes(who)
+        a = object_in(self.model.once("notice", resident_will.COMING if msg.get("came") else NOTICING, user + more, pictures))
         resident_sight.keep(m, a.get("seen"))
         text = self.spoken(a.get("say"))
         if text:
@@ -333,7 +337,8 @@ class Residents(QObject):
             cue = (f"（{gap}。）\n" if gap else "") + (f"（他{msg['deeds']}。）\n" if msg.get("deeds") and msg["deeds"] != t.get("deeds") else "") + ("（你想起：" + "；".join(m.line(x) for x in minded) + "。合适才提。）\n" if minded else "") + "".join(f"（{x}）\n" for x in t.pop("aside", [])) + self._meanwhile(t, msg) + resident_manner.remind(self.who[who], self.name(who), t["said"]) + text
         pictures = []
         if kind == "open" or time.time() - t["looked"] > 90 or LOOKS.search(text):
-            pictures, t["looked"] = self.eyes(who), time.time()
+            (pictures, more), t["looked"] = self.eyes(who), time.time()
+            cue += more
         answer, seen = resident_sight.apart(self.model.say(who, cue, pictures))
         resident_sight.keep(m, seen)
         act = next((x for x in re.findall(r"<([^>]*)>", answer) if x in self.acts), "")
@@ -491,7 +496,8 @@ class Residents(QObject):
         together = msg.get("together") or ""
         user = f"{self.now(msg)}\n\n" + "\n\n".join(parts) + f"\n\n【能一起做】{'可以：' + together if together else '不可以'}"
         looks = a if a != HER else b
-        s = object_in(self.model.once("meet", MEETING, user, self.eyes(looks)))
+        pictures, more = self.eyes(looks)
+        s = object_in(self.model.once("meet", MEETING, user + more, pictures))
         resident_sight.keep(self.mind[looks], s.get("seen"))
         names = {self.name(i): i for i in (a, b)}
         lines = [[names[str(x[0])], re.sub(r"[（(].*?[）)]", "", str(x[1])).strip()[:60]] for x in s.get("lines") or [] if isinstance(x, list) and len(x) == 2 and str(x[0]) in names][:6]

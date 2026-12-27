@@ -9,6 +9,7 @@
 'use strict'
 const Family = (() => {
   const node = typeof module !== 'undefined'; const Walk = node ? require('./walk') : window.Walk; const Planet = node ? require('./planet') : window.Planet; const M = node ? require('./tokyo_map') : window.TokyoMap
+  const Mansion = node ? require('./tokyo_mansion') : window.Mansion; const UP = Mansion.HIGH[3] - 0.14
   const own = (q) => ({ ...q, own: true })
   const sleep = (at) => own({ at, look: [0, 1], say: '躺下睡觉', does: '的床上睡觉', on: '躺在', pose: 'sleep' })
   const seat = (at, look, say, does, pose, item) => ({ at, look, say, does, on: '坐在', pose, item })
@@ -89,6 +90,27 @@ const Family = (() => {
         use([-0.45, -0.29], '看没拆的纸箱', '的床尾看没拆的搬家纸箱', 'think', '', 6, '胶带上叠着三个地址，都划掉了。|箱子上写着“重要”，上面摆着一杯水。|轻轻一推，里面叮的一声。'),
         use([0.27, 0.45], '照照镜子', '的镜子前跟自己招手', 'wave', '', 5, '镜子里的人慢半拍。|镜框上贴着胶条，记着脚的位置。')
       ]
+    },
+    chiffon: { // the storey over your flat in the tower by the bay (tokyo_mansion.js), behind a door of her own
+      ward: 'odaiba', name: '雪纺的家', at: [15.2, 21.3, Math.PI], foot: [], holds: [[-3.05, 3.05, -2.7, 2.75]], site: 'mansion',
+      up: { y: UP, same: true }, door: { ...Mansion.DOOR, y: UP }, inside: [-1.55, -2.1], step: [0, 5],
+      seats: [
+        sleep([1.98, 0.66, -1.05]),
+        own(seat([-2.24, 0.46, -1.0], [-1, 0], '坐到梳妆台前', '的梳妆台前梳头发', 'sit')),
+        own(seat([0.75, 0.2, 2.06], [0, 1], '坐到小钢琴前', '的玩具钢琴前弹练习曲', 'floor+piano')),
+        seat([-1.28, 0.2, 1.25], [1, 0], '坐到软垫上', '的圆桌边吃戚风蛋糕', 'floor+tea', 'cake'), seat([0.08, 0.2, 1.25], [-1, 0], '坐到软垫上', '的圆桌边喝草莓牛奶', 'floor+tea', 'cup'),
+        seat([1.95, 0.5, 1.45], [-0.3, 0.95], '坐进蛋壳吊椅', '的蛋壳吊椅里看海', 'sit')
+      ],
+      uses: [
+        own(use([-2.2, 1.55], '看烤箱', '的小烤箱前等戚风蛋糕长高', 'peer', '', 20, '长高了！长高了！')),
+        own(use([-2.2, 0.75], '打发蛋白', '的料理台前打发蛋白', 'paint', '', 22, '盆倒过来也不会掉，就成功了。')),
+        own(use([0.1, -1.95], '挑衣服', '的衣柜前挑今天穿什么', 'think', '', 16, '蝴蝶结要左边还是右边？')),
+        own(use([0.75, -0.6], '练跳舞', '的地毯中间学跳舞', 'dance', '', 22, '转圈的地方又多转了一圈。')),
+        use([0.1, -1.95], '看看衣柜', '的衣柜前看一排小裙子', 'peer', '', 6, '按颜色排的：草莓、奶油、薄荷、天空。|最里面那件大毛衣的袖子特别长。|柜门上贴着一张纸：明天穿这件！（划掉）这件！'),
+        use([-2.2, 1.3], '闻闻烤箱', '的小烤箱前闻香味', 'think', '', 6, '是香草和鸡蛋的味道。|计时器是一只小鸡，它还没有叫。|玻璃后面，蛋糕正在一点一点长高。'),
+        use([2.15, 2.15], '抱抱玩偶', '的玩偶堆前抱起一只熊', 'hug', '', 6, '最大的那只熊叫“店长”。|每一只都系着蝴蝶结，每一个结都有点歪。|软得整条胳膊都陷进去了。'),
+        use([-0.4, 2.35], '看看窗外', '的落地窗前看海湾', 'peer', '', 7, '摩天轮正好在窗户正中间。|往下数一层，就是我的窗户。|窗上贴着一朵云，外面也有一朵。')
+      ]
     }
   }
   // the tower's lift, and what stands on her storey, as storeys.js wants it: in the measure of the house
@@ -106,15 +128,15 @@ const Family = (() => {
   const o = () => Planet.get('tokyo'); const yaw = ([u, v]) => Math.atan2(-u, -v)
   F.place = (id) => { const q = ALL[id]; return q.place || (q.place = M.put(M.no[q.ward], q.at)) } // on the planet's map
   const by = (at, [x, z]) => Math.hypot(at[0] - x, at[1] - z) < 0.5; const sheet = (id, x, z) => { const [u, v, a] = ALL[id].at; const c = Math.cos(a); const s = Math.sin(a); return [u + x * c + z * s, v - x * s + z * c] }
-  F.is = (ward, p) => F.IDS.find((id) => ALL[id].ward === ward && by(ALL[id].at, p)) // whose house that is, if it is one of these
+  F.is = (ward, p) => F.IDS.find((id) => ALL[id].ward === ward && !ALL[id].site && by(ALL[id].at, p)) // whose house that is, if it is one of these
   F.gone = (ward, p) => F.IDS.some((id) => ALL[id].ward === ward && ALL[id].takes && by(sheet(id, ...ALL[id].takes), p)) // whether it made room for one of these
   F.feet = (ward) => F.IDS.filter((id) => ALL[id].ward === ward).flatMap((id) => ALL[id].foot.map(([x0, x1, z0, z1]) => [...sheet(id, (x0 + x1) / 2, 0), ALL[id].at[2], (x1 - x0) / 2, -z0, z1])) // as tokyo_sites.js has the measure of a house: [x, z, turned, to the side, back, front]
   // what stands low goes down with the ground (shapes.js, bed): so do they who sit on it
   const drop = (x, y, z) => { const k = Math.max(0, Math.min(1, y - 0.3)); const R = o().r + 1; return (R - Math.sqrt(R * R - x * x - z * z)) * (1 - k * k * (3 - 2 * k)) }
-  F.on = (id, [x, y, z], look = [0, -1]) => { const { up } = ALL[id]; const p = up ? Walk.on(o(), F.place(id), [-x, up.y + y, up.z - z], yaw(look) + Math.PI) : Walk.on(o(), F.place(id), [x, y, z], yaw(look)); return { x: p.x, y: p.y - (up ? 0 : drop(x, y, z)), z: p.z, yaw: p.yaw } }
+  F.on = (id, [x, y, z], look = [0, -1]) => { const { up } = ALL[id]; const p = up && up.same ? Walk.on(o(), F.place(id), [x, up.y + y, z], yaw(look)) : up ? Walk.on(o(), F.place(id), [-x, up.y + y, up.z - z], yaw(look) + Math.PI) : Walk.on(o(), F.place(id), [x, y, z], yaw(look)); return { x: p.x, y: p.y - (up ? 0 : drop(x, y, z)), z: p.z, yaw: p.yaw } }
   // where on the floor of the house p is: [x, z]
   F.local = (id, p) => { const [px, pz, a = 0] = F.place(id); const v = Walk.way(o(), o().mid[0] + px, o().mid[1] + pz); const w = Walk.way(o(), p.x, p.z); const d = v[0] * w[0] + v[1] * w[1] + v[2] * w[2]; if (d < 0.9) return [99, 99]; const R = o().r + 1 + (ALL[id].up ? ALL[id].up.y : 0); const t = Walk.turned(v, w.map((q, i) => (q / d - v[i]) * R), true); const c = Math.cos(a); const s = Math.sin(a); return [t[0] * c - t[2] * s, t[0] * s + t[2] * c] }
-  F.holds = (id, p) => { const { holds, up } = ALL[id]; if (p.y !== undefined && Math.abs(p.y - 64 - (up ? up.y : 0)) > 4) return false; const [x, z] = F.local(id, p); return holds.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) } // within its walls (a tower stands on what nobody walks on: it can do without the height)
+  F.holds = (id, p) => { const { holds, up } = ALL[id]; if (p.y !== undefined && Math.abs(p.y - 64 - (up ? up.y : 0)) > (up && up.same ? 1.3 : 4)) return false; const [x, z] = F.local(id, p); return holds.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) } // within its walls (a tower stands on what nobody walks on: it can do without the height)
   const told = (id, q) => ({ home: id, ...(q.own ? { own: true } : {}), say: q.say, does: `${q.on}${ALL[id].name}${q.does}`, pose: q.pose || '', item: q.item || '' })
   F.seats = () => F.IDS.flatMap((id) => ALL[id].seats.map((q) => { const p = F.on(id, q.at, q.look); const [mx, mz] = o().mid; return { ...told(id, q), ...(q.pose === 'sleep' ? { look: p.yaw } : {}), at: [p.x - mx, p.y, p.z - mz], yaw: p.yaw } })) // as in ../seats.js
   F.uses = () => F.IDS.flatMap((id) => ALL[id].uses.map((q) => { const { up } = ALL[id]; const p = F.on(id, [q.at[0], up ? 0.14 : 0, q.at[1]]); const [mx, mz] = o().mid; return { ...told(id, q), at: [p.x - mx, p.z - mz], ...(up ? { y: p.y } : {}), from: q.from, secs: q.secs, told: q.told } })) // as in ../uses.js

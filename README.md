@@ -38,7 +38,7 @@ Tokyo's streets are always busy. Passers-by step aside for you, hurry along unde
 
 The city changes with the calendar, too. For Obon, for Christmas and for every other festival the whole of Tokyo dresses up, from the shop fronts to the flower beds, and once a month fireworks fill the sky over every ward. On any other evening, pull up a stool at one of the little bars under the expressway in Ueno, or buy a croquette in the old covered market street in Kyoto.
 
-You will meet six residents along the way. Nobody knows anybody at first, but a few talks later that begins to change.
+You will meet six residents along the way. Nobody knows anybody at first, but a few talks later that begins to change. Their glances and small gestures change with their mood, how tired they are and how well they know you.
 
 ## Quick start
 

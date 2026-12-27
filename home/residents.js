@@ -42,7 +42,7 @@ class Residents {
     this.view = view; this.guest = guest; this.tell = tell; this.her = her; this.ways = new Ways(); this.all = []; this.talking = null; this.air = ''; this.fire = null
     this.set = { think_every_minutes: 12, think_every_minutes_alone: 40, ...(() => { try { return read('settings.json') } catch { return {} } })() }
     for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'settings.json').sort()) {
-      try { const who = read(f); who.id = f.slice(0, -5); if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
+      try { const who = read(f); who.id = f.slice(0, -5); if (who.needs && !fs.existsSync(path.join(__dirname, who.needs))) continue; if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
     }
     this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this); this.feel = new Feel(this); this.senses = new Senses(this)
     view.residents = () => this.all.map((p) => this._shown(p)); guest.residents = this
@@ -75,7 +75,8 @@ class Residents {
   }
 
   // ----- what the window is told -----
-  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, model: p.who.model, outfit: p.outfit, name: this.called(p), stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : p.who.habits || [], ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
+  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, model: p.who.model, private: !!p.who.needs, outfit: p.outfit, name: this.called(p), stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : [], habits: p.who.habits || [], mood: p.mood || '', feel: this._body(p), ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
+  _body (p) { const f = p.feel || {}; const r = (x) => Math.round((x || 0) * 20) / 20; return { tired: r(f.tired), bored: r(f.bored), strain: r(f.strain), lonely: r(f.lonely), social: this.feel.temper(p).social, home: !!(p.place && p.place.home) } } // for page/manner.js
   _to (p, state) { p.state = state; this.view.tell('resident', this._shown(p)) }
   called (p) { return p.bond.named ? p.who.name : p.who.looks } // a stranger has no name yet
 
@@ -214,6 +215,7 @@ class Residents {
   }
 
   // ----- in words -----
+  unseen (list) { return (Array.isArray(list) ? list : []).slice(0, 4).map(([id, far, side]) => { const p = this.get(id); return p && [this.called(p), Number(far) || 1, { left: '左边', right: '右边' }[side] || '前面', this.doing(p)] }).filter(Boolean) } // who is there but not in a picture (page/her_eyes.js)
   ward (p) { const at = this.where(p); if (p.key !== 'tokyo') return Kyoto.near(at.x, at.z); return TokyoMap.WARDS[TokyoMap.ward(Walk.way(Planet.get(p.key), at.x, at.z))].name }
   doing (p) {
     const s = p.state; const t = p.trip; if (t && t.over) return Rail.doing(p); const to = t ? (t.place ? `去${t.place.does.replace(/^(正)?(坐)?在/, '')}` : '回家') : ''

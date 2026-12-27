@@ -95,12 +95,12 @@ class PlaceTest(unittest.TestCase):
         d = node("""
             flat(); const D = require('./page/doors'); const out = []; D.set(Object.fromEntries(Object.keys(D.ALL).map((n) => [n, true])))
             for (const [name, a] of Object.entries(D.ALL)) {
-              const o = P.get(a.key); const before = Buffer.from(W.data[a.key]).toString('hex'); const m = D.middle(name); const roof = a.y && require('./page/storeys').tower
-              const free = () => roof ? roof.free(1, ...roof.local(m, 1)) : W.free(o, m.x, m.z)
+              const o = P.get(a.key); const before = Buffer.from(W.data[a.key]).toString('hex'); const m = D.middle(name); const roof = a.y && require('./page/storeys').list.find((h) => Object.values(h.doors || {}).includes(name)); const floor = roof && +Object.keys(roof.doors).find((n) => roof.doors[n] === name)
+              const free = () => roof ? roof.free(floor, ...roof.local(m, floor)) : W.free(o, m.x, m.z)
               if (roof && D.near(o, { ...m, y: 64 }, 1)) throw Error('door on the wrong floor')
               const all = [free()]; D.set({ [name]: false }); all.push(free(), D.through(free), free(), D.near(o, m, 1)[1] === name); D.set({ [name]: true }); out.push([...all, before === Buffer.from(W.data[a.key]).toString('hex')]) }
             say(out)""")
-        self.assertEqual(d, [[True, False, True, False, True, True]] * 10)  # hers, yours, six front doors and two inner doors
+        self.assertEqual(d, [[True, False, True, False, True, True]] * 12)  # hers, yours, six front doors, two inner doors and two up in the mansion
 
     def test_the_homes_of_the_residents(self):  # one walks in from the street, the door knows who lives there, nobody else is sent in
         d = node("""
@@ -114,10 +114,10 @@ class PlaceTest(unittest.TestCase):
                 if (path.some((v) => v.length !== 2 || !v.every(Number.isFinite))) wrong.push('bad way')
                 return { x, z, y: lift.y }
               }
-              if (!!lift !== (id === 'victoria')) wrong.push(id + ' lift')
+              if (!!lift !== ['victoria', 'chiffon'].includes(id)) wrong.push(id + ' lift')
               if (lift) {
                 const S = require('./page/storeys'); const L = require('./levels')
-                if (lift.secs !== S.SECS || L.of({ ...lift.top, y: lift.y }) !== 'tower1' || L.hers('tower1')) wrong.push('storey')
+                if (lift.secs !== S.SECS || L.of({ ...lift.top, y: lift.y }) !== Homes.UP[id][2] || L.hers(Homes.UP[id][2])) wrong.push('storey')
                 for (const [a, b] of [[h.step, lift.foot], [lift.foot, h.step]]) if (W.apart(T, ground(a, b), b) > 0.6) wrong.push('lobby')
               }
               const start = lift ? lift.top : h.step
@@ -143,7 +143,22 @@ class PlaceTest(unittest.TestCase):
             say([wrong, out])""")
         self.assertEqual(d[0], [])
         self.assertEqual(d[1], [[True, False, True, True, True, 1, True, True, doors] for doors in
-                                [["shibu", "shibu.room"], ["vivi", "vivi.room"], ["victoria"], ["maya"]]])
+                                [["shibu", "shibu.room"], ["vivi", "vivi.room"], ["victoria"], ["maya"], ["chiffon"]]])
+
+    def test_manner(self):  # sad, tired or before a stranger nobody skips about; the eyes look away as long as people's do; words bring their gestures
+        d = node("""
+            const M = require('./page/manner'); const { ACTS } = require('./page/resident_alive')
+            const share = (now, re) => { const m = {}; let t = 0; let n = 0; let all = 0; while (t < 40000) { t += M.pause(now); const a = M.next(m, t, now, { habits: ['小跳', '转圈', '东张西望'], can: (x) => !!ACTS[x] }); if (a) { all++; if (re.test(a)) n++; t += ACTS[a].secs } } return n / all }
+            const away = (phase) => { const g = {}; let n = 0; for (let t = 0; t < 4000; t += 0.1) if (M.eyes(g, t, phase, {})) n++; return n / 40000 }
+            for (const k of [...Object.keys(M.FITS), ...Object.keys(M.THEN), ...Object.values(M.THEN).flat(), ...M.SAYS.map((s) => s[1])]) if (!ACTS[k]) wrong.push(k)
+            const merry = /小跳|转圈/; const f = {}; let n = 0; while (M.face(f, { glad: 1 }, 0.05)) n++
+            say([wrong, [share({ glad: 1 }, merry), share({ sad: 1 }, merry), share({ tired: 0.95 }, merry), share({ shy: 1, near: 1 }, merry)], ['think', 'speak', 'listen'].map(away), M.words('谢谢你！明天见！').map((q) => q.act), M.words('').length, n * 0.05])""")
+        self.assertEqual(d[0], [])
+        self.assertTrue(all(d[1][0] > 1.8 * x for x in d[1][1:]), d[1])
+        for got, least, most in zip(d[2], (0.6, 0.22, 0.08), (0.92, 0.45, 0.28)):
+            self.assertTrue(least < got < most, d[2])
+        self.assertEqual(d[3:5], [["鞠躬", "挥手"], 0])
+        self.assertAlmostEqual(d[5], 0.5, delta=0.11)
 
     def test_pat_and_hug(self):
         d = node("""
@@ -181,8 +196,9 @@ class PlaceTest(unittest.TestCase):
     def test_resident_lift_journey(self):
         self.assertEqual(node("""
             const guide = require('./guide_work'); const H = require('./homes'); const S = require('./page/stroll')
-            const h = H.of('victoria'); const lift = H.lift(h.id)
-            const work = require('./places').places('tokyo').find((q) => q.home === h.id && q.does.includes('画纸样')).spots[0]
+            for (const [id, does, top, rise] of [['victoria', '画纸样', 81, 18], ['chiffon', '打发蛋白', 80, 16]]) {
+            const h = H.of(id); const lift = H.lift(h.id)
+            const work = require('./places').places('tokyo').find((q) => q.home === h.id && q.does.includes(does)).spots[0]
             const street = { ...h.step, y: 64 }
             for (const [from, to, count] of [[street, h.bed, 1], [h.bed, work, 0], [work, street, 1]]) {
               guide.aim({ key: 'tokyo', x: to.x, z: to.z })
@@ -193,16 +209,16 @@ class PlaceTest(unittest.TestCase):
                 for (let ms = 0; ms <= S.long(leg) * 1000 / pace + 50; ms += 50) {
                   const p = S.at(leg, ms)
                   if (Math.abs(p.y - last.y) > 0.4 || W.apart(T, last, p) > 0.21) wrong.push('jump')
-                  if (p.y > 65 && p.y < 81) {
+                  if (p.y > 65 && p.y < top) {
                     if (W.apart(T, p, lift.foot) > 1.15) wrong.push('outside lift')
                     middle++
                   }
                   last = p
                 }
-                if (Math.abs(middle * 0.05 - count * lift.secs * 16 / 18) > 0.1) wrong.push('ride time')
+                if (Math.abs(middle * 0.05 - count * lift.secs * (top - 65) / rise) > 0.1) wrong.push('ride time')
                 if (W.apart(T, last, to) > (to.seat ? 1.6 : 0.6) || Math.abs(last.y - to.y) > 0.75) wrong.push('arrival')
               }
-            }
+            } }
             say(wrong)"""), [])
 
     def test_home_hints_and_names(self):
@@ -226,7 +242,7 @@ class PlaceTest(unittest.TestCase):
     def test_the_storeys_of_the_houses(self):  # out of the lift one gets to every seat and to everything there is to do, and stays up
         d = node("""
             const S = require('./page/storeys'); const { USES } = require('./uses'); const { SEATS } = require('./seats'); const out = []
-            require('./page/doors').set({ victoria: true })
+            require('./page/doors').set({ victoria: true, bay: true, chiffon: true })
             for (const [h, n] of S.list.flatMap((h) => h.HIGH.slice(1).map((_, i) => [h, i + 1]))) {
               const d = h.door(n); const been = new Map([['', { ...d, yaw: 0, fall: 0 }]]); const todo = ['']
               while (todo.length) { const a = been.get(todo.shift()); for (const yaw of [0, 1, 2, 3].map((k) => k * Math.PI / 2)) { const m = { ...a, yaw }; for (let t = 0; t < 2; t++) W.step(T, m, { forward: true, free: true }, 0.034)
@@ -238,7 +254,7 @@ class PlaceTest(unittest.TestCase):
             say([wrong, out])""")
         self.assertEqual(d[0], [])
         self.assertEqual(d[1][0][0] + d[1][1][0], 23)
-        self.assertEqual([q[0] for q in d[1][2:]], [8, 15, 10])
+        self.assertEqual([q[0] for q in d[1][2:]], [8, 15, 14, 10])
         for _, inside, off in d[1]:
             self.assertTrue(inside)
             self.assertLess(off, 0.4)

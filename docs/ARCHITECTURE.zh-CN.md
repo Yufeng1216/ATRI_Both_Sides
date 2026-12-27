@@ -157,7 +157,7 @@ flowchart LR
     GU --> LO["page/lookout.js<br/>SHIBUYA SKY 的玻璃电梯和天台"]
     BD --> RO["roof.js<br/>她怎么上去、怎么下来"] --> LO
     BD --> PR["private.js<br/>主题酒店和酒吧只有你能进，她在门口等"]
-    BD --> LF["page/storeys.js、page/cellars.js、levels.js<br/>电梯和楼上各层、街面下的房间，以及她怎么一步步走过去"]
+    BD --> LF["page/storeys.js、page/cellars.js、levels.js<br/>电梯（page/lift_ride.js：开关门和升降）和楼上各层、街面下的房间，以及她怎么一步步走过去"]
     BD --> NE["nearby.js<br/>她在哪、旁边有谁，用地名说"]
     SP["page/spots.js、tokyo_sites.js<br/>东西摆在哪"] --> SE
     SP --> US
@@ -200,12 +200,14 @@ flowchart LR
 - **擦肩而过**：六个人散在这么大的城里，光靠碰运气几乎遇不到。`residents_paths.js`：你在街上走了一阵还没见到任何人时，离你最近的一位会把下一件事选在你附近几栋楼远的地方，走路过去；不会来找你，也没有任何提示（`cross_every_minutes`，0 为关）。
 - **看到的东西**：想事情和聊天时看的是图片本身；同一次回答里顺带写一句画面里有什么（`app/resident_sight.py`，每人留最近五条），图片随后删掉。
 - **做事的间隙**：`page/resident_alive.js`：小动作和眼神。由模型按此刻挑选，没有时用文件里的 `habits`；手臂按衣服的厚度让开身体。
+- **举止**：`page/manner.js`，和 ATRI 共用：下一个小动作看习惯、心情、累不累、和你熟不熟、在哪里，也避开刚做过的；想事情、说话、听人说话时移开视线的时长和真人一样；会眨眼，表情慢慢浮现和退去，手势和表情跟着话的内容走；你做了什么，隔一到三秒会跟着做。依据的研究写在文件开头。
+- **买来的身体**：居民文件里可以写 `needs`，缺了那个文件，这位居民就不出现。雪纺的身体由 `pack_chiffon.js` 从旁边的换衣间做出来，只留在这台电脑上（`.gitignore`），还带着录好的动作（`page/resident_moves.js`：走、坐、说话和小动作）。发给云端模型的图里不画她，她在哪、在做什么用文字一起说（`page/her_eyes.js`、`home_eyes.py`）。没有 `voice` 的居民只有头顶的字。
 - **声音**：`app/resident_voice.py` 只说对你说的话。引擎和 ATRI 的一样（`resident_gsv.py`，CPU，各用各的），音色来自 `home/residents/voices/` 里由 AI 按描述设计的参考音频，每人六种心情，按这句话的内容挑；说完先听一遍，漏字就重来。没有这个模型时用 Kokoro。`page/resident_voice.js` 从人站的地方放出来。
 - **记忆**：`memories.py` 是 ATRI 和每个居民共用的一种记忆，各有各的文件，互相看不见。一件事只有真的发生完才由程序记进 `happenings.py`，在场的人再各自记住自己的那一份；不在场的人只能听说。想起什么看当时的话、人、地点和天气，没有合适的就什么也不想起。改正过的旧说法不再用。
 - **记忆的保护**：`memory_care.py` 每天给每个记忆文件留一份好的副本，文件坏了就用它恢复（你删掉的不会回来）；对话里找不到根据的“记忆”只算猜测或不记。`resident_talks.py`：一次对话在消化成记忆以前逐句留着，断网或中途关掉都不会丢，断多久都会等到能用时再消化。`safe_file.py`：聊天、记忆和状态先真正写到硬盘再换掉旧文件，突然断电时留下的不是旧的就是新的；读到断电弄坏的 `memory.md` 会从数据库重写，不会当成你删了记忆。夜里把说同一件事的几条合成一条。
 - **上下文**：模型一次能看的有限，`context_fold.py` 让 ATRI 和居民都分层带着：是谁、此刻怎样、想起的记忆、早些时候聊过的备忘、最近的原话。最近的装不下时，每十句折成备忘，不再直接丢掉。
 - **熟起来**：一开始是陌生人，不知道名字。一天只能近一点点，沉默和话少不扣分。
-- **住处**：塔楼高层（坐电梯）、研修生宿舍、开放走廊的公寓、和爸爸同住的一户建，各不一样（`page/tokyo_family*.js`、`tokyo_home_*.js`）。
+- **住处**：塔楼高层（坐电梯）、研修生宿舍、开放走廊的公寓、和爸爸同住的一户建、你那间公寓楼上的粉色一层，各不一样（`page/tokyo_family*.js`、`tokyo_home_*.js`）。
 - **衣服**：每人几套，`residents_wardrobe.js` 按季节、天气、地点和当时在做的事挑，不当着你的面换。衣服由 `dress_resident.py` 和 `clothes/` 裁出来（裙子：`clothes/skirt.py` 按腰臀量体并排褶，`skirt_art.py` 画布料和刺绣，明暗按同一组褶来；走动由 `resident_cloth.js` 管），原来的模型不动；只换图案的（如小涩的官方校服）用 `dye_resident.py`，形状一点不变。
 - **走路**：`page/resident_gait.js`，屈膝、脚跟先着地，步子随快慢变长。
 - **声音**：居民和居民、居民和 ATRI 之间只有气泡。ATRI 的声音只对你。
@@ -266,7 +268,7 @@ flowchart LR
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
     CN["tokyo_corners.js<br/>交番、停车场、动物围栏、御朱印、车站便当、应季布置，<br/>和随钟点换摊的街角"] --> PN
     NK["tokyo_nooks.js、tokyo_nooks_art.js、tokyo_nooks_fine.js、<br/>tokyo_yongen.js、tokyo_stair.js<br/>藏在街角的彩蛋，不上地图也不立路牌：<br/>位置和互动；画法；走上红扶手石阶"] --> PN
-    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_family（谁的家在哪、能做什么）、tokyo_family_homes 和 tokyo_home_shibu、_vivi、_victoria、_maya（四位居民的家）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
+    IN["能走进去的：tokyo_homes（你的公寓、侦探事务所）、<br/>tokyo_bigrooms、tokyo_rooms 和 tokyo_shops_play、_food、_town（33 种店铺）、tokyo_tanuki（深夜大卖场）、<br/>tokyo_family（谁的家在哪、能做什么）、tokyo_family_homes 和 tokyo_home_shibu、_vivi、_victoria、_maya、_chiffon（五位居民的家）、<br/>tokyo_mansion（塔楼公寓）、tokyo_livehouse、tokyo_cellarbar 和 tokyo_foodhall（从 tokyo_cellarway 的楼梯下去）、tokyo_todai（东大校园）、tokyo_hotel、tokyo_hotel_up（主题酒店，三层）"] --> PN
     PP["tokyo_people.js、folk/<br/>一百多张 2D 立绘，永远朝着你"] --> PN
     PP --> TR["train.js<br/>四列车，每站都停，车上有乘客"]
     MP --> TR

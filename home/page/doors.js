@@ -5,7 +5,9 @@
 const Doors = (() => {
   const node = typeof module !== 'undefined'; const Walk = node ? require('./walk') : window.Walk; const Planet = node ? require('./planet') : window.Planet; const Sites = node ? require('./tokyo_sites') : window.Sites; const Family = node ? require('./tokyo_family') : window.Family
   // of the house [x, z, turned]; its hinge there; how wide the leaf is (from the hinge to -x when shut, its outside to +z); how far it turns to be open, or slides
+  const Mansion = node ? require('./tokyo_mansion') : window.Mansion
   const ALL = {
+    bay: { key: 'tokyo', get house () { return Sites.at('mansion') }, ...Mansion.DOOR, y: Mansion.HIGH[2] }, // your flat over the bay (tokyo_mansion.js)
     hers: { key: 'home', house: [8.5, -2.2, 0], hinge: [0.48, 0], wide: 0.96, turn: -Math.PI / 2 },
     yours: { key: 'tokyo', get house () { return Sites.at('flat') }, hinge: [2.18, 2.02], wide: 0.86, turn: Math.PI / 2 }
   }

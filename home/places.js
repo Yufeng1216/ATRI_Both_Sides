@@ -4,7 +4,7 @@ const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const { SEATS } = require('./seats')
 const { USES } = require('./uses')
-const Storeys = require('./page/storeys')
+const { UP } = require('./homes')
 const Levels = require('./levels')
 const Doors = require('./page/doors')
 
@@ -27,7 +27,7 @@ function places (key) {
     const more = { pose: u.pose || '', item: u.item || '', when: u.when, secs: u.secs }
     if (u.y) {
       // The resident's fixed-position branch (seat) preserves height even for standing poses.
-      const at = Doors.through(() => Levels.way('tower1', Storeys.tower.door(1), goal).at(-1))
+      const at = Doors.through(() => Levels.way(UP[u.home][2], UP[u.home][0].door(UP[u.home][1]), goal).at(-1))
       add(u.does, at.x, at.z, { ...more, y: at.y, seat: true, yaw: Walk.toward(o, at, goal) }, u)
     } else if (u.seat) { const s = { x: o.mid[0] + u.seat.x, z: o.mid[1] + u.seat.z }; add(u.does, s.x, s.z, { ...more, y: u.seat.y, seat: true, yaw: Walk.toward(o, s, { x: s.x + u.seat.to[0], z: s.z + u.seat.to[1] }) }, u) }
     else add(u.does, goal.x, goal.z, more, u)

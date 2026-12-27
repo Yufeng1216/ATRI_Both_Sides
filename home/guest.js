@@ -110,12 +110,12 @@ class Guest {
   aloft () { return !!this.pos && !this.inCab && Lookout.up(this.pos) } // on the roof over Shibuya (page/lookout.js)
   // ----- the lifts of the hotel and of the tower of flats (page/storeys.js): you stand in it, shut in, till it opens at the storey you chose; the right button chooses another -----
   _storey (p) {
-    const on = Storeys.of(p); if (!on || Walk.apart(this.planet(), p, on[0].door(on[1])) > 0.95) return this.floor = null
+    const on = Storeys.of(p); const far = on ? Walk.apart(this.planet(), p, on[0].door(on[1])) : 9; if (far > 0.95) return this.floor = null
     const [house, n] = on; if (!this.floor || this.floor.from !== n || this.floor.house !== house) this.floor = { house, from: n, to: (n + 1) % house.NAMES.length }
-    const { to } = this.floor; return [0.25, `电梯 → ${house.NAMES[to]}   E ${to > n ? '上去' : '下去'} · 右键换一层`, () => this._lifted(house, n, to)]
+    const { to } = this.floor; return [Math.max(0.25, far - 0.15), `电梯 → ${house.NAMES[to]}   E ${to > n ? '上去' : '下去'} · 右键换一层`, () => this._lifted(house, n, to)]
   }
 
-  _lifted (house, n, to) { const a = house.cabin(n); const b = house.cabin(to); const d = house.door(to); const now = Date.now(); this.sit({ at: [a.x, a.y, a.z], yaw: a.yaw, pose: '', does: house.does, until: now + Storeys.SECS * 1000 }); this.yaw = this.face = a.yaw; this.sat.turn = { when: now + Storeys.SECS * 500, at: new Vec3(b.x, b.y, b.z) }; this.from = new Vec3(d.x, d.y, d.z); this.floor = null }
+  _lifted (house, n, to) { const a = house.cabin(n); const b = house.cabin(to); this.view.tell('lift', { house: house.name, from: n, to, secs: Storeys.SECS, turn: a.yaw });  const d = house.door(to); const now = Date.now(); this.sit({ at: [a.x, a.y, a.z], yaw: a.yaw, pose: '', does: house.does, until: now + Storeys.SECS * 1000 }); this.yaw = this.face = a.yaw; this.sat.turn = { when: now + Storeys.SECS * 500, at: new Vec3(b.x, b.y, b.z) }; this.from = new Vec3(d.x, d.y, d.z); this.floor = null }
   _lift (p, top) { const d = Lookout.door(top); if (Walk.apart(this.planet(), p, d) > (top ? 1.1 : 1.3)) return null; const left = Math.ceil(Lookout.until(Date.now(), top)); return left ? [0.3, `SHIBUYA SKY 电梯   还有 ${left} 秒`] : [0.3, `E  坐电梯${top ? '下去' : '上 SHIBUYA SKY'}`, () => this._board(Lookout)] }
 
   // What E does where you are: [how it is told, doing it].

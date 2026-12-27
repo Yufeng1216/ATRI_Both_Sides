@@ -88,42 +88,40 @@ function aim ({ key, x, z }) { // count the steps back from the place
 function way (from) {
   if (from.whole && field && field.o.key === 'kyoto') return small(from)
   if (!from.whole || !field || field.o.key !== 'tokyo') return streetWay(from)
-  const Homes = require('./homes'); const { tower } = require('./page/storeys')
-  const up = tower.of(from) === 1
+  const Homes = require('./homes'); const over = Object.keys(Homes.UP).find((id) => { const [h, n] = Homes.UP[id]; return h.of(from) === n }); const up = !!over // on whose storey up in a tower
   // The worker receives only x,z for destinations. Match the actual activity coordinates,
   // never a point in the street or lobby that happens to project under a higher floor.
   const home = Homes.at(target.x, target.z)
   const inside = home && require('./places').places('tokyo').some((p) => p.home === home && p.spots.some((s) => s.x === target.x && s.z === target.z))
-  const toFlat = inside && home === 'victoria'
-  const origin = Homes.at(from.x, from.z)
-  if (!up && !inside && (!origin || origin === 'victoria')) return streetWay(from)
+  const toFlat = inside && Homes.UP[home] ? home : ''
+  const origin = up ? '' : Homes.at(from.x, from.z); const tall = !!Homes.UP[origin] // (under one of the towers: in its lobby)
+  if (!up && !inside && (!origin || tall)) return streetWay(from)
   const { route } = require('./route')
   const ground = (start, end) => route(field.o, { ...start, y: start.y || Walk.high(Walk.at(field.o, Walk.way(field.o, start.x, start.z))) }, end)
   const out = []
   // The street grid is coarser than an inner door. Find the last few steps on the
   // baked walking surface, including the place to stand up from a chair or a bed.
   let start = from
-  if (!up && origin && origin !== 'victoria' && !Walk.free(field.o, from.x, from.z)) {
+  if (!up && origin && !tall && !Walk.free(field.o, from.x, from.z)) {
     start = ground(Homes.of(origin).step, from).at(-1)
     if (!start) return null
     out.push([start.x, start.z])
   }
-  const { foot, top, secs } = Homes.lift('victoria')
   const point = (p) => [p.x, p.z, p.y]
-  const floor = (a, b) => Homes.path('victoria', a, b).map(([x, z]) => point(tower.at(1, tower.local({ x, z }, 1))))
-  const a = tower.cabin(0); const b = tower.cabin(1)
-  const ride = (p, q) => [point(p), [...point(q), secs, p.y, q.yaw]]
-  if (up) {
-    out.push(point(from), ...floor(from, toFlat ? target : top))
-    if (!toFlat) out.push(...ride(b, a), point(tower.door(0)))
+  const flat = (id) => { // the way about somebody's storey, and up and down
+    const [h, n] = Homes.UP[id]; const { foot, top, secs } = Homes.lift(id); const a = h.cabin(0); const b = h.cabin(n); const ride = (p, q) => [point(p), [...point(q), secs, p.y, q.yaw]]
+    return { foot, top, floor: (p, q) => Homes.path(id, p, q).map(([x, z]) => point(h.at(n, h.local({ x, z }, n)))), down: [...ride(b, a), point(h.door(0))], rise: [point(h.door(0)), ...ride(a, b), point(h.door(n))] }
   }
-  if (!up || !toFlat) {
-    if (up) start = foot
-    const end = toFlat ? foot : target
-    const road = ground(start, end)
+  const stays = up && toFlat === over
+  if (up) { const f = flat(over); out.push(point(from), ...f.floor(from, stays ? target : f.top)); if (!stays) { out.push(...f.down); start = f.foot } }
+  if (!stays) {
+    const f = toFlat ? flat(toFlat) : null; const end = f ? f.foot : target
+    // from far off by the net of the streets, and only the last of it step by step: step by step over half the city takes seconds
+    const near = () => { const w = !up && Walk.apart(field.o, start, end) > 20 && streetWay({ x: start.x, z: start.z, whole: true }); const n = w ? w.out.findIndex(([x, z]) => Walk.apart(field.o, { x, z }, end) < 16) : -1; if (n < 0) return null; const last = { x: w.out[n][0], z: w.out[n][1] }; const tail = ground(last, end); return tail.length && Walk.apart(field.o, tail.at(-1), end) < 0.6 ? [...w.out.slice(0, n + 1).map(([x, z]) => ({ x, z })), ...tail] : null }
+    const road = near() || ground(start, end)
     if (!road.length && Walk.apart(field.o, start, end) > 0.6) return null
     out.push(...road.map(({ x, z }) => [x, z]))
-    if (toFlat) out.push(point(tower.door(0)), ...ride(a, b), point(tower.door(1)), ...floor(top, target))
+    if (f) out.push(...f.rise, ...f.floor(f.top, target))
   }
   if (!out.length) out.push([start.x, start.z])
   return { out, long: require('./page/stroll').long({ key: 'tokyo', out: [[from.x, from.z], ...out] }) }

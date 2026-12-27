@@ -1,13 +1,14 @@
 // The people who live in Tokyo and Kyoto, in the window: where each is (../residents.js says what they are at, stroll.js and
 // train.js where that has them by now), and talking with one of them. Their words are over their head, yours are typed below;
 // who walks away, or presses Esc, has ended it. Bodies: resident_body.js, fetched when one comes near.
-/* global Pad, THREE, Person, Planet, Walk, Stroll, Train, Shinkansen, Bullet, Stories, Talk, ResidentBody */
+/* global Manner, Pad, THREE, Person, Planet, Walk, Stroll, Train, Shinkansen, Bullet, Stories, Talk, ResidentBody */
 'use strict'
 const Residents = (() => {
   const R = { all: {}, talk: null }; let send = () => {}
   const $ = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e }
   const form = $('form', ''); form.id = 'with'; const name = $('span', ''); const words = $('input', ''); words.maxLength = 300; form.append(name, words); document.body.appendChild(form)
-  let typed = 0; words.addEventListener('input', () => { if (performance.now() - typed > 2000) { typed = performance.now(); send('resident_types') } }) // they do not go on talking while you write
+  let typed = 0; words.addEventListener('input', () => { const p = R.all[R.talk]; if (p && p.who && !p.who.act && performance.now() - (p.nods || 0) > 5000) { p.nods = performance.now(); if (Math.random() < 0.4) ResidentAlive.play(p.who, Math.random() < 0.8 ? '点头' : '歪头') } // they listen
+    if (performance.now() - typed > 2000) { typed = performance.now(); send('resident_types') } }) // they do not go on talking while you write
 
   R.start = (socket) => {
     send = (kind, d) => socket.emit(kind, d)
@@ -18,11 +19,11 @@ const Residents = (() => {
     socket.on('resident_line', ({ id, text, you: at }) => { speak(id, text, 0); if (at && R.all[id]) R.all[id].look = performance.now() + 3200 + text.length * 170 }) // to one another
     socket.on('resident_voice', (d) => ResidentVoice.got(d)); Sound.aside = ResidentVoice.on
     socket.on('resident_act', ({ id, act, you: at }) => { const p = R.all[id]; if (!p || !p.who) return; ResidentAlive.play(p.who, act); if (at) p.look = performance.now() + 2600 })
-    socket.on('resident_say', ({ id, text, act, end: last, voiced }) => { if (act && R.all[id] && R.all[id].who) ResidentAlive.play(R.all[id].who, act); if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } aloud(id, voiced, () => speak(id, text, last ? 0 : Infinity)); if (last) { form.classList.remove('on'); words.blur() } })
+    socket.on('resident_say', ({ id, text, act, end: last, voiced }) => { if (act && R.all[id] && R.all[id].who) { ResidentAlive.play(R.all[id].who, act); R.all[id].told = performance.now() } if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } aloud(id, voiced, () => speak(id, text, last ? 0 : Infinity)); if (last) { form.classList.remove('on'); words.blur() } })
     socket.on('resident_nod', ({ id, stage, text }) => { const p = R.all[id]; if (!p) return; p.nod = performance.now() + 2600; p.waves = stage > 1; if (text) speak(id, text, 0) })
   }
   const end = () => { const p = R.all[R.talk]; R.talk = null; form.classList.remove('on'); document.body.classList.remove('with'); words.blur(); if (p && p.until === Infinity) p.until = performance.now() + 1500 }
-  const speak = (id, text, keep) => { const p = R.all[id]; if (!p) return; p.b.textContent = text; p.says = performance.now() + 700 + text.length * 95; p.until = keep || performance.now() + 3200 + text.length * 170; p.waits = false }
+  const speak = (id, text, keep) => { const p = R.all[id]; if (!p) return; p.b.textContent = text; const clock = performance.now(); p.says = clock + 700 + text.length * 95; p.plan = Manner.words(text, (n) => !!ResidentAlive.ACTS[n]).map((q) => ({ ...q, due: clock + 150 + q.at * text.length * 95 })); if (p.told && clock - p.told < 9000) p.plan = p.plan.slice(1); p.told = 0; p.until = keep || performance.now() + 3200 + text.length * 170; p.waits = false }
   // Words that are spoken appear when the voice begins, or after a while without it
   let held = null; const release = () => { if (!held) return; const { show, timer } = held; held = null; clearTimeout(timer); show() }
   const aloud = (id, voiced, show) => { if (held) clearTimeout(held.timer); held = null; if (!voiced || !Sound.ctx) return show(); const p = R.all[id]; if (p && !p.waits) wait(id); held = { id, show, timer: setTimeout(release, 8000) } }
@@ -59,6 +60,10 @@ const Residents = (() => {
   }
   // for her_eyes.js: from where, and which way, one of them looks now; null while at home
   R.eyes = (id) => { const p = R.all[id]; if (!p || p.s.kind === 'in' || /sleep/.test(p.s.pose || '')) return null; const q = at(p, Date.now()); return { lives: true, placed: true, pos: new THREE.Vector3(q.x, q.y, q.z), yaw: q.yaw || 0, pose: q.pose || '', size: 1, group: p.who ? p.who.group : {} } }
+  // These pictures go to a model on the net: whose maker has not said that this is allowed (`needs`: a bought body) is not in them. → puts them back
+  R.unseen = () => { const l = Object.values(R.all).filter((p) => p.who && p.s.private && p.who.group.visible).map((p) => p.who.group); for (const g of l) g.visible = false; return () => { for (const g of l) g.visible = true } }
+  // … and who that is, with where they stand, to be said in words instead
+  R.kept = () => Object.values(R.all).filter((p) => p.who && p.s.private && p.who.group.visible && p.who.placed).map((p) => [p.id, p.who.pos])
   const spot = new THREE.Vector3()
   // a camera that has got into somebody sees through them, as with the passers-by
   const line = new THREE.Line3(); const close = new THREE.Vector3()
@@ -73,6 +78,7 @@ const Residents = (() => {
   // One of them takes a picture far away from you: whoever is near them there has a body for as long as that takes. → when all of them are there
   let stage = null; let guest = null; R.call = (id, pos) => { if (!stage) return Promise.resolve(); const o = Planet.of(pos.x); guest = { id, pos, until: performance.now() + 4000 }; const all = []; for (const p of Object.values(R.all)) { if (p.id === id || p.s.kind === 'in') continue; const q = at(p, Date.now()); if (q.world || Planet.of(q.x) !== o || Walk.apart(o, pos, q) > 14) continue; if (!p.who) body(p, q.yaw || 0); if (p.here && p.here.then) all.push(p.here) } return Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, 2500))]).catch(() => {}) }
   R.tick = (scene, t, dt, here, viewer, you, camera) => {
+    const d = new Date(); const hour = d.getHours() + d.getMinutes() / 60
     stage = scene; const now = Date.now(); const clock = performance.now(); const o = Planet.get(here); const SEE = sight(camera, o); const DONE = SEE + 6; if (guest && clock > guest.until) guest = null
     for (const p of Object.values(R.all)) {
       const q = p.s.kind === 'in' ? null : at(p, now); let far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
@@ -88,8 +94,13 @@ const Residents = (() => {
       if (R.talk === p.id && !/sit|floor/.test(w.pose)) { w.toYaw = to; w.pose = clock < p.says ? 'talk' : ''; w.hold('') } else { if (q.yaw !== null) w.toYaw = q.yaw; if (clock < p.says && !w.pose && !q.pace) w.pose = 'talk' }
       if (clock < (p.nod || 0) && p.waves && !w.pose && !q.pace) w.pose = 'wave'
       const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
-      const alive = ResidentAlive.tick(w, t, { acts: p.s.acts, you: by < 6 ? [by, Math.atan2(Math.sin(turn), Math.cos(turn))] : null, waits: R.talk === p.id && p.waits, busy: !!eye || clock < p.says, walking: q.pace > 0 })
-      const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : 0) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off)) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
+      // how they are just now (manner.js), and what goes with the words they are saying
+      const f = p.s.feel || {}; const close = Math.min(1, (p.s.stage || 0) / 3); const shy = Math.max(0, 1 - (f.social === undefined ? 0.5 : f.social)) * (1 - 0.6 * close); const mood = Manner.mood(p.s.mood); const night = hour < 6 || hour > 19 ? 1 : 0
+      const how = { ...mood, ...f, close, shy: Math.min(1, shy + (mood.shy || 0)), friend: close > 0.5 ? close : 0, near: by < 5 || eye ? 1 : 0, out: f.home ? 0 : 1, home: f.home ? 1 : 0, night, cold: !f.home && /snow|rain/.test(Weather.at(Date.now()).kind) ? 1 : 0 }; w.tired = f.tired || 0; w.resting = mood.sad ? 'sad' : mood.cross ? 'sulk' : mood.shy ? 'shy' : mood.glad ? 'glad' : ''
+      while (p.plan && p.plan.length && clock >= p.plan[0].due) { const q = p.plan.shift(); if (clock - q.due > 1500) continue; if (!w.act && !q.pace && !(ResidentAlive.ACTS[q.act].hands && w.item)) ResidentAlive.play(w, q.act); if (q.face) w.shows = { look: q.face, till: t + 1 + 2 * Math.random() } }
+      const aside = eye ? Manner.eyes(w.eyes || (w.eyes = {}), t, p.waits ? 'think' : clock < p.says ? 'speak' : 'listen', how) : null
+      const alive = ResidentAlive.tick(w, t, { acts: p.s.acts, habits: p.s.habits, now: how, you: by < 6 ? [by, Math.atan2(Math.sin(turn), Math.cos(turn))] : null, busy: !!eye || clock < p.says, walking: q.pace > 0 })
+      const ease = 1 - Math.exp(-dt * 5); w.lift = (w.lift || 0) + ((alive ? alive[1] : aside ? aside[1] : 0) - (w.lift || 0)) * ease; w.glance = (w.glance || 0) + (Math.max(-1.1, Math.min(1.1, alive ? alive[0] : off + (aside ? aside[0] : 0))) - (w.glance || 0)) * ease; w.talking = clock < p.says; w.glad = clock < (p.nod || 0) && p.waves
       if (q.world) Bullet.hold([w]); [w.floor, w.behind, w.tuck] = under(p); w.update(dt, t); w.settle()
       const hears = clock < p.until && far < 11; p.b.style.opacity = hears ? 1 : 0; if (hears) Stories.over(p.b, spot.set(w.pos.x, w.pos.y + (/sit/.test(w.pose) ? 1.42 : /floor/.test(w.pose) ? 1.2 : 1.98), w.pos.z))
     }

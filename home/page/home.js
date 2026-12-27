@@ -16,6 +16,8 @@ socket.on('her', (s) => her.set(s))
 socket.on('you', (s) => { youHere = !!s; Steer.heard(s, me, socket.id); if (s && !me.on) you.set(s) })
 socket.on('swing', (who) => { (who === 'you' ? you : her).swing = 1 })
 socket.on('gesture', ({ who, name }) => Gestures.start(who === 'you' ? you : her, name))
+let turns = null; socket.on('lift', (d) => { LiftRide.begin(d); if (Number.isFinite(d.turn)) turns = { yaw: d.turn, till: performance.now() + 1300 } }); // in the cabin one turns round to the doors
+ LiftRide.who(() => [her, youHere ? you : null, ...Object.values(Residents.all).map((p) => p.who)])
 socket.on('doors', (d) => { Doors.set(d); if (me.on && document.body.classList.contains('ready')) Rumble.door() })
 socket.on('hour', (h) => { hour = h; Dial.hour(h) }); Dial.start(socket); Guide.start(socket); Residents.start(socket)
 socket.on('say', (text) => { if (!me.on || (her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 14)) Talk.say(text) }) // to herself: heard by whoever watches, or stands close by
@@ -111,6 +113,7 @@ function before (renderer, camera) {
     const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
   }
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
+  if (turns) { me.yaw += Math.atan2(Math.sin(turns.yaw - me.yaw), Math.cos(turns.yaw - me.yaw)) * (1 - Math.exp(-dt * 4.5)); me.pitch *= Math.exp(-dt * 3); if (performance.now() > turns.till) turns = null }
   me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); const seated = me.on && cam.now < 1.3 && Car.on; CarRear.draw(renderer, what, Car, seated, you); CarMirrors.draw(renderer, what, eye, Car, seated, you); Piecemeal.run(renderer, draw) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
   for (const o of scene.children) { if (o.isAmbientLight) { const F = HanabiGrand.flash; o.intensity = Sky.light * 0.66 + Thunder.flash * 0.9 + F.much * 0.2; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night); if (F.much > 0.01) o.color.lerp(FIRE.setRGB(F.r, F.g, F.b), Math.min(0.55, F.much * 0.5)) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
@@ -129,7 +132,9 @@ function before (renderer, camera) {
     const third = !cab && !flying && cam.far >= 1.3
     if (reset || flying) { cam.at.copy(flying ? who.pos : eye); if (rail) cam.at.addScaledVector(who.riding.up, (who.size || 1) * 1.12) }
     else if (!me.on) cam.at.lerp(eye, 1 - Math.exp(-dt * 5))
-    else cam.at.set(eye.x, third ? CameraEase.height(cam.at.y, eye.y, dt) : eye.y, eye.z)
+    else { // into a lift and out of it one glides; between two storeys nothing is seen (lift_ride.js)
+      const far = Math.hypot(eye.x - (cam.stood || eye).x, eye.z - (cam.stood || eye).z); if (far > 0.3 && far < 2.4 && LiftRide.near(who)) cam.slip = new THREE.Vector3(cam.at.x - eye.x, 0, cam.at.z - eye.z); cam.stood = eye.clone()
+      if (cam.slip) { cam.slip.multiplyScalar(Math.exp(-dt * 6)); if (cam.slip.lengthSq() < 1e-4) cam.slip = null } cam.at.set(eye.x + (cam.slip ? cam.slip.x : 0), (third ? CameraEase.height(cam.at.y, eye.y, dt) : eye.y) + LiftRide.sway(who), eye.z + (cam.slip ? cam.slip.z : 0)) }
     const at = Planet.bend(cam.at.clone()); const up = rail ? who.riding.up : flying ? Whale.up : Planet.bend(cam.at.clone().add(UP)).sub(at).normalize()
     cam.turn.setFromUnitVectors(UP, up)
     Sky.follow(cam.turn, dt, flying)
@@ -161,7 +166,7 @@ function before (renderer, camera) {
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) + Car.rush // a wide window must not pull things at its sides apart
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
+  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); LiftRide.tick(dt); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Apart.tick(!flying ? null : rail ? Bullet.way : Whale.ride, here, camera.position, dt) // no planet sees another
   middle.set(...Planet.get(here === 'kyoto' ? here : 'tokyo').space).applyMatrix4(camera.matrixWorldInverse); Ink.street.set(middle.x, middle.y, middle.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) // wet streets, still ponds
   Mist.tick(dt, here, flying, camera, cam.turn, { night: Sky.night || 0, dusk: Math.min(1, Sky.glow || 0), fall: here === 'tokyo' ? WeatherShow.now.fall || 0 : 0 }) // coloured haze, further off (mist.js)

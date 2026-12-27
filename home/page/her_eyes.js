@@ -17,6 +17,9 @@ const HerEyes = (() => {
     const mid = o.key === 'home' ? [0, 0] : o.mid; for (const [name, x, z, far] of Globe.MARKS[o.key] || []) { const k = far ? (Math.PI * o.r - Math.hypot(x, z)) / Math.hypot(x, z) : 1; seen(name, mid[0] + x * k, 66, mid[1] + z * k, 17) }
     return all.sort((a, b) => a[2] - b[2]).map(([name, d]) => [name, d])
   }
+  function hidden (o) { // those left out of the picture though they are in sight: [id, how far, 'left' | 'middle' | 'right']
+    const all = []; const v = new THREE.Vector3(); if (!o) return all; for (const [id, p] of Residents.kept()) { if (Planet.of(p.x) !== o) continue; v.set(p.x, p.y + 1, p.z); Planet.bend(v); const d = v.distanceTo(eye.position); v.project(eye); if (d < 14 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 1 && v.z < 1) all.push([id, Math.max(1, Math.round(d)), v.x < -0.33 ? 'left' : v.x > 0.33 ? 'right' : 'middle']) } return all
+  }
   // told: where the answer goes. With the window hidden nothing is drawn by itself, so a picture is asked for.
   E.look = (id, her, told, who = null) => { if (!her) { told({ id }); return } if (who) { Residents.call(who, her.pos).then(() => ask(id, her, told)); return } ask(id, her, told) } // who: one of the residents; those round them come first (residents.js)
   const ask = (id, her, told) => { asked.push({ id, told, her }); if (document.hidden && again) { if (!her.lives) { her.pos.copy(her.to); her.yaw = her.toYaw } again() } }
@@ -26,12 +29,12 @@ const HerEyes = (() => {
     const { id, told, her } = asked[0]; if (!her.placed) { asked.shift(); told({ id }); return }
     const o = her.pos.x < Planet.SKY / 2 ? Planet.of(her.pos.x) : null; if (o && !Worlds.whole(o.key)) { if (her.lives) { asked.shift(); told({ id }) } return } // still being put up; a resident goes by what they know
     asked.shift(); const [WIDE, HIGH] = her.lives ? [512, 320] : [768, 480]; const turn = stand(her); if (!target) { target = new THREE.WebGLRenderTarget(WIDE, HIGH, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); target.texture.encoding = renderer.outputEncoding } else if (target.width !== WIDE) target.setSize(WIDE, HIGH)
-    const dots = new Uint8Array(WIDE * HIGH * 4); const [mine, yours] = [her.group.visible, you.group.visible]; her.group.visible = false; you.group.visible = youHere; E.busy = true // (home.js leaves this camera where it is)
-    try { Sky.from(o && o.key, turn, eye.position, () => { if (o) Worlds.seen(o.key, eye); renderer.setRenderTarget(target); draw(scene, eye); renderer.readRenderTargetPixels(target, 0, 0, WIDE, HIGH, dots) }) } finally { E.busy = false; renderer.setRenderTarget(null); her.group.visible = mine; you.group.visible = yours }
+    const dots = new Uint8Array(WIDE * HIGH * 4); const [mine, yours] = [her.group.visible, you.group.visible]; her.group.visible = false; you.group.visible = youHere; const shown = Residents.unseen(); E.busy = true // (home.js leaves this camera where it is)
+    try { Sky.from(o && o.key, turn, eye.position, () => { if (o) Worlds.seen(o.key, eye); renderer.setRenderTarget(target); draw(scene, eye); renderer.readRenderTargetPixels(target, 0, 0, WIDE, HIGH, dots) }) } finally { E.busy = false; renderer.setRenderTarget(null); her.group.visible = mine; you.group.visible = yours; shown() }
     const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH; const g = c.getContext('2d'); const page = g.createImageData(WIDE, HIGH)
     for (let y = 0; y < HIGH; y++) page.data.set(dots.subarray((HIGH - 1 - y) * WIDE * 4, (HIGH - y) * WIDE * 4), y * WIDE * 4)
     for (let i = 3; i < page.data.length; i += 4) page.data[i] = 255
-    g.putImageData(page, 0, 0); told({ id, picture: c.toDataURL('image/jpeg', 0.78).split(',')[1], names: o && !her.lives ? names(o, her, you, youHere) : [] })
+    g.putImageData(page, 0, 0); told({ id, picture: c.toDataURL('image/jpeg', 0.78).split(',')[1], names: o && !her.lives ? names(o, her, you, youHere) : [], hidden: hidden(o) })
   }
   return E
 })()
