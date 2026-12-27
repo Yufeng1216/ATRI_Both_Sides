@@ -19,10 +19,12 @@ const Worlds = (() => {
   // A city leaves several hundred megabytes behind that nobody needs any more; Edge would clear them away in its own good time (app/home_world.py lets us ask)
   const tidy = () => { if (window.gc) for (const ms of [1500, 9000]) setTimeout(() => { try { window.gc({ type: 'major', execution: 'async' }) } catch { window.gc() } }, ms) }
   const lay = (g) => { g.updateMatrix(); g.matrixWorld.multiplyMatrices(g.parent.matrixWorld, g.matrix) }
+  let turn = 0 // whoever moves where nobody sees it is reckoned out only now and then
   W.place = () => {
+    turn++
     lay(root); for (const key in shapes) lay(shapes[key])
     if (Vr.skip('place')) return // its things have not moved either then
-    for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) m.updateMatrixWorld(true); else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
+    for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) { if (m.visible || !m.userData.laid || (turn + m.id) % 8 === 0) { m.updateMatrixWorld(true); m.userData.laid = true } } else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
   }
   W.there = (key) => there[key] ? there[key].s : null; W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js
   W.ready = (key) => !!there[key] && (there[key].done || !!there[key].near) // near: all there is round about is there, the rest is on its way (near_first.js)

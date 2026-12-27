@@ -86,7 +86,9 @@ const Globe = (() => {
   G.hover = (x, y) => { const m = G.under(x, y); if (m !== over) { if (over) over.e.classList.remove('hot'); over = m; if (m) m.e.classList.add('hot') } box.style.cursor = m ? 'pointer' : '' }
 
   // o: the planet you are on, or null in the air; at: where she is, if she is on it too.
+  let turn = 0
   G.tick = (o, x, z, yaw, at) => {
+    if (!big && o && o === shown && !hidden && ++turn % 2) return // thirty times a second will do for the small one
     now = o ? { o, x, z, yaw } : null; if (!o && big) G.open(false); box.style.opacity = o && !hidden ? 1 : 0; if (!o || hidden) return
     if (shown !== o) {
       shown = o; for (const m of marks) m.e.remove(); wide()

@@ -339,8 +339,8 @@ const Shapes = (() => {
       window.Sight.take(camera, this.o, this.o.key === 'home')
       const [x, y, z] = this.o.space; const v = Scene.v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const r = this.o.r + 13; const wide = Math.tan(camera.fov * Math.PI / 360) * Math.max(1, camera.aspect); const deep = Math.max(0, -v.z)
       this.root.visible = v.z < r && Math.abs(v.x) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide) && Math.abs(v.y) < deep * wide * 1.05 + r * Math.sqrt(1 + wide * wide); this.small.visible = near || v.length() < r + 40; if (!this.root.visible) return
-      const eye = Scene.v.setFromMatrixPosition(camera.matrixWorld).sub(Scene.w.set(x, y, z)); const own = Math.acos(Math.min(1, this.o.r / eye.length())); eye.normalize()
-      for (const list of [this.root.children, this.small.children]) for (const m of list) if (m.userData.lies) { const { center, radius } = m.geometry.boundingSphere; m.visible = eye.angleTo(m.userData.lies[0]) < own + m.userData.lies[1] && window.Sight.ball(center, radius + 1); m.userData.near = center.distanceTo(window.Sight.eye) - radius }
+      const eye = Scene.v.setFromMatrixPosition(camera.matrixWorld).sub(Scene.w.set(x, y, z)); const own = Math.acos(Math.min(1, this.o.r / eye.length())); eye.normalize(); const co = Math.cos(own); const so = Math.sin(own)
+      for (const list of [this.root.children, this.small.children]) for (const m of list) if (m.userData.lies) { const { center, radius } = m.geometry.boundingSphere; const l = m.userData.lies; if (l.length < 4) l[2] = Math.cos(l[1]), l[3] = Math.sin(l[1]); m.visible = (own + l[1] >= Math.PI || eye.dot(l[0]) > co * l[2] - so * l[3]) && window.Sight.ball(center, radius + 1); m.userData.near = center.distanceTo(window.Sight.eye) - radius }
       const turn = this.turn = (this.turn || 0) + 1; this.movers.forEach((m, i) => {
         const { g, inner } = m; const p = inner.position; g.visible = eye.angleTo(this.way(p.x, p.z)) < own + 0.8; if (!g.visible || window.Sight.all) return
         if (m.far === undefined || (turn + i) % 16 === 0) m.far = window.Sight.reach(g, p)
@@ -351,7 +351,7 @@ const Shapes = (() => {
     stir () { for (const o of this.loose) o.updateTime(Date.now(), window.Sight) }
     tick (t, dt, night) {
       this.stir()
-      for (const m of this.movers) { if (m.tick) m.tick(t, dt, night); const p = m.inner.position; S.move(m.g, this.mid[0] + p.x, 64, this.mid[1] + p.z, this.mid) }
+      for (const m of this.movers) { if (m.tick) m.tick(t, dt, night); const p = m.inner.position; if (m.atX !== p.x || m.atZ !== p.z) { m.atX = p.x; m.atZ = p.z; S.move(m.g, this.mid[0] + p.x, 64, this.mid[1] + p.z, this.mid) } }
     }
   }
   Scene.v = new THREE.Vector3(); Scene.w = new THREE.Vector3(); S.Scene = Scene

@@ -12,15 +12,15 @@ const Cast = (() => {
 uniform sampler2D castStill, castMoves; uniform mat4 castAt; uniform vec4 castHow; uniform vec3 castHue, castSun; // castHow: how dark, half the patch, how fast they grow loose, how dark the corners
 float castOver(vec2 a, float z) { return smoothstep(0., .05, (z - min(texture2D(castStill, a).x, texture2D(castMoves, a).x)) * ${DEEP}.); }
 vec3 castOn(vec3 k, vec2 at) {
-  float w0 = w(at); float z = 1. / max(w0, 1e-5); float a0 = texture2D(picture, at).a; if (castHow.y < 1. || z > castHow.y * 2.4) return k; if (a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k; // people and windows keep their own colours
+  float w0 = w(at); float z = 1. / max(w0, 1e-5); float a0 = texture2D(picture, at).a; vec2 c = mat2(.707, .707, -.707, .707) * gl_FragCoord.xy / 5.; float spin = fract(sin(dot(floor(c), vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; // each dot looks round about it in a way of its own if (castHow.y < 1. || z > castHow.y * 2.4) return k; if (a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k; // people and windows keep their own colours
   vec2 ex = vec2(px.x * 1.5, 0.), ey = vec2(0., px.y * 1.5); vec3 p = castSpot(at), r = castSpot(at + ex) - p, l = p - castSpot(at - ex), u = castSpot(at + ey) - p, d = p - castSpot(at - ey);
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d)); float s = 0.;
   float on = a0 > .965 && a0 < .993 ? 0. : smoothstep(.02, .25, dot(n, castSun)); /* .98: rooms, and what shines */ vec3 q = (castAt * vec4(p + n * (.035 + z * .002), 1.)).xyz; float out0 = max(abs(q.x - .5), abs(q.y - .5)) * 2.;
   if (on > 0. && out0 < 1. && castHow.x > .01) {
     float one = .5 / castHow.y; float gap = 0., had = 0.; q.z -= .02 / ${DEEP}.;
-    for (int i = 0; i < 9; i++) { float f = float(i); float g = f * 2.39996; float d0 = q.z - min(texture2D(castStill, q.xy + vec2(cos(g), sin(g)) * sqrt((f + .2) / 9.) * one * .8).x, texture2D(castMoves, q.xy + vec2(cos(g), sin(g)) * sqrt((f + .2) / 9.) * one * .8).x); if (d0 > 0.) { gap += d0; had += 1.; } }
+    for (int i = 0; i < 9; i++) { float f = float(i); float g = f * 2.39996 + spin; float d0 = q.z - min(texture2D(castStill, q.xy + vec2(cos(g), sin(g)) * sqrt((f + .2) / 9.) * one * .8).x, texture2D(castMoves, q.xy + vec2(cos(g), sin(g)) * sqrt((f + .2) / 9.) * one * .8).x); if (d0 > 0.) { gap += d0; had += 1.; } }
     if (had > 8.5) s = 1.; else if (had > 0.) { float loose = clamp(.05 + gap / had * ${DEEP}. * castHow.z, .05, 1.1) * one;
-      for (int i = 0; i < 16; i++) { float f = float(i); float g = f * 2.39996 + .7; s += castOver(q.xy + vec2(cos(g), sin(g)) * sqrt((f + .5) / 16.) * loose, q.z); } s /= 16.; }
+      for (int i = 0; i < 16; i++) { float f = float(i); float g = f * 2.39996 + spin; s += castOver(q.xy + vec2(cos(g), sin(g)) * sqrt((f + .5) / 16.) * loose, q.z); } s /= 16.; }
     s *= on * (1. - smoothstep(.72, .98, out0));
   }
   float dark = 0.; if (z < 40.) { // where things meet
@@ -28,7 +28,7 @@ vec3 castOn(vec3 k, vec2 at) {
     for (int i = 0; i < 8; i++) { float f = float(i); float g = f * 2.39996; vec3 v = p + (n * (.25 + .09 * f) + (t1 * cos(g) + t2 * sin(g)) * (.45 + .07 * f)) * reach; vec2 e = v.xy / -v.z / wide * .5 + .5; float h = -v.z - 1. / max(w(e), 1e-5); dark += step(.015, h) * (1. - smoothstep(.35, .9, h)); }
     dark = smoothstep(.2, .85, dark / 8.) * (1. - smoothstep(22., 40., z)) * castHow.w;
   }
-  vec2 c = mat2(.707, .707, -.707, .707) * gl_FragCoord.xy / 5.; float cell = length(fract(c) - .5); float far1 = smoothstep(18., 46., z);
+  float cell = length(fract(c) - .5); float far1 = smoothstep(18., 46., z);
   float dots = 1. - smoothstep(-.12, .12, cell - .76 * smoothstep(.03, .62, s)); float full = mix(max(dots * step(.02, s), smoothstep(.56, .7, s)), s, far1); // the middle in one tone, the edge gone to dots
   k *= mix(vec3(1.), castHue, full * castHow.x); return k * mix(vec3(1.), vec3(.66, .62, .8), dark * (1. - .55 * full));
 }`.replace(/castSpot\(([^()]*)\)/g, '(vec3((($1) * 2. - 1.) * wide, -1.) / max(w($1), 1e-5))')
@@ -49,16 +49,22 @@ vec3 castOn(vec3 k, vec2 at) {
   const mid = v3(); const up = v3(); const to = v3(); const p = v3(); const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
   // is a ball round p (in the world) in the patch?
   const inside = (r) => { p.applyMatrix4(eye0.matrixWorldInverse); const h = now.half + r; return Math.abs(p.x) < h && Math.abs(p.y) < h }
-  function shot (renderer, draw, target, list, main, material) {
-    const lights = []; if (!material) main.traverseVisible((m) => { if (m.isLight) lights.push(m) }) // the same lights: else every material would be made again
-    scene.fog = main.fog; scene.environment = main.environment; scene.overrideMaterial = material; scene.children = [...lights, ...list]; const auto = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(target); try { draw(scene, eye0) } finally { renderer.autoClear = auto; scene.children = [] }
+  function shot (renderer, draw, target, list, material) {
+    scene.overrideMaterial = material; scene.children = list; const auto = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(target); try { draw(scene, eye0) } finally { renderer.autoClear = auto; scene.children = [] }
+  }
+  // Whoever moves is drawn for this in something plain that no lamp shines on: with the materials they wear three.js would look into every one of them anew, twice a picture
+  const worn = new WeakMap()
+  const plainly = (mesh, carry) => {
+    let two = worn.get(carry); if (!two) worn.set(carry, two = {}); const kind = (mesh.isSkinnedMesh ? 'skin' : '') + (mesh.morphTargetInfluences ? 'morph' : '')
+    return two[kind] || (two[kind] = Planet.carried(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false, fog: false, skinning: !!mesh.isSkinnedMesh, morphTargets: !!mesh.morphTargetInfluences }), carry))
   }
   // whoever moves: all that is carried whole (shapes.js: carry) or says so itself (userData.casts), and is not see-through
-  function living (o, all) {
-    if (!o.visible || o === C.skip) return; const { carry } = o.userData
-    if (carry) { p.setFromMatrixPosition(o.matrixWorld); if (o.children[0] && !o.isMesh && p.lengthSq() < 1e-6) p.setFromMatrixPosition(o.children[0].matrixWorld); p.applyMatrix4(carry); if (!inside(4)) return }
-    if (o.isMesh && !o.userData.what) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m.transparent && m.visible && (o.userData.casts || (m.defines && 'CARRIED' in m.defines))) all.push(o) }
-    for (const c of o.children) living(c, all)
+  const swapped = []
+  function living (o, all, whose) {
+    if (!o.visible || o === C.skip) return; const carry = o.userData.carry || whose
+    if (o.userData.carry) { p.setFromMatrixPosition(o.matrixWorld); if (o.children[0] && !o.isMesh && p.lengthSq() < 1e-6) p.setFromMatrixPosition(o.children[0].matrixWorld); p.applyMatrix4(carry); if (!inside(4)) return }
+    if (o.isMesh && !o.userData.what) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m.transparent && m.visible && (o.userData.casts || (m.defines && 'CARRIED' in m.defines))) { all.push(o); if (!m.isShaderMaterial && carry) { swapped.push(o, o.material); o.material = plainly(o, carry) } } }
+    for (const c of o.children) living(c, all, carry)
   }
   // before the last step of a picture (ink.js)
   C.gather = (renderer, draw, main, eye) => {
@@ -70,9 +76,9 @@ vec3 castOn(vec3 k, vec2 at) {
       was = { half, key: now.here, marks, at: to.clone(), dir: dir.clone(), flat: now.flat.clone() }; now.half = half
       eye0.left = eye0.bottom = -half; eye0.right = eye0.top = half; eye0.updateProjectionMatrix(); eye0.up.set(0, 1, 0); if (Math.abs(dir.y) > 0.95) eye0.up.set(1, 0, 0); eye0.position.copy(to).addScaledVector(dir, DEEP * 0.5); eye0.lookAt(to); eye0.updateMatrixWorld(true); eye0.matrixWorldInverse.copy(eye0.matrixWorld).invert()
       const list = []; const shown = []; for (const g of [s.root, s.small]) for (const m of g.children) if (m.userData.what === 'body' || m.userData.what === 'small') { const b = m.geometry.boundingSphere; if (!b) continue; p.copy(b.center); if (inside(b.radius)) { list.push(m); shown.push(m.visible); m.visible = true } }
-      shot(renderer, draw, still, list, main, plain); list.forEach((m, i) => { m.visible = shown[i] }); C.drawn++; C.count = list.length; fresh = true
+      shot(renderer, draw, still, list, plain); list.forEach((m, i) => { m.visible = shown[i] }); C.drawn++; C.count = list.length; fresh = true
     }
-    if (fresh) { fresh = false; const all = []; for (const c of main.children) living(c, all); C.living = all.length; shot(renderer, draw, moves, all, main, null) }
+    if (fresh) { fresh = false; const all = []; for (const c of main.children) living(c, all); C.living = all.length; try { shot(renderer, draw, moves, all, null) } finally { for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1]; swapped.length = 0 } }
     U.castAt.value.copy(bias).multiply(eye0.projectionMatrix).multiply(eye0.matrixWorldInverse).multiply(eye.matrixWorld); U.castSun.value.copy(was.dir).transformDirection(eye.matrixWorldInverse); U.castHow.value.set(now.much * Math.min(1, Math.max(0, (88 - high) / 25)), half, now.loose, 0.85)
   }
   C.again = () => { was = null }
