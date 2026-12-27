@@ -192,7 +192,7 @@ function before (renderer, camera) {
 }
 // what is worth all the pictures though nobody touches anything: a ride, words, somebody moving close by
 Drowse.moves = () => me.on && (!!you.riding || Car.on || /cab|sail/.test(you.pose)) // all goes past the window
-Drowse.calls = () => !document.body.classList.contains('ready') || !!(me.on ? you : her).riding || Car.on || /cab|sail/.test((me.on ? you : her).pose) || Talk.speaking() || (me.on && her.placed && her.speed > 0.05 && her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 12)
+Drowse.calls = () => !document.body.classList.contains('ready') || Computer.held || !!(me.on ? you : her).riding || Car.on || /cab|sail/.test((me.on ? you : her).pose) || Talk.speaking() || (me.on && her.placed && her.speed > 0.05 && her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 12)
 let drawer = null; Vr.renderer = () => drawer; Vr.me = me; Vr.here = () => here; Vr.still = () => !!you.riding || Car.on || /sit|sleep|cab|floor|swing/.test(you.pose || '')
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {

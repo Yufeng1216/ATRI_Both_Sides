@@ -10,9 +10,11 @@ window.Drowse = (() => {
   for (const e of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'focus']) window.addEventListener(e, D.touch, { capture: true, passive: true })
   let was = ''
   const pad = () => { const g = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find((q) => q && q.connected); return g ? g.buttons.map((b) => (b.pressed ? 1 : 0)).join('') + g.axes.map((a) => Math.round(a * 4)).join() : '' }
+  let tidied = performance.now(); const AWAY = 3; const TIDY = 6 * 60000 // working in another window, the steps come three times as soon; how often what nobody needs any more is cleared away, while your hands are off it
   D.tick = (now = performance.now()) => { // twice a second
     const hands = pad(); if (hands !== was) { was = hands; D.touch(); return }
-    const secs = (now - D.last) / 1000; D.least = D.moves() ? BRISK : D.calls() ? Math.min(FULL, D.after(secs)) : D.after(secs)
+    let secs = (now - D.last) / 1000; if (secs > HANDS && now - tidied > TIDY && window.gc && !(window.Vr && Vr.on)) { tidied = now; window.gc({ type: 'major', execution: 'async' }) }
+    if (secs > HANDS && !document.hasFocus()) secs *= AWAY; D.least = D.moves() ? BRISK : D.calls() ? Math.min(FULL, D.after(secs)) : D.after(secs)
   }
   setInterval(() => D.tick(), 500)
   return D

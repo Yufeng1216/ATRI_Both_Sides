@@ -119,7 +119,7 @@ window.Sculpt = (() => {
       ctx.setTransform(252/w,0,0,-504/(hi-lo),256,508+lo*504/(hi-lo))
       ctx.lineJoin=ctx.lineCap='round'
       paint(ctx)
-      const map=new T.CanvasTexture(canvas);map.encoding=T.sRGBEncoding;map.anisotropy=4
+      const map=new T.CanvasTexture(canvas);map.encoding=T.sRGBEncoding;map.anisotropy=4;map.onUpdate=()=>{canvas.width=canvas.height=1} // the card has it now
       c=new T.MeshPhongMaterial({map,shininess:0});c.defines={DOLL:''}
     }
     for(const [y,r,d=r,z=0,x=0] of rings){

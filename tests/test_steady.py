@@ -140,12 +140,12 @@ class VariedTest(unittest.TestCase):
 
 class DrowseTest(unittest.TestCase):
     def test_fewer_pictures_only_while_nobody_touches_anything(self):
-        code = """const heard = {}; let pads = []; global.window = { addEventListener: (e, f) => { heard[e] = f } }; Object.defineProperty(global, 'navigator', { value: { getGamepads: () => pads }, configurable: true }); global.setInterval = () => 0
+        code = """const heard = {}; let pads = []; global.window = { addEventListener: (e, f) => { heard[e] = f } }; Object.defineProperty(global, 'navigator', { value: { getGamepads: () => pads }, configurable: true }); global.setInterval = () => 0; let here = true; global.document = { hasFocus: () => here }
             require('./page/drowse.js'); const D = window.Drowse; const at = (min) => { D.tick(D.last + min * 60000); return D.least }; const o = [at(1), at(5), at(20)]
             heard.keydown(); o.push(D.least); at(20); D.calls = () => true; o.push(at(20)); D.calls = () => false; at(20)
-            pads = [{ connected: true, buttons: [{ pressed: true }], axes: [0, 0] }]; D.tick(); o.push(D.least); D.moves = () => true; o.push(at(20)); console.log(JSON.stringify(o))"""
+            pads = [{ connected: true, buttons: [{ pressed: true }], axes: [0, 0] }]; D.tick(); o.push(D.least); D.moves = () => true; o.push(at(20)); D.moves = () => false; here = false; o.push(at(0.2), at(2), at(6)); console.log(JSON.stringify(o))"""
         out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
-        self.assertEqual(out.stdout.strip(), "[30,46,62,13,30,13,13]", out.stderr)  # sixty a second under your hands and on a ride, thirty when it is only worth looking at
+        self.assertEqual(out.stdout.strip(), "[30,46,62,13,30,13,13,13,46,62]", out.stderr)  # sixty a second under your hands and on a ride, thirty when it is only worth looking at
 
 
 class DeedsTest(unittest.TestCase):
