@@ -179,5 +179,14 @@ class MotionTest(unittest.TestCase):
         self.assertAlmostEqual(end, 1.4, 3)
 
 
+class ShadowTest(unittest.TestCase):
+    def test_people_and_windows_keep_their_own_colours(self):
+        """The two ways out of the shadow shader are still there once its comments are gone (a remark once swallowed them)."""
+        with open(os.path.join(ROOT, "home", "page", "cast.js"), encoding="utf-8") as f:
+            bare = "\n".join(line.split("//")[0] for line in f)
+        self.assertIn("z > castHow.y * 2.4) return k;", bare)
+        self.assertIn("a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k;", bare)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,8 @@ const Cast = (() => {
 uniform sampler2D castStill, castMoves; uniform mat4 castAt; uniform vec4 castHow; uniform vec3 castHue, castSun; // castHow: how dark, half the patch, how fast they grow loose, how dark the corners
 float castOver(vec2 a, float z) { return smoothstep(0., .05, (z - min(texture2D(castStill, a).x, texture2D(castMoves, a).x)) * ${DEEP}.); }
 vec3 castOn(vec3 k, vec2 at) {
-  float w0 = w(at); float z = 1. / max(w0, 1e-5); float a0 = texture2D(picture, at).a; vec2 c = mat2(.707, .707, -.707, .707) * gl_FragCoord.xy / 5.; float spin = fract(sin(dot(floor(c), vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; // each dot looks round about it in a way of its own if (castHow.y < 1. || z > castHow.y * 2.4) return k; if (a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k; // people and windows keep their own colours
+  float w0 = w(at); float z = 1. / max(w0, 1e-5); float a0 = texture2D(picture, at).a; vec2 c = mat2(.707, .707, -.707, .707) * gl_FragCoord.xy / 5.; float spin = fract(sin(dot(floor(c), vec2(12.9898, 78.233))) * 43758.5453) * 6.2832; /* each dot looks round about it in a way of its own */
+  if (castHow.y < 1. || z > castHow.y * 2.4) return k; if (a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k; // people and windows keep their own colours
   vec2 ex = vec2(px.x * 1.5, 0.), ey = vec2(0., px.y * 1.5); vec3 p = castSpot(at), r = castSpot(at + ex) - p, l = p - castSpot(at - ex), u = castSpot(at + ey) - p, d = p - castSpot(at - ey);
   vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d)); float s = 0.;
   float on = a0 > .965 && a0 < .993 ? 0. : smoothstep(.02, .25, dot(n, castSun)); /* .98: rooms, and what shines */ vec3 q = (castAt * vec4(p + n * (.035 + z * .002), 1.)).xyz; float out0 = max(abs(q.x - .5), abs(q.y - .5)) * 2.;
