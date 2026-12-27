@@ -14,7 +14,7 @@ pywin32==305  # her one icon in the taskbar
 
 # TTS
 genie-tts==2.0.2
-onnxruntime==1.18.1  # genie-tts asks for 1.22, which does not exist for Python 3.9
+onnxruntime-gpu==1.18.1  # genie-tts asks for onnxruntime 1.22, which does not exist for Python 3.9; without a graphics card this one works on the processor alone (app/voice_card.py)
 jieba==0.42.1  # in place of jieba_fast, which needs a C++ compiler (app/genie_data.py)
 
 # Shared numerics: onnxruntime 1.18 (TTS) needs numpy 1.x; selfcheck.py warns if this drifts
