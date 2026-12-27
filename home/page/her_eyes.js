@@ -1,6 +1,6 @@
 // What she sees just now, when she wants to look (app/home_eyes.py asks), or one of the residents (Residents.eyes): one picture from
 // where the eyes are, the way they face, wherever you are looking yourself, and for her who and what of note is in it.
-/* global THREE, Globe, Planet, Sky, Stories, Whale, Worlds */
+/* global THREE, Globe, Planet, Residents, Sky, Stories, Whale, Worlds */
 'use strict'
 const HerEyes = (() => {
   const UP = new THREE.Vector3(0, 1, 0)
@@ -18,7 +18,8 @@ const HerEyes = (() => {
     return all.sort((a, b) => a[2] - b[2]).map(([name, d]) => [name, d])
   }
   // told: where the answer goes. With the window hidden nothing is drawn by itself, so a picture is asked for.
-  E.look = (id, her, told) => { if (!her) { told({ id }); return } asked.push({ id, told, her }); if (document.hidden && again) { if (!her.lives) { her.pos.copy(her.to); her.yaw = her.toYaw } again() } }
+  E.look = (id, her, told, who = null) => { if (!her) { told({ id }); return } if (who) { Residents.call(who, her.pos).then(() => ask(id, her, told)); return } ask(id, her, told) } // who: one of the residents; those round them come first (residents.js)
+  const ask = (id, her, told) => { asked.push({ id, told, her }); if (document.hidden && again) { if (!her.lives) { her.pos.copy(her.to); her.yaw = her.toYaw } again() } }
   // After each picture, with the renderer's own way to draw (ink.js).
   E.draw = (renderer, draw, scene, camera, _, you, youHere) => {
     again = () => renderer.render(scene, camera); if (!asked.length) return

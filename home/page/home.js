@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
 const cam = { yaw: 0.6, pitch: -0.32, far: 9, now: 66, intro: true, at: new THREE.Vector3(), turn: new THREE.Quaternion(), ready: false, ease: null }
 const her = new Person(); const you = new Person(); her.lively = () => (youHere ? you : null); you.eases = true; window.homePeople = [her, you]
-const NIGHTLY = new THREE.Color(0xcfc4ff); const BLUE_HOUR = new THREE.Color(0x8ea6e2); const LOW_SUN = new THREE.Color(0xffc48a)
+const FIRE = new THREE.Color(); const NIGHTLY = new THREE.Color(0xcfc4ff); const BLUE_HOUR = new THREE.Color(0x8ea6e2); const LOW_SUN = new THREE.Color(0xffc48a)
 let scene = null; let hour = 12; let youHere = false; let lamps = []; let picture = null
 
 const socket = io({ query: { page: 1 } })
@@ -24,7 +24,7 @@ socket.on('fly', (d) => { Whale.start(d); if (me.on && d.you) Rumble.rise() })
 socket.on('npc', Stories.said)
 socket.on('mine', (text) => { if (me.on) Talk.mine(text) })
 socket.on('talk', Talk.state); socket.on('settings', (all) => Manual.settings(all))
-socket.on('look', (id, who) => HerEyes.look(id, who ? Residents.eyes(who) : her, (d) => socket.emit('seen', d)))
+socket.on('look', (id, who) => HerEyes.look(id, who ? Residents.eyes(who) : her, (d) => socket.emit('seen', d), who))
 socket.on('letter', Talk.letter); socket.on('map', () => Globe.open(true))
 socket.on('picture', (rows) => { picture = rows; Props.paint(rows) })
 const head = new THREE.Vector3()
@@ -113,7 +113,7 @@ function before (renderer, camera) {
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
   me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); const seated = me.on && cam.now < 1.3 && Car.on; CarRear.draw(renderer, what, Car, seated, you); CarMirrors.draw(renderer, what, eye, Car, seated, you); Piecemeal.run(renderer, draw) })
   Props.tick(t, dt, Sky.night, her, here, youHere ? you.pose : ''); Fx.tick(scene, her, t, dt)
-  for (const o of scene.children) { if (o.isAmbientLight) { o.intensity = Sky.light * 0.66 + Thunder.flash * 0.9; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
+  for (const o of scene.children) { if (o.isAmbientLight) { const F = HanabiGrand.flash; o.intensity = Sky.light * 0.66 + Thunder.flash * 0.9 + F.much * 0.2; o.color.setHex(0xfff1f4).lerp(here === 'tokyo' ? BLUE_HOUR : NIGHTLY, Sky.night); if (F.much > 0.01) o.color.lerp(FIRE.setRGB(F.r, F.g, F.b), Math.min(0.55, F.much * 0.5)) } if (o.isDirectionalLight) { o.intensity = Sky.light * 0.51; o.color.setHex(0xffffff).lerp(LOW_SUN, Sky.glow * 0.7) } }
   for (const l of lamps) l.intensity = Sky.night * 1.25
   const light = /tokyo|kyoto/.test(here) ? Season.sun(hour) : hour // long days in summer, short ones in winter
   Thunder.tick(dt, flying ? '' : here, me.on ? you : her)
@@ -161,7 +161,7 @@ function before (renderer, camera) {
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) + Car.rush // a wide window must not pull things at its sides apart
   camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
-  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
+  WeatherShow.hour = hour; WeatherShow.tick(scene, t, dt, here, flying, camera, [her, youHere ? you : null].filter(Boolean)); KyotoAir.tick(scene, t, dt, here, flying, camera, me.on ? you : her); HanabiGrand.tick(scene, dt, here, flying, camera); Bullet.tick(scene, t, camera.position, rail, Sky.night || 0); Sky.tick(t, dt, light, here, camera.position); Shapes.night.value = Sky.night; Worlds.tick(t, dt, Sky.night, here, [her, youHere ? you : her].filter((p) => p.placed && p.pos.x < 5000).map((p) => Planet.of(p.pos.x).key), camera, renderer); Stories.tick(t, dt, her, you, me.on ? you : her, here, camera)
   Apart.tick(!flying ? null : rail ? Bullet.way : Whale.ride, here, camera.position, dt) // no planet sees another
   middle.set(...Planet.get(here === 'kyoto' ? here : 'tokyo').space).applyMatrix4(camera.matrixWorldInverse); Ink.street.set(middle.x, middle.y, middle.z, here === 'kyoto' ? 1 : StreetGlow.wet.value) // wet streets, still ponds
   if (Sky.air) { const a = Ink.air.value; a.w += ((here === 'tokyo' && !flying ? 0.55 + 0.25 * WeatherShow.now.fall : 0) - a.w) * (1 - Math.exp(-dt * 1.5)); a.x = Sky.air.r; a.y = Sky.air.g; a.z = Sky.air.b } // a big city fades into the distance

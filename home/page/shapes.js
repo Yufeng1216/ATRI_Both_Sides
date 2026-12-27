@@ -7,6 +7,8 @@
 const Shapes = (() => {
   const S = {}
   const LIVE = typeof document !== 'undefined' // not in node, where nobody reads
+  // a colour of four parts (join()) is still only a colour: its fourth says nothing
+  if (THREE.ShaderChunk) for (const [k, was, now] of [['color_pars_vertex', 'varying vec4 vColor', 'varying vec3 vColor'], ['color_pars_fragment', 'varying vec4 vColor', 'varying vec3 vColor'], ['color_vertex', 'vColor = vec4( 1.0 )', 'vColor = vec3( 1.0 )'], ['color_vertex', 'vColor *= color;', 'vColor *= color.rgb;'], ['color_fragment', 'diffuseColor *= vColor', 'diffuseColor.rgb *= vColor']]) { const c = THREE.ShaderChunk[k]; if (!c.includes(was)) throw new Error('shader chunk ' + k); THREE.ShaderChunk[k] = c.replace(was, now) }
   const white = { vertexColors: true, side: THREE.DoubleSide }
   const MATS = {
     body: new THREE.MeshLambertMaterial(white),
@@ -109,7 +111,7 @@ const Shapes = (() => {
       const all = []
       for (const kind in this.parts) {
         const parts = this.parts[kind]; if (!parts.length) continue
-        const g = join(parts); const m = new THREE.Mesh(g, MATS[kind]); m.userData.kind = kind; if (kind === 'glass') m.renderOrder = 6; all.push(m)
+        const g = LIVE ? weld(join(parts)) : join(parts); const m = new THREE.Mesh(g, MATS[kind]); m.userData.kind = kind; if (kind === 'glass') m.renderOrder = 6; all.push(m)
       }
       return all
     }
@@ -133,13 +135,37 @@ const Shapes = (() => {
 
   function join (parts) {
     const count = parts.reduce((n, p) => n + p.attributes.position.count, 0); const g = new THREE.BufferGeometry()
-    for (const [name, much] of [['position', 0], ['normal', 127], ['color', 255]]) { // directions and colours need no more than a byte each
-      const all = much ? new (much > 127 ? Uint8Array : Int8Array)(count * 3) : new Float32Array(count * 3); let i = 0
-      for (const p of parts) { const a = p.attributes[name].array; if (much && a instanceof Float32Array) for (let k = 0; k < a.length; k++) all[i + k] = Math.round(Math.max(-1, Math.min(1, a[k])) * much); else all.set(a, i); i += a.length }
-      g.setAttribute(name, new THREE.BufferAttribute(all, 3, much > 0))
+    const all = new Float32Array(count * 3); let at = 0; for (const p of parts) { const a = p.attributes.position.array; all.set(a, at); at += a.length } g.setAttribute('position', new THREE.BufferAttribute(all, 3))
+    for (const [name, much] of [['normal', 127], ['color', 255]]) { // directions and colours need no more than a byte each; four to a corner: of three the driver would keep a second copy in its own measure
+      const to = new (much > 127 ? Uint8Array : Int8Array)(count * 4); let i = 0
+      for (const p of parts) {
+        const { array: a, itemSize: n } = p.attributes[name]; if (n === 4) { to.set(a, i); i += a.length; continue }
+        const whole = !(a instanceof Float32Array); for (let k = 0; k < a.length; k += 3, i += 4) { for (let q = 0; q < 3; q++) to[i + q] = whole ? a[k + q] : Math.round(Math.max(-1, Math.min(1, a[k + q])) * much); to[i + 3] = much }
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(to, 4, true))
+    }
+    if (parts.some((p) => p.index)) { // some know their faces already (weld())
+      const faces = new (count > 65535 ? Uint32Array : Uint16Array)(parts.reduce((n, p) => n + (p.index || p.attributes.position).count, 0)); let to = 0; let from = 0
+      for (const p of parts) { const n = p.attributes.position.count; if (p.index) { const a = p.index.array; for (let k = 0; k < a.length; k++) faces[to++] = a[k] + from } else for (let k = 0; k < n; k++) faces[to++] = from + k; from += n }
+      g.setIndex(new THREE.BufferAttribute(faces, 1))
     }
     if (parts[0].attributes.pane) { const all = new Float32Array(count * 4); let i = 0; for (const p of parts) { all.set(p.attributes.pane.array, i); i += p.attributes.pane.array.length } g.setAttribute('pane', new THREE.BufferAttribute(all, 4)) }
     return g
+  }
+  // Corners that are the same in every way are kept once, and the faces say which they use: a third less for the card, which holds all this
+  // several times over, and less to lay on the ball. (Not for panes, whose corners each know their own room, and not in node.)
+  let slots = new Int32Array(1 << 16)
+  function weld (g) {
+    const p = g.attributes.position.array; const n = p.length / 3; if (n < 24 || g.index || g.attributes.pane) return g
+    const q = g.attributes.normal.array; const c = g.attributes.color.array; if (slots.length < n * 2) slots = new Int32Array(2 ** Math.ceil(Math.log2(n * 2))); const mask = 2 ** Math.ceil(Math.log2(n * 2)) - 1; slots.fill(-1, 0, mask + 1)
+    const bits = new Int32Array(p.buffer, p.byteOffset, p.length); const way = new Int32Array(q.buffer, q.byteOffset, n); const tint = new Int32Array(c.buffer, c.byteOffset, n); const index = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); const own = new Int32Array(n); let m = 0
+    for (let i = 0; i < n; i++) {
+      const j = i * 3; let h = Math.imul(bits[j], 73856093) ^ Math.imul(bits[j + 1], 19349663) ^ Math.imul(bits[j + 2], 83492791) ^ Math.imul(way[i], 40503) ^ Math.imul(tint[i], 2654435); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; h &= mask
+      for (;;) { const k = slots[h]; if (k < 0) { slots[h] = m; own[m] = i; index[i] = m++; break } const o = own[k]; const l = o * 3; if (bits[l] === bits[j] && bits[l + 1] === bits[j + 1] && bits[l + 2] === bits[j + 2] && way[o] === way[i] && tint[o] === tint[i]) { index[i] = k; break } h = (h + 1) & mask }
+    }
+    if (m > n * 0.86) return g // hardly anything alike
+    const P = new Float32Array(m * 3); const N = new Int8Array(m * 4); const C = new Uint8Array(m * 4); const N4 = new Int32Array(N.buffer); const C4 = new Int32Array(C.buffer); for (let i = 0; i < m; i++) { const o = own[i]; P[i * 3] = p[o * 3]; P[i * 3 + 1] = p[o * 3 + 1]; P[i * 3 + 2] = p[o * 3 + 2]; N4[i] = way[o]; C4[i] = tint[o] }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g
   }
   S.Form = Form
   S.form = (fn) => { const f = new Form(); fn(f); return f.group() } // a loose piece, to be moved by hand
@@ -269,7 +295,7 @@ const Shapes = (() => {
         if (this.stop) some.sort((a, b) => this.distance(a[0]) - this.distance(b[0]))
         for (const all of some) {
           if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
-          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; yield; yield * this.reach(m); to.add(m); for (const a of Object.values(m.geometry.attributes)) a.onUpload(function () { this.array = null }); yield m
+          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; yield; yield * this.reach(m); to.add(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) a.onUpload(function () { this.array = null }); yield m
         }
         lists[kind] = left
       }

@@ -12,11 +12,11 @@
 #corner .tool.used::before, #corner #dial.turned::before { background: var(--gold); } #corner .tool.used, #corner .tool.used svg, #corner #dial.turned, #corner #dial.turned svg { color: var(--black); }
 .tool .cap { display: block; margin-top: -5px; padding: 0 4px 6px; text-align: center; font-style: normal; font-size: 12px; line-height: 1.1; white-space: nowrap; letter-spacing: .02em; }
 body:not(.pad) #corner .p, body.pad #corner .k { display: none; }
-#corner .tool:not(#gear) { max-height: 60px; transition: max-height .3s, opacity .2s, visibility .3s, margin .3s, transform .2s cubic-bezier(.3, 1.6, .5, 1); }
-#corner:not(.out) .tool:not(#gear):not(.hot) { max-height: 0; margin: 0; opacity: 0; visibility: hidden; pointer-events: none; }
-#corner:not(.out) .tool:not(#gear):not(.hot) { transform: translateX(40px); }
+#corner .tool:not(#menu) { max-height: 60px; transition: max-height .3s, opacity .2s, visibility .3s, margin .3s, transform .2s cubic-bezier(.3, 1.6, .5, 1); }
+#corner:not(.out) .tool:not(#menu):not(.hot) { max-height: 0; margin: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+#corner:not(.out) .tool:not(#menu):not(.hot) { transform: translateX(40px); }
 body.you #enter, body:not(.you) #leave .p { display: none; }
-#gear svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); } #corner.out #gear svg { transform: rotate(135deg); } #corner.out #gear svg { color: var(--gold); }
+#menu svg { transition: transform .5s cubic-bezier(.3, 1.5, .5, 1); } #corner.out #menu svg { transform: scale(1.18) rotate(-6deg); color: var(--gold); } #setting svg { transition: transform .6s cubic-bezier(.3, 1.5, .5, 1); } #setting:hover svg, #setting.used svg { transform: rotate(90deg); }
 /* what slides out of a tool */
 #corner .tool span { height: 32px; top: 2px; padding: 0 16px; border: 0; border-radius: 0; background: var(--black); color: var(--paper); box-shadow: none; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); right: calc(100% + 6px); }
 .tool em { font-style: normal; white-space: nowrap; font-size: 14px; } #corner .tool b { font-weight: 400; font-size: 18px; }

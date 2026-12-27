@@ -4,7 +4,7 @@
 /* global Pad, THREE, Person, Planet, Walk, Stroll, Train, Shinkansen, Bullet, Stories, Talk, ResidentBody */
 'use strict'
 const Residents = (() => {
-  const R = { all: {}, talk: null }; const SEE = 46; const DONE = 58; let send = () => {}
+  const R = { all: {}, talk: null }; let send = () => {}
   const $ = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e }
   const form = $('form', ''); form.id = 'with'; const name = $('span', ''); const words = $('input', ''); words.maxLength = 300; form.append(name, words); document.body.appendChild(form)
   let typed = 0; words.addEventListener('input', () => { if (performance.now() - typed > 2000) { typed = performance.now(); send('resident_types') } }) // they do not go on talking while you write
@@ -66,12 +66,19 @@ const Residents = (() => {
   // in the bullet train: seen from the seats of the same train, and from outside through its windows
   const bullet = (q, p, viewer, camera) => { const m = /shin(\d+)/.exec((viewer && viewer.pose) || ''); if (m) return Math.floor(m[1] / 36) === p.s.train ? 0 : Infinity; return camera ? spot.set(...q.world).add(seat.set(Planet.SKY, 0, 0)).distanceTo(camera.position) : Infinity }
   const seat = new THREE.Vector3()
+  // Somebody has a body only while one can see them: over the horizon of this small ball they are nothing but where they are and what they do
+  // (../residents.js goes on with that). From the street that is some two dozen blocks, from a roof or the expressway more.
+  const R0 = 62; const sight = (camera, o) => { const v = spot.set(...o.space); const high = camera ? Math.max(0, camera.position.distanceTo(v) - o.r - 1) : 0; return Math.min(46, 13.5 + R0 * Math.acos(R0 / (R0 + high))) }
+  const body = (p, yaw) => { p.who = new Person(); p.who.size = 0.72; const w = p.who; p.here = ResidentBody.wear(w, p.model, p.s.outfit); if (stage) stage.add(w.group); w.yaw = yaw } // (size: how their steps go with their pace)
+  // One of them takes a picture far away from you: whoever is near them there has a body for as long as that takes. → when all of them are there
+  let stage = null; let guest = null; R.call = (id, pos) => { if (!stage) return Promise.resolve(); const o = Planet.of(pos.x); guest = { id, pos, until: performance.now() + 4000 }; const all = []; for (const p of Object.values(R.all)) { if (p.id === id || p.s.kind === 'in') continue; const q = at(p, Date.now()); if (q.world || Planet.of(q.x) !== o || Walk.apart(o, pos, q) > 14) continue; if (!p.who) body(p, q.yaw || 0); if (p.here && p.here.then) all.push(p.here) } return Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, 2500))]).catch(() => {}) }
   R.tick = (scene, t, dt, here, viewer, you, camera) => {
-    const now = Date.now(); const clock = performance.now(); const o = Planet.get(here)
+    stage = scene; const now = Date.now(); const clock = performance.now(); const o = Planet.get(here); const SEE = sight(camera, o); const DONE = SEE + 6; if (guest && clock > guest.until) guest = null
     for (const p of Object.values(R.all)) {
-      const q = p.s.kind === 'in' ? null : at(p, now); const far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
+      const q = p.s.kind === 'in' ? null : at(p, now); let far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
+      if (guest && guest.id !== p.id && q && !q.world && Planet.of(q.x) === Planet.of(guest.pos.x) && Walk.apart(Planet.of(q.x), guest.pos, q) < 14) far = Math.min(far, SEE - 1)
       if (far > DONE) { leave(p); p.b.style.opacity = 0; continue }
-      if (!p.who) { if (far > SEE) continue; p.who = new Person(); p.who.size = 0.72; ResidentBody.wear(p.who, p.model, p.s.outfit); scene.add(p.who.group); p.who.yaw = q.yaw || 0 } // (size: how their steps go with their pace)
+      if (!p.who) { if (far > SEE) continue; body(p, q.yaw || 0) }
       if (ResidentVoice.who === p.id) { ResidentVoice.tick(far, p.who && p.who.placed ? p.who.pos : null); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
       const w = p.who; w.group.visible = far < SEE && !(camera && inside(camera, q)); if (!w.group.visible) continue
       // sitting down and getting up: over there within half a second
