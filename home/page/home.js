@@ -45,7 +45,7 @@ function furnish (renderer) {
   lamps = [[8, 67, -6, 12, 0xffd9a0], [8, 65.5, -1, 9, 0xffd9a0], [2.5, 65.5, 14, 11, 0xffe2b8], [2.5, 65.5, 21, 10, 0xffe2b8], [0.5, 66, -3, 10, 0xffcfd8], [25, 66, 4, 10, 0xffe2b8], [36.5, 66, 8, 10, 0xffe2b8], [-12.5, 78, -9.5, 24, 0xfff0c8]].map(([x, y, z, far, color]) => {
     const l = new THREE.PointLight(color, 0, far, 1.4); l.position.copy(Planet.bend(new THREE.Vector3(x, y, z))); scene.add(l); return l
   })
-  scene.add(her.group, you.group); Doll.wear(her, DollHer); Blocky.wear(you)
+  Computer.start(renderer, socket, word); scene.add(her.group, you.group); Doll.wear(her, DollHer); Blocky.wear(you)
 }
 
 // ----- mouse and keys -----
@@ -58,6 +58,7 @@ window.addEventListener('pointerdown', (e) => {
   if (!me.on) return
   if (!document.pointerLockElement) { canvas().requestPointerLock(); return }
   if (Car.click()) return
+  if (Computer.click(e.button)) return
   socket.emit(e.button === 2 ? 'use' : 'hit')
 }, true)
 window.addEventListener('contextmenu', (e) => e.preventDefault())
@@ -69,7 +70,7 @@ window.addEventListener('pointermove', (e) => {
   const o = me.on ? me : cam; const k = me.on ? 0.0026 : 0.006
   o.yaw -= e.movementX * k; o.pitch = Math.max(-1.5, Math.min(me.on ? 1.5 : 0.6, o.pitch - e.movementY * k))
 }, true)
-window.addEventListener('wheel', (e) => { cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
+window.addEventListener('wheel', (e) => { if (Computer.wheel(Math.sign(e.deltaY))) return; cam.intro = false; cam.far = Math.max(me.on ? 0 : 2.5, Math.min(75, cam.far + Math.sign(e.deltaY) * (cam.far < 6 ? 1 : cam.far * 0.18))) }, { passive: true })
 function key (e, down) {
   if (down && Talk.key(e)) { for (const k in keys) keys[k] = false; return }
   if (Talk.typing() || (down && (Sound.key(e.code) || (!e.repeat && Manual.key(e.code)) || Dial.key(e.code) || (me.on && !e.repeat && (Rumble.key(e.code) || Car.key(e.code, you.placed && !you.riding ? you.pos : null) || Carry.key(e.code))))) || !me.on) return
@@ -161,7 +162,7 @@ function before (renderer, camera) {
     }
     cam.ready = true; cam.who = who
     camera.position.copy(at).addScaledVector(dir, cam.now)
-    camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).premultiply(cam.turn)
+    camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')).premultiply(cam.turn); Computer.view(camera, dt); Computer.tick()
   }
   camera.near = 0.08; camera.far = 3200; camera.aspect = innerWidth / innerHeight
   camera.fov = Math.min(56, 2 * Math.atan(Math.tan(WIDE / 2) / camera.aspect) * 180 / Math.PI) + Car.rush // a wide window must not pull things at its sides apart

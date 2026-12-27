@@ -61,8 +61,8 @@ class Guest {
   }
   sit (s) {
     if (s.home) s = { ...s, does: this.say(s.does, s.home), say: this.say(s.say, s.home) }
-    this.from = this.pos; this.sat = s; this.pos = new Vec3(...s.at); this.wet = false; if (!s.until) { this.yaw = s.look === undefined ? s.yaw : s.look; this.puts++; this.by = '' } }
-  up () { if (!this.sat) return; const { until } = this.sat; this.sat = null; if (until) { this.pos = this.from; this.puts++; this.by = '' } else if (Walk.roof(this.planet(), this.from)) { this.pos = this.from; this.puts++; this.by = '' } else this.put(this.planet(), this.from.x, this.from.z) }
+    this.from = this.pos; this.sat = s; this.pos = new Vec3(...s.at); this.wet = false; if (this.onSeat) this.onSeat(s); if (!s.until) { this.yaw = s.look === undefined ? s.yaw : s.look; this.puts++; this.by = '' } }
+  up () { if (!this.sat) return; if (this.onSeat) this.onSeat(null); const { until } = this.sat; this.sat = null; if (until) { this.pos = this.from; this.puts++; this.by = '' } else if (Walk.roof(this.planet(), this.from)) { this.pos = this.from; this.puts++; this.by = '' } else this.put(this.planet(), this.from.x, this.from.z) }
   // ----- something small (uses.js): you stand there with it for a few seconds; what came of it is told -----
   use (u) {
     if (u.map) { this.view.tell('map'); return }
@@ -127,7 +127,7 @@ class Guest {
     if (this.inCab === Train) { const c = Train.at(Date.now(), this.cabin); if (c.waits) return [`${Train.STOPS[c.stop].name}到了   E  下车`, () => this._board()]; const who = this.residents && this.residents.offer(p); return [`下一站 ${Train.STOPS[c.stop].name}   ${who ? who[1] : 'E  和旁边的人搭话'}`, who ? who[2] : () => this.chat(Folk.aboard())] }
     if (this.inCab === Lookout) { const c = Lookout.at(Date.now()); return c.waits ? ['E  出电梯', () => this._board()] : [''] }
     if (this.inCab) return [this.inCab === Wheel ? 'E  下来' : 'E  下车', () => this._board()]
-    if (this.sat) return this.sat.until ? [''] : ['E  起来', () => this.up()]
+    if (this.sat) return this.sat.until ? [''] : [/电脑前/.test(this.sat.does) ? 'E  起来   左键 用电脑 · 右键 换屏幕 · 滚轮 凑近' : 'E  起来', () => this.up()]
     const who = this.residents && this.residents.offer(p); if (who) return who.slice(1) // somebody one may talk to comes before things
     const all = []; const far = (x, z) => Walk.apart(this.planet(), p, { x, z }) // of several things in reach, the nearest
     const seat = near(this.planet().key, p, this.her()); if (seat && !(this.residents && this.residents.on(seat))) all.push([far(seat.at[0], seat.at[2]), `E  ${this.say(seat.say, seat.home)}`, () => this.sit(seat)])

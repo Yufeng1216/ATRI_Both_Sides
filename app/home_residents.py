@@ -231,6 +231,11 @@ class Residents(QObject):
             lines += [f"{label}：{w[key]}" for label, key in (("出生和家人", "born"), ("住处", "lives"), ("为什么会是这样的性格", "why"), ("心里惦记的", "worry"), ("想做到的", "wish")) if w.get(key)]
         return "\n".join([*lines, f"性格：{w['character']}", f"喜好：{w['likes']}", resident_manner.speech(w)])
 
+    def toward(self, who):
+        """What you are to this one in particular as you get to know each other (`toward` in their file, one line for each stage)."""
+        lines = self.who[who].get("toward") or []
+        return lines[min(self.mind[who].stage, len(lines) - 1)] if lines else ""
+
     def name(self, who):
         return HER_NAME if who == HER else self.who[who].get("nick") or self.who[who]["name"]
 
@@ -295,7 +300,7 @@ class Residents(QObject):
         """You stand beside them and say nothing: one act, perhaps a few words."""
         who, m = msg["id"], self.mind[msg["id"]]
         user = (f"{self.person(who, whole=m.stage > 0)}\n\n{self.now(msg, self.beside(who, msg))}" + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + (f"\n为什么过来：{msg['came']}。" if msg.get("came") else "") + "\n" + resident_will.told(m)
-                + f"\n和站在旁边的人的关系：{STAGES[m.stage][1]}。\n{m.about_you()}")
+                + f"\n和站在旁边的人的关系：{STAGES[m.stage][1]}。{self.toward(who)}\n{m.about_you()}")
         pictures, more = self.eyes(who)
         a = object_in(self.model.once("notice", resident_will.COMING if msg.get("came") else NOTICING, user + more, pictures))
         resident_sight.keep(m, a.get("seen"))
@@ -318,7 +323,7 @@ class Residents(QObject):
             self.model.open(who, "\n\n".join(filter(None, [
                 "【你是谁】\n" + TALKING + resident_will.TALKING, self.person(who, whole=m.stage > 0),
                 f"{self.now(msg, self.beside(who, msg))}" + ("这里是你自己家，是他进来了。" if msg.get("guest") else "") + (f"你来这里是因为：{msg['why']}" if msg.get("why") else f"这是你的日程：{msg.get('plan')}。") + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + f"今天你{m.today() or '刚出门'}。",
-                f"你和他现在的关系：{STAGES[m.stage][1]}。{MANNER[m.stage]}\n{m.about_you()}",
+                f"你和他现在的关系：{STAGES[m.stage][1]}。{MANNER[m.stage]}{self.toward(who)}\n{m.about_you()}",
                 resident_will.told(m), resident_sight.told(m), "眼前让你想起：" + "；".join(m.line(x) for x in minded) if minded else "",
                 f"{HER_NAME}（一个长头发的女孩）也在旁边，你们说的话她都听得见，她也可能插话。你想对她说话就直接叫她。" if msg.get("her") else ""])))
         text = str(msg.get("text") or "").strip()

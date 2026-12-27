@@ -15,7 +15,7 @@ WORLD = """
 require('./bake').load('ground.bin'); const { Residents } = require('./residents'); const Planet = require('./page/planet'); const Walk = require('./page/walk'); const Clock = require('./world_clock'); const { places } = require('./places')
 const real = Date.now; let extra = 0; Date.now = () => real() + extra; const t0 = real(); Clock.real = () => 15.8 + (Date.now() - t0) / 36e5; const o = Planet.get('tokyo')
 const told = []; const asked = []; const guest = { pos: null, planet: () => o }; const R = new Residents({ tell (k, d) { told.push([k, d]) } }, guest, (m) => asked.push(m)); let jumps = 0; const last = {}
-const run = async (secs, each = () => {}) => { for (let i = 0; i < secs * 2; i++) { extra += 500; each(); R.tick(); if (i % 4 === 0) await new Promise((r) => setImmediate(r)); while (R.ways.busy) { extra -= 2; await new Promise((r) => setTimeout(r, 2)) } for (const p of R.all) { const q = R.where(p); const l = last[p.id]; if (l && l.k !== 'in' && l.k !== 'ride' && p.state.kind !== 'ride' && l.key === p.key && Walk.apart(o, l, q) > 3.4) jumps++; last[p.id] = { x: q.x, z: q.z, k: p.state.kind, key: p.key } } } }
+const run = async (secs, each = () => {}) => { for (let i = 0; i < secs * 2; i++) { extra += 500; each(); R.tick(); if (i % 4 === 0) await new Promise((r) => setImmediate(r)); while (R.ways.busy) { const b = real(); await new Promise((r) => setTimeout(r, 2)); extra -= real() - b } for (const p of R.all) { const q = R.where(p); const l = last[p.id]; if (l && l.k !== 'in' && l.k !== 'ride' && p.state.kind !== 'ride' && l.key === p.key && Walk.apart(o, l, q) > 3.4) jumps++; last[p.id] = { x: q.x, z: q.z, k: p.state.kind, key: p.key } } } }
 const near = (p, a, b) => { const q = Walk.open(o, { x: p.x + a, z: p.z + b }); return { x: q.x, y: Walk.high(Walk.at(o, Walk.way(o, q.x, q.z))), z: q.z } }
 const free = () => R.all.find((p) => p.key === 'tokyo' && p.state.kind === 'at' && R.free(p) && !Home.inside(p.at) && p.at.y < 65); const Home = require('./residents_home')
 const out = (d) => { process.stdout.write(JSON.stringify(d)); process.exit() }
@@ -47,7 +47,7 @@ class WillTest(unittest.TestCase):
             const q = places('tokyo').filter((q) => !q.home && R._open(q, Clock.real(), p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, p.at, s))), q]).filter(([d]) => d > 24 && d < 40).sort((a, b) => a[0] - b[0])[0][1]
             guest.pos = near(p.at, 1.5, 0); R.talk(p); R.answer({ id: p.id, kind: 'talk', text: '走，去看看', lead: q.id }); asked.length = 0
             await run(24); const waits = !!p.held && Walk.apart(o, R.where(p), guest.pos) < 11 // you stand still: they stop and look round
-            await run(150, () => { const at = R.where(p); if (Walk.apart(o, at, guest.pos) > 2.5) guest.pos = near(at, 1, 1) }); const there = asked.find((a) => a.kind === 'notice')
+            await run(150, () => { const at = R.where(p); if (Walk.apart(o, at, guest.pos) > 2.5) guest.pos = near(at, 1, 1) }); const there = asked.find((a) => a.kind === 'notice' && a.came)
             out({ waits, there: !!there && there.came.includes(q.does), done: !R.will.leading, jumps })""")
         self.assertEqual(got, {"waits": True, "there": True, "done": True, "jumps": 0}, err)
 

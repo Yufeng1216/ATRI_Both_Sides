@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import webbrowser
 
@@ -76,7 +77,7 @@ class World(QObject):
         with open(os.path.join(DATA, "home.log"), "w", encoding="utf-8") as log:
             self.proc = subprocess.Popen(["node", os.path.join(CODE, "main.js"), SERVER, shutil.which("java")],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                                         cwd=CODE, creationflags=NO_WINDOW)
+                                         cwd=CODE, creationflags=NO_WINDOW, env=dict(os.environ, ATRI_PYTHON=sys.executable))  # (for home/computer.js)
         self.pipe = Pipe(self.proc.stdin)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
 

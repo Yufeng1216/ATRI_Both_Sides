@@ -52,6 +52,7 @@ const server = new Server(dir, process.argv[3] || 'java', (t) => say({ event: 'n
 const view = new View(WEB)
 const body = new Body(PORT, view, server)
 const guest = new Guest(view)
+const computer = new (require('./computer').Computer)(view, view.port); guest.onSeat = (s) => { if (s && /3505室的电脑前/.test(s.does)) computer.start(); else computer.stop() } // your own desktop on the desk in the tower
 const hush = body.hush = new Hush(() => view.talking, () => guest.asleep() && apart() < 20)
 const mutter = (text) => { if (String(text || '').trim() && hush.aloud()) view.tell('say', String(text).slice(0, 80)) } // to herself
 const bus = body.bus = new Bus(view)
@@ -108,7 +109,7 @@ async function quit (code = 0) {
   if (quitting) return
   quitting = true
   setTimeout(() => process.exit(code), 15000).unref()
-  try { body.stop(); guide.close(); residents.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
+  try { computer.stop(); body.stop(); guide.close(); residents.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
   await server.stop()
   process.exit(code)
 }
