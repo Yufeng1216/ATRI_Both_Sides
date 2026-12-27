@@ -56,7 +56,7 @@ const Doll = (() => {
   const D = { MOODS }
   D.wear = (who, look) => {
     const s = look.size; const joint = (on, x, y, z = 0) => { const j = new THREE.Group(); j.position.set(x, y, z); on.add(j); return j }
-    const tall = look.tall || 1; who.root.clear(); who.root.scale.setScalar(tall); who.tall = tall; who.hip = s.hip * tall
+    who.shin = s.knee; const tall = look.tall || 1; who.root.clear(); who.root.scale.setScalar(tall); who.tall = tall; who.hip = s.hip * tall
     who.body = joint(who.root, 0, s.hip); who.head = joint(who.body, 0, s.neck - s.hip)
     for (const [n, k] of [['r', 1], ['l', -1]]) {
       who[n + 'arm'] = joint(who.body, k * s.side, s.shoulder - s.hip); who[n + 'elbow'] = joint(who[n + 'arm'], 0, s.elbow - s.shoulder)

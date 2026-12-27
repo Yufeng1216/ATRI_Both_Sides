@@ -168,12 +168,16 @@ class Person {
     this.rleg.rotation.set(w, 0, 0); this.lleg.rotation.set(-w, 0, 0)
     this.rarm.rotation.set(-w * 0.8, 0, 0.04 + breathe); this.larm.rotation.set(w * 0.8, 0, -0.04 - breathe)
     this.head.rotation.set(this.pitch, 0, 0)
+    if (this.lively && this.body) this.body.rotation.set(0, 0, 0)
     if (this.item) this.rarm.rotation.x += 0.35
     this.rknee.rotation.x = -Math.max(0, Math.cos(this.walk)) * 0.9 * this.speed; this.lknee.rotation.x = -Math.max(0, -Math.cos(this.walk)) * 0.9 * this.speed
+    if (this.lively && !this.pose) HerMotion.walk(this, dt, t)
     for (const p of this.pose ? this.pose.split('+') : []) if (POSES[p]) POSES[p](this, t)
     if (this.gesture || this.look) Gestures.apply(this)
+    if (this.lively) { HerMotion.idle(this, dt, t); HerMotion.gaze(this, this.lively(), dt, t) }
     if (this.swing > 0) { this.swing = Math.max(0, this.swing - dt * 3.4); this.rarm.rotation.x += Math.sin(Math.max(0, this.swing) * Math.PI) * 1.5 }
-    for (const k of ['r', 'l']) { const arm = this[k + 'arm'].rotation; const a = arm.x; const bent = a * (0.15 + 0.4 * ease(0.2, 0.7, a) * (1 - ease(1.3, 2.2, a))); arm.x = a - bent; this[k + 'elbow'].rotation.x = bent + 0.12 } // an arm lifted halfway bends at the elbow
+    for (const k of ['r', 'l']) { const arm = this[k + 'arm'].rotation; const a = arm.x; const bent = a * (0.15 + 0.4 * ease(0.2, 0.7, a) * (1 - ease(1.3, 2.2, a))); arm.x = a - bent; this[k + 'elbow'].rotation.x = bent + 0.12 + (this.lively && !this.pose && this.gait && this.speed > 0.03 ? this.gait.bend + this.gait[k] : 0) } // an arm lifted halfway bends at the elbow
+    if (this.lively || this.eases) HerMotion.blend(this, t)
     this.finish(t)
     if (ride) g.quaternion.copy(ride.turn)
     g.updateMatrixWorld(true)

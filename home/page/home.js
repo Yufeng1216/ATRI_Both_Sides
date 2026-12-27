@@ -7,7 +7,7 @@
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
 const cam = { yaw: 0.6, pitch: -0.32, far: 9, now: 66, intro: true, at: new THREE.Vector3(), turn: new THREE.Quaternion(), ready: false, ease: null }
-const her = new Person(); const you = new Person(); window.homePeople = [her, you]
+const her = new Person(); const you = new Person(); her.lively = () => (youHere ? you : null); you.eases = true; window.homePeople = [her, you]
 const NIGHTLY = new THREE.Color(0xcfc4ff); const BLUE_HOUR = new THREE.Color(0x8ea6e2); const LOW_SUN = new THREE.Color(0xffc48a)
 let scene = null; let hour = 12; let youHere = false; let lamps = []; let picture = null
 

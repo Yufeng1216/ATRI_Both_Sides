@@ -165,5 +165,19 @@ class DeedsTest(unittest.TestCase):
         self.assertEqual((far, walked), ("", ""), "nobody far off sees it, and walking is only walking")
 
 
+class MotionTest(unittest.TestCase):
+    def test_she_goes_over_softly_and_her_feet_stay_on_the_ground(self):
+        code = """global.window = {}; global.Walk = {}; global.Planet = {}; require('./page/her_motion.js'); const M = window.HerMotion; const j = (y = 0) => ({ rotation: { x: 0, y: 0, z: 0, set (x, y, z) { Object.assign(this, { x, y, z }) } }, position: { x: 0, y, z: 0, set (x, y, z) { Object.assign(this, { x, y, z }) } } })
+            const w = { speed: 0.4, size: 0.82, pose: '', shin: 0.3 }; for (const n of ['root', 'body', 'head', 'rarm', 'larm', 'relbow', 'lelbow', 'rleg', 'lleg']) w[n] = j(); w.rknee = j(-0.3); w.lknee = j(-0.3)
+            let slip = 0; let still = 0; for (let i = 0; i < 200; i++) { w.root.position.y = 0; w.head.rotation.set(0, 0, 0); M.walk(w, 0.033, i * 0.033); const foot = (n) => w.root.position.y + 0.6 - 0.3 * Math.cos(w[n + 'leg'].rotation.x) - 0.3 * Math.cos(w[n + 'leg'].rotation.x + w[n + 'knee'].rotation.x); slip = Math.max(slip, Math.abs(Math.min(foot('r'), foot('l')))) }
+            w.speed = 0; let jump = 0; let last = null; for (let i = 0; i < 60; i++) { const t = 10 + i * 0.033; w.pose = i > 20 ? 'sit' : ''; w.rleg.rotation.set(i > 20 ? 1.4 : 0, 0, 0); M.blend(w, t); if (last !== null) jump = Math.max(jump, Math.abs(w.rleg.rotation.x - last)); last = w.rleg.rotation.x } console.log(JSON.stringify([slip, jump, last]))"""
+        import json
+        out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        slip, jump, end = json.loads(out.stdout or "null") or self.fail(out.stderr)
+        self.assertLess(slip, 0.02)
+        self.assertLess(jump, 0.2, "no pose snaps into the next")
+        self.assertAlmostEqual(end, 1.4, 3)
+
+
 if __name__ == "__main__":
     unittest.main()

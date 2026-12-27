@@ -40,7 +40,7 @@ window.Gestures = (() => {
     names: Object.keys(G),
     start (who, name) { if (G[name]) who.gesture = { name, at: performance.now() / 1000 } },
     apply (who, now = performance.now() / 1000) {
-      if (who.body) who.body.rotation.set(0, 0, 0); who.look = ''; const g = who.gesture; if (!g) return; const [long, move, look] = G[g.name]; const t = now - g.at; if (t > long) { who.gesture = null; return }
+      if (who.body && !who.lively) who.body.rotation.set(0, 0, 0); who.look = ''; const g = who.gesture; if (!g) return; const [long, move, look] = G[g.name]; const t = now - g.at; if (t > long) { who.gesture = null; return }
       who.look = look || ''; if (BUSY.test(who.pose)) return; const free = !/sit|floor|swing|cab/.test(who.pose); move(who, t, soft(0, 0.28, t) * (1 - soft(long - 0.4, long, t)), free)
     }
   }

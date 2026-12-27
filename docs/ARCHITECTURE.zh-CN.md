@@ -232,7 +232,7 @@ flowchart LR
     ST --> WO
     WO --> HJ["home.js<br/>镜头、输入"]
     SK["sky.js、heavens.js、skyline.js<br/>天空、云和东京远处的灰色楼群，过清晨、白天、黄昏、夜晚；钟点来自 world_clock.js"] --> HJ
-    DL["doll.js、doll_her.js、doll_seasons.js<br/>她：3D 人偶和四季衣服"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
+    DL["doll.js、doll_her.js、doll_seasons.js<br/>她：3D 人偶和四季衣服<br/>her_motion.js：像人一样走、姿势之间慢慢过渡、站着坐着的小动作、会看你"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ
