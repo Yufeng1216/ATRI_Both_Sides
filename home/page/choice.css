@@ -1,0 +1,25 @@
+/* 平面 or VR (choice.js): one city on a comic's double page, cut by a slanting gutter; evening on the flat side, night on the other. The gutter
+   moves by transform alone: each side slides (and is slanted), what is in it slides back by as much. Once chosen the two
+   go apart like doors: on the grey with the dots, or on the world if that is there already. */
+@font-face { font-family: "Hand"; src: url(font/hand.woff2) format("woff2"); font-display: block; }
+html, body { height: 100%; margin: 0; overflow: hidden; font-family: Hand, "Microsoft YaHei UI", sans-serif; user-select: none; cursor: default; --go: .55s cubic-bezier(.22, .9, .24, 1); }
+.back { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--wait); transition: opacity .6s; } .back .dots { opacity: 0; transition: opacity .3s .35s; } .chosen .dots { opacity: 1; } .gone .back { opacity: 0; } .gone.once .back { transition: none; }
+.side { position: absolute; top: 0; height: 100%; width: 130vw; overflow: hidden; transform: translateX(var(--d)) skewX(-8deg); transition: transform var(--go); will-change: transform; cursor: pointer; }
+.flat { right: calc(50vw + 7px); } .vr { left: calc(50vw + 7px); }
+.side::after { content: ''; position: absolute; top: 0; bottom: 0; width: 7px; background: #15172a; } .flat::after { right: 0; } .vr::after { left: 0; }
+.in { position: absolute; top: 0; width: 100vw; height: 100%; transform: skewX(8deg) translateX(calc(-1 * var(--d))); transition: transform var(--go); will-change: transform; }
+.flat .in { right: calc(-50vw - 7px); } .vr .in { left: calc(-50vw - 7px); }
+.scene { position: absolute; inset: 0; transition: opacity .6s; } .scene svg { position: absolute; left: -3%; top: -3%; width: 106%; height: 106%; }
+.evening { --sky: #eea45c; --low: #efc78c; --dot: #e58d4a; --disc: #f8e8c8; --cloud: #f6e6cc; --far: #f58a55; --mid: #dd6a4c; --lit: #ffe7a3; --front: #3a2748; --red: #e2452f; --pale: #fff6e6; --whale: #8fb6d8; --ink: #15172a; }
+.night { --sky: #2a3f9c; --low: #5c9be0; --dot: #3c5dbb; --disc: #f6f7ff; --cloud: #a9c8f4; --far: #3f62bd; --mid: #2b3c8d; --lit: #ffd976; --front: #141a3c; --red: #f0654a; --pale: #e6eeff; --whale: #6cc6ee; --ink: #0d1024; }
+.paper { --sky: #a4a7b1; --low: #b1b4bd; --dot: #989ca7; --disc: #c3c5cc; --cloud: #bcbec6; --far: #9b9ea9; --mid: #8f939e; --lit: #a9acb5; --front: #747883; --red: #a4a7b1; --pale: #bcbec6; --whale: #aeb1ba; --ink: #5b5f6b; }
+.night { opacity: 0; } .can .night { opacity: 1; }
+.deep svg { transition: transform .5s cubic-bezier(.2, .7, .3, 1); will-change: transform; }
+.train { animation: train 17s linear infinite; } @keyframes train { from { transform: translateX(-62%); } to { transform: translateX(106%); } }
+.drift { animation: drift 13s ease-in-out infinite alternate; } @keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(22px); } }
+.whale g { transform-box: fill-box; transform-origin: 50% 50%; animation: whale 5s ease-in-out infinite alternate; } @keyframes whale { from { transform: translateY(9px) rotate(-2deg); } to { transform: translateY(-11px) rotate(2.500deg); } }
+.name { position: absolute; bottom: 9vh; font-size: min(150px, 11vw); line-height: 1; font-weight: 700; color: #fff; -webkit-text-stroke: 16px #15172a; paint-order: stroke fill; letter-spacing: 6px; transition: transform var(--go), opacity .3s; will-change: transform, opacity; }
+.flat .name { left: 7vw; transform-origin: 0 100%; transform: rotate(-3deg); } .vr .name { right: 7vw; transform-origin: 100% 100%; transform: rotate(-3deg); }
+.flat.lit .name, .vr.lit .name { transform: rotate(-3deg) scale(1.16); } .vr:not(.can) .name { color: #c9cbd2; -webkit-text-stroke-color: #5b5f6b; }
+.word { position: absolute; right: 7vw; bottom: 4vh; font-size: 21px; color: #fff; opacity: 0; transition: opacity .3s; -webkit-text-stroke: 4px #4d515c; paint-order: stroke fill; } .word.on { opacity: 1; }
+.chosen .word { opacity: 0; } .chosen .side { cursor: default; } .chosen .side, .chosen .in { --go: .8s cubic-bezier(.6, 0, .2, 1); }

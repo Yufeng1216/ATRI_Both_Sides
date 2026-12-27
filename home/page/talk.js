@@ -7,7 +7,7 @@ const Talk = (() => {
   let hush = 0; let mine = 0
   T.say = (text, thought = false) => {
     const b = $('bubble'); const s = String(text || '')
-    b.textContent = s.length > 170 ? '…' + s.slice(-165) : s; b.classList.toggle('thought', thought); b.style.opacity = s ? 1 : 0
+    if (s === '…') Wait.think(b); else b.textContent = s.length > 170 ? '…' + s.slice(-165) : s; b.classList.toggle('thought', thought); b.style.opacity = s ? 1 : 0
     clearTimeout(hush); hush = setTimeout(() => { b.style.opacity = 0 }, s === '…' ? 60000 : 4500 + s.length * 170)
   }
   T.mine = (text) => { // what you said, by voice or keyboard, as a line under the picture

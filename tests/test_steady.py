@@ -1,5 +1,6 @@
 """What keeps her from standing still, what lets her stay silent, and how time goes by for her (pipe, heartbeat, speaker, silence, passing)."""
 import io
+import json
 import os
 import subprocess
 import sys
@@ -186,6 +187,35 @@ class ShadowTest(unittest.TestCase):
             bare = "\n".join(line.split("//")[0] for line in f)
         self.assertIn("z > castHow.y * 2.4) return k;", bare)
         self.assertIn("a0 > .89 && a0 < .95 || a0 > .76 && a0 < .84) return k;", bare)
+
+
+class WaitTest(unittest.TestCase):
+    """The choice at the door and whatever has to be waited for."""
+    def page(self, name):
+        with open(os.path.join(ROOT, "home", "page", name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_choice_is_there_before_the_world(self):
+        html = self.page("index.html")
+        self.assertLess(html.index("vr_choice.js"), html.index("planet.js"))
+        self.assertIn("http://localhost:${location.port}/choice.html", self.page("vr_choice.js"))  # another site than 127.0.0.1: a process of its own
+        self.assertIn("VrChoice.hold()", html)
+
+    def test_waiting_is_grey_with_three_dots(self):
+        html = self.page("index.html")
+        self.assertIn('<div id="cover"><div class="dots"><i></i><i></i><i></i></div></div>', html)
+        for cover in (html[html.index("  #cover {"):].split("}")[0], html[html.index("  html, body {"):].split("}")[0]):
+            self.assertIn("background: var(--wait)", cover)
+        self.assertIn("el.style.background = 'var(--wait)'", self.page("redress.js"))
+        self.assertIn("wait.css", html)
+        self.assertIn("wait.css", self.page("choice.html"))
+
+    def test_who_comes_later_is_asked_too(self):  # she went in alone; you come after her, with a headset there or without
+        code = """const el = () => ({ classList: { contains: () => true }, style: {}, append () {}, remove () {} }); const kept = {}; let frames = 0; global.sessionStorage = { getItem: (k) => kept[k], setItem: (k, v) => { kept[k] = v }, removeItem: (k) => { delete kept[k] } }
+            global.document = { body: el(), addEventListener () {}, createElement: () => { frames++; return el() } }; global.location = { search: '', port: 1 }; global.window = { addEventListener () {}, removeEventListener () {}, focus () {} }; global.setInterval = () => 0; global.setTimeout = () => 0; global.Vr = window.Vr = { can: false, on: false }
+            require('./page/vr_choice.js'); const C = window.VrChoice; const o = [C.open]; C.door(true); o.push(C.open); C.door(false); Vr.can = true; C.door(true); o.push(C.open); C.door(false); o.push(C.open); C.door(true); o.push(C.open, frames); console.log(JSON.stringify(o))"""
+        out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        self.assertEqual(out.stdout.strip(), "[false,false,true,false,true,2]", out.stderr)
 
 
 if __name__ == "__main__":

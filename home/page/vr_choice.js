@@ -1,29 +1,40 @@
-// The way in: a white page with two cut-out pictures, 平面 (the window as ever) and VR (with the headset on). VR has its colours only while a headset
-// and a pad are there, else it is grey. Mouse, arrow keys and Enter, or the pad's stick and A. The world is being put up behind it all the time.
-// Whoever opens Home and goes away gets the window after a while; a page that begins anew by itself (another festival) does not ask again.
+// The way in: 平面 (the window as ever) or VR (with the headset on). The picture is choice.html, in a frame that counts as another site
+// (localhost) and so has a process of its own: it is there at once and never waits for the world, which is put up behind it at full speed.
+// It is asked once for every time you go in. The window was opened for you (?visit): at once, before the world is there. She went in by herself and you
+// come after her: nothing is asked while she is alone; when you come in (C.door, home.js) it slides over the world, but only with a headset
+// there, for without one there is nothing to choose. VR has its colours only while a headset and a pad are there. Nobody answers: the window.
+// While the gutter slides or a hand is on it the world makes way (hold; index.html), for some seconds at most: the card does one thing at a time.
+// A page that begins anew by itself (the graphics card was lost) does not ask again. First of all scripts, so Vr and Pad come later.
 /* global Vr, Pad */
 'use strict'
 window.VrChoice = (() => {
-  const C = { open: false }; const make = (tag, name, into, text = '') => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; into.append(e); return e }
-  const again = (() => { try { return sessionStorage.getItem('chosen') } catch { return null } })(); const ready = () => document.body.classList.contains('ready')
-  if (again) { Pad.hold = null; return C }
-  const page = make('div', '', document.body); page.id = 'choice'; const row = make('div', 'row', page); const cards = ['平面', 'VR'].map((t, i) => { const c = make('button', i ? 'vr' : 'flat', row); c.type = 'button'; make('b', '', c, t); return c }); const word = make('div', 'word', page)
-  let now = 0; let picked = null; let touched = performance.now(); let was = null; let pad = false; let busy = false; C.open = true; Pad.hold = () => C.open
-  const can = () => Vr.can && pad
-  const draw = () => { cards.forEach((c, i) => c.classList.toggle('lit', i === now)); cards[1].classList.toggle('off', !can()); page.classList.toggle('going', picked !== null); word.textContent = busy ? '' : now === 1 && !Vr.can ? '还没连上头显' : now === 1 && !pad ? '按一下手柄' : '' }
-  const shut = () => { if (!C.open) return; C.open = false; clearInterval(watch); window.removeEventListener('keydown', key, true); try { sessionStorage.setItem('chosen', '1') } catch {} page.classList.add('gone'); setTimeout(() => page.remove(), 900) }
-  async function pick (i, hand) {
-    if (busy || picked !== null) return; now = i; touched = performance.now(); if (i === 0) { picked = 0; draw(); return }
-    if (!Vr.can || (!pad && hand !== 'mouse')) { draw(); return } // (a click with the headset there and no pad: the headset's own controllers will do, they only show themselves inside)
-    busy = true; draw(); try { await Vr.start(); picked = 1 } catch (e) { console.warn('VR: ' + (e && e.message)); word.textContent = e && e.name === 'SecurityError' ? '用鼠标点一下 VR' : '头显没有回应，再试一次' } busy = false; if (picked !== null) draw()
+  const C = { open: false, hold: () => false }; const ready = () => document.body.classList.contains('ready'); let shut = () => {}
+  const answered = (v) => { try { if (v === undefined) return !!sessionStorage.getItem('chosen'); if (v) sessionStorage.setItem('chosen', '1'); else sessionStorage.removeItem('chosen') } catch {} return false }
+  function ask () {
+    if (C.open) return; const over = ready(); C.open = true; if (document.pointerLockElement) document.exitPointerLock()
+    const frame = document.createElement('iframe'); frame.id = 'choice'; frame.allow = 'gamepad *'; frame.src = `http://localhost:${location.port}/choice.html${over ? '?over' : ''}`; document.body.append(frame) // over: the world is there and shows till the two halves meet
+    const began = performance.now(); let touched = began; let picked = -1; let busy = false; let there = false; let joined = false
+    let still = 0; let left = 3500; let asked = 0; const quiet = (ms) => { still = Math.max(still, performance.now() + ms) }
+    C.hold = () => { const t = performance.now(); if (!C.open || ready() || t > still || left <= 0) { asked = 0; return false } if (asked) left -= t - asked; asked = t; return true }
+    const tell = (m) => { if (frame.contentWindow) frame.contentWindow.postMessage(m, '*') }
+    const fresh = () => tell({ can: !!(window.Vr && Vr.can), chosen: picked })
+    shut = (once) => { if (!C.open) return; C.open = false; clearInterval(watch); window.removeEventListener('keydown', key, true); window.removeEventListener('message', heard); answered(true); frame.style.pointerEvents = 'none'; tell({ chosen: Math.max(0, picked), gone: 1, once }); window.focus(); setTimeout(() => frame.remove(), 850) }
+    async function pick (i) {
+      if (busy || picked >= 0) return; touched = performance.now(); if (i === 0) { picked = 0; return ready() ? shut(true) : fresh() } if (!joined || !Vr.can) return fresh()
+      busy = true; try { await Vr.start(); picked = 1 } catch (e) { console.warn('VR: ' + (e && e.message)); tell({ said: e && e.name === 'SecurityError' ? '用鼠标点一下 VR' : '头显没有回应，再试一次' }) } busy = false; if (picked >= 0) { if (ready()) shut(true); else fresh() }
+    }
+    function heard (e) { if (e.source !== frame.contentWindow) return; const m = e.data || {}; touched = performance.now(); quiet(m.hello ? 850 : 'pick' in m ? 650 : 400); if (m.hello) { there = true; frame.focus(); fresh() } if ('pick' in m) pick(m.pick) }
+    function key (e) { e.stopImmediatePropagation(); if (!e.repeat) tell({ key: e.code }) } // the frame has the keys; these came before it did
+    window.addEventListener('message', heard); window.addEventListener('keydown', key, true)
+    const watch = setInterval(() => {
+      if (!joined && window.Vr && window.Pad && Vr.changed) { joined = true; Vr.changed(() => { if (C.open) fresh() }); fresh() }
+      const t = performance.now(); if (picked < 0 && !there && t - began > 9000) picked = 0 // no picture came: nobody is kept out for that
+      if (picked < 0 && !busy && ready() && t - touched > (joined && Vr.can ? 60000 : 12000)) { picked = 0; shut(true) } if (picked >= 0 && ready()) shut()
+    }, 50)
   }
-  cards.forEach((c, i) => { c.addEventListener('pointerenter', () => { if (picked === null) { now = i; draw() } }); c.addEventListener('click', () => pick(i, 'mouse')) }); for (const e of ['pointermove', 'pointerdown']) page.addEventListener(e, () => { touched = performance.now() })
-  const move = (d) => { if (picked === null && !busy) { now = Math.max(0, Math.min(1, now + d)); touched = performance.now(); draw() } }
-  function key (e) { e.stopImmediatePropagation(); if (e.repeat) return; if (/ArrowLeft|KeyA/.test(e.code)) move(-1); else if (/ArrowRight|KeyD/.test(e.code)) move(1); else if (/Enter|Space/.test(e.code)) { e.preventDefault(); pick(now, 'mouse') } }
-  window.addEventListener('keydown', key, true); Vr.changed(draw)
-  const watch = setInterval(() => {
-    const g = [...navigator.getGamepads()].find((q) => q && q.connected && q.mapping === 'standard'); if (!!g !== pad) { pad = !!g; draw() }
-    if (g) { const d = [g.buttons[0].pressed, g.buttons[14].pressed || g.axes[0] < -0.5, g.buttons[15].pressed || g.axes[0] > 0.5]; if (was) { if (d[1] && !was[1]) move(-1); if (d[2] && !was[2]) move(1); if (d[0] && !was[0]) pick(now, 'pad') } was = d }
-    if (picked === null && ready() && performance.now() - touched > (Vr.can ? 60000 : 12000)) { now = picked = 0; draw() } if (picked !== null && ready()) shut()
-  }, 50); draw(); return C
+  document.addEventListener('DOMContentLoaded', () => { if (window.Pad) Pad.hold = () => C.open })
+  // you went in, or came out (home.js). Coming out ends the question too, and the next time it is asked again
+  C.door = (inside) => { if (!inside) { shut(true); answered(false) } else if (!C.open && !answered() && window.Vr && Vr.can && !Vr.on) ask() }
+  if (/[?&]visit/.test(location.search) && !answered()) ask()
+  return C
 })()

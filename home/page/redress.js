@@ -12,7 +12,7 @@ const Redress = (() => {
     Season.choose(pick); Season.set(pick); Weather.month = Season.month; tell(); if (now) drop(now); now = null; R.busy = false
     const s = city(); if (!s) return; if (!Worlds.whole('tokyo')) s.mixed = true; if (Season.look() === shown(s) && !s.mixed) { WeatherShow.fresh(); return }
     s.layered(); const next = new Shapes.Scene('tokyo'); next.mark = s.dress.mark; const mine = now = { s, next, warm: null, there: false, t: performance.now() }; R.busy = true // what is still being put up goes into the new layer from here on
-    word('正在换上' + (Season.FEST[Season.fest] || Season.TITLE[Season.now]) + '的样子…')
+    word('正在换上' + (Season.FEST[Season.fest] || Season.TITLE[Season.now]) + '的样子')
     Built.look(next, Season.look(), next.mark).then((ok) => { if (now !== mine) return drop(mine); if (ok) mine.there = true; else location.reload() })
   }
   const first = Season.look(); const shown = (s) => s.hung || first
@@ -31,7 +31,7 @@ const Redress = (() => {
     if (!now || now.fades) return; const { s, next } = now; if (city() !== s) { drop(now); now = null; R.busy = false; return } // the city is gone, and comes back in the new dress
     if (!now.there) return; if (!now.warm) { now.warm = Worlds.prepare(next, renderer, camera) }
     if (!now.warm.work(window.Vr && Vr.on ? 2.5 : 9, false, !(window.Vr && Vr.on))) return
-    now.warm.close(); now.warm = null; const mine = now; mine.fades = true; const el = veil(); el.style.background = Sky.night > 0.5 ? '#0d1024' : '#fff'; void el.offsetWidth; el.style.opacity = 1
+    now.warm.close(); now.warm = null; const mine = now; mine.fades = true; const el = veil(); el.style.background = 'var(--wait)'; void el.offsetWidth; el.style.opacity = 1
     setTimeout(() => { if (now === mine) { if (window.Vr && Vr.on) Vr.dark(1); hang(mine); now = null; R.busy = false } requestAnimationFrame(() => { el.style.opacity = 0 }) }, 360)
   }
   return R

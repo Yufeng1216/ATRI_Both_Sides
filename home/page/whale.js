@@ -67,7 +67,7 @@ const Whale = (() => {
       const hold = COME + FLY * 0.84
       if (r.t > hold) {
         const now = performance.now()
-        if (!r.waiting) r.waiting = now
+        if (!r.waiting) { r.waiting = now; Wait.say('冬京马上就好', () => W.ride === r && !Worlds.ready(r.to)) }
         if (now - r.waiting < 6000) { r.t = hold; r.since = now - hold * 1000 }
         else r.late = true
       }

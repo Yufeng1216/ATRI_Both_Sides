@@ -34,9 +34,9 @@ let hint = '' // what E does where you are: there as long as you are
 const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = Pad.say(hint); el.style.opacity = hint ? 1 : 0 }
 const word = (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) }; socket.on('held', word); Car.start(socket, word, her); Rumble.start(word)
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
-socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; if (on) me.been = true; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
+socket.on('play', (on) => { if (me.on !== on) { cam.far = on ? 5 : 9; VrChoice.door(on) } me.on = on; if (on) me.been = true; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
 let gone = 0; socket.on('disconnect', () => { document.body.classList.remove('ready'); clearTimeout(gone); gone = setTimeout(() => window.close(), 25000) }); socket.on('connect', () => clearTimeout(gone)) // her world has ended and does not come back: no white window stays behind
-Sound.front = (on) => socket.emit('front', !!on); const dressed = () => socket.emit('scene', { month: Season.month, season: Season.pick.season || '', fest: Season.pick.fest || '', shows: Season.fest }); socket.on('connect', dressed); Redress.start(dressed, word); socket.on('connect', () => socket.emit('front', !document.hidden && document.hasFocus()))
+Sound.front = (on) => socket.emit('front', !!on); const dressed = () => socket.emit('scene', { month: Season.month, season: Season.pick.season || '', fest: Season.pick.fest || '', shows: Season.fest }); socket.on('connect', dressed); Redress.start(dressed, (text) => (Vr.on ? word(text) : Wait.say(text, () => Redress.busy))); socket.on('connect', () => socket.emit('front', !document.hidden && document.hasFocus()))
 Talk.emit = Manual.say = (kind, data) => socket.emit(kind, data)
 
 function furnish (renderer) {
