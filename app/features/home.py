@@ -88,6 +88,7 @@ class Home(Behavior):
         self.world = home_world.World()
         self.window = home_world.Window()
         self.residents = home_residents.Residents(config, self.world, home_world.DATA, look=lambda who: self.eyes.look(who))
+        self.residents.model.choose(host.state.get("resident_model", ""))
         self.neighbours = home_neighbours.Neighbours(self)
         self.icon = None
         self.at_home = False
@@ -495,6 +496,23 @@ class Home(Behavior):
             self._think(step)
 
     # ----- talking on the island: the window's keyboard and microphone -----
+    def choose_residents_model(self, choice):
+        """设置 → 居民模型: counts from their next word on and is remembered."""
+        model = self.residents.model
+        label, problem = dict(model.choices()).get(choice), model.missing(choice)
+        if not label:
+            return False
+        if problem:
+            self.host.system_line(f"居民模型没有换：{problem}")
+            self.host.quick_note(problem, 5000)
+            return False
+        model.choose(choice)
+        self.host.state["resident_model"] = choice
+        self.host.save_state()
+        self.host.system_line(f"居民模型：{label}")
+        self.host.quick_note(f"居民们换成 {label} 了", 3000)
+        return True
+
     def aside(self):
         """You are in there, but busy with another window: what she says of her own accord is only written then, so that it
         does not take the headset away from what you are doing."""

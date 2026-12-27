@@ -31,13 +31,55 @@ class Model:
     def __init__(self, config, folder):
         self.config, self.folder = config, folder
         self.set = {"model": CLOUD, "effort": "low"}
+        self.choice = ""  # what you chose in 设置 → 居民模型: "api:<mode>", "agy:<mode>", or "" for what settings.json says
         self.cloud_rest = 0.0  # till then the cloud model is not asked
         self.lock, self.agy, self.rest_until, self.used = threading.RLock(), None, 0.0, 0.0
         self.talks = {}  # key: [system, messages, whether Helium has it, what no longer fits (for DeepSeek)]
 
     # ----- which -----
+    def choices(self):
+        """[(what choose() takes, how it is called)]: the modes of config.yaml they can think with."""
+        out, modes = [], self.config.get("modes") or {}
+        for name, m in modes.items():
+            if m.get("cli") == "agy":
+                out.append((f"agy:{name}", m.get("label") or name))
+            elif not m.get("cli") and m.get("api") == "openai":
+                out.append((f"api:{name}", m.get("label") or name))
+        if not any(k.startswith("agy:") for k, _ in out):
+            out.append(("agy:", "Helium Low"))
+        return out
+
+    def now(self):
+        """The one of choices() that counts."""
+        known = [k for k, _ in self.choices()]
+        if self.choice in known:
+            return self.choice
+        kind = "api:" if self.set["model"].startswith(CLOUD) else "agy:"
+        return "api:cloud" if kind == "api:" and "api:cloud" in known else next((k for k in known if k.startswith(kind)), "")
+
+    def missing(self, choice):
+        """Why it cannot be used here, or ""."""
+        if choice.startswith("agy:"):
+            return "" if find("agy") else "没找到命令行程序 agy：先安装并登录 Antigravity"
+        return "" if cloud_api_key(self.config) else "还没有云端 API key（config.yaml 里的 cloud_api_key）"
+
+    def choose(self, choice):
+        """From the next word on. A talk that is going on goes on, the new one is told what was said."""
+        with self.lock:
+            self.choice, self.cloud_rest, self.rest_until = choice, 0.0, 0.0
+            for talk in self.talks.values():
+                talk[2] = False
+        self.close()
+
+    def _by_cloud(self):
+        return self.choice.startswith("api:") if self.choice else self.set["model"].startswith(CLOUD)
+
+    def _agy_model(self):
+        mode = (self.config.get("modes") or {}).get(self.choice[4:]) if self.choice.startswith("agy:") else None
+        return (mode or {}).get("cli_model") or (HELIUM if self.set["model"].startswith(CLOUD) else self.set["model"])
+
     def cloud_first(self):
-        return self.set["model"].startswith(CLOUD) and time.time() > self.cloud_rest and bool(self.cloud())
+        return self._by_cloud() and time.time() > self.cloud_rest and bool(self.cloud())
 
     def helium(self):
         """The agy program, when it is its turn."""
@@ -47,13 +89,14 @@ class Model:
             if time.time() < self.rest_until or not find("agy"):
                 return None
             if self.agy is None:
-                self.agy = Agy(HELIUM if self.set["model"].startswith(CLOUD) else self.set["model"], self.set["effort"], "residents")
+                self.agy = Agy(self._agy_model(), self.set["effort"], "residents")
             self.used = time.time()
             return self.agy
 
     def cloud(self):
         now = self.config
-        c = now if now.get("api") == "openai" and not now.get("cli") and now.get("chat_model") else {**now, **((now.get("modes") or {}).get("cloud") or {})}
+        mine = (now.get("modes") or {}).get(self.choice[4:]) if self.choice.startswith("api:") else None
+        c = {**now, "cli": "", **mine} if mine else now if now.get("api") == "openai" and not now.get("cli") and now.get("chat_model") else {**now, **((now.get("modes") or {}).get("cloud") or {})}
         return c if c.get("api") == "openai" and cloud_api_key(self.config) else None
 
     def ready(self):
@@ -133,6 +176,11 @@ class Model:
             try:
                 answer, usage = agy.say(key, text + (resident_sight.IN_TALK if images else ""), images)
                 self.count("talk", usage, len(images))
+            except (CliError, OSError) as e:
+                self.failed(e)
+        if not answer and not talk[2] and not self._by_cloud() and self.helium():  # chosen in the middle of a talk
+            try:
+                answer = self._helium_takes_over(key, text, images)
             except (CliError, OSError) as e:
                 self.failed(e)
         if not answer:

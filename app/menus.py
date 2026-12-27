@@ -115,6 +115,7 @@ class Menus:
             act.triggered.connect(lambda _, n=name: h.modes.set(n))
             modes.addAction(act)
             self.mode_actions.append((name, act))
+        settings_menu.addMenu(self._resident_menu(settings_menu))
         settings_menu.addMenu(self._mic_menu(settings_menu))
         settings_menu.addMenu(h.phone.menu(settings_menu))
 
@@ -130,6 +131,23 @@ class Menus:
         menu.addSeparator()
         menu.addAction("退出", self.host.quit)  # before the quiz: no memory update
         return menu
+
+    # ----- 居民模型 -----
+    def _resident_menu(self, parent):
+        """What the residents of Home think with, whatever she herself runs on."""
+        menu = QMenu("居民模型", parent)
+        menu.aboutToShow.connect(lambda m=menu: self._fill_resident_menu(m))
+        return menu
+
+    def _fill_resident_menu(self, menu):
+        menu.clear()
+        home = self.host.home
+        now = home.residents.model.now()
+        for choice, label in home.residents.model.choices():
+            act = QAction(label, menu, checkable=True)
+            act.setChecked(choice == now)
+            act.triggered.connect(lambda _, c=choice: home.choose_residents_model(c))
+            menu.addAction(act)
 
     # ----- 麦克风 -----
     def _mic_menu(self, parent):

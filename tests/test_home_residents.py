@@ -98,6 +98,29 @@ class MindTest(unittest.TestCase):
         model.once("decide", "s", "t", ["jpeg"])
         self.assertEqual(model._cloud.call_args[0][1][0]["content"], "s")
 
+    def test_you_choose_what_they_think_with(self):
+        config = {"modes": {"high": {"chat_model": "x"}, "cloud": {"label": "DeepSeek", "api": "openai", "chat_model": "d", "chat_url": "u"}, "other": {"label": "别家", "api": "openai", "chat_model": "o", "chat_url": "v"},
+                            "helium": {"label": "Helium Low", "cli": "agy", "cli_model": "gemini-helium-low", "api": "openai", "chat_model": "d"}}}
+        model = resident_model.Model(config, self.dir)
+        with mock.patch.object(resident_model, "cloud_api_key", return_value="k"), mock.patch.object(resident_model, "find", return_value="agy"), mock.patch.object(resident_model, "Agy") as agy:
+            self.assertEqual([k for k, _ in model.choices()], ["api:cloud", "api:other", "agy:helium"])
+            self.assertEqual((model.now(), model.cloud()["chat_model"], model.helium()), ("api:cloud", "d", None))  # DeepSeek unless you say otherwise
+            model.count, model._cloud = mock.Mock(), mock.Mock(return_value="好")
+            model.open("vivi", "s")
+            model.say("vivi", "你好")
+            model.choose("agy:helium")  # in the middle of a talk
+            agy.return_value.say.return_value = ("嗯", {})
+            self.assertEqual(model.say("vivi", "还在吗"), "嗯")
+            self.assertIn("他：你好", agy.return_value.begin.call_args[0][1])
+            self.assertEqual((model.now(), agy.call_args[0][0]), ("agy:helium", "gemini-helium-low"))
+            model.choose("api:other")
+            self.assertEqual((model.now(), model.cloud()["chat_model"]), ("api:other", "o"))
+            self.assertEqual(model.say("vivi", "再说一句"), "好")
+            model.choose("api:gone")  # a mode that is no longer in the file
+            self.assertEqual(model.now(), "api:cloud")
+        with mock.patch.object(resident_model, "find", return_value=None), mock.patch.object(resident_model, "cloud_api_key", return_value=""):
+            self.assertTrue(model.missing("agy:helium") and model.missing("api:cloud"))
+
     def test_the_other_model_sees_too(self):
         model = resident_model.Model({}, self.dir)
         model.helium, model.cloud, model.count = lambda: None, lambda: {"chat_model": "m", "chat_url": "u"}, mock.Mock()
