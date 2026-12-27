@@ -23,6 +23,7 @@ import numpy as np
 import websockets
 
 TILE, FAST, SLOW, HOLD = 160, 1 / 30, 1 / 8, 0.7  # pixels; seconds between looks while something moves, and while nothing does; how long Esc
+MOST = 24  # pictures on their way that the page has not drawn yet
 HANDS = ThreadPoolExecutor(6)
 cv2.setNumThreads(1)
 user, gdi, dwm = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("gdi32"), ctypes.WinDLL("dwmapi")
@@ -360,6 +361,8 @@ class Feed:
         self.word, self.origin, self.title = word, origin, title
         self.page, self.picture, self.which, self.held, self.before, self.esc = None, None, None, False, None, 0.0
         self.down = set()
+        self.sent = self.drawn = 0
+        self.there, self.gone = None, False  # the window that got the keys; whether it has had them
         self.over = lambda: asyncio.get_running_loop().stop()
 
     # ----- which screen, and being at it -----
@@ -394,7 +397,7 @@ class Feed:
         x, y, w, h = self.picture.screen
         user.SetCursorPos(x + w // 2, y + h // 2)
         self.fence()
-        self.forward(x + w // 2, y + h // 2)
+        self.there, self.gone = self.forward(x + w // 2, y + h // 2), False
         return True
 
     def forward(self, x, y):
@@ -403,6 +406,8 @@ class Feed:
         if there and there != home(self.title)[0]:
             do(key(vk=0x12), key(vk=0x12, flags=2))  # Windows lets only whoever was just typed to bring a window forward
             user.SetForegroundWindow(there)
+            return there
+        return None
 
     def leave(self):
         if not self.held:
@@ -421,6 +426,9 @@ class Feed:
 
     def told(self, d):
         """What the page says. → what to answer, or None"""
+        if "drawn" in d:
+            self.drawn = d["drawn"] if isinstance(d["drawn"], int) else self.drawn
+            return None
         if "choose" in d:
             return self.choose(d["choose"] if isinstance(d["choose"], int) else None)
         if "enter" in d:
@@ -454,13 +462,14 @@ class Feed:
         self.page = ws
         try:
             await ws.send(json.dumps(self.choose()))
-            sees = asyncio.ensure_future(self.watch(ws))
+            sees, guards = asyncio.ensure_future(self.watch(ws)), asyncio.ensure_future(self.guard(ws))
             async for text in ws:
                 if isinstance(text, str) and len(text) < 4000:
                     answer = self.told(json.loads(text))
                     if answer:
                         await ws.send(json.dumps(answer))
             sees.cancel()
+            guards.cancel()
         except (websockets.ConnectionClosed, ValueError, asyncio.CancelledError):
             pass
         finally:
@@ -468,41 +477,53 @@ class Feed:
             self.page = None
             self.over()  # you have got up: this ends with it
 
-    async def watch(self, ws):
-        loop, last, seen, pause = asyncio.get_running_loop(), None, None, FAST
+    async def guard(self, ws):
+        """The pointer, the fence and Esc: beside the pictures, never behind them in a queue."""
+        last = None
         while True:
-            start = time.perf_counter()
-            picture = self.picture
-            _, at = home(self.title)
-            try:
-                changed = await loop.run_in_executor(None, picture.look, at)
-            except Exception as e:  # one bad picture must not take the pointer and Esc with it
-                print(f"no picture: {type(e).__name__} {e}", file=sys.stderr, flush=True)
-                changed, picture.was = [], None
-                await asyncio.sleep(0.3)
-            if picture is not self.picture:
-                continue
-            for x, y, jpg in changed:
-                await ws.send(struct.pack("<HHHH", self.which, x, y, 0) + jpg)
-            x, y, w, h = picture.screen
+            if self.held:
+                self.fence()  # Windows lets go of it whenever another window comes forward
+                if user.GetAsyncKeyState(0x1B) & 0x8000:  # Esc, the only key that is looked at
+                    self.esc = self.esc or time.perf_counter()
+                else:
+                    self.esc = 0.0
+                front = user.GetForegroundWindow()
+                back = self.gone and front and front == home(self.title)[0]  # Home brought forward by you (Alt+Tab, the taskbar)
+                self.gone = self.gone or bool(front and front == self.there)
+                if back or (self.esc and time.perf_counter() - self.esc > HOLD):
+                    self.leave()
+                    await ws.send(json.dumps({"held": False}))
+            x, y, w, h = self.picture.screen
             px, py = pointer()
             here = [px - x, py - y] if x <= px < x + w and y <= py < y + h else None
             if here != last:
                 last = here
                 await ws.send(json.dumps({"pointer": here}))
-            if changed or here != seen:
-                pause, seen = FAST, here
-            else:
-                pause = min(SLOW, pause * 1.15)
+            await asyncio.sleep(1 / 60 if self.held else FAST)
+
+    async def watch(self, ws):
+        loop, seen, pause = asyncio.get_running_loop(), None, FAST
+        while True:
+            if self.sent - self.drawn > MOST:  # the page is busy: nothing piles up, what changes meanwhile comes in one
+                await asyncio.sleep(0.008)
+                continue
+            start = time.perf_counter()
+            picture = self.picture
+            _, at = home(self.title)
+            try:
+                changed = await loop.run_in_executor(None, picture.look, at)
+            except Exception as e:  # one bad picture is not the end of them
+                print(f"no picture: {type(e).__name__} {e}", file=sys.stderr, flush=True)
+                changed, picture.was = [], None
+                await asyncio.sleep(0.3)
+            if picture is not self.picture:
+                continue
+            self.sent += len(changed)
+            for x, y, jpg in changed:
+                await ws.send(struct.pack("<HHHH", self.which, x, y, 0) + jpg)
+            here = pointer()
+            pause, seen = FAST if changed or here != seen else min(SLOW, pause * 1.15), here
             if self.held:
-                self.fence()  # Windows lets go of it whenever another window comes forward
-                if user.GetAsyncKeyState(0x1B) & 0x8000:  # Esc, the only key that is looked at
-                    self.esc = self.esc or time.perf_counter()
-                    if time.perf_counter() - self.esc > HOLD:
-                        self.leave()
-                        await ws.send(json.dumps({"held": False}))
-                else:
-                    self.esc = 0.0
                 pause = min(pause, 0.05)
             await asyncio.sleep(max(0.004, pause - (time.perf_counter() - start)))
 

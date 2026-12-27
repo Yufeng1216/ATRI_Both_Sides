@@ -7,7 +7,7 @@
 window.Computer = (() => {
   const C = { on: false, held: false }; const { min, tan, exp, PI } = Math
   const INCH = 32 * 0.0254 * 1.08; const AT = [2.3, 1.15, -0.255]; const RIM = 0.007; const CHIN = 0.013; const DIM = 0.79 // blocks; its middle over the floor of the flat; how thin the frame is
-  let ticks = 0; let pointer = null; let ws = null; let renderer = null; let say = () => {}; let info = null; let word = null; let queue = []; let glass = null; let screen = null; let arrow = null; let body = null; let map = null; let wide = 16 / 9; let close = 0; let near = false; let fresh = 0
+  let ticks = 0; let pointer = null; let ws = null; let renderer = null; let say = () => {}; let info = null; let word = null; let queue = []; let glass = null; let screen = null; let arrow = null; let body = null; let map = null; let wide = 16 / 9; let close = 0; let near = false; let fresh = 0; let drawn = 0; let told = 0 // (the next pictures come when these are drawn, so that none wait in line)
   const size = (a) => { const h = INCH / Math.hypot(a, 1); return [h * a, h] }
 
   // ----- how it looks -----
@@ -34,18 +34,19 @@ window.Computer = (() => {
 
   // ----- what comes over -----
   function begin (d) { // another screen: a new picture on the card
-    info = d; queue = []; if (map) map.dispose(); map = new THREE.DataTexture(new Uint8Array(d.wide * d.high * 4), d.wide, d.high, THREE.RGBAFormat); map.encoding = THREE.LinearEncoding; // (all colours here are taken as they are)
+    info = d; drawn += queue.length; queue = []; if (map) map.dispose(); map = new THREE.DataTexture(new Uint8Array(d.wide * d.high * 4), d.wide, d.high, THREE.RGBAFormat); map.encoding = THREE.LinearEncoding; // (all colours here are taken as they are)
     map.flipY = false; map.unpackAlignment = 4
     map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = renderer ? min(8, renderer.capabilities.getMaxAnisotropy()) : 4; map.needsUpdate = true; wide = d.wide / d.high; build(); fresh = 0
   }
   function heard (e) {
-    if (typeof e.data !== 'string') { const h = new DataView(e.data, 0, 8); if (!info || h.getUint16(0, true) !== info.screen) return; const q = { x: h.getUint16(2, true), y: h.getUint16(4, true), of: info, picture: null }; queue.push(q); createImageBitmap(new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' })).then((b) => { q.picture = b }, () => { q.picture = false }); return }
+    if (typeof e.data !== 'string') { const h = new DataView(e.data, 0, 8); if (!info || h.getUint16(0, true) !== info.screen) { drawn++; return } const q = { x: h.getUint16(2, true), y: h.getUint16(4, true), of: info, picture: null }; queue.push(q); createImageBitmap(new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' })).then((b) => { q.picture = b }, () => { q.picture = false }); return }
     const d = JSON.parse(e.data); if (d.wide) begin(d)
     if ('pointer' in d) pointer = d.pointer; if ('pointer' in d && arrow && info) { arrow.visible = !!d.pointer && !!screen.material.map; if (d.pointer) { const [w, h] = size(wide); arrow.position.x = (d.pointer[0] / info.wide - 0.5) * w; arrow.position.y = (0.5 - d.pointer[1] / info.high) * h } }
-    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; say(Pad.now() ? '右摇杆 鼠标 · A 左键 · B 右键 · 左摇杆 滚动 · LB 说话打字 · X 回车 · Menu 离开' : '长按 Esc 回来') } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
+    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; byPad = !!Pad.now(); say(C.hint()) } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
   }
+  let byPad = false; C.hint = () => (!C.held ? '' : byPad ? '右摇杆 鼠标 · A 左键 · B 右键 · 左摇杆 滚动 · LB 说话打字 · X 回车 · Menu 离开' : '长按 Esc 回来') // there as long as you are at it
   C.told = (d) => { // from ../computer.js: where it is, or that it is over
-    if (ws) { const old = ws; ws = null; old.onclose = null; old.close() } C.held = false; near = false; info = null; queue = []; C.on = !!d; if (!d) { lit(false); if (map) { map.dispose(); map = null } return }
+    if (ws) { const old = ws; ws = null; old.onclose = null; old.close() } C.held = false; near = false; info = null; queue = []; drawn = told = 0; C.on = !!d; if (!d) { lit(false); if (map) { map.dispose(); map = null } return }
     ws = new WebSocket(`ws://127.0.0.1:${d.port}/${d.word}`); ws.binaryType = 'arraybuffer'; ws.onmessage = heard; ws.onclose = () => { ws = null; C.on = C.held = false; lit(false) }
   }
   C.send = (d) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(d)) } // for hands without a mouse (VR): move, button, wheel, text, key; heard only while you are at it
@@ -64,7 +65,7 @@ window.Computer = (() => {
   }
   // once a frame: what has come goes into the picture, in its order
   C.tick = () => {
-    ticks++; if (!map || !renderer || !screen) return; const ready = []; while (queue.length && queue[0].picture !== null && ready.length < 60) ready.push(queue.shift()); const good = ready.filter((r) => r.picture && r.of === info); if (!good.length) return
+    ticks++; if (!map || !renderer || !screen) return; const ready = []; while (queue.length && queue[0].picture !== null && ready.length < 60) ready.push(queue.shift()); drawn += ready.length; if (drawn !== told) C.send({ drawn: told = drawn }); const good = ready.filter((r) => r.picture && r.of === info); if (!good.length) return
     if (!screen.material.map) { lit(true); renderer.initTexture(map) }
     good.forEach((r, i) => { map.generateMipmaps = i === good.length - 1; const t = { isTexture: true, image: r.picture }; renderer.copyTextureToTexture(p.set(r.x, r.y, 0), t, map); r.picture.close(); fresh++ }); map.generateMipmaps = true
   }

@@ -80,10 +80,36 @@ class ScreenFeedTest(unittest.TestCase):
             async def send(what):
                 sent.append(what)
             with mock.patch.object(self.s.Picture, "look", side_effect=ValueError("size")), mock.patch.object(self.s, "HOLD", 0.2):
-                at = asyncio.ensure_future(f.watch(mock.Mock(send=send)))
-                await asyncio.sleep(1.2)
-                at.cancel()
+                at = [asyncio.ensure_future(g(mock.Mock(send=send))) for g in (f.watch, f.guard)]
+                await asyncio.sleep(1)
+                self.assertFalse(at[0].done())
+                [a.cancel() for a in at]
             self.assertIn({"held": False}, [json.loads(s) for s in sent if isinstance(s, str)])
+
+        asyncio.run(go())
+
+    def test_a_busy_page_gets_no_heap_and_home_brought_forward_ends_it(self):
+        async def go():
+            f, sent = self.s.Feed("w", "o", "Home"), []
+            f.choose()
+            self.hands.GetAsyncKeyState.return_value = 0
+            self.hands.GetAncestor.return_value = self.hands.GetForegroundWindow.return_value = 99
+            f.told({"enter": True})
+
+            async def send(what):
+                sent.append(what)
+            with mock.patch.object(self.s.Picture, "look", side_effect=lambda at: [(0, 0, b"x")] * 10):
+                at = [asyncio.ensure_future(g(mock.Mock(send=send))) for g in (f.watch, f.guard)]
+                await asyncio.sleep(0.5)
+                self.assertEqual(sum(isinstance(s, bytes) for s in sent), 30)  # no more until some are drawn
+                f.told({"drawn": 30})
+                await asyncio.sleep(0.3)
+                self.assertGreater(sum(isinstance(s, bytes) for s in sent), 30)
+                self.assertTrue(f.held)
+                self.hands.GetForegroundWindow.return_value = 7  # Alt+Tab
+                await asyncio.sleep(0.2)
+                self.assertFalse(f.held)
+                [a.cancel() for a in at]
 
         asyncio.run(go())
 

@@ -31,7 +31,7 @@ socket.on('letter', Talk.letter); socket.on('map', () => Globe.open(true))
 socket.on('picture', (rows) => { picture = rows; Props.paint(rows) })
 const head = new THREE.Vector3()
 let hint = '' // what E does where you are: there as long as you are
-const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = Pad.say(hint); el.style.opacity = hint ? 1 : 0 }
+const told = () => { const el = $('held'); el.t = 0; const now = Computer.hint() || (hint && Pad.say(hint)); if (now) el.textContent = now; el.style.opacity = now ? 1 : 0 }
 const word = (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) }; socket.on('held', word); Car.start(socket, word, her); Rumble.start(word)
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
 socket.on('play', (on) => { if (me.on !== on) { cam.far = on ? 5 : 9; VrChoice.door(on) } me.on = on; if (on) me.been = true; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
