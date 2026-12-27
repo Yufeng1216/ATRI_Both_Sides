@@ -502,7 +502,7 @@ class SelfCheckTest(unittest.TestCase):
         with mock.patch.object(md, "version", lambda d: "2.0.2" if d == "numpy" else real(d)):
             found = selfcheck.problems()
         try:
-            md.requires("onnxruntime")
+            md.requires("onnxruntime-gpu")
         except md.PackageNotFoundError:
             self.skipTest("onnxruntime not installed")
         self.assertTrue(any("语音合成" in f for f in found))

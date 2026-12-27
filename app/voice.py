@@ -643,6 +643,7 @@ class Voice:
             raise FileNotFoundError("缺少 GenieData，运行一次 setup.bat 就会下载")
         genie_data.words()
         import genie_tts as genie
+        import voice_card
         import voice_steps
         from genie_tts.Core.Inference import tts_client
         self._genie = genie
@@ -650,6 +651,7 @@ class Voice:
         voice_steps.quicken(tts_client)
         name = self.config["character_name"]
         genie.load_character(name, self.config["onnx_model_dir"], language="chinese")
+        voice_card.hers(name, self.config["onnx_model_dir"])
         try:
             enable_mixed_english()
         except Exception as e:  # noqa: BLE001 - English words are then skipped, as before

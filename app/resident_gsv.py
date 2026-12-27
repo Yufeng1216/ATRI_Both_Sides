@@ -1,4 +1,4 @@
-"""The residents speak with the same engine as ATRI (GPT-SoVITS through Genie, CPU only), each in a voice of their own.
+"""The residents speak with the same engine as ATRI (GPT-SoVITS through Genie; the last step on the graphics card, voice_card.py), each in a voice of their own.
 
 home/residents/voices/<id>.<mood>.flac are the clips a voice is made from: five or six seconds each, in six moods, designed by an AI
 from a description (Qwen3-TTS VoiceDesign), nobody's real voice; said.json holds their words. The engine copies how a clip speaks;
@@ -80,24 +80,25 @@ class Gsv:
         from genie_tts.Core.Inference import GENIE
         from genie_tts.ModelManager import GSVModelFile as F, load_session_with_fp16_conversion
         import voice
+        import voice_card
         import voice_steps
         try:
             voice.enable_mixed_english()
         except Exception as e:  # noqa: BLE001  English words are then left out
             print(f"[resident voice] English: {type(e).__name__}")
 
-        def session(file, weights=None):
+        def session(file, weights=None, providers=voice_card.CPU):
             o = ort.SessionOptions()
             o.intra_op_num_threads, o.inter_op_num_threads = self.threads, 1
             path = os.path.join(MODEL, file)
             if weights:
-                return load_session_with_fp16_conversion(path, os.path.join(MODEL, weights), ["CPUExecutionProvider"], o)
-            return ort.InferenceSession(path, o, providers=["CPUExecutionProvider"])
+                return load_session_with_fp16_conversion(path, os.path.join(MODEL, weights), providers, o)
+            return ort.InferenceSession(path, o, providers=providers)
 
         self.engine = GENIE()  # one of its own: what stops ATRI does not stop them
         voice_steps.quicken(self.engine)
         self.parts = [session(F.T2S_ENCODER_FP32), session(F.T2S_FIRST_STAGE_DECODER_FP32, F.T2S_DECODER_WEIGHT_FP16),
-                      session(F.T2S_STAGE_DECODER_FP32, F.T2S_DECODER_WEIGHT_FP16), session(F.VITS_FP32, F.VITS_WEIGHT_FP16),
+                      session(F.T2S_STAGE_DECODER_FP32, F.T2S_DECODER_WEIGHT_FP16), voice_card.Sound(lambda p: session(F.VITS_FP32, F.VITS_WEIGHT_FP16, p)),
                       session(F.PROMPT_ENCODER, F.PROMPT_ENCODER_WEIGHT_FP16)]
         with open(os.path.join(CLIPS, "said.json"), encoding="utf-8") as f:
             self.said = {mood: words.translate(voice.TTS_RESPELL) for mood, words in json.load(f).items()}

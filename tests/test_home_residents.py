@@ -390,6 +390,23 @@ class VoiceTest(unittest.TestCase):
             for mood in moods:
                 self.assertTrue(os.path.isfile(os.path.join(resident_gsv.CLIPS, f"{who}.{mood}.flac")), (who, mood))
 
+    def test_the_card_speaks_only_while_it_can(self):  # voice_card.py: no room, or it fails in the middle: the processor
+        from unittest import mock
+        import voice_card
+        made = []
+
+        def make(providers):
+            card = providers != voice_card.CPU
+            made.append(card)
+            return SimpleNamespace(get_providers=lambda: ["CUDAExecutionProvider" if card else "CPUExecutionProvider"],
+                                   run=mock.Mock(side_effect=RuntimeError) if card else lambda *a: ["sound"])
+        with mock.patch.object(voice_card, "there", return_value=False):
+            self.assertEqual(voice_card.Sound(make).run(None, {}), ["sound"])
+        with mock.patch.object(voice_card, "there", return_value=True):
+            s = voice_card.Sound(make)
+        self.assertEqual([s.run(None, {}), s.run(None, {})], [["sound"], ["sound"]])
+        self.assertEqual(made, [False, True, False])
+
     def test_a_broken_engine_hands_over_to_the_other(self):
         from unittest import mock
         import resident_gsv
