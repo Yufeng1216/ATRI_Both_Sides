@@ -45,7 +45,7 @@ const KyotoLand = (() => {
     return { v: off ? M.go(v, right, off) : v, f, right, h: lane.h && lane.h[i] !== undefined ? lane.h[i] + (lane.h[i + 1] - lane.h[i]) * q : undefined }
   }
   L.long = (lane) => lane.pieces.reduce((n, p) => n + p.long * R, 0)
-  const toLine = (v, line, far = 9) => { let best = [far, 0, 0]; for (const p of line.pieces) { if (dot(v, p.a) < cos(p.long + far / R)) continue; const [d, t] = piece(v, p.a, p.b, p.n, p.long); if (d < best[0]) best = [d, p.i, t] } return best }
+  const toLine = (v, line, far = 9) => { let best = [far, 0, 0]; for (const p of line.pieces) { if (p.far !== far) { p.far = far; p.cos = cos(p.long + far / R) } if (dot(v, p.a) < p.cos) continue; const [d, t] = piece(v, p.a, p.b, p.n, p.long); if (d < best[0]) best = [d, p.i, t] } return best }
   L.river = (v) => { const [d, i, t] = toLine(v, L.RIVER, 12); const w = L.RIVER.w; return d - (w[i] + (w[i + 1] - w[i]) * t) }
   const circles = (v, list) => { let d = 9; let q = 0; for (const [c, w] of list) { const e = M.apart(v, c) - w; q += exp(-e * 2.2); d = min(d, e) } return d > 8 ? d : -Math.log(q) / 2.2 }
   L.isle = (v) => circles(v, M.ISLES)
@@ -86,7 +86,7 @@ const KyotoLand = (() => {
   // kept on a net of 1.125 degrees; the ground is drawn from the same corners (kyoto_ground.js)
   const NX = 320; const NZ = 160; L.NET = [NX, NZ]; let net = null
   L.corner = (i, j) => { const a = i * 2 * PI / NX; const b = j * PI / NZ; return [sin(b) * sin(a), cos(b), sin(b) * cos(a)] }
-  L.net = () => { if (net) return net; net = new Float32Array(NX * (NZ + 1)); for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) net[j * NX + i] = j === 0 || j === NZ ? (i ? net[j * NX] : build(L.corner(0, j))) : build(L.corner(i, j)); return net }
+  L.net = () => { if (net) return net; const laid = typeof module !== 'undefined' ? process.env.LAID !== 'no' && require('./laid').kyoto : window.Laid && window.Laid.kyoto; if (laid) return (net = new Float32Array(Uint8Array.from(atob(laid), (c) => c.charCodeAt(0)).buffer)); net = new Float32Array(NX * (NZ + 1)); for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) net[j * NX + i] = j === 0 || j === NZ ? (i ? net[j * NX] : build(L.corner(0, j))) : build(L.corner(i, j)); return net }
   L.high = (v) => { const n = L.net(); const a = (atan2(v[0], v[2]) / (2 * PI) + 1) % 1 * NX; const b = min(NZ - 1e-6, acos(max(-1, min(1, v[1]))) / PI * NZ); const i = floor(a) % NX; const j = floor(b); const u = a - floor(a); const w = b - j; const k = (i + 1) % NX
     const p = n[j * NX + i]; const q = n[j * NX + k]; const s = n[(j + 1) * NX + i]; const t = n[(j + 1) * NX + k]; return u + w < 1 ? p + (q - p) * u + (s - p) * w : t + (s - t) * (1 - u) + (q - t) * (1 - w) } // the same two triangles as are drawn
   L.deck = (v) => { let h = -9; for (const d of M.DECKS) if (flatBox(v, d) < 0) h = max(h, typeof d.h === 'number' ? d.h : d.h(v)); return h }
@@ -95,7 +95,7 @@ const KyotoLand = (() => {
   L.stand = (v) => { const h = L.deck(v); return h > -9 ? h : L.high(v) }
 
   // ----- what the ground is painted from: a sheet all round the ball, [stone, water, earth, gravel], how far from the edge of each -----
-  L.sheet = (long = 1024, rows = 512) => {
+  L.sheeting = function * (long = 1024, rows = 512) { // a little at a time
     const data = new Uint8Array(long * rows * 4).fill(255); const code = (d, wide) => max(0, min(255, round((d / wide * 0.5 + 0.5) * 255)))
     const ways = Array.from({ length: long }, (_, i) => { const a = (i + 0.5) * 2 * PI / long; return [sin(a), cos(a)] })
     const paint = (v, reach, k, wide, fn) => { // everything within reach of v
@@ -103,8 +103,8 @@ const KyotoLand = (() => {
       for (let j = j0; j <= j1; j++) { const t = (j + 0.5) * PI / rows; const s = sin(t); const y = cos(t); const q = (c - y * cos(b)) / (s * sin(b) || 1e-9); if (q > 1) continue; const n = q < -1 ? long / 2 : Math.ceil(acos(q) / (2 * PI) * long); const m = floor(a / (2 * PI) * long)
         for (let i = -n; i < n; i++) { const x = (m + i + long) % long; const at = (j * long + x) * 4 + k; const d = code(fn([s * ways[x][0], y, s * ways[x][1]]), wide); if (d < data[at]) data[at] = d } }
     }
-    for (const l of L.LANES) for (const p of l.pieces) paint(unit(p.a.map((q, i) => q + p.b[i])), p.long * R / 2 + l.w + 1.6, l.laid === 'stone' ? 0 : 2, 1.6, (v) => piece(v, p.a, p.b, p.n, p.long)[0] - l.w)
-    const w = L.RIVER.w; for (const p of L.RIVER.pieces) paint(unit(p.a.map((q, i) => q + p.b[i])), p.long * R / 2 + w[p.i] + 4, 1, 4, (v) => { const [d, t] = piece(v, p.a, p.b, p.n, p.long); return d - (w[p.i] + (w[p.i + 1] - w[p.i]) * t) })
+    for (const l of L.LANES) for (const p of l.pieces) { paint(unit(p.a.map((q, i) => q + p.b[i])), p.long * R / 2 + l.w + 1.6, l.laid === 'stone' ? 0 : 2, 1.6, (v) => piece(v, p.a, p.b, p.n, p.long)[0] - l.w); yield }
+    const w = L.RIVER.w; for (const p of L.RIVER.pieces) { paint(unit(p.a.map((q, i) => q + p.b[i])), p.long * R / 2 + w[p.i] + 4, 1, 4, (v) => { const [d, t] = piece(v, p.a, p.b, p.n, p.long); return d - (w[p.i] + (w[p.i + 1] - w[p.i]) * t) }); yield }
     for (const k in M.PONDS) { const list = M.PONDS[k]; const c = unit([0, 1, 2].map((i) => list.reduce((n, q) => n + q[0][i], 0))); paint(c, max(...list.map((q) => M.apart(c, q[0]) + q[1])) + 3, 1, 4, (v) => max(circles(v, list), -L.isle(v))) }
     const plaza = M.spot('eki', 0, 10.6).v; paint(plaza, 6.4, 0, 1.6, (v) => M.apart(v, plaza) - 4.8); const eki = M.SITES.eki; paint(eki.v, 17, 0, 1.6, (v) => box(v, eki, 0.8))
     for (const s of sites) if (/shop|row|home|bath|mise/.test(s.kind || '')) paint(M.go(s.v, s.f, s.front + 0.1), s.w + 2, 0, 1.6, (v) => { const c = dot(v, s.v); return max(abs(dot(v, s.right) / c * R) - s.w, abs(dot(v, s.f) / c * R - s.front - 0.3) - 0.5) }) // before the doors

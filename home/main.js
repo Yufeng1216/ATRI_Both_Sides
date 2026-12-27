@@ -24,6 +24,7 @@ const readline = require('readline')
 const { tell: say } = require('./tell')
 console.log = console.info = console.warn = (...a) => process.stderr.write(a.join(' ') + '\n') // the libraries' chatter
 const { Server, PORT } = require('./server')
+const { CityStore } = require('./city_store')
 const { View } = require('./view')
 const { Body } = require('./body')
 const { ACTIVITIES, WHERE, OUTFITS } = require('./life')
@@ -49,9 +50,9 @@ require('./page/doors').set({ hers: false, yours: false })
 const WEB = Number(process.env.HOME_WEB) || 25580 // (other ports: to try things out beside the one in use)
 const dir = path.resolve(process.argv[2] || path.join(__dirname, '../data/home/server'))
 const server = new Server(dir, process.argv[3] || 'java', (t) => say({ event: 'note', text: t }))
-const view = new View(WEB)
+const city = new CityStore(path.join(dir, '..', 'built'), (t) => process.stderr.write(`[home] ${t}\n`)); const view = new View(WEB, city)
 const body = new Body(PORT, view, server)
-const guest = new Guest(view)
+const guest = new Guest(view); city.where = () => (guest.pos ? guest.planet().key : '')
 const computer = new (require('./computer').Computer)(view, view.port); guest.onSeat = (s) => { if (s && /3505室的电脑前/.test(s.does)) computer.start(); else computer.stop() } // your own desktop on the desk in the tower
 const hush = body.hush = new Hush(() => view.talking, () => guest.asleep() && apart() < 20)
 const mutter = (text) => { if (String(text || '').trim() && hush.aloud()) view.tell('say', String(text).slice(0, 80)) } // to herself
@@ -109,7 +110,7 @@ async function quit (code = 0) {
   if (quitting) return
   quitting = true
   setTimeout(() => process.exit(code), 15000).unref()
-  try { computer.stop(); body.stop(); guide.close(); residents.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
+  try { city.close(); computer.stop(); body.stop(); guide.close(); residents.close(); guest.leave(); body.leave(); view.close() } catch (e) {}
   await server.stop()
   process.exit(code)
 }
@@ -152,7 +153,7 @@ async function command (c) {
   else if (c.cmd === 'resident_spoken') { if (residents.talking) { if (c.text) view.tell('resident_heard', { text: String(c.text).slice(0, 300) }); else view.tell('hint', '没听清') } } else if (c.cmd === 'resident_answer') { if (c.kind === 'decide') residents.decided(c); else residents.answer(c) } else if (c.cmd === 'resident_bonds') residents.bonds(c.all || {}); else if (c.cmd === 'resident_scene') residents.meets.scene(c); else if (c.cmd === 'resident_dates') residents.dates.set(c)
   else if (c.cmd === 'stop') body.stop()
   else if (c.cmd === 'hour') setHour(Clock.hour(c.hour)) // the real one, as the desktop has it
-  else if (c.cmd === 'enter') { guest.enter(); if (c.along) body.arrive(guest.pos); say({ event: 'entered' }) } else if (c.cmd === 'leave') { guide.pick(null); guest.leave() }
+  else if (c.cmd === 'enter') { guest.enter(); say({ event: 'entered' }) } else if (c.cmd === 'leave') { guide.pick(null); guest.leave() }
   else if (c.cmd === 'quit') quit()
 }
 
@@ -172,7 +173,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start()
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 

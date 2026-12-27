@@ -139,12 +139,13 @@ window.Heavens = (() => {
     for (let i = 0; i < 9; i++) s.at(0.34 + random() * 0.18, -1.3 + random() * 0.9, 7 + random() * 3, random() * 0.4, 0xffffff, 0, (line, fill) => { fill([[1.1, 0.5], [0.3, 0.12], [0.1, -0.15], [-0.3, 0.12], [-1.1, 0.42], [-0.25, 0.3], [0, 0.12], [0.35, 0.34]], 0xffffff); fill([[0.1, -0.1], [0.04, -0.7], [-0.04, -0.1]], 0x4a5a5a) })
     return s.mesh()
   }
-  const sheets = {}
+  const sheets = {}; const DRAW = { sponge, prince, wars, tokyo, bamboo, kyoto }; let into = null; let drawn = 0; const draw = (k) => { sheets[k] = DRAW[k](); into.add(sheets[k]) }
   // What stands on the horizon goes when one rises far above the ground (on the whale), higher than any roof.
   const low = (key, eye) => { const o = Planet.get(key); const up = Math.hypot(eye.x - o.space[0], eye.y - o.space[1], eye.z - o.space[2]) - o.r; return Math.max(0, Math.min(1, (70 - up) / 30)) }
   return {
-    build (scene) { Object.assign(sheets, { sponge: sponge(), prince: prince(), wars: wars(), tokyo: tokyo(), bamboo: bamboo(), kyoto: kyoto() }); for (const k in sheets) scene.add(sheets[k]) },
+    build (scene) { into = scene },
+    idle () { const now = performance.now(); if (now - drawn < 1500) return; drawn = now; const k = Object.keys(DRAW).find((q) => !sheets[q]); if (k) draw(k) }, // the others, one at a time, before they are needed
     // much: how much of each is seen, 0..1; dim, air: at night what is filled in fades into the sky's own colour (not see-through: one would see how it is laid); up: the turn of the ground; eye: where one looks from
-    tick (t, much, up, eye, dim, air) { for (const k in sheets) { const m = sheets[k]; const v = (much[k] || 0) * (/tokyo|bamboo|kyoto/.test(k) ? low(k, eye) : 1); m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
+    tick (t, much, up, eye, dim, air) { for (const k in DRAW) if (much[k] > 0 && !sheets[k]) draw(k); for (const k in sheets) { const m = sheets[k]; const v = (much[k] || 0) * (/tokyo|bamboo|kyoto/.test(k) ? low(k, eye) : 1); m.visible = v > 0.01; m.material.uniforms.much.value = v; m.material.uniforms.t.value = t % 1000; m.material.uniforms.dim.value = k === 'prince' ? 1 : dim; m.material.uniforms.air.value = air; m.quaternion.copy(up); m.position.copy(eye) } }
   }
 })()

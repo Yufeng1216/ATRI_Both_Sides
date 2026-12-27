@@ -1,13 +1,13 @@
 // The other planets: puts their scenery up (prince.js, tokyo.js and so on, *_far.js for the far
 // sides, tokyo_plan.js for all of Tokyo; the ground is ground.js) and lets the ones who live there live (friends.js, ../npcs.json). Those only have
 // their lines, and speak when you come close.
-/* global THREE, Folk, Planet, Shapes, Sight, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar, Kyoto, KyotoFar */
+/* global Built, THREE, Folk, Planet, Shapes, Sight, Shelters, Friends, Far, NPCS, Prince, Sponge, Wars, Tokyo, Bamboo, PrinceFar, SpongeFar, WarsFar, TokyoPlan, BambooFar, Kyoto, KyotoFar */
 'use strict'
 const Stories = (() => {
   const S = { friends: {}, scenes: {} }
   // what draws each planet: its front, its far side
   S.WORLDS = { prince: [() => Prince, () => PrinceFar], sponge: [() => Sponge, () => SpongeFar], wars: [() => Wars, () => WarsFar], tokyo: [() => Tokyo, () => ({ THINGS: TokyoPlan.things() })], bamboo: [() => Bamboo, () => BambooFar], kyoto: [() => Kyoto, () => KyotoFar] }
-  S.scenery = (key) => { const [front, far] = S.WORLDS[key]; const s = new Shapes.Scene(key); s.later(() => front().build(s)); stop(key, s); Shelters.build(key, s); Far.fill(key, s, far().THINGS); return s }
+  S.scenery = (key) => { const [front, far] = S.WORLDS[key]; const s = new Shapes.Scene(key); if (key === 'tokyo' && window.Built) { s.layered(); if (Built.ready) { s.built = new Set(); s.later(() => Built.first(s)) } } s.later(() => front().build(s)); stop(key, s); Shelters.build(key, s); Far.fill(key, s, far().THINGS); if (s.built) s.later(() => Built.rest(s)); return s }
   function friend (root, key, { at, planet, yaw = Math.PI, up = 0 }) { // yaw: how they stand with nobody about; up: on what they stand
     const x = at[0] + 0.5; const z = at[2] + 0.5; const y = 64 + up
     const g = Friends[key](); g.position.set(x, y, z); Shapes.carry(g); root.add(g)

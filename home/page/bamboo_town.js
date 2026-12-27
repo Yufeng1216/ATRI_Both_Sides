@@ -3,7 +3,7 @@
 // x, z from the middle, north = -z. Joinery comes from bamboo.js, the far side is bamboo_far.js.
 /* global Spots, BambooShops, Crafts, Yard, Noodles, THREE, Shapes, TimberKit, Bamboo, Town, Planet */
 'use strict'
-const BambooTown = (() => {
+const BambooTownMaker = () => { // laid out only when somebody goes there
   const { sin, cos, PI } = Math; const H = PI / 2; const both = [-1, 1]
   const { dou, tile, beam, lacquer, lime, brass, stone, leaf, pine, red, each, shade, pole, bulb, sheet, roof, lantern, lattice, door, cloud } = TimberKit
   const TOP = 6.4; const PEAK = -19; const FOOT = -6.4; const HEAD = -15.4 // the summit's height and middle; where the steps begin and end
@@ -127,13 +127,13 @@ const BambooTown = (() => {
   const steep = each(PIECES, (i) => [0, FOOT - (i + 0.5) * RUN, 0, 2.95, 0.8, 0.85])
   const BOXES = [...rows.concat(yards).map((h) => [...h, 1.93, 1.72, 2.52]), ...Object.values(SHOPS), SHELTER, SCHOOL, [4.1, -4.3, -H, 2.35, 2, 2], [...Noodles.AT, 2.4, 2, 2.3], [...DEN, -0.15, 2.75, 2.5, 1.75], ...steep, [-4.4, -10, 0.35, 2.6, 2.6, 2.6], [4.6, -10.6, -0.35, 2.6, 2.6, 2.6], [-3.6, 11.6, 0, 1.5, 1.5, 1.5], [13.9, 1.6, 0.12, 1.5, 1.75, 1.75], [0, -5.5, 0, 3, 0.6, 0.6]]
   const around = FREE.map(([x, z, r]) => [x, z, z === PEAK ? 7.1 : r]).filter(([x, z]) => !BOXES.some((b) => Math.hypot(b[0] - x, b[1] - z) < 0.01)).concat([[2.5, 5.5, 0.9], [9.5, 4.5, 0.9], [-9.1, -3.6, 1]])
-  const YARD = Yard.plan({ streets: STREETS.slice(0, -1), free: around, boxes: BOXES })
+  const had = window.Laid && window.Laid.bamboo; const YARD = had ? had.yard : Yard.plan({ streets: STREETS.slice(0, -1), free: around, boxes: BOXES }) // had: worked out before (../laid.js)
   // bamboo, and between it plum, pine, banana and rocks, wherever nothing else is
-  const groves = []; const greens = []
-  { const kerb = STREETS.map(([l, w]) => [l, w]); const full = BOXES.concat(YARD.taken)
+  const groves = had ? had.groves : []; const greens = had ? had.greens : []
+  if (!had) { const kerb = STREETS.map(([l, w]) => [l, w]); const full = BOXES.concat(YARD.taken)
     for (let i = -25; i <= 25; i += 0.45) for (let k = -25; k <= 25; k += 0.45) {
       const x = i + 0.5 * sin(k * 9 + i * 3); const z = k + 0.5 * cos(i * 7 + k); if (Math.hypot(x, z) > 25) continue
-      const wide = Math.hypot(x, z) > 15 || Math.hypot(x - DEN[0], z - DEN[1]) < 5.6 ? 2.35 : 3.6; if (!groves.concat(greens).every(([a, b]) => Math.hypot(a - x, b - z) > wide)) continue
+      const wide = Math.hypot(x, z) > 15 || Math.hypot(x - DEN[0], z - DEN[1]) < 5.6 ? 2.35 : 3.6; const free = ([a, b]) => Math.hypot(a - x, b - z) > wide; if (!groves.every(free) || !greens.every(free)) continue
       const other = (groves.length + greens.length) % 3 === 2; const half = other ? 0.8 : 0.62
       if (!kerb.every(([l, w]) => Town.away(x, z, l)[0] > w + half) || !around.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + half) || full.some((t) => Town.touch([x, z, 0, half, half, half], t, 0.05))) continue
       if (other) greens.push([x, z, i * 3 + k, 0.92 + 0.1 * sin(i)]); else groves.push([x, z, i * 5 + k])
@@ -162,6 +162,6 @@ const BambooTown = (() => {
     const y = v[1] * mid.up[1] + v[2] * mid.up[2]; if (y < 0.8) return 0
     const z = v[1] * mid.north[1] + v[2] * mid.north[2]; const t = (18 + TOP + 0.07) / y; return Math.hypot(v[0] * t, z * t) < 5.4 ? t - 18 : 0
   }
-  return { SHOPS, SHELTER, STREETS, FREE, THINGS, build, rise, rows, yards, groves, house }
-})()
-window.BambooTown = BambooTown
+  return { laid: { yard: YARD, groves, greens }, SHOPS, SHELTER, STREETS, FREE, THINGS, build, rise, rows, yards, groves, house }
+}
+{ let made = null; Object.defineProperty(window, 'BambooTown', { configurable: true, get: () => made || (made = BambooTownMaker()) }) }

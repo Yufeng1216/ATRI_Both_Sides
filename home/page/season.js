@@ -22,15 +22,25 @@ const Season = (() => {
   const dayOf = (d) => { const at = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (const k of Object.keys(FESTS)) for (const y of [d.getFullYear(), d.getFullYear() + 1]) { const [m, n] = k === 'tsukimi' && MOON[y] ? MOON[y] : FESTS[k]; const off = Math.round((at - new Date(y, m - 1, n)) / 864e5); if (off >= -3 && off <= 2) return k } return '' }
   S.NAME = { sakura: '春天，樱花开着', green: '树都绿着', summer: '夏天', autumn: '秋天，银杏黄了', winter: '冬天' }
   // You may look at another season or festival (the settings in the book of keys, manual.js); kept till you go back to what the calendar says.
-  const live = typeof document !== 'undefined'; const today = new Date(); const AT = { winter: [1, 15], sakura: [4, 2], green: [6, 15], summer: [8, 1], autumn: [11, 21] } // a day that stands for each
+  const live = typeof document !== 'undefined'; const AT = { winter: [1, 15], sakura: [4, 2], green: [6, 15], summer: [8, 1], autumn: [11, 21] } // a day that stands for each
   S.SEASONS = Object.keys(AT); S.TITLE = { winter: '冬', sakura: '春', green: '初夏', summer: '盛夏', autumn: '秋' }
-  let pick = {}; if (live) try { pick = JSON.parse(localStorage.getItem('scene') || '{}') || {} } catch {} if (!AT[pick.season]) delete pick.season; if (pick.fest !== 'none' && !S.FEST[pick.fest]) delete pick.fest
-  S.pick = pick; S.choose = (p) => { const q = {}; for (const k of ['season', 'fest']) if (p[k]) q[k] = p[k]; try { if (Object.keys(q).length) localStorage.setItem('scene', JSON.stringify(q)); else localStorage.removeItem('scene') } catch {} }
-  const shown = pick.season ? new Date(today.getFullYear(), AT[pick.season][0] - 1, AT[pick.season][1]) : pick.fest && FESTS[pick.fest] ? new Date(today.getFullYear(), FESTS[pick.fest][0] - 1, FESTS[pick.fest][1]) : today // a festival brings its season along
-  S.fest = !live ? '' : pick.fest === 'none' ? '' : pick.fest || (pick.season ? '' : S.festOf(today)); S.month = live && shown !== today ? shown.getMonth() : null // the month the weather goes by (weather.js), null: the real one
-  S.now = live ? S.of(shown) : 'sakura'; S.lit = live && S.lights(shown); S.up = live ? (S.fest === 'obon' ? 'matsuri' : /christmas|newyear|tanabata/.test(S.fest) ? S.fest : S.feast(new Date(shown.getFullYear(), shown.getMonth(), shown.getDate() + (dayOf(shown) ? 7 : 0)))) : 'sakura'
-  // The sun over Japan: up at 4:25 and down at 19:00 in June, up at 6:50 and down at 16:30 in December. The hour whose light it is, for a sky that is made for spring
-  const doy = Math.floor((shown - new Date(shown.getFullYear(), 0, 0)) / 864e5); const turn = (k) => Math.cos(2 * Math.PI * (doy + k) / 365); const [rise, set] = [5.63 + 1.2 * turn(-8), 17.75 - 1.26 * turn(10)]; S.day = [rise, set]
+  let pick = {}; const clean = () => { if (!AT[pick.season]) delete pick.season; if (pick.fest !== 'none' && !S.FEST[pick.fest]) delete pick.fest }; if (live) try { pick = JSON.parse(localStorage.getItem('scene') || '{}') || {} } catch {} clean()
+  S.choose = (p) => { const q = {}; for (const k of ['season', 'fest']) if (p[k]) q[k] = p[k]; try { if (Object.keys(q).length) localStorage.setItem('scene', JSON.stringify(q)); else localStorage.removeItem('scene') } catch {} }
+  // What it is now, worked out from the pick. S.asked counts how often somebody drawing the city wanted to know: what was drawn with an answer
+  // is drawn again when another season is picked, everything else stays as it is (shapes.js, redress.js).
+  const is = {}; S.asked = 0; for (const k of ['now', 'lit', 'up', 'fest']) Object.defineProperty(S, k, { get: () => { S.asked++; return is[k] }, enumerable: true })
+  let rise; let set
+  S.set = (p) => {
+    pick = { ...p }; clean(); S.pick = pick; const today = new Date()
+    const shown = pick.season ? new Date(today.getFullYear(), AT[pick.season][0] - 1, AT[pick.season][1]) : pick.fest && FESTS[pick.fest] ? new Date(today.getFullYear(), FESTS[pick.fest][0] - 1, FESTS[pick.fest][1]) : today // a festival brings its season along
+    is.fest = !live ? '' : pick.fest === 'none' ? '' : pick.fest || (pick.season ? '' : S.festOf(today)); S.month = live && shown !== today ? shown.getMonth() : null // the month the weather goes by (weather.js), null: the real one
+    is.now = live ? S.of(shown) : 'sakura'; is.lit = live && S.lights(shown); is.up = live ? (is.fest === 'obon' ? 'matsuri' : /christmas|newyear|tanabata/.test(is.fest) ? is.fest : S.feast(new Date(shown.getFullYear(), shown.getMonth(), shown.getDate() + (dayOf(shown) ? 7 : 0)))) : 'sakura'
+    // The sun over Japan: up at 4:25 and down at 19:00 in June, up at 6:50 and down at 16:30 in December
+    const doy = Math.floor((shown - new Date(shown.getFullYear(), 0, 0)) / 864e5); const turn = (k) => Math.cos(2 * Math.PI * (doy + k) / 365); [rise, set] = [5.63 + 1.2 * turn(-8), 17.75 - 1.26 * turn(10)]; S.day = [rise, set]
+  }
+  S.set(pick)
+  S.look = () => [is.now, is.lit ? 'lit' : 'dark', is.up, is.fest || 'none'].join('-') // what the streets look like by it, in a word (built.js)
+  // the hour whose light it is, for a sky that is made for spring
   S.sun = (h) => { const P = [[0, 0], [rise + 0.4, 6.5], [set, 17.7], [24, 24]]; const i = P.findIndex(([a]) => a > h); if (i < 1) return h; const [[a, b], [c, d]] = [P[i - 1], P[i]]; return b + (h - a) / (c - a) * (d - b) }
   // colours for the leaves of a tree, by what tree it is; null: it stands bare
   const LEAVES = {

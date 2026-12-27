@@ -15,7 +15,7 @@ const NPCS = require('./npcs.json')
 const Doors = require('./page/doors')
 
 class View {
-  constructor (port) {
+  constructor (port, city = null) { // city: Tokyo ready made (city_store.js)
     this.port = port
     this.hour = 12; this.shift = 0
     this.pages = new Set()
@@ -24,6 +24,7 @@ class View {
     this.onCount = () => {}
     const app = express()
     app.use(express.static(path.join(__dirname, 'page')))
+    if (city) city.serve(app, port)
     app.get('/land.js', (req, res) => res.type('js').send(`window.LAND = ${JSON.stringify(maps())}`))
     for (const name of ['ground', 'sight']) { const file = path.join(__dirname, name + '.bin'); let since = 0; let all = null; app.get('/' + name, (req, res) => { const now = fs.statSync(file).mtimeMs; if (now !== since) { all = zlib.inflateSync(fs.readFileSync(file)); since = now } res.type('bin').set('Cache-Control', 'no-cache').send(all) }) } // page/walk.js, page/worlds.js
     app.get('/npcs.js', (req, res) => res.type('js').send(`const NPCS = ${JSON.stringify(Object.fromEntries(Object.entries(NPCS).map(([key, { planet, at, yaw, up }]) => [key, { planet, at, yaw, up }])))}`))
@@ -44,7 +45,7 @@ class View {
   close () { this.io.close(); this.http.close() }
 
   _page (s) {
-    this.pages.add(s); this.onCount(this.pages.size)
+    this.paged = Date.now(); this.pages.add(s); this.onCount(this.pages.size)
     s.emit('hour', this.hour); s.emit('shift', this.shift); s.emit('doors', Doors.open); if (this.car && this.car()) s.emit('car', this.car())
     if (this.playing) s.emit('play', true)
     if (this.settings) s.emit('settings', this.settings)

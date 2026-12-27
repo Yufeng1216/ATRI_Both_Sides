@@ -55,6 +55,7 @@ async function check () {
     if (o.key !== 'home' && !Object.values(NPCS).some((n) => n.planet === o.key)) wrong.push(`${o.key}: nobody lives there`)
     if (!Object.values(WHERE).includes(o.key)) wrong.push(`${o.key}: nothing to do there`)
   }
+  if (require('./laid').due()) wrong.push('the setting out has changed: node laid.js')
   if (require('./far.json').made !== require('./far').made()) wrong.push('the scenery has changed: npm run far')
   require('./bake').load(path.join(__dirname, 'ground.bin'))
   const reach = {} // what one can walk to from where one arrives

@@ -2,7 +2,7 @@
 // and a colour that runs from low to high; at the end they become a few merged meshes. Everything
 // in one Form stands straight and undistorted on the ball, at the spot it was made for
 // (planet.js frame); what moves about is carried whole instead (`Shapes.mover`).
-/* global THREE, Planet, Signs */
+/* global THREE, Planet, Season, Signs */
 'use strict'
 const Shapes = (() => {
   const S = {}
@@ -35,7 +35,15 @@ const Shapes = (() => {
   S.random = (seed) => () => { seed = (seed * 16807 + 11) % 2147483647; return seed / 2147483647 }
 
   class Form {
-    constructor () { this.parts = empty(); this.signs = []; this.m = new THREE.Matrix4(); this.kind = 'body' }
+    constructor () { this.parts = empty(); this.signs = []; this.m = new THREE.Matrix4(); this.kind = 'body'; this.apart = false; this.extra = null }
+
+    // What a festival puts on the thing: fn draws it from the season of just then. In a city it is kept apart from the thing itself, so that
+    // it alone is changed for the next festival (Scene.layered, redress.js).
+    worn (fn) {
+      if (!this.apart) { fn(this); return this }
+      const { parts, signs } = this; const { parts: p, signs: q } = this.extra = this.extra || { parts: empty(), signs: [] }; const asked = Season.asked; this.parts = p; this.signs = q
+      try { fn(this) } finally { this.parts = parts; this.signs = signs; Season.asked = asked } return this
+    }
 
     // Everything fn adds is moved there first.
     at (x, y, z, ry = 0, s = 1, fn) { if (typeof ry === 'function') { fn = ry; ry = 0 } else if (typeof s === 'function') { fn = s; s = 1 } return this.turn(x, y, z, 0, ry, 0, s, fn) }
@@ -167,13 +175,14 @@ const Shapes = (() => {
     const P = new Float32Array(m * 3); const N = new Int8Array(m * 4); const C = new Uint8Array(m * 4); const N4 = new Int32Array(N.buffer); const C4 = new Int32Array(C.buffer); for (let i = 0; i < m; i++) { const o = own[i]; P[i * 3] = p[o * 3]; P[i * 3 + 1] = p[o * 3 + 1]; P[i * 3 + 2] = p[o * 3 + 2]; N4[i] = way[o]; C4[i] = tint[o] }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 4, true)); g.setIndex(new THREE.BufferAttribute(index, 1)); return g
   }
-  S.Form = Form
+  S.Form = Form; S.weld = weld
   S.form = (fn) => { const f = new Form(); fn(f); return f.group() } // a loose piece, to be moved by hand
 
   const LOW = 1.3; const follow = (h) => { const k = Math.max(0, Math.min(1, (h - 0.3) / (LOW - 0.3))); return 1 - k * k * (3 - 2 * k) }
   const spot = new THREE.Matrix4(); const LAID = {} // the same materials for what is on the ball already
   for (const k in MATS) { LAID[k] = MATS[k].clone(); if (k === 'pane') { lit(LAID[k]); if (LIVE && window.Depths) window.Depths.lit(LAID[k]) } if (k === 'room') warm(LAID[k]); if (k === 'flood') flood(LAID[k]); if ((k === 'body' || k === 'small') && LIVE && window.StreetGlow) window.StreetGlow.lit(LAID[k], S.night); LAID[k].defines = { ...LAID[k].defines, STRAIGHT: '' } }
 
+  S.LAID = LAID // built.js
   const spread = (n) => Array.from({ length: n }, (_, i) => { const y = 1 - (2 * i + 1) / n; const a = i * 2.39996; return new THREE.Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)) })
   const PARTS = [spread(12), spread(42), spread(96)] // parts of a ball, evenly spread
 
@@ -195,26 +204,39 @@ const Shapes = (() => {
     scatter (...what) { return this.later(() => this.strew(...what)) }
     mover (make) { const inner = new THREE.Group(); this.later(() => this.live(make, inner)); return inner }
     work (ms = Infinity) {
-      const end = performance.now() + ms
+      const end = performance.now() + ms; this.waits = false
       do {
-        if (this.now) { if (this.now.next().done) this.now = null; continue }
+        if (this.now) { const q = this.now.next(); if (q.done) this.now = null; else if (q.value === 'wait') { this.waits = true; return false } continue }
         const job = this.todo.shift(); if (!job) return true
         const rest = this.todo; this.todo = []; const r = job(); this.todo = this.todo.length ? this.todo.concat(rest) : rest; if (r && r.next) this.now = r
       } while (performance.now() < end)
       return false
     }
 
-    lay (dx, dz, ry, fn, { y = 0, s = 1 } = {}) {
-      const x = this.mid[0] + dx; const z = this.mid[1] + dz; const f = new Form(); let wide = 0; let tall = 0; const done = []
+    // From now on what goes by the season or the festival is kept in meshes of its own (userData.wear)
+    layered () { const d = this.dress = new Scene(this.o.key, this.mid); d.root = this.root; d.small = this.small; d.mark = {}; return this }
+
+    lay (dx, dz, ry, fn, { y = 0, s = 1, apart = false } = {}) { // apart: a thing that is there for the season alone
+      if (this.built && !this.built.has(this.key)) return this // it comes ready made (built.js)
+      const f = new Form(); f.apart = !!this.dress; const asked = f.apart ? Season.asked : 0; const at = [dx, dz, ry, y, s]; this.shape(f, at, fn); if (!f.apart) { this.bring(f, at); return this }
+      const whole = apart || Season.asked !== asked; const { extra } = f; if (this.onLaid) this.onLaid(whole, extra, f)
+      if (whole && extra) { for (const k in extra.parts) f.parts[k].push(...extra.parts[k]); f.signs.push(...extra.signs) }
+      (whole ? this.dress : this).bring(f, at); if (extra && !whole) { f.parts = extra.parts; f.signs = extra.signs; this.dress.bring(f, at) }
+      return this
+    }
+
+    shape (f, [dx, dz, ry, y, s], fn) { const x = this.mid[0] + dx; const z = this.mid[1] + dz; const lies = this.ground && Number.isInteger(y) ? this.ground(x, z) : 0; f.at(x, lies || 64 + y, z, ry, s, fn) }
+    bring (f, [dx, dz, ry, y, s]) {
+      const x = this.mid[0] + dx; const z = this.mid[1] + dz; let wide = 0; let tall = 0; const done = []
       const lies = this.ground && Number.isInteger(y) ? this.ground(x, z) : 0; if (lies) y = lies - 64 // on a planet with hills and a shore: wherever the ground really is
-      f.at(x, 64 + y, z, ry, s, fn); Planet.frame(x, 64 + y, z, spot)
+      Planet.frame(x, 64 + y, z, spot)
       for (const m of f.meshes(true)) { // laid on the ball here and now; the light goes on falling as if it stood on top
         const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 7) { wide = Math.max(wide, Math.hypot(p.getX(i) - x, p.getZ(i) - z)); if (m.userData.kind !== 'shade') tall = Math.max(tall, p.getY(i) - 64 - y) }
         this.bed(p, x, y, z, lies); p.applyMatrix4(spot); done.push(m)
       }
       if (LIVE) for (const [b, m] of f.signs) { const g = Signs.quad(b, m); const p = g.attributes.position; this.bed(p, x, y, z, lies); p.applyMatrix4(spot); this.signs.push([b, g]) }
       const list = wide < 1.3 ? this.fine : this.list; for (const m of done) list[m.userData.kind === 'body' && wide < 0.5 && tall < 0.75 ? 'small' : m.userData.kind].push(m.geometry)
-      this.taken.push({ v: this.way(dx, dz), r: Math.min(wide, 6) }); return this
+      this.taken.push({ v: this.way(dx, dz), r: Math.min(wide, 6) })
     }
 
     // The ground falls away from under whatever is flat below: what is near the ground follows it
@@ -250,13 +272,13 @@ const Shapes = (() => {
       const random = S.random(seed); const R = this.o.r; const big = this.taken.filter((q) => q.r > 1.4)
       const set = (thing, i, v, dx, dz, r, s, ry) => {
         const mark = this.taken.length
-        if (thing.move) this.live((g) => { g.position.set(dx, thing.y || 0, dz); g.rotation.y = ry; g.scale.setScalar(s); const tick = thing.move(g, random, i); this.settle(g); return tick }); else this.lay(dx, dz, ry, (f) => thing.draw(f, random, i), { y: thing.y || 0, s })
+        if (thing.move) this.live((g) => { g.position.set(dx, thing.y || 0, dz); g.rotation.y = ry; g.scale.setScalar(s); const tick = thing.move(g, random, i); this.settle(g); return tick }); else this.lay(dx, dz, ry, (f) => thing.draw(f, random, i), { y: thing.y || 0, s, apart: !!thing.apart })
         this.taken.length = mark; const own = { v, r, thing }; this.taken.push(own); if (r > 1.4) big.push(own)
         if (thing.solid) this.solids.push([Math.round(dx * 10) / 10, Math.round(dz * 10) / 10, Math.round(r * 8) / 10, Math.ceil(thing.solid * s)])
       }
       const fixed = (thing) => (thing.front || []).map((q) => [q, q[0], q[1]]).concat((thing.back || []).map((q) => { const l = Math.hypot(q[0], q[1]) || 1e-3; const k = (Math.PI * R - l) / l; return [q, q[0] * k, q[1] * k] }))
       const jobs = things.flatMap((thing, t) => fixed(thing).map(([q, dx, dz], i) => ({ thing, i, q, dx, dz, key: t + '.' + i })))
-      for (const { thing, i, q, dx, dz } of this.order ? this.order.run(jobs, this) : jobs) { set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0); if (this.order) this.order.done(); yield } // order: near_first.js
+      for (const { thing, i, q, dx, dz, key } of this.order ? this.order.run(jobs, this) : jobs) { this.key = key; set(thing, i, this.way(dx, dz), dx, dz, thing.r * (q[3] || 1), q[3] || 1, q[2] || 0); if (this.order) this.order.done(); yield } // order: near_first.js
       for (const thing of things) for (let j = 0, had = fixed(thing).length; j < (thing.n === undefined ? (had ? 0 : 1) : thing.n); j++) {
         const i = had + j
         const s = thing.s ? thing.s[0] + (thing.s[1] - thing.s[0]) * random() : 1; const r = thing.r * s; let best = null; let most = -1; const same = big.concat(this.taken.filter((q) => q.thing === thing))
@@ -281,7 +303,7 @@ const Shapes = (() => {
 
     * merge (few = 0) {
       for (const [lists, to] of [[this.list, this.root], [this.fine, this.small]]) for (const kind in lists) {
-        if (!lists[kind].length) continue; const parts = PARTS[this.o.r > 50 ? (/body|small|pane/.test(kind) ? 2 : 1) : kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
+        if (!lists[kind].length) continue; const parts = PARTS[this.o.r > 50 ? (!this.mark && /body|small|pane/.test(kind) ? 2 : 1) : kind === 'body' && this.o.r > 26 ? 1 : 0]; const some = parts.map(() => []); const left = []
         let scanned = 0
         for (const g of lists[kind]) {
           if (++scanned % 256 === 0) yield
@@ -295,11 +317,12 @@ const Shapes = (() => {
         if (this.stop) some.sort((a, b) => this.distance(a[0]) - this.distance(b[0]))
         for (const all of some) {
           if (!all.length) continue; if (few && all.reduce((n, p) => n + p.attributes.position.count, 0) < few) { left.push(...all); continue }
-          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (kind === 'glass') m.renderOrder = 6; yield; yield * this.reach(m); to.add(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) a.onUpload(function () { this.array = null }); yield m
+          const m = new THREE.Mesh(join(all), LAID[kind]); m.userData.what = kind; if (this.mark) m.userData.wear = this.mark; if (kind === 'glass') m.renderOrder = 6; yield; yield * this.reach(m); to.add(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) a.onUpload(function () { this.array = null }); yield m
         }
         lists[kind] = left
       }
-      if (!few && this.signs.length) { const boards = yield * Signs.pages(this.signs, true, this.berth); this.root.add(...boards); this.signs = [] }
+      if (!few && this.signs.length) { const boards = yield * Signs.pages(this.signs, true, this.berth); if (this.mark) for (const m of boards) m.userData.wear = this.mark; this.root.add(...boards); this.signs = [] }
+      if (this.dress) { this.dress.berth = this.berth; this.dress.stop = this.stop; yield * this.dress.merge(few) }
       return this.root
     }
 

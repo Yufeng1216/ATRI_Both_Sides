@@ -289,6 +289,17 @@ class HomeTest(unittest.TestCase):
             waits.pop()()
             self.assertFalse(self.home.visiting)
 
+    def test_you_are_let_in_as_soon_as_there_is_a_page_and_she_stays_where_she_lives(self):
+        with mock.patch.object(self.home, "available", lambda: True):
+            self.home.visit()
+        self.world.url = "x"
+        self.home._on_world({"event": "page", "url": "x"})  # her little server is still starting
+        self.home._on_world({"event": "ready"})
+        self.assertEqual([c for c in self.world.send.call_args_list if c.args[0] == "enter"], [mock.call("enter")])
+        self.assertEqual(self.home.window.show.call_args.args[0], "x?visit")
+        self.home._on_world({"event": "entered"})
+        self.assertIsNone(self.home.step)  # on the carrot star: she does not fly over unasked
+
     def test_the_gear_in_the_window_leads_in_and_out(self):
         self.home.go()
         with mock.patch.object(self.home, "available", lambda: True):

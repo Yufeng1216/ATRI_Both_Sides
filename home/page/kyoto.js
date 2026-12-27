@@ -86,6 +86,6 @@ const Kyoto = (() => {
     S.ground = (x, z) => 64 + L.high(M.from(x - S.o.mid[0], z - S.o.mid[1]))
     S.later(() => sights(S)); S.later(() => town(S)); S.later(() => lanes(S)); S.later(() => green(S)); doors(S); if (window.KyotoAir) { S.later(() => KyotoAir.build(S, { put, spot, within })); KyotoFolk.build(S) }
   }
-  return { build, put, spot, within, ground: (scene, o, U, tools) => { const { glow, fallen } = KyotoGreen.lists(); return KyotoGround.build(scene, o, U, tools, { lamps: glow, trees: fallen }) }, get rise () { return L.rise }, get LAND () { return '' } }
+  return { build, put, spot, within, ground: (scene, o, U, tools) => KyotoGround.build(scene, o, U, tools, () => { const { glow, fallen } = KyotoGreen.lists(); return { lamps: glow, trees: fallen } }), get rise () { return L.rise }, get LAND () { return '' } }
 })()
 window.Kyoto = Kyoto

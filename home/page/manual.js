@@ -3,7 +3,7 @@
 // is in your hands just now: the keyboard, or a pad as soon as one is connected (gamepad.js: a pad alone must do for everything).
 // / or the pad's Menu button: the tools and the page together. The page is a menu of cut-out letters, a list and a slab (manual.css): a new key is one more line in
 // PANELS, a new tool one more in CAPS.
-/* global Season, Pad, Globe, Car */
+/* global Redress, Season, Pad, Globe, Car */
 'use strict'
 const Manual = (() => {
   const M = {}; const corner = document.getElementById('corner'); const make = (tag, name, text, into) => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; if (into) into.append(e); return e }
@@ -63,7 +63,7 @@ const Manual = (() => {
   }
   const move = (d) => { const r = rowsOf()[line]; if (!r) return; if (r.go) { if (d > 0) r.go(); return } const n = r.of.findIndex(([k]) => k === r.now); r.set(r.of[(n + d + r.of.length) % r.of.length][0]); draw() }
   M.settings = (all) => { theirs = Array.isArray(all) ? all : []; draw() }
-  const apply = () => { if (!changed) return; changed = false; Season.choose(chosen); document.body.classList.remove('ready'); setTimeout(() => location.reload(), 500) } // Tokyo is put up anew, in the other dress
+  const apply = () => { if (!changed) return; changed = false; Redress.pick({ ...chosen }) } // the streets change their dress round you (redress.js)
   M.on = () => open && now === SET && line >= 0; M.enter = () => { if (open && now === SET) { if (line < 0) { line = 0; draw() } else move(1); return true } return false }
   draw()
   const tips = make('div', 'tips', '', slab); keys(make('i', 'k', '', tips), '↑ ↓ ~换一页'); keys(make('i', 'k', '', tips), '← → ~看手柄的'); keys(make('i', 'k', '', tips), '/ ~合上'.replace('/', '／')); keys(make('i', 'p', '', tips), '↑ ↓ ~换一页', true); keys(make('i', 'p', '', tips), '← → ~看键盘的', true); keys(make('i', 'p', '', tips), 'B ~合上', true)

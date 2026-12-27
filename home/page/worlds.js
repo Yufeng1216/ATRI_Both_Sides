@@ -1,7 +1,7 @@
 // Which planets are really there. Only the ones she, you or the whale bus are on (or on their way
 // to) are put up, a little every frame, and given back some time after everybody has left. None
 // is seen from another (apart.js), so it does not matter how many planets there are.
-/* global Apart, Bullet, NearFirst, Shinkansen, Sky, TokyoPlan, WeatherShow, THREE, Planet, Props, Stories, Whale */
+/* global Apart, Built, Bullet, NearFirst, Redress, Shinkansen, Sky, TokyoPlan, WeatherShow, THREE, Planet, Props, Stories, Whale */
 'use strict'
 const Worlds = (() => {
   const W = {}; const PEOPLE = () => window.homePeople || []
@@ -23,11 +23,11 @@ const Worlds = (() => {
     lay(root); for (const key in shapes) lay(shapes[key])
     for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) m.updateMatrixWorld(true); else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
   }
-  W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js
+  W.there = (key) => there[key] ? there[key].s : null; W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js
   W.ready = (key) => !!there[key] && (there[key].done || !!there[key].near) // near: all there is round about is there, the rest is on its way (near_first.js)
   W.whole = (key) => !!there[key] && there[key].done
   W.feet = () => null // where one stands (home.js)
-  const open = (key) => { const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
+  const open = (key) => { Sky.need(key); const s = key === 'home' ? Props.open() : Stories.open(key); root.add(s.root); there[key] = { s, done: false, idle: 0 } }
   function close (key) {
     const { s, warm } = there[key]; if (warm) warm.close(); delete there[key]; tidy(); if (key === 'home') Props.close(); else Stories.close(key)
     root.remove(s.root); s.root.traverse((o) => { if (!o.geometry) return; o.geometry.dispose(); for (const m of [].concat(o.material)) if (m.map) m.map.dispose() }) // (the materials themselves are next to nothing, and their programs are needed again)
@@ -86,13 +86,14 @@ const Worlds = (() => {
         if (merge) {
           if (merge.next().done) { merge = null; finished = built; lastMerge = performance.now(); if (near && near.close) near.put = true }
         } else if (near && !near.close && s.order.close) { near.close = true; merge = s.merge(0)
-        } else if (near && near.put && !near.there && !built) { built = s.work(Math.max(1, Math.min(8, end - performance.now())))
+        } else if (near && near.put && !near.there && s.files) { break // ready made (built.js): nothing more till one is let in
+        } else if (near && near.put && !near.there && !built) { built = s.work(Math.max(1, Math.min(8, end - performance.now()))); if (s.waits) break
         } else if (built || performance.now() - lastMerge >= 100) {
           merge = s.merge(built ? 0 : 45000)
         } else {
           const left = end - performance.now()
           if (left <= 0) break
-          built = s.work(left)
+          built = s.work(left); if (s.waits) break // for the disk (built.js)
         }
       }
       while (painting.length && performance.now() < end) {
@@ -106,7 +107,7 @@ const Worlds = (() => {
     function schedule () {
       if (queued || (finished && !painting.length)) return
       queued = true
-      channel.port2.postMessage(0)
+      if (s.waits) setTimeout(() => channel.port1.onmessage(), 8); else channel.port2.postMessage(0) // (the disk)
     }
     channel.port1.onmessage = () => {
       queued = false
@@ -124,7 +125,7 @@ const Worlds = (() => {
       const check = renderer.debug.checkShaderErrors
       renderer.debug.checkShaderErrors = false
       try { upload(end, veiled) } finally { renderer.debug.checkShaderErrors = check }
-      if (near && near.put && !near.there && !queue.length && !waiting.length && !painting.length) near.there = true
+      if (near && near.put && !near.there && !queue.length && !waiting.length && !painting.length) near.there = s.order.there = true
       if (flight) schedule()
       if (!finished || queue.length || waiting.length || painting.length) return false
       if (!survey) survey = WeatherShow.survey(renderer, W.draw, s.root)
@@ -137,11 +138,13 @@ const Worlds = (() => {
     return { work, near: () => !!near && near.there, close () { channel.port1.close(); channel.port2.close(); if (survey) survey.return(); target.dispose() } }
   }
 
+  W.prepare = prepare // redress.js
+
   // who: where people are, the one looked at first. soon: where the whale is taking somebody, in: how
   // many seconds are left for it.
   W.tick = (t, dt, night, here, who, camera, renderer) => {
     const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...Bullet.wants(PEOPLE()), ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
-    for (const key of want) if (!there[key]) { open(key); break }
+    for (const key of want) if (!there[key] && (key !== 'tokyo' || ((!window.Built || Built.known) && (here !== key || W.feet())))) { open(key); break }
     for (const key in there) { const w = there[key]; w.idle = want.includes(key) || (Apart.pair(key) && Apart.pair(here)) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) } // Tokyo and Kyoto are kept, both of them, for whoever goes to and fro by train
     const next = want.find((key) => there[key] && !there[key].done) // one after the other
     if (next) {
@@ -156,6 +159,8 @@ const Worlds = (() => {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }
     }
+    if (!next && !(window.Redress && Redress.busy)) Sky.idle(3)
+    if (window.Redress && !next) Redress.tick(camera, renderer)
     for (const key in there) { const { s, done } = there[key]; const near = key === here || Apart.share[key] > 0; s.seen(camera, near); Stories.seen(key); if (near || !done) s.tick(t, dt, night) } // the far ones hold still
     // a plain ball only where one stands already while it is still being put up
     Planet.LIST.forEach(({ key }) => { const real = W.ready(key) && !Apart.hidden(key); if (there[key]) there[key].s.root.visible = real || (key !== 'tokyo' && !there[key].done && !Apart.hidden(key)); if (shapes[key]) shapes[key].visible = !real && !Apart.hidden(key)

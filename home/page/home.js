@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
+/* global Redress, Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -34,13 +34,13 @@ let hint = '' // what E does where you are: there as long as you are
 const told = () => { const el = $('held'); el.t = 0; if (hint) el.textContent = Pad.say(hint); el.style.opacity = hint ? 1 : 0 }
 const word = (name) => { const el = $('held'); el.textContent = name; el.style.opacity = 1; clearTimeout(el.t); el.t = setTimeout(told, 1500 + name.length * 80) }; socket.on('held', word); Car.start(socket, word, her); Rumble.start(word)
 socket.on('hint', (text) => { hint = text; if (!$('held').t) told() }); Pad.changed(() => { if (!$('held').t) told() })
-socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
+socket.on('play', (on) => { if (me.on !== on) cam.far = on ? 5 : 9; me.on = on; if (on) me.been = true; document.body.classList.toggle('you', on); if (!on && document.pointerLockElement) document.exitPointerLock() })
 let gone = 0; socket.on('disconnect', () => { document.body.classList.remove('ready'); clearTimeout(gone); gone = setTimeout(() => window.close(), 25000) }); socket.on('connect', () => clearTimeout(gone)) // her world has ended and does not come back: no white window stays behind
-Sound.front = (on) => socket.emit('front', !!on); socket.on('connect', () => socket.emit('scene', { month: Season.month, season: Season.pick.season || '', fest: Season.pick.fest || '', shows: Season.fest })); socket.on('connect', () => socket.emit('front', !document.hidden && document.hasFocus()))
+Sound.front = (on) => socket.emit('front', !!on); const dressed = () => socket.emit('scene', { month: Season.month, season: Season.pick.season || '', fest: Season.pick.fest || '', shows: Season.fest }); socket.on('connect', dressed); Redress.start(dressed, word); socket.on('connect', () => socket.emit('front', !document.hidden && document.hasFocus()))
 Talk.emit = Manual.say = (kind, data) => socket.emit(kind, data)
 
 function furnish (renderer) {
-  Worlds.feet = () => { const who = me.on && you.placed ? you : her; return who.placed && who.pos.x < 5000 ? who.pos : null }
+  Worlds.feet = () => { const who = visit && !me.been ? you : me.on && you.placed ? you : her; return who.placed && who.pos.x < 5000 ? who.pos : null }
   Worlds.draw = renderer.render.bind(renderer); renderer.setOpaqueSort(Sight.order); Sky.build(scene); Worlds.build(scene); Mirror.build(scene, renderer.outputEncoding); if (picture) Props.paint(picture)
   lamps = [[8, 67, -6, 12, 0xffd9a0], [8, 65.5, -1, 9, 0xffd9a0], [2.5, 65.5, 14, 11, 0xffe2b8], [2.5, 65.5, 21, 10, 0xffe2b8], [0.5, 66, -3, 10, 0xffcfd8], [25, 66, 4, 10, 0xffe2b8], [36.5, 66, 8, 10, 0xffe2b8], [-12.5, 78, -9.5, 24, 0xfff0c8]].map(([x, y, z, far, color]) => {
     const l = new THREE.PointLight(color, 0, far, 1.4); l.position.copy(Planet.bend(new THREE.Vector3(x, y, z))); scene.add(l); return l
@@ -99,7 +99,8 @@ function fit (renderer) { // the picture always has the window's own proportions
   renderer.getSize(size)
   if (size.x !== innerWidth || size.y !== innerHeight) renderer.setSize(innerWidth, innerHeight)
 }
-let here = 'home'
+const visit = /[?&]visit/.test(location.search); let here = visit ? 'tokyo' : 'home' // visit: the window was opened for you to come in, so nothing is shown till you stand there (app/features/home.py)
+const eyes = () => (me.on || (visit && !me.been) ? you : her)
 function before (renderer, camera) {
   const now = performance.now(); const t = now / 1000; const dt = Math.min(0.1, (now - last) / 1000); last = now
   if (!lamps.length) furnish(renderer)
@@ -123,7 +124,7 @@ function before (renderer, camera) {
   Thunder.tick(dt, flying ? '' : here, me.on ? you : her)
   Shine.tick(t, dt, light, here, Sky.turn || cam.turn, scene.children.find((o) => o.isDirectionalLight), { night: Sky.night, cover: (WeatherShow.cover || 0), air: Sky.air, flying })
 
-  const who = me.on ? you : her
+  const who = eyes()
   if (who.placed) {
     const was = here; if (who.pos.x < 5000) here = Planet.of(who.pos.x).key; else if (rail) here = Planet.of(Shinkansen.seat(Date.now(), 0, +/shin(\d+)/.exec(who.pose)[1]).pos.x).key; else if (Whale.ride && Whale.ride.gone) here = Whale.ride.to
     if (here !== was && !flying && !Worlds.ready(here)) { document.body.classList.remove('ready'); cam.intro = true; cam.now = 66 } // set down where nothing is yet: the white cover, till it is there

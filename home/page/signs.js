@@ -77,26 +77,39 @@ const Signs = (() => {
   // painted once, when the letters and pictures are there, one picture a frame (busy: how many are still to come)
   G.busy = 0
   G.sheet = (all, straight = false) => G.pages(all, straight).next().value
+  // What has been painted once is kept by Edge as a picture, and is simply hung up the next time; for as long as the city is made the same way (built.js)
+  const Sheets = (() => {
+    const made = () => (window.caches && window.Built && Built.made ? 'signs-' + Built.made : ''); let store = null
+    const open = () => store || (store = caches.keys().then((all) => Promise.all(all.filter((k) => k.startsWith('signs-') && k !== made()).map((k) => caches.delete(k)))).then(() => caches.open(made())))
+    const name = (jobs) => { let a = 5381; let b = 52711; const s = JSON.stringify(jobs.map(([q, box]) => [look(q), box])); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a, 33) ^ c; b = Math.imul(b, 37) + c | 0 } return `/sheet/${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}` }
+    return {
+      get: (jobs) => made() ? open().then((c) => c.match(name(jobs))).then((r) => r && r.blob()).then((b) => b && createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })).catch(() => null) : null,
+      put: (jobs, canvas, then) => { if (!made()) { then(); return } canvas.toBlob((b) => { then(); if (b) open().then((c) => c.put(name(jobs), new Response(b))).catch(() => {}) }, 'image/webp', 1) }
+    }
+  })()
+  // (willReadFrequently: painted beside the graphics card, else each sheet has to be fetched back from it before it can go up as a texture)
   G.pages = function * (all, straight, stop = null) {
     const keys = new Map(); const looks = new Map(); for (const [b] of all) { if (stop && keys.size % 48 === 0) yield; const key = look(b); keys.set(b, key); if (!looks.has(key)) looks.set(key, { ...b }) }
     const [at, tall] = lay([...looks], stop ? 1024 : TALL); const sheets = tall.map((t) => {
-      const canvas = document.createElement('canvas'); canvas.width = WIDE; canvas.height = Math.max(4, t); const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4; map.pending = true; return { canvas, map, c: canvas.getContext('2d'), jobs: [], mine: [[], []] }
+      const canvas = document.createElement('canvas'); canvas.width = WIDE; canvas.height = Math.max(4, t); const map = new THREE.CanvasTexture(canvas); map.encoding = THREE.sRGBEncoding; map.anisotropy = 4; map.pending = true; return { canvas, map, c: canvas.getContext('2d', { willReadFrequently: true }), jobs: [], mine: [[], []] }
     })
     for (const [key, b] of looks) { const [n, ...box] = at.get(key); sheets[n].jobs.push([b, box]) }
     let grouped = 0
     for (const pair of all) { if (stop && ++grouped % 256 === 0) yield; const b = pair[0]; sheets[at.get(keys.get(b))[0]].mine[+!!b.dim].push(pair) }
+    if (stop) for (const q of sheets) q.kept = Sheets.get(q.jobs)
     const again = (n) => { const { c, map } = sheets[n]; for (const [b, box] of sheets[n].jobs) paint(c, b, box); map.needsUpdate = true }
     const wait = straight && sheets.length > 1; if (!stop && wait) G.busy += sheets.length; else if (!stop) sheets.forEach((q, n) => again(n))
     // the letters and the pictures come a little later; with all of them there the canvas itself is let go
     const pictures = [...looks.values()].filter((b) => b.img).map((b) => new Promise((resolve) => { const img = new Image(); img.onload = () => { b.pic = img; resolve() }; img.onerror = resolve; img.src = `folk/${b.img}.webp` }))
     Promise.all([document.fonts ? document.fonts.load('40px Hand', '店').catch(() => {}) : 0, ...pictures]).then(() => {
       if (stop) {
-        for (const { canvas, c, map, jobs } of sheets) {
-          let i = 0
-          map.paint = () => {
+        for (const { canvas, c, map, jobs, kept } of sheets) {
+          let i = 0; if (kept) { kept.then((done) => { if (!done) { map.paint = start; return } map.image = done; map.flipY = false; map.pending = false; map.needsUpdate = true; map.onUpdate = () => done.close(); canvas.width = canvas.height = 1 }) }
+          const start = () => {
             const [b, box] = jobs[i++]; paint(c, b, box)
-            if (i === jobs.length) { map.paint = null; map.pending = false; map.needsUpdate = true; map.onUpdate = () => { canvas.width = canvas.height = 1 } }
+            if (i === jobs.length) { map.paint = null; map.pending = false; map.needsUpdate = true; map.onUpdate = () => { Sheets.put(jobs, canvas, () => { canvas.width = canvas.height = 1 }) } }
           }
+          if (!kept) map.paint = start
         }
         return
       }

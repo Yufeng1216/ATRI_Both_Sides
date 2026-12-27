@@ -10,7 +10,7 @@ const TokyoMap = (() => {
   const P = typeof module !== 'undefined' ? require('./planet') : window.Planet; const W = typeof module !== 'undefined' ? require('./walk') : window.Walk
   const { sin, cos, PI, hypot } = Math; const o = P.get('tokyo'); const R = o.r; const BALL = R + 1
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-  const unit = (a) => { const l = hypot(...a); return a.map((q) => q / l) }; const mix = (a, b, k) => unit(a.map((q, i) => q + (b[i] - q) * k))
+  const unit = (a) => { const l = hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l] }; const mix = (a, b, k) => unit([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k])
   // name, how it is written there, in kana, the word of its voice (voice/): along the line, from Asakusa on
   const WARDS = [['浅草', '浅草', 'あさくさ', 'asakusa'], ['上野', '上野', 'うえの', 'ueno'], ['秋叶原', '秋葉原', 'あきはばら', 'akihabara'], ['池袋', '池袋', 'いけぶくろ', 'ikebukuro'], ['新宿', '新宿', 'しんじゅく', 'shinjuku'], ['原宿', '原宿', 'はらじゅく', 'harajuku'],
     ['涩谷', '渋谷', 'しぶや', 'shibuya'], ['台场', 'お台場', 'おだいば', 'odaiba'], ['六本木', '六本木', 'ろっぽんぎ', 'roppongi'], ['银座', '銀座', 'ぎんざ', 'ginza'], ['米花町', '米花町', 'べいかちょう', 'beika'], ['两国', '両国', 'りょうごく', 'ryogoku']].map(([name, sign, kana, key]) => ({ name, sign, kana, key }))
@@ -44,15 +44,15 @@ const TokyoMap = (() => {
   function loop (points) {
     const n = points.length; const far = [0]; for (let i = 0; i < n; i++) far.push(far[i] + Math.acos(Math.min(1, dot(points[i], points[(i + 1) % n]))) * BALL)
     const LONG = far[n]; const G = { LONG, points, far }
-    G.at = (s, off = 0) => {
+    G.at = (s, off = 0, bare = false) => { // bare: without its place on the map
       s = ((s % LONG) + LONG) % LONG; let a = 0; let b = n; while (b - a > 1) { const m = (a + b) >> 1; if (far[m] <= s) a = m; else b = m }
-      const get = (k) => points[(k + n) % n]; const k = (s - far[a]) / (far[a + 1] - far[a]); const v = mix(get(a), get(a + 1), k)
-      const t0 = get(a + 1).map((q, i) => q - get(a - 1)[i]); const t1 = get(a + 2).map((q, i) => q - get(a)[i]); let t = unit(t0).map((q, i) => q * (1 - k) + unit(t1)[i] * k); const d = dot(t, v); t = unit(t.map((q, i) => q - v[i] * d))
-      const right = cross(t, v); const p = off ? unit(v.map((q, i) => q + right[i] * off / BALL)) : v
+      const p0 = points[(a - 1 + n) % n]; const p1 = points[a % n]; const p2 = points[(a + 1) % n]; const p3 = points[(a + 2) % n]; const k = (s - far[a]) / (far[a + 1] - far[a]); const v = mix(p1, p2, k)
+      const t0 = unit([p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]]); const t1 = unit([p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]]); let t = [t0[0] * (1 - k) + t1[0] * k, t0[1] * (1 - k) + t1[1] * k, t0[2] * (1 - k) + t1[2] * k]; const d = dot(t, v); t = unit([t[0] - v[0] * d, t[1] - v[1] * d, t[2] - v[2] * d])
+      const right = cross(t, v); if (bare) return { v, t, right }; const p = off ? unit(v.map((q, i) => q + right[i] * off / BALL)) : v
       const [x, z] = flat(p); return { x, z, yaw: heading(p, right), v: p, t, right } // yaw: turned so that its x goes along the line and its z to the right
     }
     G.near = (v) => { let best = 0; let most = -2; for (let i = 0; i < n; i++) { const c = dot(v, points[i]); if (c > most) { most = c; best = i } } // [how far along, how far to the right]
-      let s = far[best]; for (let k = 0; k < 3; k++) { const q = G.at(s); s += dot(v, q.t) * BALL } const q = G.at(s); return [((s % LONG) + LONG) % LONG, dot(v, q.right) * BALL] }
+      let s = far[best]; for (let k = 0; k < 3; k++) { const q = G.at(s, 0, true); s += dot(v, q.t) * BALL } const q = G.at(s, 0, true); return [((s % LONG) + LONG) % LONG, dot(v, q.right) * BALL] }
     return G
   }
   const round = (list, gap, ...wides) => { // even steps, and every bend made round over so many blocks to each side

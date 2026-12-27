@@ -67,9 +67,9 @@ void main(){
   float rim = pow(1. - clamp(dot(normalize(vN), normalize(vE)), 0., 1.), 3.2); float slope = clamp(dot(normalize(vO), normalize(n + vec3(.25, .3, .2))), 0., 1.); k *= mix(1., .62 + .42 * slope, smoothstep(.01, .08, steep)); k = mix(k, vec3(1., .96, .93), rim * .25);
   vec3 lamp = vec3(1., .62, .28) * pool.r * (1. - light); gl_FragColor = vec4(k * (mix(vec3(.27, .31, .47), vec3(1.), light) + lamp * 1.25) + lamp * .1, .27 + .06 * shine); // the last: how much of a mirror it is (ink.js)
 }`
-  G.build = (scene, o, U, tools, lists) => {
-    const { data, long, rows } = KyotoLand.sheet(); const plan = new THREE.DataTexture(data, long, rows, THREE.RGBAFormat); plan.wrapS = THREE.RepeatWrapping; plan.magFilter = plan.minFilter = THREE.LinearFilter; plan.needsUpdate = true
-    U.plan = { value: plan }; U.pools = { value: G.pools(lists.lamps, lists.trees) }
+  G.build = function * (scene, o, U, tools, make) {
+    const { data, long, rows } = yield * KyotoLand.sheeting(); const lists = make(); yield; const plan = new THREE.DataTexture(data, long, rows, THREE.RGBAFormat); plan.wrapS = THREE.RepeatWrapping; plan.magFilter = plan.minFilter = THREE.LinearFilter; plan.needsUpdate = true
+    U.plan = { value: plan }; U.pools = { value: G.pools(lists.lamps, lists.trees) }; yield
     const m = new THREE.Mesh(mesh(), new THREE.ShaderMaterial({ uniforms: U, fragmentShader: tools + LOOK, vertexShader: 'varying vec3 vP; varying vec3 vN; varying vec3 vE; varying vec3 vO; void main(){ vP = position; vec4 m = modelViewMatrix * vec4(position, 1.); vO = normal; vN = normalize(normalMatrix * normal); vE = -m.xyz; gl_Position = projectionMatrix * m; }' }))
     m.position.set(...o.space); m.renderOrder = 0.5; scene.add(m); return m
   }

@@ -3,7 +3,7 @@
 'use strict'
 const Town = (() => {
   // [how far (x, z) is from the line, the nearest spot on it]
-  const away = (x, z, line) => { let best = [1e9]; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i]; const [c, d] = line[i + 1]; const u = c - a; const v = d - b; const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); const l = Math.hypot(x - a - u * t, z - b - v * t); if (l < best[0]) best = [l, a + u * t, b + v * t] } return best }
+  const away = (x, z, line) => { let best = [1e9]; let near = Infinity; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = line[i]; const [c, d] = line[i + 1]; const u = c - a; const v = d - b; const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); const p = x - a - u * t; const q = z - b - v * t; if (p * p + q * q > near) continue; const l = Math.hypot(p, q); if (l < best[0]) { best = [l, a + u * t, b + v * t]; near = l * l * 1.000001 } } return best }
   const circle = (r, n = 72) => Array.from({ length: n + 1 }, (_, i) => [r * Math.sin(i * 2 * Math.PI / n), r * Math.cos(i * 2 * Math.PI / n)])
   // ----- footprints: [x, z, turned, half its width, how far it reaches back, how far to the front] -----
   const lean = (x, z, BALL) => { const far = Math.hypot(x, z) || 1e-6; const a = far / BALL; const [k, n] = [-z / far, x / far]; return { v: [x / far * Math.sin(a), Math.cos(a), z / far * Math.sin(a)], turn: (p, w = 1) => { const [c, s] = [Math.cos(a), Math.sin(a) * w]; const u = [-k, 0, -n]; const d = (u[0] * p[0] + u[2] * p[2]) * (1 - c); return [p[0] * c - u[2] * p[1] * s + u[0] * d, p[1] * c + (u[2] * p[0] - u[0] * p[2]) * s, p[2] * c + u[0] * p[1] * s + u[2] * d] } } }

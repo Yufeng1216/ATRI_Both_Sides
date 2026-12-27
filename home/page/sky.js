@@ -86,9 +86,14 @@ const Sky = (() => {
     }
     scene.add(puffs); clouds.push(puffs); (about[o.key] = about[o.key] || []).push(puffs)
   }
+  // Kyoto's ground takes a while to lay out, and is not seen from anywhere else: it is done a little at a time once everything else is there,
+  // or at once when somebody goes there (worlds.js)
+  S.waiting = {}; const laid = function * (job, key) { (about[key] = about[key] || []).push(yield * job); delete S.waiting[key] }
+  S.need = (key) => { const job = S.waiting[key]; if (job) while (!job.next().done); }
+  S.idle = (ms) => { const end = performance.now() + ms; for (const key in S.waiting) while (S.waiting[key] && performance.now() < end) S.waiting[key].next(); window.Heavens.idle() }
   function planet (scene, o, index, white, deepMaterial, heaps) {
     const mid = new THREE.Vector3(...o.space); const R = o.r
-    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; { const m = window.Ground.build(scene, o, U); if (m) (about[o.key] = about[o.key] || []).push(m) } if (o.key === 'tokyo') { puffy(scene, o, white, heaps, 44, 39, 2.1); puffy(scene, o, white, heaps, 38, 52, 1.5, 1.1) }; return U }
+    if (o.dry) { const U = { t: time, light, land: { value: null }, bare: { value: 1 } }; { const m = window.Ground.build(scene, o, U); if (m && m.next) S.waiting[o.key] = laid(m, o.key); else if (m) (about[o.key] = about[o.key] || []).push(m) } if (o.key === 'tokyo') { puffy(scene, o, white, heaps, 44, 39, 2.1); puffy(scene, o, white, heaps, 38, 52, 1.5, 1.1) }; return U }
     puffy(scene, o, white, heaps, 17, 14, 0.8)
 
     // the sea: a dark ball, and over it a clear one with waves that knows where the land is

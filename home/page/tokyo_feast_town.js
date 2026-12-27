@@ -126,26 +126,31 @@ const FeastTown = (() => {
     return [edge, door]
   }
   // the draw of a house, and what it wears just now
-  T.wear = (kind, ward, draw, fest = Season.fest) => {
-    const kit = KIT[fest]; if (!kit || !HOUSE.test(kind)) return draw; const style = STYLE[ward] || 0
+  T.wear = (kind, ward, draw, fest = null) => { // fest: null: whatever is on when it is drawn, or drawn again
+    if (!HOUSE.test(kind)) return draw; const style = STYLE[ward] || 0
     return (f, i) => {
-      const from = {}; for (const k in f.parts) from[k] = f.parts[k].length; draw(f, i); const wall = Dress.front(f, from); if (!wall) return
-      const n = i * 7 + kind.length * 3 + (kind.charCodeAt(kind.length - 1) % 5); const [edge, door] = measure(f, from); const W = min(wall.w, 1.72) - 0.06; const z = max(wall.d, edge) + 0.05
+      let fit = f.fit // measured before (../city.js): the house itself need not be drawn again
+      if (!fit) { const from = {}; for (const k in f.parts) from[k] = f.parts[k].length; draw(f, i); const wall = Dress.front(f, from); if (!wall) return; fit = f.fitted = [wall.w, wall.h, wall.d, ...measure(f, from)] }
+      const n = i * 7 + kind.length * 3 + (kind.charCodeAt(kind.length - 1) % 5); const wall = { w: fit[0], h: fit[1], d: fit[2] }; const [, , , edge, door] = fit; const W = min(wall.w, 1.72) - 0.06; const z = max(wall.d, edge) + 0.05; f.worn((f) => {
+      const kit = KIT[fest ?? Season.fest]; if (!kit) return
       f.at(0, 2.78, z, () => { kit.eave(f, W, n); if (style === 1) bulbs(f, W, 0.12, LOUD, 0.13); else if (style === 2) bulbs(f, W, 0.12, [[0xffe8c0, 0xffffff]], 0.1) })
       const y = min(wall.h - 0.15, 4.75); if (y > 4) for (const k of pm) f.at(k * (W - 0.3), y, wall.d + 0.04, () => kit.wall(f, y - 3, k, n + (k > 0 ? 0 : 1)))
       if (n % 5 < (style === 1 ? 4 : 2)) f.at(0, wall.h + 0.12, wall.d - 0.62, 0, style === 1 ? 1.25 : 1, () => kit.roof(f, n >> 1))
       for (const k of pm) f.at(k * (W - 0.24), 0.06, max(door, wall.d - 0.2) + 0.28, () => kit.foot(f, k, n))
       if (style === 1 && wall.h > 5.4) glow(f, () => { const c = pick(LOUD, n); for (const k of pm) f.box(0.05, wall.h - 5.0, 0.05, c, k * (W + 0.02), (wall.h + 5.0) / 2, wall.d + 0.05) }) // tubes up the edges
       if (style === 2 && wall.h > 5.4) glow(f, () => { for (let k = 0; k < 26; k++) f.ball(0.026, [0xffe8c0, 0xffffff], (k % 2 ? 1 : -1) * (W + 0.02), 5 + (wall.h - 5) * (k / 26), wall.d + 0.06) })
+      })
     }
   }
 
   // shops with a name of their own, and the stations: along the edge and beside the door. w: half their width
-  T.shop = (ward, w, draw, reach, fest = Season.fest, high = 2.78) => {
-    const kit = KIT[fest]; if (!kit) return draw; const style = STYLE[ward] || 0
+  T.shop = (ward, w, draw, reach, fest = null, high = 2.78) => {
+    const style = STYLE[ward] || 0
     return (f, i) => {
-      const from = {}; for (const k in f.parts) from[k] = f.parts[k].length; draw(f, i); const n = i * 5 + round(w * 7); const [edge, door] = measure(f, from, reach); if (edge < 0.2) return; const W = max(0.8, min(w, 2.6) - 0.12)
+      let fit = f.fit; if (!fit) { const from = {}; for (const k in f.parts) from[k] = f.parts[k].length; draw(f, i); fit = f.fitted = measure(f, from, reach) } const n = i * 5 + round(w * 7); const [edge, door] = fit; if (edge < 0.2) return; const W = max(0.8, min(w, 2.6) - 0.12); f.worn((f) => {
+      const kit = KIT[fest ?? Season.fest]; if (!kit) return
       f.at(0, high, edge + 0.06, () => { kit.eave(f, W, n); if (style) bulbs(f, W, 0.12, style === 1 ? LOUD : [[0xffe8c0, 0xffffff]], 0.13) }); for (const k of pm) f.at(k * (W - 0.12), 0.06, max(door, 0.4) + 0.28, () => kit.foot(f, k, n)); if (n % 2) f.at(0, high + 0.35, max(0.3, edge - 0.5), 0, 0.8, () => kit.roof(f, n >> 1))
+      })
     }
   }
 

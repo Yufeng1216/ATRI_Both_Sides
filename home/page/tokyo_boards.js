@@ -163,9 +163,9 @@ const Boards = (() => {
   // Signs.sheet copies pic once per atlas entry. Keep the serialisable key on the board.
   function print (f, id, x, y, z, w, h, dim = false) {
     const b = { art: id, at: [x, y, z], w, h, dim, dots: Math.min(155, 465 / Math.max(w, h)), bg: '#191633' }
-    if (typeof document !== 'undefined') Object.defineProperty(b, 'pic', { enumerable: true, get: () => art(id, w / h) })
-    f.sign(b)
+    f.sign(picture(b))
   }
+  const picture = (b) => { if (typeof document !== 'undefined') Object.defineProperty(b, 'pic', { enumerable: true, get: () => art(b.art, b.w / b.h) }); return b } // (built.js too)
   function panel (f, x, y, w, h, face, frame = ink, depth = .24) {
     if (face == null || (face.t && !face.kind && Ads.turn('copy/' + face.t) >= 3)) return
     for (const s of pm) f.box(.064, h * .86, depth, steel, x + s * w * .37, y, depth / 2)
@@ -320,7 +320,7 @@ const Boards = (() => {
       }
     })
   }
-  return { dress }
+  return { dress, picture }
 })()
 if (typeof window !== 'undefined') window.Boards = Boards
 if (typeof module !== 'undefined') module.exports = Boards

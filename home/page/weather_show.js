@@ -88,7 +88,8 @@ ${body}
     scene.add(rain, flakes)
   }
   const LEAF = { sakura: { one: 0xffd3df, two: 0xffb3c8, size: 0.038, sink: 0.62, sway: 0.5, spin: 1.3, wind: 0.6, much: 0.12 }, autumn: { one: 0xffcf3a, two: 0xe88a2a, size: 0.05, sink: 0.8, sway: 0.5, spin: 1.6, wind: 0.5, much: 0.04 } }; const SNOW = { one: 0xffffff, two: 0xe4eefc, size: 0.036, sink: 1.15, sway: 0.28, spin: 0, wind: 0.35 }
-  let mine = null; let kind = null; const turn = new THREE.Matrix4(); const undo = new THREE.Quaternion(); const step = new THREE.Vector3()
+  let mine = null; let kind = null; S.fresh = () => { kind = null } // another season (redress.js): other leaves in the air
+  const turn = new THREE.Matrix4(); const undo = new THREE.Quaternion(); const step = new THREE.Vector3()
 
   // here: on which planet; flying: on the whale; people: who may put up an umbrella
   S.tick = (scene, t, dt, here, flying, camera, people) => {

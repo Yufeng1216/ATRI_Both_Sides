@@ -139,9 +139,10 @@ const Sites = (() => {
   const list = (q) => !q ? [] : Array.isArray(q[0]) ? q : [q]; const box = (name, p) => { const s = p[3] || 1; const [w, back, front] = SIZE[name]; return [p[0], p[1], p[2] || 0, w * s, back * s, front * s] }
   const round1 = (box) => { const c = Town.corners(box, 0).map(([p, , q]) => [box[0] + p, box[1] + q]); return c.concat(c.map((p, i) => [(p[0] + c[(i + 1) % 4][0]) / 2, (p[1] + c[(i + 1) % 4][1]) / 2])) }
   const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+  const laid = node ? process.env.LAID !== 'no' && require('./laid').tokyo : window.Laid && window.Laid.tokyo
   Map.WARDS.forEach((w, i) => {
-    const t = WARDS[w.key]; const where = (p, name) => [p[0], p[1], p[2] || 0, (p[3] || 1) * (GROW[name] || 1.5)]
-    for (const name in t.places) { const q = t.places[name]; t.places[name] = Array.isArray(q[0]) ? q.map((p) => where(p, name)) : where(q, name) }
+    const t = WARDS[w.key]; const had = laid && laid[w.key]; const where = (p, name) => [p[0], p[1], p[2] || 0, (p[3] || 1) * (GROW[name] || 1.5)]
+    if (!had) for (const name in t.places) { const q = t.places[name]; t.places[name] = Array.isArray(q[0]) ? q.map((p) => where(p, name)) : where(q, name) }
     t.avenue = null; const own = Map.avenue.map((v) => local(i, v)).filter(([x, z]) => hypot(x, z) < E + 4); if (own.length > 8) t.avenue = own.filter((_, k) => k % 4 === 0 || k === own.length - 1)
     t.rings = Map.rings.map((v) => local(i, v)).filter(([x, z]) => hypot(x, z) < 26)
     const lines = [...t.streets, ...(t.avenue ? [[t.avenue, 2.9, 'street', 'avenue']] : [])]
@@ -149,7 +150,7 @@ const Sites = (() => {
     const ground = (x, z) => { const v = Map.way(i, x, z); return over.every((n) => Math.asin(dot3(v, n)) * (Map.R + 1) > 0.12) && Math.abs(Map.rail.near(v)[1]) > 1.9 } // on its own ground, clear of the rails
     const clear = (x, z, more) => t.squares.every(([, a, b, u, v]) => hypot((x - a) / (u + more), (z - b) / (v + more)) > 1) && t.rings.every(([a, b]) => hypot(x - a, z - b) > 4.3 + more)
     const all = Object.entries(t.places).flatMap(([name, q]) => list(q).map((p) => box(name, p))); all.push([0, E - 4.06, 0, 4.1, 1.6, 2.7]); if (t.shelter) all.push([...t.shelter, 2, 1, 1.4])
-    t.ground = ground; t.clear = clear
+    t.ground = ground; t.clear = clear; if (had) { [t.places, t.people] = had; return } // worked out before (../laid.js)
     for (const [name, street, side, from] of t.row || []) { // into the row of its street
       const size = GROW[name] || 1.5; let put = null
       for (const road of street.split(' ').map((id) => lines.find((q) => q[3] === id) || lines.find((q) => q[3] === 'avenue')).filter(Boolean)) for (const s of side ? [side] : [1, -1]) for (let n = 0; n < 2 && !put; n++) for (let [line, wide, what] = road, deep = wide + pave(wide, what) + SIZE[name][2] * size, k = n ? 0.5 : from + SIZE[name][0] * size; k < long(line) && !put; k += 0.2) {
@@ -159,9 +160,9 @@ const Sites = (() => {
       if (!put) throw new Error(`no room for ${name} in ${w.key}`)
       t.places[name] = t.places[name] ? [...list(t.places[name]), put] : put
     }
-    const had = []; t.people = t.people.map(([who, x, z]) => { // on the pavement, or by the side of a lane
-      let best = null; for (const [l, wide, what] of lines) for (const s of [-1, 1]) for (let k = 0.6; k < long(l) - 0.6; k += 0.4) { const off = what === 'street' ? wide + 0.75 : wide - 0.35; const [a, b] = beside(l, k, s * off); const far = hypot(a - x, b - z); if ((best && far >= best[0]) || had.some(([p, q]) => hypot(p - a, q - b) < 1.7) || !ground(a, b) || !lines.every(([m, half, kind]) => m === l || Town.away(a, b, m)[0] > half + (kind === 'street' ? 0.3 : -0.8)) || all.some((q) => Town.touch([a, b, 0, 0.45, 0.45, 0.45], q, 0.1, Map.R)) || t.squares.some(([kind, p, q, u, v]) => kind === 'water' && hypot((a - p) / (u + 0.5), (b - q) / (v + 0.5)) < 1)) continue; best = [far, a, b] }
-      had.push([best[1], best[2]]); return [who, best[1], best[2]]
+    const stand = []; t.people = t.people.map(([who, x, z]) => { // on the pavement, or by the side of a lane
+      let best = null; for (const [l, wide, what] of lines) for (const s of [-1, 1]) for (let k = 0.6; k < long(l) - 0.6; k += 0.4) { const off = what === 'street' ? wide + 0.75 : wide - 0.35; const [a, b] = beside(l, k, s * off); const far = hypot(a - x, b - z); if ((best && far >= best[0]) || stand.some(([p, q]) => hypot(p - a, q - b) < 1.7) || !ground(a, b) || !lines.every(([m, half, kind]) => m === l || Town.away(a, b, m)[0] > half + (kind === 'street' ? 0.3 : -0.8)) || all.some((q) => Town.touch([a, b, 0, 0.45, 0.45, 0.45], q, 0.1, Map.R)) || t.squares.some(([kind, p, q, u, v]) => kind === 'water' && hypot((a - p) / (u + 0.5), (b - q) / (v + 0.5)) < 1)) continue; best = [far, a, b] }
+      stand.push([best[1], best[2]]); return [who, best[1], best[2]]
     })
   })
   // who sits on the three blankets in the park, and who serves in a shop: [who, x, z] in the measure of the place

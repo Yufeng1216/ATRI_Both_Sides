@@ -59,8 +59,9 @@ function pavements () {
 // The setting out of Tokyo, for the window (tokyo_plan.js).
 function written () { const { things, lines, all, deals } = globalThis.TokyoPlan.plan; return JSON.stringify({ deals, things, lines, all: all.map((q) => [q.houses, q.boxes]), ways: globalThis.Bustle.short() }, (k, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v) }
 
-if (!isMainThread) parentPort.postMessage(one(workerData)); else if (require.main === module) { // each planet on a thread of its own
+if (!isMainThread) { if (typeof workerData === 'string') parentPort.postMessage(one(workerData)) } else if (require.main === module) { // each planet on a thread of its own
   const only = process.argv.slice(2); const all = [...WORLDS, 'home']; const wrong = only.find((key) => !all.includes(key)); if (wrong) throw new Error('no such planet: ' + wrong)
+  const laid = require('./laid'); if (laid.due()) laid.write()
   const old = only.length ? { ground: unpack('ground.bin'), far: require('./far.json'), sight: unpack('sight.bin') } : null
   Promise.all(all.map((key) => old && !only.includes(key) ? [key, [old.ground[key], old.far[key], '', old.sight[key]]] : new Promise((resolve, reject) => { const w = new Worker(__filename, { workerData: key }); w.on('message', (r) => { console.log(r[2]); resolve([key, r]) }); w.on('error', reject) }))).then((all) => {
     for (const [name, n] of [['ground', 0], ['sight', 3]]) fs.writeFileSync(path.join(__dirname, name + '.bin'), pack(Object.fromEntries(all.map(([key, r]) => [key, r[n]]))))
@@ -69,4 +70,4 @@ if (!isMainThread) parentPort.postMessage(one(workerData)); else if (require.mai
   })
 }
 
-module.exports = { scenes, made }
+module.exports = { scenes, made, ORDER }
