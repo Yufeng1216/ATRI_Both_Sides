@@ -107,7 +107,7 @@ const KyotoLand = (() => {
     const w = L.RIVER.w; for (const p of L.RIVER.pieces) paint(unit(p.a.map((q, i) => q + p.b[i])), p.long * R / 2 + w[p.i] + 4, 1, 4, (v) => { const [d, t] = piece(v, p.a, p.b, p.n, p.long); return d - (w[p.i] + (w[p.i + 1] - w[p.i]) * t) })
     for (const k in M.PONDS) { const list = M.PONDS[k]; const c = unit([0, 1, 2].map((i) => list.reduce((n, q) => n + q[0][i], 0))); paint(c, max(...list.map((q) => M.apart(c, q[0]) + q[1])) + 3, 1, 4, (v) => max(circles(v, list), -L.isle(v))) }
     const plaza = M.spot('eki', 0, 10.6).v; paint(plaza, 6.4, 0, 1.6, (v) => M.apart(v, plaza) - 4.8); const eki = M.SITES.eki; paint(eki.v, 17, 0, 1.6, (v) => box(v, eki, 0.8))
-    for (const s of sites) if (/shop|row|home|bath/.test(s.kind || '')) paint(M.go(s.v, s.f, s.front + 0.1), s.w + 2, 0, 1.6, (v) => { const c = dot(v, s.v); return max(abs(dot(v, s.right) / c * R) - s.w, abs(dot(v, s.f) / c * R - s.front - 0.3) - 0.5) }) // before the doors
+    for (const s of sites) if (/shop|row|home|bath|mise/.test(s.kind || '')) paint(M.go(s.v, s.f, s.front + 0.1), s.w + 2, 0, 1.6, (v) => { const c = dot(v, s.v); return max(abs(dot(v, s.right) / c * R) - s.w, abs(dot(v, s.f) / c * R - s.front - 0.3) - 0.5) }) // before the doors
     { const g = M.GRAVEL; const [a, b, c, d] = g.box; paint(M.spot(g.on, (a + c) / 2, (b + d) / 2).v, hypot(c - a, d - b) / 2 + 1.6, 3, 1.6, (v) => flatBox(v, g)) }
     for (const y of M.YARDS) paint(M.spot(y.on, y.x, y.z).v, hypot(y.w, y.d) + 1.6, 3, 1.6, (v) => flatBox(v, { on: y.on, box: [y.x - y.w, y.z - y.d, y.x + y.w, y.z + y.d] }))
     return { data, long, rows }

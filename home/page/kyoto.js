@@ -1,6 +1,6 @@
 // Kyoto, Tokyo's small neighbour: a quiet town whose four sides lie in four seasons at once. What stands where comes from
 // kyoto_map.js, how it looks from kyoto_kit.js, kyoto_houses.js, kyoto_sights.js, kyoto_station.js and kyoto_inside.js.
-/* global Arches, Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, KyotoGion, KyotoMaple, BambooFar */
+/* global Shapes, KyotoMap, KyotoLand, KyotoGreen, KyotoKit, KyotoHouses, KyotoSights, KyotoStation, KyotoInside, KyotoGround, KyotoAir, KyotoFolk, KyotoGion, KyotoMaple, KyotoMarket, BambooFar */
 'use strict'
 const Kyoto = (() => {
   const M = KyotoMap; const L = KyotoLand; const K = KyotoKit; const T = KyotoSights; const { C, H, both, each } = K; const { sin, cos, PI, max, round, abs } = Math
@@ -63,7 +63,7 @@ const Kyoto = (() => {
   function town (S) {
     for (const s of Object.values(M.SITES)) if (s.kind === 'row') site(S, s.key, (f) => s.corner ? KyotoGion.corner(f, s) : KyotoHouses.row(f, s)); else if (/shop|home|bath/.test(s.kind || '')) KyotoInside.parts(s.key).forEach((part) => site(S, s.key, (f) => part(f, s)))
     put(S, [0, 1, 0], [0, 0, 1], (f) => KyotoStation.shed(f)); put(S, [0, 1, 0], [0, 0, 1], (f) => KyotoStation.inside(f))
-    KyotoGion.build(S, { site, spot, run })
+    KyotoGion.build(S, { site, spot, run }); KyotoMarket.build(S, { site, spot })
     // platforms over the river's edge: straw mats, low tables, paper lamps, a rail to the water
     const deck = M.DECKS.find((d) => d.key === 'yuka'); for (let i = 0; i < 4; i++) spot(S, 'kamo', -6.12, -6.9 + i * 4.6, 90, (f) => { f.box(4.6, 0.1, 3.5, [0x9a7a54, 0xc9a877], 0, -0.05, 0); each(12, (j) => f.box(0.02, 0.012, 3.5, C.wood, -2.2 + j * 0.4, 0.003, 0)); for (const x of [-2.1, 0, 2.1]) for (const z of [-1.5, 1.55]) K.pole(f, x, -1.7, z, 1.7, 0.085, C.wood); f.box(4.6, 0.2, 0.12, C.wood, 0, -0.18, 1.6); T.rail(f, -2.3, 1.68, 2.3, 1.68, 0, { h: 0.62, c: C.pale, gap: 0.75 }); if (i === 0) T.rail(f, 2.24, -1.6, 2.24, 1.68, 0, { h: 0.62, c: C.pale }); if (i === 3) T.rail(f, -2.24, -1.6, -2.24, 1.68, 0, { h: 0.62, c: C.pale }); table(f, 0, 0.45, i); for (const k of both) { K.andon(f, k * 2.02, 0, 1.38, 0.8, {}); K.post(f, k * 2.24, 0, -1.6, 2.3, 0.07); K.post(f, k * 2.24, 0, 1.62, 2.3, 0.07) } K.bar(f, C.wood, [-2.24, 2.28, 1.62], [2.24, 2.28, 1.62], 0.05); each(4, (j) => K.chochin(f, -1.7 + j * 1.13, 1.98, 1.62, 0.8, { c: j % 2 ? [0xff5a34, 0xffc8a0] : [0xffb45e, 0xfff4d0] })) }, { h: deck.h })
     // red benches and umbrellas
@@ -76,7 +76,7 @@ const Kyoto = (() => {
 
   function green (S) {
     const { trees, lamps } = KyotoGreen.lists()
-    for (const t of trees) { if (Arches.under(...M.flat(t.v))) continue; const f0 = M.unit(M.cross(t.v, [0.3, 0.2, 0.9])); put(S, t.v, f0, (f) => { const o = { seed: t.seed, s: t.s }; if (t.kind === 'pine') K.pine(f, o); else if (t.kind === 'cedar') K.cedar(f, o); else if (t.kind === 'willow') K.willow(f, o); else if (t.kind === 'bamboo') f.at(0, 0, 0, t.seed, t.s, () => BambooFar.bamboo(f, t.seed)); else K.tree(f, { ...o, kind: t.kind }) }) }
+    for (const t of trees) { const f0 = M.unit(M.cross(t.v, [0.3, 0.2, 0.9])); put(S, t.v, f0, (f) => { const o = { seed: t.seed, s: t.s }; if (t.kind === 'pine') K.pine(f, o); else if (t.kind === 'cedar') K.cedar(f, o); else if (t.kind === 'willow') K.willow(f, o); else if (t.kind === 'bamboo') f.at(0, 0, 0, t.seed, t.s, () => BambooFar.bamboo(f, t.seed)); else K.tree(f, { ...o, kind: t.kind }) }) }
     for (const q of lamps) put(S, q.v, q.f, (f) => q.earth ? K.toro(f, 0, 0, 0, 0.8) : K.lamp(f, 0.95))
     // brushwood fences along the bamboo path, low hoops along the pond
     const free = (d) => (v) => L.lanes(v) < d || L.water(v) < 0.5; const path = L.lane('竹の道'); const seen = (v) => { const [x, z] = M.on('take', v); return M.dot(v, M.SHEETS.take.c) < 0.7 || x < -11.5 || x > 15 || z < -5 || z > 8 }; for (const k of both) run(S, path, k * (path.w + 0.32), 1.5, (f, i, l) => K.fence(f, 0, 0, l * 1.04, 'brush', { h: 0.95, ry: H }), { skip: (v) => seen(v) || free(0.2)(v) })
@@ -84,7 +84,7 @@ const Kyoto = (() => {
   }
   function build (S) {
     S.ground = (x, z) => 64 + L.high(M.from(x - S.o.mid[0], z - S.o.mid[1]))
-    S.later(() => sights(S)); S.later(() => { const [x, z, a] = Arches.kyoto(); S.put(x, z, a, Arches.market) }); S.later(() => town(S)); S.later(() => lanes(S)); S.later(() => green(S)); doors(S); if (window.KyotoAir) { S.later(() => KyotoAir.build(S, { put, spot, within })); KyotoFolk.build(S) }
+    S.later(() => sights(S)); S.later(() => town(S)); S.later(() => lanes(S)); S.later(() => green(S)); doors(S); if (window.KyotoAir) { S.later(() => KyotoAir.build(S, { put, spot, within })); KyotoFolk.build(S) }
   }
   return { build, put, spot, within, ground: (scene, o, U, tools) => { const { glow, fallen } = KyotoGreen.lists(); return KyotoGround.build(scene, o, U, tools, { lamps: glow, trees: fallen }) }, get rise () { return L.rise }, get LAND () { return '' } }
 })()

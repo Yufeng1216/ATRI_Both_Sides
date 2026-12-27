@@ -62,7 +62,7 @@ const KyotoMap = (() => {
     ['haru', 5.15, -9.3, -90, 1.5, 3], ['haru', -5.15, -9.3, 90, 1.5, 3],
     ['haru', -12.2, 5.9, 90, 2.1, 3], ['haru', -12.6, 10.6, 90, 2.2, 3], ['haru', -13.1, 15.4, 87, 2.1, 3], ['haru', -3.8, 15.4, -90, 2, 2.4], ['haru', -3.8, 10.6, -90, 2.2, 2.4],
     ['haru', -10.7, -10.4, 0, 2.1, 2.5], ['haru', -15.1, -10.4, 0, 2.1, 2.5],
-    ['haru', 10.7, -2.2, -90, 2.1, 2.7], ['haru', 10.7, 2.5, -90, 2.3, 2.7], ['haru', 10.6, 7.2, -92, 2.1, 2.7], ['haru', 10.3, 11.9, -94, 2.2, 2.7],
+    ['haru', 10.7, -2.2, -90, 2.1, 2.7], ['haru', 10.7, 2.5, -90, 2.3, 2.7], null, null, // (where the market street is now)
     ['gion', -5.2, -10.2, 90, 2.2, 3], ['gion', -5.2, -2.8, 90, 2.2, 3], ['gion', -5.2, 1.7, 90, 2.2, 3], ['gion', -5.2, 6.2, 90, 2.2, 3], ['gion', -5.2, 10.8, 90, 2.3, 3],
     ['gion', 5.2, -13, -90, 2.1, 3], ['gion', 5.2, -8.5, -90, 2.1, 3], ['gion', 5.2, 3.8, -90, 2.1, 3], ['gion', 5.2, 8.2, -90, 2.1, 3], ['gion', 5.2, 12.5, -90, 2.2, 3.05, 3.05, 'corner'],
     ['kamo', -10.8, -6.6, 90, 2.3, 2], ['kamo', -10.8, 0, 90, 2.3, 2.7], ['kamo', -10.8, 6.6, 90, 2.3, 2.7],
@@ -71,7 +71,12 @@ const KyotoMap = (() => {
     ['yuki', 5.2, 7, -90, 2.1, 3], ['yuki', 5.2, 11.4, -90, 2, 3], ['yuki', -5.2, 8.6, 90, 2.2, 3],
     ['kado', -7.5, -1.2, 180, 2, 2.9], ['kado', -6.3, -10.8, 0, 2.2, 2.6]
   ]
-  ROWS.forEach((q, i) => { const [k, at] = machiya(i, ...q.slice(0, 7)); site(k, at); S[k].kind = 'row'; S[k].n = i; S[k].corner = q[7] === 'corner' })
+  ROWS.forEach((q, i) => { if (!q) return; const [k, at] = machiya(i, ...q.slice(0, 7)); site(k, at); S[k].kind = 'row'; S[k].n = i; S[k].corner = q[7] === 'corner' })
+
+  // the covered market street over a stretch of 音羽 lane (kyoto_market.js): from z on, n shops to a side, `step` wide each
+  const Q = M.SHOTEN = { on: 'haru', x: 6.5, z: 5, n: 5, step: 2.9 }
+  for (let i = 0; i < 2 * Q.n; i++) { const west = i < Q.n; const k = 'mise' + i; site(k, [Q.on, Q.x + (west ? -3.35 : 3.35), Q.z + (i % Q.n + 0.5) * Q.step, west ? 90 : -90, Q.step / 2, 1.6, 2.1]); S[k].kind = 'mise'; S[k].n = i }
+  M.arcade = (v, more = 0) => { if (dot(v, M.SHEETS[Q.on].c) < 0.7) return false; const [x, z] = M.on(Q.on, v); return Math.abs(x - Q.x) < 1.75 + more && z > Q.z - more && z < Q.z + Q.n * Q.step + more } // whether v is under its roof
 
   // ----- lanes: [half the width, what it is laid with, how high at each point (or null: as it comes), points] -----
   const at = (on, x, z) => M.spot(on, x, z).v
@@ -134,7 +139,7 @@ const KyotoMap = (() => {
   const door = (key, more = 0.9) => { const s = S[key]; return M.flat(go(s.v, s.f, s.front + more)) }; const mark = (name, on, x, z) => [name, ...M.flat(at(on, x, z))]
   M.door = door
   M.MARKS = [mark('清水寺', 'kiyo', 3, -0.4), mark('八坂塔', 'haru', 0, -6.3), ['京都站', 0, 6.6], mark('伏见稻荷', 'inari', 0, -13.2), mark('金阁寺', 'kin', 0, 10.4), mark('渡月桥', 'ogura', 0, -7.2), mark('花见小路', 'gion', 0, 0), mark('鸭川飞石', 'kamo', 5.6, 9.8), mark('石庭', 'yuki', -10.4, -4.8), mark('红叶亭', 'ogura', -0.2, 7), mark('竹林小径', 'take', 3, 1.4), mark('二年坂', 'haru', -7.4, 8), // (where people live is on no map)
-    ['月见庵', ...door('tsukimi')], ['和服店', ...door('kimono')], ['和伞铺', ...door('akane')], ['香与纸', ...door('shizuku')], ['汤豆腐', ...door('toan')], ['山茶汤', ...door('tsubaki')], mark('千本鸟居', 'inari', 6.6, 4), mark('川床', 'kamo', -8.6, 3.3), mark('音羽瀑布', 'kiyo', 12.4, -2.6), mark('四季之树', 'minami', 0, 5.4), mark('大梵钟', 'minami', 0, -7.6), ['月见通商店街', -31.2, -48.1]]
+    ['月见庵', ...door('tsukimi')], ['和服店', ...door('kimono')], ['和伞铺', ...door('akane')], ['香与纸', ...door('shizuku')], ['汤豆腐', ...door('toan')], ['山茶汤', ...door('tsubaki')], mark('千本鸟居', 'inari', 6.6, 4), mark('川床', 'kamo', -8.6, 3.3), mark('音羽瀑布', 'kiyo', 12.4, -2.6), mark('四季之树', 'minami', 0, 5.4), mark('大梵钟', 'minami', 0, -7.6), mark('月见通商店街', 'haru', 6.5, 3.8)]
   return M
 })()
 if (typeof module !== 'undefined') module.exports = KyotoMap; else window.KyotoMap = KyotoMap

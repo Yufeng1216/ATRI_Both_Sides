@@ -33,7 +33,7 @@ void main(){ float d = length(q), k = a; if (kind < 1.5) { d = length(vec2(q.x, 
   }
   // under one of the roofs one can go under
   const ROOMS = Object.values(M.SITES).filter((s) => /shop|home|bath|temple/.test(s.kind || '') || s.key === 'hondo'); const v = new THREE.Vector3()
-  A.under = (p) => { v.copy(p).sub(core); const l = v.length(); v.divideScalar(l); const q = [v.x, v.y, v.z]; if (l > 33 + 12) return false; if (v.y > 0.8 && Math.abs(v.x / v.y * 33) < 10 && v.z / v.y * 33 > -6.6 && v.z / v.y * 33 < 4.6 && l < 38) return true
+  A.under = (p) => { v.copy(p).sub(core); const l = v.length(); v.divideScalar(l); const q = [v.x, v.y, v.z]; if (l > 33 + 12) return false; if (v.y > 0.8 && Math.abs(v.x / v.y * 33) < 10 && v.z / v.y * 33 > -6.6 && v.z / v.y * 33 < 4.6 && l < 38) return true; if (M.arcade(q) && l < 33 + 5.4) return true
     return ROOMS.some((s) => { const c = M.dot(q, s.v); if (c < 0.9) return false; const x = M.dot(q, s.right) * 33; const z = M.dot(q, s.f) * 33; return Math.abs(x) < s.w - 0.2 && z > -s.back + 0.2 && z < s.front - 0.5 && l < 33 + (s.h || L.high(q)) + 2.7 }) }
   A.tick = (scene, t, dt, here, flying, camera, who) => {
     if (!cloud) build(scene); if (cloud) { const on = here === 'kyoto' && !flying; const { U } = cloud; const to = on && !A.under(camera.position) ? 1 : 0; U.much.value = !on ? 0 : U.much.value + (to - U.much.value) * (1 - exp(-dt * 4)); cloud.visible = U.much.value > 0.01; U.t.value = t % 3600; U.night.value = Sky.night; U.light.value = 1 - Sky.night * 0.72 }

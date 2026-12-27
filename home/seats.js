@@ -9,7 +9,7 @@ const Sites = require('./page/tokyo_sites')
 const Hotel = require('./page/tokyo_hotel_up')
 const Mansion = require('./page/tokyo_mansion')
 const Cellars = require('./page/cellars')
-const Arches = require('./page/arches')
+const Gado = require('./page/gado')
 const KyotoSpots = require('./page/kyoto_spots')
 const Family = require('./page/tokyo_family')
 // in the shops: what one does on most of their seats, instead of only sitting there (page/tokyo_inside.js)
@@ -72,7 +72,7 @@ const SEATS = {
     ...Hotel.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('hotel'), [x, y - 0.16, z], yaw, { say, does, pose, ...(pose === 'sleep' ? { look: yaw } : {}) }) }),
     // the tower of flats at the bay, and what lies under the streets
     ...Mansion.SEATS.map(({ at: [x, y, z], look: [u, v], say, does, pose, item }) => { const yaw = Math.atan2(-u, -v); return inside('tokyo', Sites.at('mansion'), [x, y - 0.16, z], yaw, { say, does, pose, ...(item ? { item } : {}), ...(pose === 'sleep' ? { look: yaw } : {}) }) }), ...Cellars.seats(),
-    ...Arches.SIT.map(([x, z, s]) => inside('tokyo', Arches.tokyo(), [x, 0.2, z], s * -PI / 2, { say: '坐下喝一杯', does: '坐在れんが横丁的啤酒箱桌边喝汽水、听电车开过', pose: 'sit+tea', item: 'soda' })), ...Arches.STOOL.map(([x, z]) => inside('tokyo', Arches.tokyo(), [x, 0.2, z], 0, { say: '坐到吧台前', does: '坐在れんが横丁拱洞里的吧台前吃烤串', pose: 'sit+tea', item: 'yakitori' })),
+    ...Gado.SEATS.map(([b, x, z, yaw, say, does, item, high]) => inside('tokyo', Gado.at(b), [x, high - 0.22, z], yaw, { say, does, pose: 'sit+tea', item })), // the bars under the expressway
     ...Family.seats(), // in the homes of those who live here
     // the benches under the ginkgo trees of the university
     ...[0, 1, 2].flatMap((i) => [-0.35, 0.35].map((x) => inside('tokyo', Sites.at('campusbench', i), [x, 0.44, 0.02], Math.PI, { say: '坐在银杏树下', does: '坐在东大银杏道的长椅上', pose: 'sit' }))),

@@ -260,7 +260,7 @@ flowchart LR
     BL["tokyo_blocks_fine、_busy、_calm<br/>每个区自己的楼：雅致、热闹、安静"] --> FC["tokyo_facades：哪个区的哪栋楼穿什么<br/>tokyo_tone：街面以上转冷色，窗子夜里内透<br/>tokyo_depths：核心商业区隔着玻璃看得见的房间<br/>tokyo_uppers：方正的楼层和平屋顶<br/>tokyo_trim：瓷砖缝、排气罩、管线和屋顶小物"] --> PN
     DS["tokyo_dress：量出每面外墙，分给<br/>tokyo_boards：热闹街区的巨幅海报、袖看板<br/>tokyo_blend：从店面往上一层层变冷的过渡"] --> PN
     LX["tokyo_dome：东京巨蛋，夜里打紫光<br/>tokyo_luxe：富人区名店楼、石凳、煤气灯<br/>tokyo_park：能走上屋顶的银座公园"] --> PN
-    SHU["shuto：首都高，街道上面的第二层路面、匝道、走高架的路线（shuto_line：走向数据）<br/>tokyo_shuto：高架的样子（shuto_walls：隔音墙）；shuto_cars：高架上的其他车"] --> PN
+    SHU["shuto：首都高，街道上面的第二层路面、匝道、走高架的路线（shuto_line：走向数据）<br/>tokyo_shuto：高架的样子（shuto_walls：隔音墙）；shuto_cars：高架上的其他车<br/>gado：上野那段高架底下的居酒屋"] --> PN
     HB["tokyo_hanabi_time、tokyo_hanabi<br/>隅田川花火大会，天黑就一直放"] --> PN
     SF["tokyo_street.js<br/>人行道上立着和铺着的东西"] --> PN
     WF["tokyo_wayfind.js<br/>蓝色路牌、车站出口牌、周边地图牌（按 E 看）"] --> PN
@@ -284,7 +284,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     KM["kyoto_map.js、kyoto_land.js<br/>东西摆在哪，山、河、季节"] --> KY["kyoto.js"]
-    KK["kyoto_kit.js<br/>屋顶、纸门、灯笼、门帘"] --> KH["kyoto_houses、kyoto_sights、kyoto_inside、kyoto_station、<br/>kyoto_maple（红叶亭和瀑布）、kyoto_gion（花见小路）"] --> KY
+    KK["kyoto_kit.js<br/>屋顶、纸门、灯笼、门帘"] --> KH["kyoto_houses、kyoto_sights、kyoto_inside、kyoto_station、<br/>kyoto_maple（红叶亭和瀑布）、kyoto_gion（花见小路）、<br/>kyoto_market（有顶棚的商店街）"] --> KY
     KG["kyoto_ground、kyoto_green、kyoto_air<br/>石板路、树、天上飘的东西"] --> KY
     KF["kyoto_folk.js、kyoto_fox.js<br/>几个灰色路人、守神社的白狐"] --> KY
     KS["kyoto_spots.js<br/>在那里能做什么，两个家"] --> PLC["../seats.js、../uses.js、../kyoto_homes.js"]

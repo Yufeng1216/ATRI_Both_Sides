@@ -30,7 +30,7 @@ const KyotoGreen = (() => {
     // lamps along the lanes, now left, now right
     const lit = (v, wide, much) => glow.push([v, wide, much]); const glow = []
     for (const l of L.LANES) { if (/千本|池|路地|渡月/.test(l.name)) continue; const long = L.long(l); let k = 0; for (let s = 2.2; s < long - 1; s += l.laid === 'stone' ? 5.2 : 6.4) { for (const side of [k % 2 ? 1 : -1, k % 2 ? -1 : 1]) { const q = L.along(l, s, side * (l.w + 0.26)); if (L.lanes(q.v) < 0.16 || L.water(q.v) < 0.8 || sites.some((t) => L.box(q.v, t) < 0.2) || trees.some((t) => M.apart(t.v, q.v) < 0.7) || lamps.some((t) => M.apart(t.v, q.v) < 3.4) || L.deck(q.v) > -8 || free.slice(1, 4).some(([c, r]) => M.apart(q.v, c) < r)) continue; lamps.push({ v: q.v, f: q.right.map((x) => -x * side), name: l.name, earth: l.laid === 'earth' }); lit(q.v, 2.7, 0.75); break } k++ } }
-    for (const s of sites) { const door = M.go(s.v, s.f, s.front + 0.5); if (s.kind === 'row') lit(door, 2.2, s.on === 'gion' ? 0.7 : 0.45); else lit(door, 3.2, 0.7) }
+    for (const s of sites) { const door = M.go(s.v, s.f, s.front + 0.5); if (s.kind === 'mise') lit(door, 3.4, 0.95); else if (s.kind === 'row') lit(door, 2.2, s.on === 'gion' ? 0.7 : 0.45); else lit(door, 3.2, 0.7) }
     const tunnel = L.lane('千本鳥居'); for (let s = 5; s < L.long(tunnel); s += 3) lit(L.along(tunnel, s).v, 2, 0.5)
     for (const [on, x, z, w, m] of [['eki', 0, 9, 6, 0.6], ['eki', 0, 0, 9, 0.5], ['kiyo', 3, 1, 5, 0.6], ['kamo', -6, -5, 3, 0.7], ['kamo', -6, 0, 3, 0.7], ['kamo', -6, 5, 3, 0.7], ['kin', -1, -3.4, 4, 0.5], ['minami', 0, 0, 5, 0.4]]) lit(M.spot(on, x, z).v, w, m)
     const fallen = trees.filter((t) => /cherry|maple|gold|green/.test(t.kind)).map((t) => [t.v, 2.6 * t.s, 0.62])
