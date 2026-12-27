@@ -1,7 +1,7 @@
 // Inside your car: pale seats with stitched seams, a bare board with a strip of wood that runs on into the doors, one large screen, a
 // wheel with two little rollers, two trays that charge a telephone, a thin line of light for the night. Everything the same lacquer
 // as outside (car_paint.js), lit from its own lamps.
-/* global CarPaint, THREE */
+/* global CarCharm, CarPaint, THREE */
 'use strict'
 const CarCabin = (() => {
   const C = { SCREEN: [0, 0.788, -0.4125, -0.16, 0] }; const { PI, cos, sin, abs, sign } = Math; const H = PI / 2; const both = [1, -1]
@@ -39,11 +39,11 @@ const CarCabin = (() => {
     // the screen's back and foot, sun blinds
     coat(0.8, () => { f.turn(0, 0.788, -0.42, -0.16, 0, 0, () => f.soft(0.342, 0.202, 0.013, 0.006, 0x090a0d, 0, 0, 0)); f.tube([[0, 0.76, -0.435], [0, 0.73, -0.49]], 0.018, INK) });
     coat(0.05, () => { for (const x of [-0.24, 0.24]) f.soft(0.26, 0.01, 0.1, 0.004, 0xd8d3c8, x * 0.8, 1.125, -0.06, 0.3) })
-    // tissues for whoever cries at films, and a small whale that hangs from the roof
-    coat(0.05, () => { f.add(cushion(0.05, 0.034, 0.075, 0.9), 0x4a86c0, 0.035, 1.045, -0.185); f.egg(0.018, 0.01, 0.028, 0xe8f0f6, 0.035, 1.036, -0.2); for (const s of both) f.egg(0.018, 0.004, 0.012, 0x4a86c0, 0.035 + s * 0.014, 1.052, -0.143, 0, s * 0.6); f.rod(0.0015, 0.0015, 0.1, 0xe8e2d2, 0.035, 1.111, -0.185); f.soft(0.12, 0.05, 0.09, 0.01, 0x2f4d86, -0.36, 0.745 + 0.028, 1.23); f.egg(0.03, 0.03, 0.02, 0xffffff, -0.36, 0.805, 1.23) })
+    // tissues for whoever cries at films (the small whale under the roof swings: car_charm.js)
+    coat(0.05, () => { f.soft(0.12, 0.05, 0.09, 0.01, 0x2f4d86, -0.36, 0.745 + 0.028, 1.23); f.egg(0.03, 0.03, 0.02, 0xffffff, -0.36, 0.805, 1.23) })
   }
   C.build = (g, parts) => {
-    const cloth = CarPaint.make('CABIN'); g.add(CarPaint.mesh(cloth, room))
+    const cloth = CarPaint.make('CABIN'); g.add(CarPaint.mesh(cloth, room)); CarCharm.build(g, cloth, cushion)
     const wheel = CarPaint.mesh(cloth, (f, coat) => {
       coat(0.12, () => { f.add(new THREE.TorusGeometry(0.126, 0.0145, 14, 54), 0x1b1d23, 0, 0, 0); f.add(cushion(0.105, 0.075, 0.035, 0.6), 0x24272e, 0, -0.004, -0.002); for (const s of both) f.turn(s * 0.085, -0.002, 0, 0, 0, s * 0.06, () => f.soft(0.09, 0.03, 0.014, 0.006, 0x1b1d23, 0, 0, 0)); f.soft(0.034, 0.08, 0.013, 0.006, 0x1b1d23, 0, -0.078, 0) })
       coat(1.25, () => { for (const s of both) f.add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.011, 14), STEEL, s * 0.066, 0, 0.012); f.add(new THREE.TorusGeometry(0.0128, 0.0018, 6, 20), STEEL, 0, -0.004, 0.0165) }); coat(0, () => { for (let k = 0; k < 4; k++) f.add(new THREE.TorusGeometry(0.1262, 0.0149, 6, 3, 0.02), 0x44484f, 0, 0, 0, 0, 0, k * H + 0.75) })

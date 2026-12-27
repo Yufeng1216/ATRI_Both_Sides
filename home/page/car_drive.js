@@ -5,6 +5,7 @@
 const Drive = (() => {
   const node = typeof module !== 'undefined'
   const W = node ? require('./walk') : window.Walk; const P = node ? require('./planet') : window.Planet
+  const E = node ? require('./car_ease') : window.CarEase // the soft foot
   const S = node ? require('./shuto') : window.Shuto // the expressway: a second floor over the streets
   const roads = () => (node ? require('./tokyo_roads') : window.Roads)
   const { sin, cos, tan, abs, min, max, hypot, atan2, ceil, floor } = Math
@@ -46,6 +47,7 @@ const Drive = (() => {
       else if (gas > 0) c.v = c.v < 0 ? min(0, c.v + D.STOP * gas * dt) : c.v < top ? min(top, c.v + D.PULL * gas * dt) : max(top, c.v - roll)
       else if (gas < 0) c.v = c.v > 0.05 ? max(0, c.v + D.STOP * gas * dt) : max(D.BACK * gas, c.v + 6 * gas * dt)
       else c.v -= min(abs(c.v), roll) * Math.sign(c.v)
+    } else if (ctl.a !== undefined) { c.v = c.v < 0 ? min(0, c.v + 9 * dt) : max(0, c.v + ctl.a * dt)
     } else if (gas > 0) c.v += (c.v < 0 ? 13 : 6.4 * max(0, 1 - c.v / (D.EASY * (0.35 + 0.65 * gas)))) * gas * dt; else if (gas < 0) c.v = c.v > 0.05 ? max(0, c.v + 13 * gas * dt) : max(D.BACK * gas, c.v + 4 * gas * dt); else c.v -= min(abs(c.v), (ctl.hold ? 13 : 2.6) * dt) * Math.sign(c.v)
     const most = 0.78 / (1 + abs(c.v) * 0.11); c.steer = (c.steer || 0) + (max(-1, min(1, ctl.turn || 0)) * most - (c.steer || 0)) * (1 - Math.exp(-dt * 7))
     const v = W.way(o, c.x, c.z); let yaw = c.yaw + c.v / AXLE * tan(c.steer) * dt
@@ -112,7 +114,7 @@ const Drive = (() => {
   D.round = (o, line, i, who) => {
     const R = o.r + 1; let at = -1; let near = 1.6; for (let k = i; k < min(line.length - 3, i + 22); k++) { const p = line[k].v; const d = hypot(p[0] - who[0], p[1] - who[1], p[2] - who[2]) * R; if (d < near) { near = d; at = k } } if (at < 0) return null
     const off = (k, w) => { const { v, t } = line[k]; return unit(add(v, cross(v, t), w / R)) }; const s = dot(add(who, line[at].v, -1), cross(line[at].v, line[at].t)) * R // to its left
-    let best = null; for (const side of [1, -1]) for (const extra of [1.45, 1.75]) { const w = s + side * extra; const list = line.slice(); let bad = 0; for (let k = max(i, at - 11); k <= min(line.length - 1, at + 11); k++) { const e = w * (0.5 + 0.5 * cos(Math.PI * max(0, abs(k - at) - 3) / 8)); const v = off(k, e); const h = ground(o, v, W.high(W.at(o, line[k].v))); bad += D.stuck(o, v, line[k].t, h) ? 1 : 0; list[k] = { v, t: line[k].t } } if (bad) continue; for (let k = max(i, at - 11); k <= min(line.length - 2, at + 11); k++) list[k] = { v: list[k].v, t: flatten(add(list[k + 1].v, list[max(0, k - 1)].v, -1), list[k].v) }; if (!best || abs(w) < best.w) best = { w: abs(w), list } }
+    let best = null; for (const side of [1, -1]) for (const extra of [1.7, 1.5, 1.95]) { const w = s + side * extra; const list = line.slice(); let bad = 0; for (let k = max(i, at - 11); k <= min(line.length - 1, at + 11); k++) { const e = w * (0.5 + 0.5 * cos(Math.PI * max(0, abs(k - at) - 3) / 8)); const v = off(k, e); const h = ground(o, v, W.high(W.at(o, line[k].v))); bad += D.stuck(o, v, line[k].t, h) ? 1 : 0; list[k] = { v, t: line[k].t } } if (bad) continue; for (let k = max(i, at - 11); k <= min(line.length - 2, at + 11); k++) list[k] = { v: list[k].v, t: flatten(add(list[k + 1].v, list[max(0, k - 1)].v, -1), list[k].v) }; if (!best || abs(w) < best.w) best = { w: abs(w), list } }
     return best && best.list
   }
 
@@ -145,21 +147,22 @@ const Drive = (() => {
   const between = (a, b, R) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * R
   // Cars that will be where it is about to be: world.meets(way, seconds from now) says whether one is there then
   class Pilot {
-    constructor (line) { this.line = line; this.i = 0; this.still = 0; this.tries = 0; this.turns = null; this.think = null; this.says = '' }
+    constructor (line) { this.line = line; this.foot = new E.Foot(); this.behind = new Map(); this.i = 0; this.still = 0; this.tries = 0; this.turns = null; this.think = null; this.says = '' }
     get left () { return (this.line.length - 1 - this.i) * 0.5 }
       // what it does with the wheel and the pedal this moment; null when it has arrived, false when it cannot get on
-    tick (o, c, world, dt) { const ctl = this._tick(o, c, world, dt); if (ctl) ctl.calm = true; return ctl }
+    tick (o, c, world, dt) { const ctl = this._tick(o, c, world, dt); if (ctl) { ctl.calm = true; if (ctl.a === undefined) this.foot.a = 0; if (!ctl.pose) { const turn = this.turn || 0; const most = 5 * dt; ctl.turn = this.turn = turn + max(-most, min(most, ctl.turn - turn)) } } return ctl } // the hands do not jerk either
+    get bends () { if (this.bent !== this.line) { this.bent = this.line; this.slow = E.bends(this.line, 0.5, D.CRUISE) } return this.slow }
     _tick (o, c, world, dt) {
       const R = o.r + 1; const v = W.way(o, c.x, c.z); const t = W.turned(v, nose(c.yaw)); const r = cross(t, v); const { line } = this; const gap = (p) => hypot(p[0] - v[0], p[1] - v[1], p[2] - v[2]) * R
       let best = Infinity; for (let i = max(0, this.i - 4); i < min(line.length, this.i + 14); i++) { const d = gap(line[i].v); if (d < best) { best = d; this.i = i } }
-      if (this.i >= line.length - 2 || (this.i >= line.length - 5 && gap(line[line.length - 1].v) < 0.9)) return abs(c.v) < 0.15 ? null : { gas: 0, turn: 0, hold: true }
+      if (this.i >= line.length - 2 || (this.i >= line.length - 5 && gap(line[line.length - 1].v) < 0.9)) { if (abs(c.v) < 0.15) return null; const a = this.foot.tick(c.v, 0, dt, 0.5 + gap(line[line.length - 1].v)); return { gas: a / 6, a, turn: 0 } }
       if (this.think) { // a few milliseconds of every frame
         if (abs(c.v) < 0.05) { const end = clock() + 5; do { const q = this.think.next(); if (q.done) { this.think = null; this.turns = q.value; this.n = 0; if (!this.turns || ++this.tries > 9) return false; break } } while (clock() < end) } return { gas: 0, turn: 0, hold: true }
       }
       if (this.turns) { // forward and back, as it was thought out
         const list = this.turns; const q = list[min(list.length - 1, floor(this.n))]; const next = list[min(list.length - 1, floor(this.n) + 4)]; this.says = '掉头'
         for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R * q.gear; if (z > 0 && z < 2.9 && abs(dot(d, r)) * R < 1.3) { this.says = '等人走过去'; return { gas: 0, turn: 0, hold: true, pose: q, v: 0 } } }
-        this.n += dt * (next.gear !== q.gear ? 0.7 : 1.7) / BIT; if (this.n >= list.length) { this.turns = null; this.think = null; this.still = 0; return { gas: 0.2, turn: 0 } }
+        this.n += dt * (next.gear !== q.gear ? 0.7 : 1.7) / BIT; if (this.n >= list.length) { this.turns = null; this.think = null; this.still = 0; return { gas: 0.2, a: 0.3, turn: 0 } }
         return { gas: 0, turn: 0, pose: q, v: q.gear * 1.5 }
       }
       { const l = line[min(line.length - 1, this.i + 1)]; if ((this.i < 3 && best > 1.1) || dot(l.t, t) < 0.6 || best > 2.2 || this.stops) { this.stops = false; this.think = D.turn(o, c, line, this.i); return { gas: 0, turn: 0, hold: true } } }
@@ -167,23 +170,41 @@ const Drive = (() => {
       if (near < 0.4) { if (abs(c.v) < 0.1) this.stops = true; return { gas: 0, turn: 0, hold: true } }
       const ahead = min(line.length - 1, this.i + Math.round(2 * (near ? 1.1 : 1.5 + abs(c.v) * 0.24))); const g = add(line[ahead].v, v, -1); const [x, z] = [dot(g, r) * R, dot(g, t) * R]; const bend = atan2(-x, z); let turn = max(-1, min(1, atan2(2 * AXLE * sin(bend), hypot(x, z)) / (0.78 / (1 + abs(c.v) * 0.11))))
       if (near) { const most = 0.78 / (1 + abs(c.v) * 0.11); let free = near; for (const d of [0, 0.22, -0.22, 0.45, -0.45, 0.8, -0.8, 1.3, -1.3]) { const k = max(-1, min(1, turn + d)); const n = reach(k * most) || 9; if (n > free) { free = n; turn = k; if (n === 9) break } } if (free === 9 && near >= 1) near = undefined } // a little more this way or that, and it gets by
-      const base = line[this.i].pace || D.CRUISE; let want = base; for (let i = this.i; i < min(line.length, this.i + 40); i += 4) if (line[i].pace && line[i].pace < base) want = min(want, line[i].pace + (i - this.i) * 0.3); for (let i = this.i; i < min(line.length, this.i + 12); i += 3) want = min(want, base * max(0.34, (dot(line[i].t, t) - 0.35) / 0.65) + (i - this.i) * 0.06)
-      want = min(want, 0.7 + this.left * 0.8); if (near) want = min(want, 1.1); if (abs(bend) > 1.2) want = min(want, 1.6); this.says = ''
-      for (const q of world.gates || []) if (q.shut) { const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1.5 && z < 9 && abs(dot(d, r)) * R < 3.4) { want = min(want, max(0, z - 5) * 0.9); this.says = '等电车过去' } }
-      const road = this.line; for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R; const width = this.passes > this.i ? 0.95 : 1.15; let by = 9; for (let k = this.i; k < min(road.length, this.i + 16); k++) by = min(by, between(road[k].v, p, R)); if (z > 0 && z < 6.4 && by < width) { want = min(want, max(0, z - 2.7) * 1.1); this.says = '前面有人'; this.who = p } }
+      const base = line[this.i].pace || D.CRUISE; let want = base; let room = Infinity; const slow = this.bends; const sees = min(line.length, this.i + 24 + ceil(c.v * 4)); for (let i = this.i; i < sees; i++) want = min(want, E.before((i - this.i) * 0.5 - 0.3, slow[i])); for (let i = this.i; i < min(line.length, this.i + 5); i += 2) want = min(want, base * max(0.34, (dot(line[i].t, t) - 0.35) / 0.65) + 0.6)
+      const stop = (far, hard = far) => { want = min(want, far < 0.15 ? 0 : E.before(far)); room = min(room, hard) } // to stand there; hard: and there it must stand
+      want = min(want, 0.15 + E.before(this.left - 0.6, 0, 1.3)); if (near) want = min(want, 1.1); if (abs(bend) > 1.2) want = min(want, 1.6); this.says = ''
+      for (const q of world.gates || []) if (q.shut) { const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1.5 && z < 15 && abs(dot(d, r)) * R < 3.4) { stop(z - 5, z - 3); this.says = '等电车过去' } }
+      const road = this.line; for (const p of world.people || []) { const d = add(p, v, -1); const z = dot(d, t) * R; const width = this.passes > this.i ? 0.95 : 1.15; let by = 9; for (let k = this.i; k < min(road.length, this.i + 26); k++) by = min(by, between(road[k].v, p, R)); if (z > 0 && z < 11 && by < width) { stop(z - 3.5, z - 2.4); this.says = '前面有人'; this.who = p } }
       if (this.says === '前面有人' && abs(c.v) < 0.12) { this.waits = (this.waits || 0) + dt; if (this.waits > 2.6 && !world.stays) { this.waits = 0; const way = D.round(o, line, this.i, this.who); if (way) { this.line = way; this.passes = this.i + 26; this.stops = false } } } else if (!this.says) this.waits = 0
-      for (const q of world.cars || []) { if (dot(q.t, t) < 0.4) continue; const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z > 1 && z < 7 && abs(dot(d, r)) * R < 0.95) want = min(want, max(0, z - 3.6) * 1.3) }
+      const seen = new Map(); for (const q of world.cars || []) { // how fast the one ahead goes shows in how the gap changes
+        if (dot(q.t, t) < 0.4) continue; const d = add(q.v, v, -1); const z = dot(d, t) * R; if (z < 1 || z > 15 || abs(dot(d, r)) * R > (z > 7 ? 1.3 : 0.95)) continue
+        const was = this.behind.get(q); let lead = was ? was.lead : c.v; if (was && dt > 0) lead += (max(0, min(9, c.v + (z - was.z) / dt)) - lead) * (1 - Math.exp(-dt * 4)); seen.set(q, { z, lead }); const gap = z - 3; want = min(want, E.follow(gap, lead, c.v)); room = min(room, gap - 0.25 + lead * lead / 8); if (gap < 1.6 && lead < 0.4) this.says = '跟着前车'
+      } this.behind = seen
       if (world.meets) { // whoever comes across, or towards it in its lane: it lets them pass first
-        const pace = max(1.6, c.v); let clash = 0; for (let k = 3; k < 15 && !clash; k += 2) { const q = line[min(line.length - 1, this.i + k)]; if (world.meets(q.v, q.t, k * 0.5 / pace, v, t)) clash = k * 0.5 }
-        if (clash && !(this.bold > 0)) { want = min(want, max(0, clash - 2.6) * 1.1); this.says = '让车先走'; if (abs(c.v) < 0.15) { this.lets = (this.lets || 0) + dt; if (this.lets > 5) { this.lets = 0; this.bold = 3 } } } else if (!clash) this.lets = 0
+        const pace = max(1.6, c.v); let clash = 0; for (let k = 3; k < 23 && !clash; k += 2) { const q = line[min(line.length - 1, this.i + k)]; if (world.meets(q.v, q.t, k * 0.5 / pace, v, t)) clash = k * 0.5 }
+        if (clash) this.shy = { far: clash, at: this.i, secs: 0.6 }; else if (this.shy && (this.shy.secs -= dt) > 0) clash = max(0.5, this.shy.far - (this.i - this.shy.at) * 0.5) // (not on and off again)
+        if (clash && !(this.bold > 0)) { stop(clash - 2.6, clash - 1); this.says = '让车先走'; if (abs(c.v) < 0.15) { this.lets = (this.lets || 0) + dt; if (this.lets > 5) { this.lets = 0; this.bold = 3 } } } else if (!clash) this.lets = 0
         if (this.bold > 0) this.bold -= dt
       }
-      const gas = want < 0.12 ? -1 : c.v > want + 0.25 ? -min(1, (c.v - want) * 0.7) : min(1, max(0, (want - c.v) * 0.9 + 0.12))
+      if (this.passes > this.i) want = min(want, 1.9) // round somebody: at a walk
+      if (near) room = min(room, near + 0.1); const a = this.foot.tick(c.v, want, dt, room)
       if (want > 0.5 && abs(c.v) < 0.2) { this.still += dt; if (this.still > 0.7) { this.still = 0; this.stops = true } } else if (c.v > 1.5) { this.still = 0; if (this.tries && this.i > (this.at || 0) + 4) { this.tries = 0; this.at = this.i } }
-      return gas < 0 && c.v < 0.05 ? { gas: 0, turn, hold: true } : { gas, turn }
+      return want < 0.12 && c.v < 0.05 ? { gas: 0, turn, hold: true } : { gas: a / 6, a, turn, want }
     }
   }
   D.Pilot = Pilot
+  // Caught at the roadside, a corner of it over a kerb or in a wall: the nearest spot where it stands free, looking much the same way
+  D.freed = (o, c, reach = 3) => {
+    const R = o.r + 1; const v = W.way(o, c.x, c.z); const t = W.turned(v, nose(c.yaw)); const r = cross(t, v); let best = null
+    for (let far = 0; far <= reach; far += 0.3) {
+      for (let k = 0; k < (far ? 16 : 1); k++) for (const a of [0, 0.25, -0.25, 0.6, -0.6, 1.1, -1.1]) {
+        const w = k * Math.PI / 8; const q = unit(add(add(v, t, cos(w) * far / R), r, sin(w) * far / R)); const u0 = flatten(t, q); const u = unit(add(u0, cross(q, u0), tan(a))); const n = W.at(o, q); const y = deck(o, q, c.y) !== null ? deck(o, q, c.y) : n === 255 || n === 0 ? null : W.high(n); if (y === null || abs(y - c.y) > 1.2 || D.stuck(o, q, u, y, true) || D.stuck(o, q, u, y)) continue
+        const cost = far + abs(a) * 0.8; if (!best || cost < best.cost) { const g = W.turned(q, u, true); const [x, z] = W.flat(o, q); best = { cost, x, y, z, yaw: atan2(-g[0], -g[2]) } }
+      }
+      if (best && best.cost < far + 0.3) break
+    }
+    return best
+  }
   // is there somebody right before it, for whom it stops whoever drives
   D.saves = (o, c, people) => { if (c.v < 0.4) return false; const v = W.way(o, c.x, c.z); const t = W.turned(v, nose(c.yaw)); const r = cross(t, v); const R = o.r + 1; return people.some((p) => { const d = add(p, v, -1); const z = dot(d, t) * R; return z > 0 && z < 2.1 + c.v * c.v / 22 && abs(dot(d, r)) * R < 0.95 }) }
   // how far p is from its side; 0: at it

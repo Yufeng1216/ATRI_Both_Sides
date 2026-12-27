@@ -1,7 +1,7 @@
 // Your car in the window: driving it (car_drive.js), letting it drive, calling it, and all one sees and hears of it. The window
 // is what drives; ../car.js keeps where it stands and tells the others. Keys at the wheel: as on foot, and Q lets it drive by itself
 // to the spot chosen on the map, F or a click is the horn (car_horn.js), 3 on foot calls it to you. On a pad: the triggers are the pedals.
-/* global CarFeel, CarHorn, CarLamps, CarModel, CarPaint, CarSound, Drive, Shuto, ShutoCars, Globe, Guide, Manners, Measure, Pad, Planet, Residents, Rumble, Shapes, THREE, Traffic, Train, Walk, WeatherCars */
+/* global CarCharm, CarFeel, CarHorn, CarLamps, CarModel, CarPaint, CarSound, Drive, Shuto, ShutoCars, Globe, Guide, Manners, Measure, Pad, Planet, Residents, Rumble, Shapes, THREE, Traffic, Train, Walk, WeatherCars */
 'use strict'
 const Car = (() => {
   const C = { at: null, on: false, self: false, gear: 'P', rush: 0 }; // rush: how much wider one sees, the faster
@@ -40,7 +40,7 @@ const Car = (() => {
     const ctl = pilot.tick(o(), c, { gates: (above ? [] : gates || []).filter((g) => close(g.v, 0.98)).map((g) => ({ v: g.v, shut: Train.soon(now, g.v) })), stays: !!goal.you, people: above ? list : list.concat(Manners.crossing(near)), meets: above ? null : Manners.meets, cars: above ? ShutoCars.about() : Traffic.about(near) }, dt)
     if (goal.you && you && pilot.says === '前面有人' && abs(c.v) < 0.12 && Walk.apart(o(), c, you) < 5) { quiet(); send(true); say('车到了'); Rumble.feel(160, 0.25, 0, 4); return { hold: true } } // it is you it waits for
     if (ctl === null) { const { name, you: mine } = goal; quiet(); send(true); say(mine ? '车到了' : `到了${name ? ' ' + name : ''}`); Rumble.feel(160, 0.25, 0, 4); return { hold: true } }
-    if (ctl === false) { if (anew < 2) { go(goal, true); return { hold: true } } quiet(); say('它自己过不去，换你来开'); return { hold: true } }
+    if (ctl === false) { if (anew < 2) { go(goal, true); return { hold: true } } if (free(C.at)) { anew = 0; return { hold: true } } quiet(); say('它自己过不去，换你来开'); return { hold: true } }
     return ctl
   }
 
@@ -73,8 +73,18 @@ const Car = (() => {
     const now = performance.now(); const least = C.self ? 0.08 : 1; const go = c.v > least || (foot > 0.1 && c.v > -0.1); const back = c.v < -least || (foot < -0.1 && c.v < 0.1); if (go || back || abs(c.v) > 0.08 || (C.self && (pilot || think))) rolled = now
     return back ? 'R' : go ? 'D' : now - rolled > 3500 ? 'P' : C.gear === 'P' && C.self ? 'D' : C.gear
   }
+  // Caught at the roadside: the pedal is down and it does not come away. Then it is set free, softly, onto the nearest spot where it stands clear.
+  let tried = 0; let since = null; let lift = null
+  function free (c) { const q = Drive.freed(o(), c); if (!q) return false; lift = { from: { ...c }, to: q, k: 0 }; c.v = 0; tried = 0; since = null; return true }
+  function caught (c, ctl, dt) {
+    if (lift) { lift.k = min(1, lift.k + dt / 0.8); const s = lift.k * lift.k * (3 - 2 * lift.k); const { from, to: q } = lift; for (const a of ['x', 'y', 'z']) c[a] = from[a] + (q[a] - from[a]) * s; c.yaw = Drive.wrap(from.yaw + Drive.wrap(q.yaw - from.yaw) * s); c.v = 0; c.steer = 0; if (lift.k === 1) { lift = null; if (C.self && goal) go(goal, true) } return true }
+    const push = !ctl.hold && !ctl.pose && (abs(ctl.gas || 0) > 0.25 || (ctl.want || 0) > 0.5); if (!push) { tried = max(0, tried - dt * 0.5); since = null; return false }
+    if (!since || Walk.apart(o(), c, since) > 0.35) { since = { x: c.x, z: c.z }; tried = 0; return false }
+    tried += dt; if (tried > 1.3 && free(c)) { if (C.on) say('车卡住了，挪出来了'); return true } return false
+  }
   function move (c, ctl, dt) {
-    for (let left = dt; left > 1e-5;) { const d = min(left, 0.034, 0.32 / max(1, abs(c.v))); left -= d; const r = Drive.step(o(), c, ctl, d); if (r.hit > 0.9) { crash(r.hit); if (C.on) CarFeel.crash(min(1, r.hit / 9)) } else if (r.scrape > 1.5 && C.on) CarFeel.scrape(min(1, r.scrape / 8), (c.steer || 0) > 0); if (r.bump && C.on && abs(c.v) > 1 && performance.now() - jolt > 240) { jolt = performance.now(); const k = min(1, r.bump * 2.2 * abs(c.v) / 6); CarFeel.kerb(k); CarSound.kerb(k * 0.3) } }
+    if (caught(c, ctl, dt)) return
+    for (let left = dt; left > 1e-5;) { const d = min(left, 0.034, 0.32 / max(1, abs(c.v))); left -= d; const r = Drive.step(o(), c, ctl, d); if (r.hit > 0.9) { crash(r.hit); if (C.on) CarFeel.crash(min(1, r.hit / 9)) } else if (r.scrape > 1.5 && C.on) CarFeel.scrape(min(1, r.scrape / 8), (c.steer || 0) > 0); if (r.bump && C.on && abs(c.v) > 1 && performance.now() - jolt > 240) { jolt = performance.now(); const k = min(1, r.bump * 2.2 * abs(c.v) / 6); CarFeel.kerb(k); CarCharm.knock(k); CarSound.kerb(k * 0.3) } }
     if (!high()) { const y = c.y; Train.aside(Date.now(), c, 2.1); c.y = y } brakes = ctl.hold || (ctl.gas || 0) < -0.1 && c.v > 0.1 ? 1 : 0; blink = abs(c.steer) > 0.3 && abs(c.v) < 5 && (C.self || abs(ctl.turn || 0) > 0.6) ? sign(c.steer) : 0
   }
   const send = (now = false) => { const t = performance.now(); const c = C.at; if (!now && (t - sent < 48 || (abs(c.v) < 0.004 && C.still && t - sent < 1500))) return; C.still = abs(c.v) < 0.004; sent = t; to = { ...c }; emit('car', { x: c.x, y: c.y, z: c.z, yaw: c.yaw, v: c.v, steer: c.steer || 0, tilt: c.tilt || 0, self: C.self }) }
@@ -96,7 +106,7 @@ const Car = (() => {
     C.rush += ((C.on ? 11 * min(1, max(0, abs(c.v) - 7) / 19) : 0) - C.rush) * (1 - exp(-dt * 3)); if (C.rush < 0.02) C.rush = 0
     if (here !== key) { if (parts) { parts.group.visible = false; CarLamps.off() } CarSound.tick(0, 0, 0, false, dt); return }
     if (!parts) { parts = CarModel.build(); scene.add(parts.group) } const g = parts.group; g.visible = true; Shapes.move(g, c.x, c.y, c.z); g.position.set(c.x, c.y, c.z); g.rotation.y = c.yaw; g.rotation.x = c.tilt || 0
-    spin -= c.v * dt / (0.232 * CarModel.SIZE); for (const w of parts.wheels) w.rotation.x = spin; for (const f of parts.fronts) f.rotation.y = c.steer || 0; parts.wheel.rotation.z = (c.steer || 0) * 2.4; CarModel.turned = (c.steer || 0) * 2
+    spin -= c.v * dt / (0.232 * CarModel.SIZE); for (const w of parts.wheels) w.rotation.x = spin; for (const f of parts.fronts) f.rotation.y = c.steer || 0; parts.wheel.rotation.z = (c.steer || 0) * 2.4; if (C.on && first) CarCharm.tick(c, dt); CarModel.turned = (c.steer || 0) * 2
     const awake = C.on || C.self || abs(c.v) > 0.1; const dark = night > 0.35; parts.head.material.color.setHex(awake ? 0xffffff : 0x8d97a6); CarLamps.tick(parts, awake, night > 0.3 ? night : 0, dt); parts.tail.material.color.setHex(awake && brakes ? 0xff2a35 : awake && dark ? 0xb8141f : 0x6a0d15)
     const wink = blink && performance.now() % 760 < 390; parts.left.material.color.setHex(wink && blink > 0 ? 0xffb03a : 0x5a3a12); parts.right.material.color.setHex(wink && blink < 0 ? 0xffb03a : 0x5a3a12)
     Traffic.yours({ v: spot(c), t: nose(c), long: Drive.LONG, wide: Drive.WIDE, h: high() ? c.y - 64 : 0, speed: c.v }); C.away = viewer ? Walk.apart(o(), c, viewer) : 99; CarModel.inside(parts, C.on && first, night); CarPaint.way.value = (CarPaint.way.value + c.v * dt) % 1e4; CarPaint.yaw.value = c.yaw; if (C.on && first) screen(night); CarSound.tick(awake ? (C.on ? 1 : max(0, 1 - C.away / 12) * 0.7) : 0, c.v, C.on ? push : 0, C.on && first, dt); if (C.on) CarSound.wink(!!wink)

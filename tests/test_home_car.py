@@ -84,6 +84,52 @@ class CarTest(unittest.TestCase):
         self.assertGreater(got["passed"], 0.95, "and not touched")
         self.assertIn("电车", got["gate"]["says"])
 
+    def test_it_drives_itself_as_softly_as_an_old_hand(self):
+        got, err = world("""
+            const dt = 1 / 33; const start = { ...car.start() }; const line = Drive.run(Drive.way(way(start), nose(start), M.way(3, 0, 0))); const R = o.r + 1
+            const ride = (secs, world) => { const c = { ...start }; const p = new Drive.Pilot(line); let v0 = 0; let a0 = 0; let brake = 0; let jerk = 0; let gap = 99; let s = 0
+              for (; s < secs; s += dt) { const w = world(s, c, p); const ctl = p.tick(o, c, w, dt); if (!ctl) break; Drive.step(o, c, ctl, dt); if (ctl.pose) { v0 = c.v; continue } const a = (c.v - v0) / dt; brake = Math.max(brake, -a); if (s > 1 && c.v > 0.3) jerk = Math.max(jerk, Math.abs(a - a0) / dt); a0 = a; v0 = c.v; if (w.at) gap = Math.min(gap, Math.hypot(...way(c).map((x, j) => x - w.at[j])) * R) } return { brake, jerk, gap, v: c.v, i: p.i } }
+            // somebody ahead who slows down from cruising to standing, and drives on
+            let k = 24; let lead = null; const follow = ride(30, (s) => { const speed = s < 6 ? 5 : s < 9 ? Math.max(0, 5 - (s - 6) * 1.7) : s < 14 ? 0 : 4; k = Math.min(line.length - 1, k + speed * dt * 2); const i = Math.floor(k); lead = lead || {}; lead.v = line[i].v; lead.t = line[i].t; return { cars: [lead], at: lead.v } })
+            const far = line[60].v; const calm = ride(25, () => ({ people: [far], stays: true, at: far }))
+            let spot = null; const sudden = ride(12, (s, c, p) => { if (s > 6 && !spot) spot = line[Math.min(line.length - 1, p.i + 8)].v; return spot ? { people: [spot], stays: true, at: spot } : {} })
+            out({ follow, calm, sudden })""")
+        self.assertTrue(got, err)
+        for name in ("follow", "calm"):
+            self.assertLess(got[name]["brake"], 3.2, (name, got))
+            self.assertLess(got[name]["jerk"], 12, (name, got))
+        self.assertGreater(got["follow"]["gap"], 3.05, "it never touches the one ahead")
+        self.assertGreater(got["follow"]["i"], 60)
+        self.assertGreater(got["calm"]["gap"], 1.7)
+        self.assertLess(got["calm"]["v"], 0.1)
+        self.assertGreater(got["sudden"]["gap"], 1.6, "who steps out right before it is not touched")
+
+    def test_it_comes_free_wherever_it_is_caught(self):
+        got, err = world("""
+            const c = { ...car.start() }; let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647; let caught = 0; const lost = []; let worst = 0; let most = 0
+            for (let n = 0; n < 900 && caught < 60; n++) { const w = M.way(n % 12, r() * 16 - 8, r() * 16 - 8); const [x, z] = Walk.flat(o, w); const k = Walk.at(o, w); if (!k || k === 255 || Math.abs(Walk.high(k) - 64) > 0.5) continue
+              const q = { x, y: Walk.high(k), z, yaw: r() * 6.28, v: 0, steer: 0, tilt: 0 }; const near = Drive.nearest(w); if (near.d > 3.2 || !Drive.stuck(o, way(q), nose(q), q.y)) continue; caught++
+              const t = performance.now(); const f = Drive.freed(o, q); most = Math.max(most, performance.now() - t); if (!f) { lost.push(near.d); continue } worst = Math.max(worst, Walk.apart(o, q, f)); const g = { ...f, v: 0, steer: 0, tilt: 0 }; if (Drive.stuck(o, way(g), nose(g), g.y)) lost.push('stuck') }
+            out({ caught, lost, worst, most })""")
+        self.assertTrue(got, err)
+        self.assertGreater(got["caught"], 40)
+        self.assertLess(len(got["lost"]), got["caught"] * 0.06, got)
+        self.assertLessEqual(got["worst"], 3.1)
+        self.assertLess(got["most"], 120)
+
+    def test_the_whale_under_the_roof_swings_as_the_car_pushes_it(self):
+        done = subprocess.run(["node", "-e", """
+            const C = require('./page/car_charm'); const run = (secs, a, side) => { for (let s = 0; s < secs; s += 1 / 30) C.swing(1 / 30, a, side) }; const got = {}
+            run(6, 3, 0); got.away = C.x; run(12, 0, 0); got.rest = Math.abs(C.x) + Math.abs(C.z); run(6, -3, 0); got.brake = C.x; run(12, 0, 0); run(6, 0, 3); got.left = C.z; run(3, 14, 14); got.most = Math.max(Math.abs(C.x), Math.abs(C.z)); console.log(JSON.stringify(got))"""],
+                              cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        got = json.loads(done.stdout or "null")
+        self.assertTrue(got, done.stderr)
+        self.assertLess(got["away"], -0.2, "back when the car pulls away")
+        self.assertGreater(got["brake"], 0.2)
+        self.assertGreater(got["left"], 0.2, "outward, to the right, in a bend to the left")
+        self.assertLess(got["rest"], 0.02)
+        self.assertLess(got["most"], 1.06)
+
 
 if __name__ == "__main__":
     unittest.main()
