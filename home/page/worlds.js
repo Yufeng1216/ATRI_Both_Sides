@@ -163,6 +163,7 @@ const Worlds = (() => {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
       }
     }
+    if (next && Vr.can) VrRound.keep(next, there[next].s)
     if (!next && !(window.Redress && Redress.busy)) Sky.idle(3)
     if (window.Redress && !next) Redress.tick(camera, renderer)
     for (const key in there) { const { s, done } = there[key]; const near = key === here || Apart.share[key] > 0; s.seen(camera, near); Stories.seen(key); if (near || !done) { if (Vr.skip('town')) there[key].owed = (there[key].owed || 0) + dt; else { s.tick(t, dt + (there[key].owed || 0), night); there[key].owed = 0 } } } // the far ones hold still

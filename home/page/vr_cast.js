@@ -2,7 +2,7 @@
 // one step over the sheet that both eyes get (vr_ink.js). Reckoned from the spot in the world, and the dots hang on the net round your head:
 // so both eyes see the same edge on the same stone. The patch lies round you, not before you: a head turns all the time, and every turn would
 // have the houses drawn anew. And no grain at the edge as in the window (each dot looking about in a way of its own): before a head that moves it would flicker.
-/* global Cast */
+/* global Cast, Vr */
 'use strict'
 const VrCast = (() => {
   const C = { on: true }; const DEEP = Cast.DEEP
@@ -30,7 +30,8 @@ vec3 castVr(vec3 k, vec3 p, vec3 n, vec3 seat, vec2 net, float z, float a0) {
   k *= mix(vec3(1.), castHue, full * castHow.x); return k * mix(vec3(1.), vec3(.66, .62, .8), dark * (1. - .55 * full));
 }`
   // before the press: what the lamp of the world sees of the patch round you
-  C.gather = (renderer, draw, scene, eye) => { const was = Cast.on; Cast.on = was && C.on; Cast.round = true; try { Cast.gather(renderer, draw, scene, eye) } finally { Cast.on = was; Cast.round = false } }
+  C.gather = (renderer, draw, scene, eye) => { if (!Vr.on) return /* (you went out in this very picture) */; const was = Cast.on; Cast.on = was && C.on; Cast.round = true; Cast.every = Vr.tight() ? 4 : 2; try { Cast.gather(renderer, draw, scene, eye) } finally { Cast.on = was } } // (every: how often whoever walks is looked at)
+  C.stop = () => { Cast.round = false; Cast.every = 2; Cast.again() }
   return C
 })()
 window.VrCast = VrCast

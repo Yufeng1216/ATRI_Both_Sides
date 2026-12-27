@@ -6,7 +6,7 @@
 /* global THREE, Planet, Worlds */
 'use strict'
 const Cast = (() => {
-  const C = { on: true, round: false, more: 0, drawn: 0 }; const FINE = 2048; const QUICK = 1024; const DEEP = 150; C.DEEP = DEEP; const WIDE = [24, 36, 52, 70] // half the patch, in blocks: wider from high up
+  const C = { on: true, round: false, more: 0, every: 2, drawn: 0 }; const FINE = 2048; const QUICK = 1024; const DEEP = 150; C.DEEP = DEEP; const WIDE = [24, 36, 52, 70] // half the patch, in blocks: wider from high up
   C.GLSL = `
 // CAST: shadows (cast.js)
 uniform sampler2D castStill, castMoves; uniform mat4 castAt; uniform vec4 castHow; uniform vec3 castHue, castSun; // castHow: how dark, half the patch, how fast they grow loose, how dark the corners
@@ -34,11 +34,11 @@ vec3 castOn(vec3 k, vec2 at) {
   k *= mix(vec3(1.), castHue, full * castHow.x); return k * mix(vec3(1.), vec3(.66, .62, .8), dark * (1. - .55 * full));
 }`.replace(/castSpot\(([^()]*)\)/g, '(vec3((($1) * 2. - 1.) * wide, -1.) / max(w($1), 1e-5))')
 
-  const v3 = () => new THREE.Vector3(); const now = { much: 0, corner: 0, dir: null, here: '', half: 0 }; let still; let moves; let eye0; let scene; let plain; let was = null; let fresh = false; let turn2 = false
+  const v3 = () => new THREE.Vector3(); const now = { much: 0, corner: 0, dir: null, here: '', half: 0 }; let still; let moves; let eye0; let scene; let plain; let was = null; let fresh = false; let turn2 = 0
   C.uniforms = () => { C.U = { castStill: { value: null }, castMoves: { value: null }, castAt: { value: new THREE.Matrix4() }, castHow: { value: new THREE.Vector4() }, castHue: { value: v3().set(1, 1, 1) }, castSun: { value: v3().set(0, 1, 0) } }; return C.U }
   // each picture (home.js): where one is, the lamp of the world, how much is seen of it
   C.tick = (dt, here, flying, lamp, turn, { night = 0, cover = 0, dusk = 0 } = {}) => {
-    turn2 = !turn2; fresh = fresh || turn2 || dt > 0.025; now.here = flying ? '' : here; if (!lamp || !C.U) return; now.flat = (now.flat || v3()).copy(lamp.position).normalize(); now.dir = (now.dir || v3()).copy(now.flat).applyQuaternion(turn); // (the lamp is meant for ground that lies flat)
+    fresh = fresh || ++turn2 % C.every === 0 || (dt > 0.025 && !C.round); now.here = flying ? '' : here; if (!lamp || !C.U) return; now.flat = (now.flat || v3()).copy(lamp.position).normalize(); now.dir = (now.dir || v3()).copy(now.flat).applyQuaternion(turn); // (the lamp is meant for ground that lies flat)
     const k = now.set ? 1 - Math.exp(-dt * 2) : 1; now.set = true
     now.much += ((1 - 0.5 * night) * (1 - 0.45 * cover) - now.much) * k; now.loose = 0.11 + 0.16 * cover + 0.05 * night; const h = C.U.castHue.value; const mix = (a, b, c) => { const q = a + (b - a) * dusk; return q + (c - q) * night }; h.set(mix(0.58, 0.55, 0.5), mix(0.58, 0.47, 0.52), mix(0.82, 0.74, 0.76))
   }

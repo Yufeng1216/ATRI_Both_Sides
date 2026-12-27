@@ -15,6 +15,7 @@ window.Vr = (() => {
   V.changed = (f) => { told.push(f) }; const tell = () => { for (const f of told) f(V.can, V.on) }
 
   // ----- is there a headset? -----
+  V.tight = () => tight
   V.skip = (what) => V.on && count % LATER[what] !== 0 && (what === 'map' ? !Globe.big() : tight)
   V.rests = (pos) => V.on && tight && count % 2 === 0 && !!rig.who && Math.hypot(pos.x - rig.who.x, pos.z - rig.who.z) > 6 // the clothes of somebody further off move with every other picture then
   V.look = async () => { const xr = navigator.xr; let yes = false; try { yes = !!xr && await xr.isSessionSupported('immersive-vr') } catch {} if (yes !== V.can) { V.can = yes; tell() } return yes }
@@ -102,7 +103,7 @@ window.Vr = (() => {
     if (!V.on) return; session.requestAnimationFrame(frame); const p = f.getViewerPose(space); if (!p || !p.views.length || session.visibilityState === 'hidden') return
     count++; const there = document.body.classList.contains('ready') && !!scene; if (first && there && (Worlds.whole(V.here()) || drill)) { if (!drill) drill = everything(); const till = performance.now() + 120; while (first && performance.now() < till) { const step = drill.next(); if (step.done) { first = false; drill = null } else if (step.value) break } } else if (!first && there) later(Math.min(0.1, (time - last) / 1000)); V.hold = first || !there; VrPanels.note(V.hold ? '正在铺开世界…' : time < greet ? (VrHands.kind === 'quest' ? '右摇杆转身 · 按下右摇杆摆正 · 左扳机 + 右摇杆上推 回到平面' : '右摇杆转身 · 按下右摇杆摆正 · LT + Menu 回到平面') : ''); if (V.hold) greet = time + 9000
     const t0 = performance.now(); const dt = Math.min(0.1, (time - last) / 1000); const gap = time - last; last = time; pose(p); sheet(); VrHands.tick(dt, session, f, space); calm(dt, V.me, VrHands.walks && !(V.still && V.still()))
-    busy = true; try { if (scene) renderer.render(scene, camera) } finally { busy = false } if (!V.hold && scene) VrRound.tick(rig.rides ? '' : V.here(), rig.eye, tight && count % 2 !== 0); keep(gap, performance.now() - t0)
+    busy = true; try { if (scene) renderer.render(scene, camera) } finally { busy = false } if (V.on && !V.hold && scene) VrRound.tick(rig.rides ? '' : V.here(), rig.eye, tight); keep(gap, performance.now() - t0)
   }
   // Smooth comes first: when pictures come late again and again the sheet gets a little coarser, and finer again when there is time for it.
   const SCALES = [1, 0.9, 0.8, 0.7]; let step = 0; let seen = { n: 0, late: 0, t: 0, work: 0 }; let good = 0; let need = 6
@@ -121,7 +122,7 @@ window.Vr = (() => {
     head.zero = null; rig.seen = null; V.was = { dot: Ink.dotOf.x, pitch: V.me ? V.me.pitch : 0 }; Ink.dotOf.x = Ink.dotOf.y = 8.5; Stereo.begin(r); V.dark(1); VrPanels.start(r); first = true; drill = null; V.hold = true; V.on = true; document.body.classList.add('vr'); last = performance.now(); session.requestAnimationFrame(frame); greet = performance.now() + 9000; tell()
   }
   V.changed(() => { if (window.Manual && Manual.fresh) Manual.fresh() })
-  function over () { V.on = V.hold = false; session = layer = space = null; Stereo.end(); VrInk.drop(); VrPanels.stop(); VrEyes.stop(); Ink.dotOf.x = Ink.dotOf.y = V.was.dot; if (V.me) V.me.pitch = 0; VrInk.shut = VrInk.calm = 0; document.body.classList.remove('vr'); Drowse.touch(); tell() }
+  function over () { V.on = V.hold = false; session = layer = space = null; Stereo.end(); VrInk.drop(); VrCast.stop(); VrPanels.stop(); VrEyes.stop(); Ink.dotOf.x = Ink.dotOf.y = V.was.dot; if (V.me) V.me.pitch = 0; VrInk.shut = VrInk.calm = 0; document.body.classList.remove('vr'); Drowse.touch(); tell() }
   V.stop = () => { if (session) session.end().catch(() => {}) }
   V.session = () => session; V.tight = () => tight
   return V

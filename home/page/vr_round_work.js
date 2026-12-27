@@ -4,6 +4,8 @@
 'use strict'
 const Round = (() => {
   const R = {}
+  // A bow leaves both its ends alike. Where a straight post goes over into its foot the ways are smoothed too, but at one end only: that is no bow
+  const even = (a, b) => (a > 0 && b > 0 ? Math.min(a, b) : a < 0 && b < 0 ? Math.max(a, b) : 0)
   // positions: 3 floats a corner, normals and colours: 4 bytes, faces: 3 corners each
   // The ways are those of a thing that stands on flat ground (shapes.js: the light falls on all alike), its corners lie on the ball already. So the ways
   // are turned as the thing was: every loose part by the ground under it, and then a little, till they stand square on its faces. mid: of the ball
@@ -39,7 +41,7 @@ const Round = (() => {
       let i = I[t + e]; let j = I[t + (e + 1) % 3]; if (id[i] > id[j]) { const q = i; i = j; j = q } const a = id[i]; const b = id[j]; if (a === b) continue
       const u = i * 4; const v = j * 4; if (N[u] === N[v] && N[u + 1] === N[v + 1] && N[u + 2] === N[v + 2]) continue
       const [ax, ay, az, bx, by, bz] = [W[i * 3], W[i * 3 + 1], W[i * 3 + 2], W[j * 3], W[j * 3 + 1], W[j * 3 + 2]]; if (ax * bx + ay * by + az * bz < -0.05) continue
-      const x = P[j * 3] - P[i * 3]; const y = P[j * 3 + 1] - P[i * 3 + 1]; const z = P[j * 3 + 2] - P[i * 3 + 2]; const long = Math.hypot(x, y, z); const w1 = x * ax + y * ay + z * az; const w2 = -(x * bx + y * by + z * bz); const d = Math.hypot(w1 * ax + w2 * bx, w1 * ay + w2 * by, w1 * az + w2 * bz) / 8; if (d < long * 0.008 || d > long * 0.26) continue
+      const x = P[j * 3] - P[i * 3]; const y = P[j * 3 + 1] - P[i * 3 + 1]; const z = P[j * 3 + 2] - P[i * 3 + 2]; const long = Math.hypot(x, y, z); const w = even(x * ax + y * ay + z * az, -(x * bx + y * by + z * bz)); const d = Math.abs(w) * Math.hypot(ax + bx, ay + by, az + bz) / 8; if (d < long * 0.008 || d > long * 0.26) continue
       let h = spot(a, b); let k = slots[h]; if (k < 0) { k = from.length; from.push(a); to.push(b); off.push(d); ways.push(ax, ay, az, bx, by, bz); slots[h] = k; if (from.length * 2 > size) grow() } else if (d > off[k]) { off[k] = d; const o = k * 6; ways[o] = ax; ways[o + 1] = ay; ways[o + 2] = az; ways[o + 3] = bx; ways[o + 4] = by; ways[o + 5] = bz }
     }
     const bow = new Int32Array(I.length); const faces = []; for (let t = 0; t < I.length; t += 3) { let any = false; for (let e = 0; e < 3; e++) { const a = id[I[t + e]]; const b = id[I[t + (e + 1) % 3]]; const k = slots[spot(Math.min(a, b), Math.max(a, b))]; bow[t + e] = k; if (k >= 0) any = true } if (any) faces.push(t) }
@@ -51,7 +53,7 @@ const Round = (() => {
     const { P, N, W, C, I, id, from, ways, off, bow, faces } = s; const pos = []; const nor = []; const col = []; const gone = new Uint8Array(I.length / 3); let any = 0
     const away = (x, y, z) => (eye ? Math.max(0.35, Math.hypot(x - eye[0], y - eye[1], z - eye[2])) : far)
     const middle = (p, q, w) => { // the middle of an edge, out on its bow, or null: it is straight enough. w: the ways at both ends
-      const x = q[0] - p[0]; const y = q[1] - p[1]; const z = q[2] - p[2]; const w1 = x * w[0] + y * w[1] + z * w[2]; const w2 = -(x * w[3] + y * w[4] + z * w[5]); const dx = (w1 * w[0] + w2 * w[3]) / 8; const dy = (w1 * w[1] + w2 * w[4]) / 8; const dz = (w1 * w[2] + w2 * w[5]) / 8
+      const x = q[0] - p[0]; const y = q[1] - p[1]; const z = q[2] - p[2]; const k = even(x * w[0] + y * w[1] + z * w[2], -(x * w[3] + y * w[4] + z * w[5])) / 8; const dx = k * (w[0] + w[3]); const dy = k * (w[1] + w[4]); const dz = k * (w[2] + w[5])
       const mx = (p[0] + q[0]) / 2; const my = (p[1] + q[1]) / 2; const mz = (p[2] + q[2]) / 2; if (dx * dx + dy * dy + dz * dz < (fine * away(mx, my, mz)) ** 2) return null; return [mx - dx, my - dy, mz - dz]
     }
     const unit = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l] }

@@ -7,7 +7,8 @@
 'use strict'
 const VrRound = (() => {
   const R = { on: true, faces: 0 }; const NEAR = 9; const LEAVE = 13; const STEP = 1.2; const FINE = 0.0005 // blocks, blocks, blocks, the angle under which nobody sees a corner (half a dot of the headset: the light on a bow shows its corners sooner than its outline does)
-  const KINDS = { body: 1, small: 1, room: 1, glow: 1 }; const KEEP = 26 // so many shapes the thread remembers
+  const KINDS = { body: 1, small: 1, room: 1, glow: 1 }; const MANY = 150000 // faces; more than that, and they get coarser
+  const KEEP = 26 // so many shapes the thread remembers
   let hand = null; let list = new Map(); let turn = 0; let ids = 0; let spot = null; let queue = []; let asked = null; let ready = []; let star = ''
   const v = new THREE.Vector3()
   function back (o) { // as it was
@@ -31,19 +32,24 @@ const VrRound = (() => {
   }
   function start () { hand = new Worker('vr_round_work.js'); hand.onmessage = ({ data }) => { if (asked && asked.id === data.id) asked = null; if (data.turn === turn) ready.push(data) }; hand.onerror = (e) => { console.warn('VR: nothing gets rounder. ' + e.message); R.on = false; R.drop() } }
 
-  // with every picture; does one small thing at a time. eye: where you are, busy: there is no time for it now
-  R.tick = (here, eye, busy) => {
+  // with every picture; does one small thing at a time. eye: where you are, tight: the processor is short of time: then nothing is begun before you stand still
+  let stood = 0; const last = new THREE.Vector3(); let odd = false
+  R.tick = (here, eye, tight) => {
+    stood = last.distanceTo(eye) > 0.004 ? 0 : stood + 1; last.copy(eye); odd = !odd; const busy = tight && (stood < 20 || odd)
     const s = here && Worlds.scene(here); if (!R.on || !s || (window.Redress && window.Redress.busy) || star !== here) { if (list.size) R.drop(); star = here; if (!s || !R.on) return }
     if (busy) return; if (!hand) start()
     if (ready.length) { const { id, cut } = ready.shift(); for (const o of list.values()) if (o.id === id) put(o, cut); return }
     if (asked) return
-    if (queue.length) { const o = queue.shift(); if (!o.mesh.parent) { back(o); list.delete(o.mesh); return } const job = { id: o.id, turn, eye: spot.toArray(), far: NEAR + STEP, fine: FINE }; if (!o.known) { const of = shape(o.mesh); if (!of) { o.none = true; return } job.shape = of; job.mid = s.o.space; o.known = true } asked = o; hand.postMessage(job); return }
+    if (queue.length) { const o = queue.shift(); if (!o.mesh.parent) { back(o); list.delete(o.mesh); return } const job = { id: o.id, turn, eye: spot.toArray(), far: NEAR + STEP, fine: R.faces > MANY ? FINE * 2 : FINE }; if (!o.known) { const of = shape(o.mesh); if (!of) { o.none = true; return } job.shape = of; job.mid = s.o.space; o.known = true } asked = o; hand.postMessage(job); return }
     if (spot && spot.distanceTo(eye) < STEP) return
     spot = (spot || new THREE.Vector3()).copy(eye); const far = (m) => v.copy((m.geometry.boundingSphere).center).distanceTo(eye) - m.geometry.boundingSphere.radius; const found = []
     for (const group of [s.root, s.small]) for (const m of group.children) { const g = m.geometry; if (!KINDS[m.userData.what] || !g || !g.index || !g.boundingSphere || list.has(m) || m.userData.finer || !g.attributes.normal || !g.attributes.color) continue; const d = far(m); if (d < NEAR) found.push([d, m]) }
     for (const o of [...list.values()]) { const d = far(o.mesh); if (!o.mesh.parent || d > LEAVE) { back(o); if (d > LEAVE * 2.5 || !o.mesh.parent || list.size > KEEP) { hand.postMessage({ drop: [o.id] }); list.delete(o.mesh) } } else if (d < NEAR && !o.none) found.push([d, o.mesh]) }
     found.sort((a, b) => a[0] - b[0]); for (const [, m] of found) { let o = list.get(m); if (!o) list.set(m, o = { id: ++ids, mesh: m, whole: m.geometry, known: false, none: false, fine: null, slim: null, many: 0 }); queue.push(o) }
   }
+  // A star that is only just being put up (worlds.js), and a headset is there: the page lets go of the shapes as soon as the card has them (shapes.js),
+  // and no disk has those of the little stars. So they stay; Tokyo is far too big for that
+  R.keep = (key, s) => { if (key === 'tokyo') return; for (const group of [s.root, s.small]) for (const m of group.children) if (KINDS[m.userData.what] && m.geometry && !m.userData.kept) { m.userData.kept = true; for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a) a.onUpload(() => {}) } }
   R.state = () => ({ pieces: list.size, queue: queue.length, faces: R.faces, asked: !!asked })
   Vr.changed(() => { if (!Vr.on) R.drop() })
   return R
