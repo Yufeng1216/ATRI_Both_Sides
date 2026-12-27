@@ -2,7 +2,7 @@
 // while you sit before it (../computer.js, ../../app/screen_feed.py). Only what has changed is sent and put into the picture on the card, so
 // that it stays quick. One click and you are at it, with your own mouse and keyboard; holding Esc brings you back.
 // What ATRI and the residents see through their eyes has a dark screen (her_eyes.js: C.dark).
-/* global Pad, THREE, Shapes, Planet, Walk, Sites, Mansion */
+/* global Pad, Vr, VrDesk, THREE, Shapes, Planet, Walk, Sites, Mansion */
 'use strict'
 window.Computer = (() => {
   const C = { on: false, held: false }; const { min, tan, exp, PI } = Math
@@ -42,7 +42,7 @@ window.Computer = (() => {
     if (typeof e.data !== 'string') { const h = new DataView(e.data, 0, 8); if (!info || h.getUint16(0, true) !== info.screen) { drawn++; return } const q = { x: h.getUint16(2, true), y: h.getUint16(4, true), of: info, picture: null }; queue.push(q); createImageBitmap(new Blob([new Uint8Array(e.data, 8)], { type: 'image/jpeg' })).then((b) => { q.picture = b }, () => { q.picture = false }); return }
     const d = JSON.parse(e.data); if (d.wide) begin(d)
     if ('pointer' in d) pointer = d.pointer; if ('pointer' in d && arrow && info) { arrow.visible = !!d.pointer && !!screen.material.map; if (d.pointer) { const [w, h] = size(wide); arrow.position.x = (d.pointer[0] / info.wide - 0.5) * w; arrow.position.y = (0.5 - d.pointer[1] / info.high) * h } }
-    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; byPad = !!Pad.now(); say(C.hint()) } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say('点一下画面继续') }
+    if ('held' in d) { const was = C.held; C.held = d.held; if (d.held) { near = true; byPad = !!Pad.now(); say(C.hint()) } else if (d.alone) say('Home 正好盖在这块屏幕上：右键换一块，或把 Home 拖到另一块屏幕') ; else if (was) say(window.Vr && Vr.on ? VrDesk.again() : '点一下画面继续') }
   }
   let byPad = false; C.hint = () => (!C.held ? '' : byPad ? '右摇杆 鼠标 · A 左键 · B 右键 · 左摇杆 滚动 · LB 说话打字 · X 回车 · Menu 离开' : '长按 Esc 回来') // there as long as you are at it
   C.told = (d) => { // from ../computer.js: where it is, or that it is over

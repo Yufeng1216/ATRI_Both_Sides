@@ -1,7 +1,7 @@
 // Words and pages inside the headset: what somebody says hangs over their head, hints and what you said stand low before you and come along when
 // you look elsewhere, the book of keys and the map stand still before you while they are open. They are drawn straight onto the glass, after
 // the ink, so that writing is as sharp as it can be. The pictures of them are made by vr_paint.js, only when something has changed.
-/* global THREE, Vr, VrPaint, VrHands, VrDesk, Talk, Planet */
+/* global THREE, Vr, VrPaint, VrHands, VrDesk, Computer, Residents, Talk, Planet */
 'use strict'
 window.VrPanels = (() => {
   const P = {}; const $ = (id) => document.getElementById(id); const DOT = 0.00175 // how large one dot of the page is, for somebody one block away: 17 of them, a line of writing, are 1.7 degrees
@@ -41,9 +41,9 @@ window.VrPanels = (() => {
     const told = (key, text) => { const p = panel(key, null, { words: text }); if (p.words !== text) { p.words = text; p.dirty = true } return p }
     const shows = (e) => e && e.style.opacity !== '0' && e.style.opacity !== '' && !!e.textContent; const book = $('manual') && $('manual').classList.contains('on'); const map = document.body.classList.contains('map'); const page = book || map
     for (const p of afar) if (!page) before(p, 0.2, 2, follow) // from another planet
-    if (!page && shows($('held'))) before(panel('held', $('held'), { fine: 3 }), -0.4, 2, follow); if (!page && shows($('mine'))) before(panel('mine', $('mine'), { fine: 3 }), -0.32, 2, follow)
-    const name = (k) => (VrHands.kind === 'quest' ? QUEST[k] : k); const withYou = $('with') && $('with').classList.contains('on') ? $('with') : null; const box = withYou || $('talk'); const typed = box && box.querySelector('input') ? box.querySelector('input').value : ''
-    const line = typed || (Talk.calling ? `通话中 · ${name('RB')} 挂断` : $('mic').classList.contains('on') ? '在听你说……' : withYou ? `${withYou.querySelector('span').textContent} · ${name('LB')} 说话 · B 离开` : '')
+    if (!page && !Computer.held && shows($('held'))) before(panel('held', $('held'), { fine: 3 }), -0.4, 2, follow); if (!page && shows($('mine'))) before(panel('mine', $('mine'), { fine: 3 }), -0.32, 2, follow)
+    const name = (k) => (VrHands.kind === 'quest' ? QUEST[k] : k); const withYou = !Computer.held && $('with') && $('with').classList.contains('on') ? $('with') : null; const box = withYou || $('talk'); const typed = box && box.querySelector('input') ? box.querySelector('input').value : ''
+    const line = typed || (Talk.calling ? `通话中 · ${name('RB')} 挂断` : $('mic').classList.contains('on') ? '在听你说……' : withYou ? `${withYou.querySelector('span').textContent} · ${name('LB')} 说话${Residents.talk ? ' · B 离开' : ''}` /* (only by them: there is nothing to leave yet) */ : '')
     if (line && !page) before(told('talk', line), -0.5, 2, follow, DOT * 0.8)
     const letter = $('letter'); if (letter && letter.style.display === 'block') before(panel('letter', letter), -0.04, 2, stay('letter', yaw)); else stays.letter = undefined
     if (book) { if (stays.book === undefined) words(); const e = document.querySelector('#manual .whole') || $('manual'); before(panel('book', e, { plate: '#1d2350f2', room: 26, slow: 140 }), 0, 2.4, stay('book', yaw), Math.min(DOT, 1.3 / e.getBoundingClientRect().width)) } else stays.book = undefined
