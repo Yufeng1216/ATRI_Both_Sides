@@ -23,7 +23,6 @@ const Worlds = (() => {
   W.place = () => {
     turn++
     lay(root); for (const key in shapes) lay(shapes[key])
-    if (Vr.skip('place')) return // its things have not moved either then
     for (const key in there) { const { s } = there[key]; lay(s.root); for (const list of [s.root.children, s.small.children]) for (const m of list) if (m === s.small) lay(m); else if (!m.userData.lies) { if (m.visible || !m.userData.laid || (turn + m.id) % 8 === 0) { m.updateMatrixWorld(true); m.userData.laid = true } } else if (!m.userData.laid) { m.updateMatrixWorld(true); m.userData.laid = true } }
   }
   W.there = (key) => there[key] ? there[key].s : null; W.scenery = (key) => there[key].s; W.root = () => root // piecemeal.js
@@ -158,7 +157,7 @@ const Worlds = (() => {
         const flight = r && r.to === next; const rail = here !== next && Bullet.wants(PEOPLE()).includes(next); const deals = TokyoPlan.deals
         if (!w.warm) { if ((veiled || rail) && !flight && deals) { const o = Planet.get(next); w.s.order = NearFirst.from(() => { const p = rail ? Shinkansen.platform(next) : W.feet(); return p && Planet.of(p.x) === o ? p : null }, deals) } w.warm = prepare(w.s, renderer, camera) }
         if (flight && r.late) w.late = true
-        w.done = w.warm.work(veiled ? 180 : Vr.on ? 2.5 : w.late ? 14 : flight || rail ? 10.5 : w.near ? 6 : 5, veiled, !Vr.on && (flight || rail || w.late)); w.near = w.near || (!!w.warm.near && w.warm.near())
+        w.done = w.warm.work(veiled ? 180 : Vr.on ? (flight || rail ? 6 : 2.5) : w.late ? 14 : flight || rail ? 10.5 : w.near ? 6 : 5, veiled, !Vr.on && (flight || rail || w.late)); w.near = w.near || (!!w.warm.near && w.warm.near())
         if (w.done) { w.warm.close(); w.warm = null; tidy() }
       } else {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)

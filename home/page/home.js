@@ -177,7 +177,7 @@ function before (renderer, camera) {
   GlobeLand.tick(renderer, scene, flying ? '' : here, dt)
   Residents.tick(scene, t, dt, here, flying ? null : who, me.on && youHere ? you : null, camera)
   for (const o of scene.children) if (o === Worlds.root()) Worlds.place(); else o.updateMatrixWorld(true)
-  Sound.hears(flying || !who.placed ? camera.position : Planet.bend(head.set(who.pos.x, who.pos.y + 1.1, who.pos.z)), camera)
+  if (!Vr.skip('ears')) Sound.hears(flying || !who.placed ? camera.position : Planet.bend(head.set(who.pos.x, who.pos.y + 1.1, who.pos.z)), camera)
   { const p = SoundSpace.place; const roof = !flying && who.placed && who.pos.x < 5000 && Walk.roof(Planet.of(who.pos.x), who.pos); const town = { tokyo: 0.85, sponge: 0.5, bamboo: 0.35, kyoto: 0.3 }[here] || 0.22; p.much = (flying ? 0.5 : town * (0.62 + 0.38 * (1 - Sky.night))) * (roof ? 0.3 : 1); p.bright = flying ? 0.7 : roof ? 0.05 : 0.3 + 0.5 * (here === 'tokyo' ? 1 - Sky.night * 0.5 : 0.3) } // the air of the place (sound_space.js)
   if (Sound.tick(dt)) { NearSounds.tick(dt, flying ? '' : here, me.on ? you : her); Music.tick((here === 'tokyo' && who.placed && Cellars.song(who.pos)) || here, hour, me.on, { space: flying, who, pitch: me.on ? me.pitch : cam.pitch, rain: WeatherShow.now.kind === 'rain' }); Station.tick(flying ? '' : here, me.on ? you : her); StreetSound.tick(dt, flying ? '' : here, me.on ? you : her, hour); KyotoAir.hear(dt, flying ? '' : here, me.on ? you : her, hour) }
 
