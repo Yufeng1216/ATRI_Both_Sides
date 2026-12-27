@@ -36,6 +36,12 @@ def quiet(last, now, who="你们"):
     return f"{who}已经 {long(now - last)}没说话了" if last and now - last > 600 else ""
 
 
+def just(t, now=None):
+    """'刚刚' / '20 秒前'"""
+    s = (now or time.time()) - t
+    return "刚刚" if s < 5 else f"{int(s)} 秒前"
+
+
 class Passing:
     """Her time in Home. path-free: features/home.py keeps `last` in life.json."""
 
@@ -89,4 +95,4 @@ class Passing:
         return "；".join(f"{'刚刚' if now - t < 120 else long(now - t) + '前'}{what}" for t, what in self.did[-count:])
 
 
-__all__ = ["Passing", "long", "part", "quiet", "turned"]
+__all__ = ["Passing", "just", "long", "part", "quiet", "turned"]

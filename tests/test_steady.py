@@ -147,5 +147,23 @@ class DrowseTest(unittest.TestCase):
         self.assertEqual(out.stdout.strip(), "[30,46,62,30,30,30]", out.stderr)
 
 
+class DeedsTest(unittest.TestCase):
+    def test_what_you_do_is_put_into_words_for_who_sees_it(self):
+        code = """require('./bake').load('ground.bin'); const { Deeds } = require('./deeds'); const Planet = require('./page/planet'); const o = Planet.get('home'); const at = { x: 8, y: 64, z: 4 }
+            const d = new Deeds(); let t = 1e6; const guest = { pos: { ...at }, yaw: 0, planet: () => o }; let yaw = 0; const step = (more = {}) => { t += 50; const p = { ...at, yaw, pitch: 0, ...more }; guest.pos = p; guest.yaw = p.yaw; d.moved(p, t) }
+            const wait = (n) => { for (let i = 0; i < n; i++) step() }; const her = { x: 8, y: 64, z: 0 }; const out = []; wait(4)
+            d.add('wave', t); d.add('wave', t + 300); for (let i = 0; i <= 10; i++) step({ y: 64 + Math.sin(i / 10 * Math.PI) * 1.1 }); wait(3); out.push(d.seen(guest, her, t))
+            t += 60000; d.last = null; wait(3); for (let i = 0; i < 42; i++) { yaw += 0.15; step() } yaw = 0; out.push(d.seen(guest, her, t))
+            t += 60000; d.last = null; wait(3); for (let i = 0; i < 40; i++) step({ pitch: 0.12 * Math.sin(i * 0.9) }); out.push(d.seen(guest, her, t)); out.push(d.seen(guest, { x: 40, y: 64, z: 0 }, t))
+            t += 60000; d.last = null; for (let i = 0; i < 60; i++) step({ x: 8 + i * 0.1, y: 64 + (i % 9 === 0 ? 0.25 : 0) }); out.push(d.seen(guest, her, t)); console.log(JSON.stringify(out)); process.exit()"""
+        out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        import json
+        waved, spun, nodded, far, walked = json.loads(out.stdout or "null") or [out.stderr] * 5
+        self.assertEqual(waved, "刚刚朝着你挥了两次手，跳了一下")
+        self.assertIn("原地转了一圈", spun)
+        self.assertIn("点", nodded)
+        self.assertEqual((far, walked), ("", ""), "nobody far off sees it, and walking is only walking")
+
+
 if __name__ == "__main__":
     unittest.main()

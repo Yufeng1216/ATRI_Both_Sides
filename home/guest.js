@@ -18,9 +18,10 @@ const Doors = require('./page/doors')
 const Storeys = require('./page/storeys')
 const Bullet = require('./bullet_ride')
 const { Car } = require('./car')
+const { Deeds } = require('./deeds')
 
 class Guest {
-  constructor (view) { this.view = view; this.pos = null; this.yaw = this.face = 0; this.pitch = 0; this.wet = false; this.puts = 0; this.by = ''; this.letters = []; this.her = () => null; this.onRide = () => {}; this.onBullet = () => {}; this.onCar = () => {}; this.onHeard = () => {}; this.close = () => ''; this.onTouch = () => {}; this.lines = {}; this.goal = 0; this.sat = null; this.residents = null; this.hint = ''; this.car = new Car(view) }
+  constructor (view) { this.view = view; this.pos = null; this.yaw = this.face = 0; this.pitch = 0; this.wet = false; this.puts = 0; this.by = ''; this.letters = []; this.her = () => null; this.onRide = () => {}; this.onBullet = () => {}; this.onCar = () => {}; this.onHeard = () => {}; this.close = () => ''; this.onTouch = () => {}; this.lines = {}; this.goal = 0; this.sat = null; this.residents = null; this.hint = ''; this.car = new Car(view); this.deeds = new Deeds() }
 
   planet () { return Planet.of(this.pos ? this.pos.x : 0) }
   asleep () { return !!this.sat && /sleep/.test(this.sat.pose || '') }
@@ -46,7 +47,7 @@ class Guest {
     if (this.sat && this.sat.until < Date.now()) this.up()
     const at = this.inCab ? this.inCab.seat(Date.now(), 1, this.cabin).pos : this.pos
     if (this.inCab === Bullet.S || this.inCab === this.car) this.pos = new Vec3(at.x, at.y, at.z) // from one planet to the other
-    const s = this.sat
+    const s = this.sat; if (!s || !s.until) this.deeds.sat(s ? s.pose || '' : '')
     this.view.tell('you', { pos: at, yaw: this.yaw, face: s ? s.yaw : this.inCab === this.car ? this.car.at.yaw : this.face, pitch: this.pitch, pose: this.inCab === this.car ? 'sit+drive' : this.inCab === Lookout ? 'cab1+lift' : this.inCab ? 'sit+cab1' + (this.inCab === Train ? `+rail${this.cabin}` : this.inCab === Wheel ? `+wheel${this.cabin}` : this.inCab === Bullet.S ? `+shin${this.cabin}` : '') : s ? s.pose : this.wet ? 'swim' : '', item: s && s.item ? s.item : '', sat: !!s, tilt: s ? s.tilt : undefined, put: this.puts, by: this.by })
     if (this.inCab === Bullet.S) Bullet.arrives(this)
     if (this.inCab !== Bullet.S && this.inCab !== this.car) this._greet(at); this._hint([this.offer()[0], this.close()].filter(Boolean).join('   '))
@@ -166,7 +167,7 @@ class Guest {
     if (kind === 'car') this.car.heard(d, page, this.inCab === this.car)
     else if (kind === 'me') {
       if (!d || !Number.isFinite(d.yaw) || !Number.isFinite(d.pitch)) return
-      this.yaw = d.yaw; this.pitch = d.pitch; this.face = Number.isFinite(d.face) ? d.face : d.yaw; if (this.inCab || this.sat) return
+      this.deeds.moved({ x: this.pos.x, z: this.pos.z, ...(this.inCab || this.sat ? {} : { x: Number(d.x) || this.pos.x, z: Number(d.z) || this.pos.z }), y: this.inCab || this.sat || !Number.isFinite(d.y) ? this.pos.y : d.y, yaw: d.yaw, pitch: d.pitch }); this.yaw = d.yaw; this.pitch = d.pitch; this.face = Number.isFinite(d.face) ? d.face : d.yaw; if (this.inCab || this.sat) return
       if (d.put !== this.puts || ![d.x, d.y, d.z].every(Number.isFinite) || d.y < 55 || d.y > 96) return // from before the world put you elsewhere
       const o = this.planet(); if (Planet.of(d.x) !== o || Math.hypot(d.x - o.mid[0], d.z - o.mid[1]) > Math.PI * o.r + 1) return
       this.pos = new Vec3(d.x, d.y, d.z); this.wet = !!d.wet; this.by = page
@@ -174,7 +175,7 @@ class Guest {
     else if (kind === 'up') this.up()
     else if (kind === 'pat' || kind === 'hug') this.onTouch(kind)
     else if (kind === 'use' && this.floor) { const f = this.floor; do f.to = (f.to + 1) % f.house.NAMES.length; while (f.to === f.from) } else if (kind === 'use' && this.atStop) this._next()
-    else if ((kind === 'use' || kind === 'hit') && this.inCab !== this.car) this.view.tell('swing', 'you') // a wave of the hand, nothing more
+    else if ((kind === 'use' || kind === 'hit') && this.inCab !== this.car) { this.view.tell('swing', 'you'); this.deeds.add('wave') } // a wave of the hand
   }
 }
 

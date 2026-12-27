@@ -99,6 +99,7 @@ class Home(Behavior):
         self.unused_since = 0.0
         self.life = home_life.Life(home_world.DATA)
         self.time = passing.Passing(self.life.last)  # how long everything has been going on
+        self.deeds = ("", 0.0)    # what she has seen you do with your body, and when (home/deeds.js)
         self.felt = ("", 0.0)     # how she felt when it was last told to the model, and when
         self.step = None          # (what, thought, more) to do next
         self.did, self.recent = [], []
@@ -145,7 +146,7 @@ class Home(Behavior):
         if self.at_home:
             return (f"{home_plan.PLACE}\n" + (f"你做过：{self.time.lately()}。" if self.time.did else "") + self.time.words(self._talked())
                     + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "") + (f"你注意到{self.sensed}。" if self.sensed else "")
-                    + self._feels() + (silence.ASLEEP if self.you.asleep else "")
+                    + (f"你亲眼看到主人{passing.just(self.deeds[1])}{self.deeds[0]}。" if self.deeds[0] and time.time() - self.deeds[1] < 60 else "") + self._feels() + (silence.ASLEEP if self.you.asleep else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
                     + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
                     + home_truth.RULE + self.truth.now()
@@ -664,6 +665,8 @@ class Home(Behavior):
             self.heard = [*self.heard, f"{msg['who']}说“{msg['text']}”"][-3:]
         elif kind == "door" and self.at_home:  # the gear in the window: 进入世界, 退出
             (self.visit if msg.get("way") == "in" else self.shut)()
+        elif kind == "deeds":
+            self.deeds = (str(msg.get("text") or "")[:120], time.time())
         elif kind == "front":
             self.front = bool(msg.get("on"))
         elif kind == "entered" and self.at_home:
