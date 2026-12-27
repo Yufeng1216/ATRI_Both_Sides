@@ -340,8 +340,8 @@ class VoiceTest(unittest.TestCase):
         folder = os.path.join(ROOT, "home", "residents")
         for who in (f[:-5] for f in os.listdir(folder) if f.endswith(".json") and f != "settings.json"):
             with open(os.path.join(folder, who + ".json"), encoding="utf-8") as f:
-                if not json.load(f).get("voice"):
-                    continue  # only words over the head
+                if (json.load(f).get("voice") or {"own": True}).get("own"):
+                    continue  # only words over the head, or a voice that is not in the repository
             for mood in moods:
                 self.assertTrue(os.path.isfile(os.path.join(resident_gsv.CLIPS, f"{who}.{mood}.flac")), (who, mood))
 

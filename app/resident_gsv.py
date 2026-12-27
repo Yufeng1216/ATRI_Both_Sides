@@ -100,7 +100,8 @@ class Gsv:
                 kept = ReferenceAudio._prompt_cache
                 kept.capacity += 1
                 try:
-                    a = ReferenceAudio(path, self.said[mood], "chinese")
+                    words, language = self.told(who, mood)
+                    a = ReferenceAudio(path, words, language)
                 finally:
                     if path in kept:
                         del kept[path]
@@ -115,6 +116,15 @@ class Gsv:
                 a.update_global_emb(self.parts[4])
                 self.clips[who, mood] = a
             return self.clips[who, mood]
+
+    def told(self, who, mood):
+        """(what a clip says, in which language): said.json, or <who>.said.json for a voice that was not made for this."""
+        try:
+            with open(os.path.join(CLIPS, f"{who}.said.json"), encoding="utf-8") as f:
+                own = json.load(f)
+            return own[mood], own.get("language", "chinese")
+        except (OSError, ValueError, KeyError):
+            return self.said[mood], "chinese"
 
     def next_mood(self, who):
         """What of somebody's voice is not ready yet: done while nobody speaks."""

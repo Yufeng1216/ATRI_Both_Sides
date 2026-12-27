@@ -31,11 +31,11 @@ const ResidentAlive = (() => {
   }
   const off = (w, x) => { const g = w.girth || [0, 0, 0]; return Math.min(0.7, ((x < 0 ? g[1] : g[0]) + g[2]) / 0.2) * (x < 0 ? -1 : 1) } // an upper arm is some 20 cm
   const ACTS = {
-    看手机: { secs: 7, hands: 1, item: 'phone', still: 1, f: (w, t, k) => { right(w, 0.5, 0, 1.45, k, 0.45); head(w, -0.38, 0, 0, k) } },
+    看手机: { secs: 7, hands: 1, face: 'call', item: 'phone', still: 1, f: (w, t, k) => { right(w, 0.5, 0, 1.45, k, 0.45); head(w, -0.38, 0, 0, k) } },
     伸懒腰: { secs: 3.4, hands: 1, f: (w, t, k) => { right(w, 0.15, 2.8, 0.25, k); left(w, 0.15, -2.8, 0.25, k); head(w, 0.2, 0, 0, k) } },
     东张西望: { secs: 5, f: (w, t, k) => head(w, 0.04, 0.85 * sin(t * 1.5), 0, k) },
     抬头看天: { secs: 5, f: (w, t, k) => head(w, 0.46, 0.15 * sin(t * 0.7), 0, k) },
-    想事情: { secs: 6, hands: 1, f: (w, t, k) => { right(w, 0.62, -0.05, 2.2, k, 0.42); left(w, 0.3, 0.05, 1.4, k, 1.15); head(w, 0.08, 0.18, 0.1, k) } },
+    想事情: { secs: 6, hands: 1, face: 'think', f: (w, t, k) => { right(w, 0.62, -0.05, 2.2, k, 0.42); left(w, 0.3, 0.05, 1.4, k, 1.15); head(w, 0.08, 0.18, 0.1, k) } },
     理头发: { secs: 3.2, hands: 1, f: (w, t, k) => { right(w, 1.05, 0.42, 2.05 + 0.12 * sin(t * 5), k); head(w, -0.06, 0, -0.12, k) } },
     看时间: { secs: 2.8, hands: 1, f: (w, t, k) => { left(w, 0.6, 0, 1.5, k, 0.75); head(w, -0.34, 0.28, 0, k) } },
     搓手: { secs: 4, hands: 1, f: (w, t, k) => { const s = 0.09 * sin(t * 13); right(w, 0.42 + s, 0, 1.5, k, 0.62); left(w, 0.42 - s, 0, 1.5, k, 0.62); head(w, -0.12, 0, 0, k) } },
@@ -43,33 +43,34 @@ const ResidentAlive = (() => {
     抱着胳膊: { secs: 10, hands: 1, still: 1, f: (w, t, k) => { right(w, 0.28, 0.04, 1.42, k, 1.2); left(w, 0.42, -0.04, 1.5, k, 1.25) } },
     背着手: { secs: 10, hands: 1, still: 1, f: (w, t, k) => { right(w, -0.5, 0.02, 0.1, k, 0.75); left(w, -0.5, -0.02, 0.1, k, 0.75); head(w, 0.05, 0, 0, k) } },
     轻轻哼歌: { secs: 9, face: 'glad', still: 1, f: (w, t, k) => { head(w, 0.03 * sin(t * 6), 0, 0.12 * sin(t * 3), k); w.lean = 0.035 * sin(t * 3) * k } },
-    叹气: { secs: 3, f: (w, t, k) => { head(w, -0.24, 0, 0, k); w.bow = 0.09 * k } },
-    偷笑: { secs: 3, face: 'glad', f: (w, t, k) => head(w, -0.16, 0.22, 0.05 * sin(t * 9), k) },
+    叹气: { secs: 3, face: 'sad', f: (w, t, k) => { head(w, -0.24, 0, 0, k); w.bow = 0.09 * k } },
+    偷笑: { secs: 3, face: 'smug', f: (w, t, k) => head(w, -0.16, 0.22, 0.05 * sin(t * 9), k) },
     笑: { secs: 2.6, face: 'glad', f: (w, t, k) => { head(w, 0.08, 0, 0.05 * sin(t * 8), k); w.bow = 0.03 * sin(t * 11) * k } },
     点头: { secs: 1.3, f: (w, t, k) => head(w, -0.22 * Math.abs(sin(t * 5)), 0, 0, k) },
     摇头: { secs: 1.5, f: (w, t, k) => head(w, 0, 0.3 * sin(t * 8), 0, k) },
     低头: { secs: 3.5, f: (w, t, k) => head(w, -0.42, 0.12, 0, k) },
-    歪头: { secs: 2.6, f: (w, t, k) => head(w, 0.03, 0, 0.26, k) },
+    歪头: { secs: 2.6, face: 'think', f: (w, t, k) => head(w, 0.03, 0, 0.26, k) },
     挥手: { secs: 2.2, hands: 1, face: 'glad', f: (w, t, k) => right(w, 0.25, 2.35 + 0.28 * sin(t * 9), 0.35, k) },
     鞠躬: { secs: 1.9, f: (w, t, k) => { w.bow = 0.42 * k; head(w, -0.12, 0, 0, k) } },
     // the more childlike ones; who has recorded motions (resident_moves.js) does all of these with the whole body
     拍手: { secs: 2.6, hands: 1, face: 'glad', f: (w, t, k) => { const s = 0.16 * Math.abs(sin(t * 9)); right(w, 0.75, 0, 1.3, k, 0.72 - s); left(w, 0.75, 0, 1.3, k, 0.72 - s) } },
-    转圈: { secs: 2.4, hands: 1, face: 'glad', f: (w, t, k) => { w.root.rotation.y = Math.PI * 2 * Math.min(1, t / 2.4) ** 2 * (3 - 2 * Math.min(1, t / 2.4)); right(w, 0.1, 1.2, 0.2, k); left(w, 0.1, -1.2, 0.2, k) } },
+    转圈: { secs: 2.4, hands: 1, face: 'dizzy', f: (w, t, k) => { w.root.rotation.y = Math.PI * 2 * Math.min(1, t / 2.4) ** 2 * (3 - 2 * Math.min(1, t / 2.4)); right(w, 0.1, 1.2, 0.2, k); left(w, 0.1, -1.2, 0.2, k) } },
     小跳: { secs: 1.8, face: 'glad', f: (w, t, k) => { w.root.position.y += 0.07 * Math.abs(sin(t * 7)) * k } },
     比心: { secs: 3, hands: 1, face: 'wink', f: (w, t, k) => { right(w, 0.9, 0.1, 1.9, k, 0.2); head(w, 0.04, 0, -0.16, k) } },
-    捧脸: { secs: 3.5, hands: 1, face: 'glad', f: (w, t, k) => { right(w, 0.95, 0, 2.2, k, 0.4); left(w, 0.95, 0, 2.2, k, 0.4); head(w, -0.06, 0, 0.1 * sin(t * 2), k) } },
+    捧脸: { secs: 3.5, hands: 1, face: 'love', f: (w, t, k) => { right(w, 0.95, 0, 2.2, k, 0.4); left(w, 0.95, 0, 2.2, k, 0.4); head(w, -0.06, 0, 0.1 * sin(t * 2), k) } },
     拉衣角: { secs: 4, hands: 1, face: 'shy', f: (w, t, k) => { right(w, 0.25, 0, 0.5, k, 0.5); left(w, 0.25, 0, 0.5, k, 0.5); head(w, -0.24, 0.12, 0, k) } },
     加油: { secs: 2.4, hands: 1, face: 'star', f: (w, t, k) => { const s = 0.18 * Math.max(0, sin(t * 6)); right(w, 0.8 + s, 0.1, 2, k); left(w, 0.8 + s, -0.1, 2, k) } },
     挠头: { secs: 2.8, hands: 1, face: 'shy', f: (w, t, k) => { right(w, 1.2, 0.5, 2.2 + 0.12 * sin(t * 12), k); head(w, -0.14, 0.1, 0, k) } },
     吃惊: { secs: 1.8, hands: 1, face: 'wow', f: (w, t, k) => { right(w, 0.85, 0, 2.2, k, 0.55); left(w, 0.85, 0, 2.2, k, 0.55); head(w, 0.14, 0, 0, k) } },
     招手: { secs: 2.4, hands: 1, face: 'glad', f: (w, t, k) => right(w, 1.3, 0.25, 0.5 + 0.35 * sin(t * 8), k) },
+    双手挥: { secs: 2.4, hands: 1, face: 'glad', f: (w, t, k) => { const s = 0.28 * sin(t * 9); right(w, 0.25, 2.35 + s, 0.35, k); left(w, 0.25, -2.35 - s, 0.35, k) } },
     指一下: { secs: 2.4, hands: 1, f: (w, t, k) => { right(w, 1.45, 0.22, 0.12, k); head(w, 0.03, -0.2, 0, k) } }
   }
   // arms that hang keep off a wide skirt (in resident_body.js, for standing and for walking)
   const hang = (w) => (w.girth ? w.girth[3] : 0)
   const A = { hang, names: Object.keys(ACTS), ACTS, girth }
   const OPEN = /^(sit|floor|talk)?$/ // poses in which head and hands are free
-  const STANDING = /转圈|小跳|鞠躬|背着手|拉衣角/ // not from a chair
+  const STANDING = /转圈|小跳|鞠躬|背着手|拉衣角|双手挥/ // not from a chair
   const hash = (a, b) => { const s = sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s) }
   const long = (w, name) => (typeof window !== 'undefined' && window.ResidentMoves && window.ResidentMoves.secs(w, name)) || ACTS[name].secs
   A.play = (w, name) => { if (ACTS[name]) w.act = { name, t0: 0, secs: long(w, name) } }

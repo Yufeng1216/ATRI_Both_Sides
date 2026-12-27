@@ -214,6 +214,8 @@ class Residents(QObject):
             self.world.send(answer.pop("cmd"), **answer)
         else:
             voice = self.who[answer["id"]].get("voice") if answer["id"] in self.who else None  # without one: only the words over their head
+            if voice and voice.get("own") and not resident_voice.resident_gsv.Gsv.knows(answer["id"]):
+                voice = None  # a voice that is only on some computers (home/residents/voices/make_chiffon.py)
             aloud = bool(voice and answer.get("text") and answer.get("kind") in ("open", "talk", "quiet", "notice") and not answer["text"].startswith("（"))
             self.world.send("resident_answer", **answer, voiced=aloud and self.voices.ready())  # voiced: the words wait for it
             if aloud:

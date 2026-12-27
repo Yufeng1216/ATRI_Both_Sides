@@ -8,15 +8,16 @@
 // makers' designs are left as they are. What is underwear in the closet is never worn and never written.
 const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { spawn } = require('child_process')
 const CLOSET = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'Chiffon')); const OUT = path.join(__dirname, 'page', 'residents')
-const SETS = { '': [], dress: ['lemon_dress', 'loafers'], tee: ['tee_wide_jeans', 'loafers'], coat: ['double_breasted_coat', 'fluffy_bow_scarf', 'loafers'], maid: ['bell_maid'], sleep: ['sleep_pants_socks'] } // file: what is worn (closet_data/catalog.js)
-const PORT = 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }
+const ONLY = process.argv[3] ? process.argv[3].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
+const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
+const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }
 
 async function inPage (SETS) {
   const T = THREE; const data = {}; window.G = (k, v) => { data[k] = v }; const load = (f) => new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'closet_data/' + f; s.onload = resolve; s.onerror = () => reject(new Error(f)); document.head.append(s) }); const say = (t) => fetch('/say', { method: 'POST', body: String(t) })
-  for (const f of ['catalog.js', 'body.js', 'motions.js']) await load(f); const scene = new T.Scene(); const item = async (id) => { if (!data[id]) await load(id + '.js'); return data[id] }; const colors = async (id) => { await load(id + '.colors.js'); return data[id + '.colors'] || data[id] }
+  for (const f of ['catalog.js', 'body.js', 'motions.js']) await load(f); const scene = new T.Scene(); const item = async (id) => { if (!data[id]) await load(id + '.js'); return data[id] }; const colors = async (id) => { await load(id + '.colors.js'); return data[id + '.c'] }
   const D = Object.assign({ open: [], keep: [], legs: [], hair: [], ear: [], bottoms: [] }, data, data.rules || {}); const c = window.ChiffonCloset(T, scene, D, item, colors); await c.body(); const straight = { q: new Int16Array(17 * 4 * 2).map((_, i) => (i % 4 === 3 ? 32767 : 0)), h: [1, 1], k: 2 }
   const GROWN = 1.16 // the model is 1.2 m tall; on the planets people are measured by page/measure.js, and at thirteen she is 1.39, all of her alike
-  const SHORT = ['dress', 'coat', 'maid']; const V = T.Vector3; const NEVER = /bra|underwear|panty|pants_in|inner|drawers|shorts_in/i
+  const V = T.Vector3; const NEVER = /^bra$|underwear|pant(y|ies)$|underpants|^drawers|ショーツ|パンティ/i
   const HUMAN = (() => { const m = { Hips: 'hips', Spine: 'spine', Chest: 'chest', Neck: 'neck', Head: 'head' }; for (const [s, side] of [['L', 'left'], ['R', 'right']]) { for (const n of ['Shoulder', 'UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot']) m[n + s] = side + n; m['Toe' + s] = side + 'Toes'; for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) m[f + j + s] = side + f + j } return m })()
 
   // every point of a piece where it is now, and how it is turned: [positions, normals]
@@ -31,9 +32,9 @@ async function inPage (SETS) {
     return [p, q]
   }
 
-  async function pack (name, worn) {
-    c.off(); for (const id of worn) await c.wear(id); c.refresh(); if (c.own.Bottoms && SHORT.includes(name)) c.own.Bottoms.visible = true; // (her own shorts stay on under a short dress) c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
-    const pieces = []; const add = (m, set) => { if (!m.isMesh || !m.visible || NEVER.test(m.name)) return; for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
+  async function pack (name, { wear: worn, color = {}, shorts }) {
+    c.off(); for (const id of worn) { await c.wear(id); await c.color(id, color[id] || 0) } c.refresh(); if (c.own.Bottoms && shorts) c.own.Bottoms.visible = true; // (her own shorts stay on under a short dress) c.mimic(-1, 0); c.pose(straight, 0); scene.updateMatrixWorld(true)
+    const pieces = []; const skipped = []; const add = (m, set) => { if (!m.isMesh || !m.visible) return; if (NEVER.test(m.name)) { skipped.push(m.name); return } for (let q = m.parent; q; q = q.parent) if (!q.visible) return; pieces.push({ m, set }) }; for (const k in c.own) add(c.own[k], null); for (const id of worn) for (const part of c.items[id].parts) for (const m of part.ms) add(m, { id, part })
     // ----- bones: hers, and what the clothes bring along -----
     const bones = []; const by = new Map(); const at = (b) => new V().setFromMatrixPosition(b.matrixWorld); const hers = new Set(Object.values(c.bones))
     const bone = (b, set) => { // → its number
@@ -45,12 +46,14 @@ async function inPage (SETS) {
     const looks = new Map(); const look = (mt) => { const img = mt.map && mt.map.image; const key = (img ? img.src.length + ':' + img.src.slice(-60) : '') + mt.color.getHexString(); if (!looks.has(key)) looks.set(key, { img, color: mt.color.clone(), w: img ? Math.min(1024, img.width) : 16, h: img ? Math.min(1024, img.height) : 16, want: 0 }); return looks.get(key) }
     const parts = { face: [], body: [] }; const list = []
     for (const { m, set } of pieces) {
-      const g = m.geometry; const I = m.morphTargetInfluences ? m.morphTargetInfluences.slice() : []; const [p, q] = points(m, I); const mats = [].concat(m.material); const ix = g.index; const n = ix ? ix.count : p.length / 3; const groups = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; const rigid = m.isSkinnedMesh ? null : (() => { let u = m.parent; while (u) { if (u.isBone) return bone(u, hers.has(u) ? null : set); const same = set && set.part.map.find(([f]) => f === u); if (same) return bone(same[1], null); u = u.parent } return bone(c.bones.Head, null) })()
+      const g = m.geometry; const I = m.morphTargetInfluences ? m.morphTargetInfluences.slice() : []; const [p, q] = points(m, I); if (shorts && m === c.own.Bottoms) for (let i = 0; i < p.length; i++) p[i] -= q[i] * 0.008 // (a little closer to her, so that they do not come through the skirt)
+      const mats = [].concat(m.material); const ix = g.index; const n = ix ? ix.count : p.length / 3; const groups = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; const rigid = m.isSkinnedMesh ? null : (() => { let u = m.parent; while (u) { if (u.isBone) return bone(u, hers.has(u) ? null : set); const same = set && set.part.map.find(([f]) => f === u); if (same) return bone(same[1], null); u = u.parent } return bone(c.bones.Head, null) })()
       const skin = m.isSkinnedMesh ? m.skeleton.bones.map((b) => b) : null; const uv = g.attributes.uv; const face = !set && m.name === 'Body'; const moods = {}
       if (face && m.morphTargetDictionary) { const faces = c.faces; const find = (re) => faces.findIndex((f) => re.test(f.n + ' ' + (f.id || ''))); for (const [mood, re] of Object.entries({ glad: /笑|smile|joy|happy/i, sad: /哭|悲|cry|sad/i, wow: /惊|surprise/i, smug: /得意|smug|doya/i, shy: /害羞|脸红|blush|shy/i, sulk: /生气|怒|angry|鼓/i, wink: /单眼眨/, star: /星星眼/ })) { const k = find(re); if (k < 0) continue; c.mimic(k, 0.6); moods[mood] = m.morphTargetInfluences.slice() } c.mimic(-1, 0); const key = (re) => { const a = new Array(I.length).fill(0); I.forEach((v, i) => { a[i] = v }); const k = Object.keys(m.morphTargetDictionary).find((n) => re.test(n)); if (k === undefined) return null; a[m.morphTargetDictionary[k]] = 1; return a }; const shut = key(/(^|\.)(vrc\.)?blink$|eye_?close(_both)?$|まばたき|目_?閉じ/i); const talk = key(/vrc\.v_aa$|(^|\.)v_aa$|(^|\.)あ$|mouth_a$/i); if (shut) moods.shut = shut; if (talk) moods.talk = talk; if (name === '') say('faces ' + faces.map((f) => f.n).join(' ') + ' | keys ' + Object.keys(m.morphTargetDictionary).slice(0, 80).join(' ') + ' | moods ' + Object.keys(moods)) }
+      if (face && name === '') c.faces.forEach((f, k) => { c.mimic(k, Math.min(0.6, f.d / 2)); moods['=' + f.n] = m.morphTargetInfluences.slice() }); c.mimic(-1, 0) // every look of the closet, once: they go to a file of their own
       const moved = {}; for (const k in moods) moved[k] = points(m, moods[k])[0]
       for (const r of groups) {
-        const mt = mats[r.materialIndex || 0] || mats[0]; if (!mt || mt.visible === false || r.count <= 0) continue; if (mt.transparent && !(mt.map && mt.map.image)) continue; const lk = look(mt); const to = { lk, pos: [], nor: [], uv: [], four: [], wt: [], tri: [], from: [], moved, face }; const known = new Map(); const end = Math.min(r.start + r.count, n)
+        const mt = mats[r.materialIndex || 0] || mats[0]; if (!mt || mt.visible === false || r.count <= 0) continue; if (mt.transparent && !(mt.map && mt.map.image) && !(mt.opacity > 0.6)) continue; const lk = look(mt); const to = { lk, pos: [], nor: [], uv: [], four: [], wt: [], tri: [], from: [], moved, face }; const known = new Map(); const end = Math.min(r.start + r.count, n)
         for (let i = r.start; i + 2 < end; i += 3) {
           const t = [0, 1, 2].map((k) => (ix ? ix.getX(i + k) : i + k)); const us = t.map((j) => (uv ? [uv.getX(j), uv.getY(j)] : [0.5, 0.5])); const off = [0, 1].map((k) => Math.floor(Math.min(...us.map((u) => u[k])) + 1e-5))
           t.forEach((j, k) => { const key = ix ? j + ',' + off : [p[j * 3], p[j * 3 + 1], p[j * 3 + 2]].map((v) => Math.round(v * 2e4)) + ',' + [0, 1, 2].map((e) => Math.round(q[j * 3 + e] * 20)) + ',' + us[k].map((v) => Math.round(v * 4000)) + ',' + off; let a = known.get(key); if (a === undefined) { a = to.from.length; known.set(key, a); to.from.push(j); to.pos.push(p[j * 3], p[j * 3 + 1], p[j * 3 + 2]); to.nor.push(q[j * 3], q[j * 3 + 1], q[j * 3 + 2]); to.uv.push(Math.min(1, us[k][0] - off[0]), Math.min(1, us[k][1] - off[1])); if (skin) { const w = [0, 1, 2, 3].map((e) => [g.attributes.skinIndex.array[j * 4 + e], g.attributes.skinWeight.array[j * 4 + e]]); const all = w.reduce((s, x) => s + x[1], 0) || 1; to.four.push(...w.map(([b, x]) => (x > 0 ? bone(skin[b], set) : 0))); to.wt.push(...w.map(([, x]) => x / all)) } else { to.four.push(rigid, 0, 0, 0); to.wt.push(1, 0, 0, 0) } } to.tri.push(a) })
@@ -77,6 +80,10 @@ async function inPage (SETS) {
     const legs = []; for (const s of ['left', 'right']) for (const [a, b, r] of [['UpperLeg', 'LowerLeg', 0.062], ['LowerLeg', 'Foot', 0.05]]) { const [p1, p2] = [s + a, s + b].map((h) => bones.find((q) => q.human === h).at); for (const t of [0.12, 0.45, 0.8]) legs.push(ballOf(s + a, [-(p2.x - p1.x) * t, (p2.y - p1.y) * t, -(p2.z - p1.z) * t], r)) } const headBall = ballOf('head', [0, 0.1, 0], 0.105); const chestBall = ballOf('chest', [0, 0.05, 0], 0.075); const hipBall = ballOf('hips', [0, -0.02, 0], 0.085)
     const chains = { Hair: { stiff: 0.9, pull: 0.12, drag: 0.25, thick: 0.012, bones: [], balls: [headBall, chestBall] }, Hem: { stiff: 1.4, pull: 0.1, drag: 0.35, thick: 0.02, bones: [], balls: [...legs, hipBall] }, Soft: { stiff: 1.6, pull: 0.02, drag: 0.3, thick: 0.01, bones: [], balls: [] } }
     bones.forEach((b, i) => { if (b.human || !human(b.up) || !alive(i) || /breast|bust|butt|cheek|eye|twist|weapon|finger|jaw|tongue/i.test(b.name)) return; const kind = /skirt|hem|coat|frill|dress|apron|train|flare/i.test(b.name) ? 'Hem' : /hair|ribbon|bang|ahoge|scarf|string|tie/i.test(b.name) ? 'Hair' : /ear|tail|sleeve|pom|bell|wing/i.test(b.name) ? 'Soft' : bones[b.up].human === 'head' ? 'Hair' : bones[b.up].human === 'hips' ? 'Hem' : ''; if (kind) chains[kind].bones.push(i) }); head.balls = ball; head.sway = Object.entries(chains).filter(([, g]) => g.bones.length).map(([n, g]) => ({ name: n, ...g, thick: g.thick * GROWN }))
+    if (name === '') { // the looks: { name: [points, how far] }, for the face of any of her clothes
+      const o = merged[0]; const looks1 = {}; const parts1 = []; let at0 = 0; const put0 = (arr) => { const from = at0; parts1.push(arr, new Uint8Array((4 - arr.byteLength % 4) % 4)); at0 += Math.ceil(arr.byteLength / 4) * 4; return [from, arr.length] }
+      for (const k of Object.keys(o.moods)) if (k[0] === '=') { const [a, d] = o.moods[k]; looks1[k.slice(1)] = [put0(Uint16Array.from(a)), put0(Float32Array.from(d))]; delete o.moods[k] }
+      const t = new TextEncoder().encode(JSON.stringify({ points: o.pos.length / 3, looks: looks1 })); const pad = new Uint8Array((4 - t.length % 4) % 4).fill(32); await fetch('/save/chiffon.faces.bin', { method: 'POST', body: new Blob([new Uint32Array([t.length + pad.length]), t, pad, ...parts1]) }); await say('looks: ' + Object.keys(looks1).length + ', ' + at0 + ' bytes') }
     // ----- the numbers -----
     const chunks = []; let at1 = 0; const put = (arr) => { const pad = (4 - at1 % 4) % 4; if (pad) { chunks.push(new Uint8Array(pad)); at1 += pad } const from = at1; chunks.push(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength)); at1 += arr.byteLength; return [from, arr.length] }
     for (const o of merged) {
@@ -84,15 +91,19 @@ async function inPage (SETS) {
       head.parts.push({ name: o.name, wide: n > 65535 ? 4 : 2, pos: put(Uint16Array.from(o.pos, (v, i) => Math.round((v - lo[i % 3]) / hi * 65535))), nor: put(Int8Array.from(o.nor, (v) => Math.round(v * 127))), uv: put(Uint16Array.from(o.uv, (v) => Math.round(Math.max(0, Math.min(1, v)) * 65535))), bone: put((bones.length > 255 ? Uint16Array : Uint8Array).from(o.four)), much: put(much), tri: put(Index.from(o.tri)), moods: Object.fromEntries(Object.entries(o.moods).map(([k, [a, d]]) => [k, [put(Index.from(a)), put(Float32Array.from(d))]])) })
     }
     let text = new TextEncoder().encode(JSON.stringify(head)); const fill = (4 - text.length % 4) % 4; text = new TextEncoder().encode(JSON.stringify(head) + ' '.repeat(fill)); const size = new Uint32Array([text.length]); const blob = new Blob([size, text, ...chunks]); const file = 'chiffon' + (name ? '.' + name : ''); await fetch('/save/' + file + '.bin', { method: 'POST', body: blob }); await fetch('/save/' + file + '.webp', { method: 'POST', body: await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9)) })
-    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 900)); for (const id of worn) c.drop(id)
+    await say(`${file}: ${merged.map((o) => o.name + ' ' + o.pos.length / 3).join(', ')} points, ${bones.length} bones, worn [${c.worn}], left out [${skipped}], sheet x${k.toFixed(2)} of ${all.length}, tall ${head.tall}, sway ${head.sway.map((g) => g.name + g.bones.length)}, ` + list.map((l) => l.join('/')).join(' ').slice(0, 900)); for (const id of worn) c.drop(id)
   }
   for (const [name, worn] of Object.entries(SETS)) try { await pack(name, worn) } catch (e) { await say('!! ' + name + ' ' + e.stack) } await fetch('/done')
 }
 
-// How she moves (page/resident_moves.js): of the closet's recorded motions those that a child of thirteen would make
+// How she moves (page/resident_moves.js): the recorded motions of the closet by when they are used. Left out are the hip and belly dances (52,
+// 55 to 58: she is thirteen) and sitting down and getting up (36, 39, 40: they are made for a chair and a bed of other heights).
 const MOVES = {
-  stand: [31, 80], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [66, 67, 69, 64], walk: [1, 84, 85, 2], run: [89, 88], dance: [49, 50, 61, 62], 挥手: [20, 21, 96, 97, 122], 点头: [29], 摇头: [30], 鞠躬: [18, 74], 东张西望: [79, 81], 抬头看天: [41],
-  背着手: [42, 73], 拍手: [99, 101, 104, 106], 转圈: [107, 108], 小跳: [118, 119, 120], 比心: [112, 114], 捧脸: [109, 116], 拉衣角: [110, 111], 加油: [124], 挠头: [125, 126], 吃惊: [121], 招手: [25]
+  stand: [31, 80, 116, 42], talk: [32, 75, 76, 77, 78], sit: [37, 67, 70], sittalk: [38], floor: [63, 66, 67, 68, 64, 65, 70], floorglad: [69, 67, 68], floorwow: [71, 72], dance: [49, 50, 51, 53, 54, 59, 60, 61, 62],
+  walk: [1, 84, 85, 0, 14, 87, 2], walkglad: [8, 9, 89, 84, 3, 95, 11], walksad: [5, 94], walktired: [4], walkshy: [94, 10], walkplay: [16, 11, 10, 9, 13, 12, 86], walkfast: [15, 83], walkcarry: [17], run: [89, 90, 6, 91, 92, 93], runfast: [88, 7],
+  water: [46], plant: [47], mend: [48], take: [43], press: [44], eat: [45], phone: [34], lean: [35], lead: [23, 24],
+  挥手: [20, 21, 22, 96, 97, 98, 122, 123], 双手挥: [27], 点头: [29, 26], 摇头: [30], 鞠躬: [18, 19, 74, 117], 东张西望: [79, 80, 81], 抬头看天: [41], 背着手: [42, 73], 抱着胳膊: [33, 82], 拍手: [99, 100, 101, 102, 103, 104, 105, 106], 转圈: [107, 108], 小跳: [118, 119, 120, 28], 比心: [112, 113, 114, 115],
+  捧脸: [109, 116], 拉衣角: [110, 111], 加油: [124, 127], 挠头: [125, 126], 吃惊: [121], 招手: [25], 指一下: [24, 23], 看手机: [34], 晚安: [128]
 }
 function moves () {
   const d = {}; require('vm').runInNewContext(fs.readFileSync(path.join(CLOSET, 'closet_data', 'motions.js'), 'utf8'), { G: (k, v) => { d[k] = v } })
@@ -102,7 +113,7 @@ function moves () {
     const k = Math.floor((c.k - 1) / 2) + 1; const now = new Int16Array(k * N * 4); const high = []; for (let f = 0; f < k; f++) { high.push(+c.h[f * 2].toFixed(4)); for (let n = 0; n < N; n++) { const a = (f * 2 * N + n) * 4; const o = (f * N + n) * 4; now[o] = -q[a]; now[o + 1] = q[a + 1]; now[o + 2] = -q[a + 2]; now[o + 3] = q[a + 3] } } // every other frame; she faces the other way in Home
     const last = c.x[c.x.length - 1]; head.clips[i] = { n: c.n, k, f: c.f / 2, h: high, at, goes: +(Math.hypot(...last) / (c.k / c.f)).toFixed(3) }; out.push(Buffer.from(now.buffer)); at += now.length
   }
-  let text = Buffer.from(JSON.stringify(head)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]); const size = Buffer.alloc(4); size.writeUInt32LE(text.length); fs.writeFileSync(path.join(OUT, 'chiffon.moves.bin'), Buffer.concat([size, text, ...out])); console.log('moves: ' + Object.keys(head.clips).length + ', ' + Object.entries(head.clips).filter(([i]) => [...MOVES.walk, ...MOVES.run].includes(+i)).map(([, c]) => c.n + ' ' + c.goes))
+  let text = Buffer.from(JSON.stringify(head)); text = Buffer.concat([text, Buffer.alloc((4 - text.length % 4) % 4, 32)]); const size = Buffer.alloc(4); size.writeUInt32LE(text.length); fs.writeFileSync(path.join(OUT, 'chiffon.moves.bin'), Buffer.concat([size, text, ...out])); console.log('moves: ' + Object.keys(head.clips).length + ', ' + Object.entries(head.clips).filter(([i]) => Object.keys(MOVES).some((k) => /walk|run/.test(k) && MOVES[k].includes(+i))).map(([, c]) => c.n + ' ' + c.goes))
 }
 if (!fs.existsSync(path.join(CLOSET, 'closet_data', 'chiffon.js'))) { console.log('no closet at ' + CLOSET); process.exit(1) }
 moves()
@@ -115,4 +126,4 @@ const server = http.createServer((q, r) => {
 })
 const end = () => { setTimeout(() => { if (edge) edge.kill(); server.close(); setTimeout(() => { try { fs.rmSync(user, { recursive: true, force: true }) } catch {} process.exit() }, 800) }, 100) }
 server.listen(PORT, '127.0.0.1', () => { edge = spawn(process.env.EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', ['--headless=new', `--user-data-dir=${user}`, '--no-first-run', '--mute-audio', '--disable-extensions', `http://127.0.0.1:${PORT}/`], { stdio: 'ignore' }) })
-setTimeout(() => { console.log('took too long'); end() }, 170000).unref()
+setTimeout(() => { console.log('took too long'); end() }, 1500000).unref()

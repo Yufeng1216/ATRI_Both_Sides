@@ -9,6 +9,7 @@ The [license](LICENSE) is for the source code and its documentation. These belon
 | `home/page/voice/`, `home/residents/voices/` | voices made with AI models | no license is given; more in [CREDITS](home/page/voice/CREDITS.md) |
 | `home/page/folk/` | pictures of people and characters | fan art; the characters belong to their owners; no license is given |
 | `home/page/residents/` | the residents, after VRoid's sample models | Shibu, Shino, Victoria and Vivi CC0; AvatarSample A and B under VRoid's own terms; more in the [notes](home/residents/说明.md) |
+| not in this repository: Chiffon, her clothes and her voice | model by こまど / komado (BOOTH), clothes by their makers; 音声素材：あみたろの声素材工房（https://amitaro.net/） | only on the computer of whoever got them; not to be passed on |
 | `home/page/bgm/` | music from FreePD | CC0, [sources](home/page/bgm/SOURCES.txt) |
 | `home/page/font/` | Xiaolai, the handwriting | [SIL OFL 1.1](home/page/font/OFL.txt) |
 

@@ -135,6 +135,8 @@ class Voices:
             try:
                 fine = self._ready_for(who)
                 near = who if fine else None
+                if not fine and voice.get("own"):  # no other voice would be theirs
+                    continue
                 if not text:  # somebody came near: their voice is ready now
                     continue
                 if n != self.n:

@@ -10,24 +10,8 @@
    "looks": "袖子盖住手指的粉白水手领大毛衣",
    "when": [
     "日常"
-   ]
-  },
-  {
-   "id": "dress",
-   "name": "柠檬裙",
-   "looks": "柠檬花边的黄色连衣裙",
-   "when": [
-    "轻装",
-    "周末"
-   ]
-  },
-  {
-   "id": "tee",
-   "name": "大T恤",
-   "looks": "宽松的T恤和阔腿牛仔裤",
-   "when": [
-    "出门"
-   ]
+   ],
+   "wear": []
   },
   {
    "id": "coat",
@@ -36,7 +20,384 @@
    "when": [
     "上学",
     "保暖"
+   ],
+   "wear": [
+    "double_breasted_coat",
+    "fluffy_bow_scarf",
+    "loafers",
+    "long_stockings"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "sailor",
+   "name": "水手开衫",
+   "looks": "奶油色的水手领开衫和格子裙",
+   "when": [
+    "上学",
+    "日常"
+   ],
+   "wear": [
+    "sailor_cardigan"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "senpai",
+   "name": "学姐装",
+   "looks": "灰上衣配黑裙子，戴着眼镜，像借了学姐的衣服",
+   "when": [
+    "上学"
+   ],
+   "wear": [
+    "spring_senpai",
+    "lime_hairpin"
    ]
+  },
+  {
+   "id": "pinafore",
+   "name": "背带裙",
+   "looks": "简简单单的黑背带裙，头发编成辫子",
+   "when": [
+    "上学",
+    "日常"
+   ],
+   "wear": [
+    "pinafore_dress",
+    "aster_braid",
+    "rosette_badge",
+    "knee_socks",
+    "gothic_hairpiece"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "lime",
+   "name": "小领带",
+   "looks": "白衬衫、小领带和蓝紫色的裙子",
+   "when": [
+    "上学",
+    "轻装"
+   ],
+   "wear": [
+    "lime_summer"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "mellow",
+   "name": "条纹外套",
+   "looks": "宽宽的条纹连帽外套和条纹袜子",
+   "when": [
+    "保暖",
+    "日常"
+   ],
+   "wear": [
+    "mellow"
+   ],
+   "color": {
+    "mellow": 4
+   }
+  },
+  {
+   "id": "snowflare",
+   "name": "雪花斗篷",
+   "looks": "毛茸茸的白斗篷外套和雪地靴",
+   "when": [
+    "保暖"
+   ],
+   "wear": [
+    "snowflare",
+    "heart_crystal"
+   ]
+  },
+  {
+   "id": "snowknit",
+   "name": "雪绒毛衣",
+   "looks": "毛茸茸的长毛衣、长靴和粉色围巾",
+   "when": [
+    "保暖"
+   ],
+   "wear": [
+    "snowy_knit",
+    "fluffy_bow_scarf"
+   ],
+   "shorts": true,
+   "color": {
+    "fluffy_bow_scarf": 9
+   }
+  },
+  {
+   "id": "frog",
+   "name": "盘扣外套",
+   "looks": "墨绿的盘扣小外套，短波波头",
+   "when": [
+    "保暖",
+    "日常"
+   ],
+   "wear": [
+    "frog_button_jacket",
+    "short_bob",
+    "kids_shoes"
+   ]
+  },
+  {
+   "id": "sukajan",
+   "name": "横须贺外套",
+   "looks": "绣花的横须贺外套，倒戴着棒球帽",
+   "when": [
+    "保暖",
+    "周末"
+   ],
+   "wear": [
+    "sukajan_jacket",
+    "chain_cap"
+   ],
+   "shorts": true,
+   "color": {
+    "chain_cap": 14
+   }
+  },
+  {
+   "id": "vintage",
+   "name": "怀旧长裙",
+   "looks": "黑色的怀旧长裙和小斗篷，戴着枫叶贝雷帽",
+   "when": [
+    "保暖",
+    "周末"
+   ],
+   "wear": [
+    "vintage_long_dress",
+    "maple_beret",
+    "leather_pendant",
+    "apricot_flower_earring"
+   ]
+  },
+  {
+   "id": "plaid",
+   "name": "格子披肩",
+   "looks": "格子裙、小披肩和贝雷帽，像从旧画册里走出来的",
+   "when": [
+    "保暖",
+    "日常"
+   ],
+   "wear": [
+    "outfit_k"
+   ]
+  },
+  {
+   "id": "etofelia",
+   "name": "黑白蕾丝",
+   "looks": "黑白蕾丝的小洋装和厚底鞋",
+   "when": [
+    "周末",
+    "跳舞"
+   ],
+   "wear": [
+    "etofelia",
+    "gothic_rose_nails"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "dress",
+   "name": "柠檬裙",
+   "looks": "柠檬花边的黄色连衣裙和小草帽",
+   "when": [
+    "轻装",
+    "周末"
+   ],
+   "wear": [
+    "lemon_dress",
+    "straw_boater",
+    "soffina_clogs"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "rain",
+   "name": "绣球花",
+   "looks": "绣球花颜色的雨天连衣裙和小披肩",
+   "when": [
+    "雨天"
+   ],
+   "wear": [
+    "hydrangea_dress",
+    "jellyfish_hairpin"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "rainpink",
+   "name": "粉绣球",
+   "looks": "粉色绣球花的雨天连衣裙，头上别着水母发夹",
+   "when": [
+    "雨天"
+   ],
+   "wear": [
+    "hydrangea_dress",
+    "jellyfish_hairpin",
+    "coco_bob"
+   ],
+   "color": {
+    "hydrangea_dress": 2,
+    "coco_bob": 7
+   },
+   "shorts": true
+  },
+  {
+   "id": "tee",
+   "name": "大T恤",
+   "looks": "宽松的T恤和阔腿牛仔裤",
+   "when": [
+    "日常",
+    "周末"
+   ],
+   "wear": [
+    "tee_wide_jeans",
+    "loafers",
+    "embroidered_socks",
+    "big_glasses"
+   ]
+  },
+  {
+   "id": "basic",
+   "name": "蓝T恤",
+   "looks": "普普通通的蓝T恤，戴着一顶小毛球",
+   "when": [
+    "日常",
+    "轻装"
+   ],
+   "wear": [
+    "basic_tee",
+    "pompom_hair_tie",
+    "ring_r01",
+    "outdoor_sneakers",
+    "chocolat_gloves"
+   ]
+  },
+  {
+   "id": "friends",
+   "name": "灰毛衣",
+   "looks": "灰色的长毛衣和过膝袜，双马尾蓬蓬的",
+   "when": [
+    "日常"
+   ],
+   "wear": [
+    "friends_fit",
+    "fluffy_twintails",
+    "three_line_slippers"
+   ],
+   "color": {
+    "fluffy_twintails": 2
+   },
+   "shorts": true
+  },
+  {
+   "id": "frill",
+   "name": "橘子格子",
+   "looks": "橘子色格子的荷叶边上衣和短裤",
+   "when": [
+    "轻装"
+   ],
+   "wear": [
+    "frill_top",
+    "ribbon_babushka",
+    "sushi_earrings",
+    "soffina_clogs",
+    "short_socks"
+   ],
+   "color": {
+    "soffina_clogs": 2
+   }
+  },
+  {
+   "id": "white",
+   "name": "白T恤",
+   "looks": "干干净净的白T恤和短裤，头发披下来，戴着云朵冠",
+   "when": [
+    "轻装",
+    "日常"
+   ],
+   "wear": [
+    "summer_casual_set",
+    "smooth_long_hair",
+    "fishbone_necklace",
+    "paw_leg_band",
+    "cloud_crown"
+   ]
+  },
+  {
+   "id": "pompom",
+   "name": "毛球上衣",
+   "looks": "粉紫色的上衣和蓬蓬的短裤，挂着毛球",
+   "when": [
+    "周末",
+    "日常"
+   ],
+   "wear": [
+    "pom_pom_kiss",
+    "big_ribbon",
+    "curl_earrings"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "pearl",
+   "name": "珍珠粉",
+   "looks": "珍珠粉白的小裙子，戴着花冠",
+   "when": [
+    "周末",
+    "跳舞"
+   ],
+   "wear": [
+    "pearl_pink_dress",
+    "flower_crown",
+    "gold_earrings"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "melty",
+   "name": "化掉的巧克力",
+   "looks": "巧克力色的小洋装和毛毛帽",
+   "when": [
+    "周末"
+   ],
+   "wear": [
+    "melty_calling",
+    "love_earring",
+    "valentine_chocolate"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "cream",
+   "name": "奶油蛋糕",
+   "looks": "奶油黄的洋装，裙边一层一层像蛋糕",
+   "when": [
+    "烘焙",
+    "周末"
+   ],
+   "wear": [
+    "outfit_g",
+    "omelet_nails"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "bigcake",
+   "name": "大蛋糕裙",
+   "looks": "一层层蓬起来的黄色大裙子",
+   "when": [
+    "祭典",
+    "跳舞"
+   ],
+   "wear": [
+    "outfit_i",
+    "small_jewelry"
+   ],
+   "shorts": true
   },
   {
    "id": "maid",
@@ -44,6 +405,144 @@
    "looks": "像甜品店店员的铃铛围裙裙",
    "when": [
     "烘焙"
+   ],
+   "wear": [
+    "bell_maid"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "maidpink",
+   "name": "粉色铃铛围裙",
+   "looks": "粉色的铃铛围裙裙",
+   "when": [
+    "烘焙"
+   ],
+   "wear": [
+    "bell_maid",
+    "heart_wing_pin"
+   ],
+   "color": {
+    "bell_maid": 8
+   },
+   "shorts": true
+  },
+  {
+   "id": "lovecore",
+   "name": "爱心围裙",
+   "looks": "白色蕾丝的小围裙裙，胸前有蝴蝶结",
+   "when": [
+    "烘焙",
+    "跳舞"
+   ],
+   "wear": [
+    "love_core_maid",
+    "frill_ring"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "ruche",
+   "name": "黑纱长裙",
+   "looks": "拖到地上的黑纱长裙和小礼帽",
+   "when": [
+    "祭典"
+   ],
+   "wear": [
+    "ruche_long_dress",
+    "pointes_chain"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "swan",
+   "name": "天鹅长裙",
+   "looks": "黑天鹅一样的长纱裙和大帽子",
+   "when": [
+    "祭典",
+    "跳舞"
+   ],
+   "wear": [
+    "swan_gown",
+    "fluffy_bow_scarf",
+    "delice_earrings"
+   ],
+   "color": {
+    "fluffy_bow_scarf": 1
+   },
+   "shorts": true
+  },
+  {
+   "id": "witch",
+   "name": "小恶魔",
+   "looks": "黑白小洋装，拿着一根魔法棒",
+   "when": [
+    "万圣节"
+   ],
+   "wear": [
+    "etofelia",
+    "magic_wand"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "pumpkin",
+   "name": "南瓜帽",
+   "looks": "灰毛衣和万圣节的尖帽子",
+   "when": [
+    "万圣节"
+   ],
+   "wear": [
+    "friends_fit",
+    "halloween_hat",
+    "omelet_nails",
+    "hexagram_necklace"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "xmas",
+   "name": "圣诞红裙",
+   "looks": "红丝绒的圣诞小裙子和白围巾",
+   "when": [
+    "圣诞"
+   ],
+   "wear": [
+    "bellivelle",
+    "fluffy_bow_scarf"
+   ],
+   "shorts": true,
+   "color": {
+    "fluffy_bow_scarf": 10
+   }
+  },
+  {
+   "id": "noel",
+   "name": "铃铛圣诞",
+   "looks": "红色的铃铛圣诞裙和圣诞帽，围着白围巾",
+   "when": [
+    "圣诞"
+   ],
+   "wear": [
+    "noel_bell",
+    "fluffy_bow_scarf",
+    "christmas_hat"
+   ],
+   "shorts": true,
+   "color": {
+    "fluffy_bow_scarf": 10
+   }
+  },
+  {
+   "id": "sport",
+   "name": "运动服",
+   "looks": "宽松的运动外套和长裤",
+   "when": [
+    "跑步",
+    "周末"
+   ],
+   "wear": [
+    "training_wear"
    ]
   },
   {
@@ -52,6 +551,222 @@
    "looks": "大毛衣和软软的长睡裤",
    "when": [
     "睡觉"
+   ],
+   "wear": [
+    "sleep_pants_socks"
+   ]
+  },
+  {
+   "id": "handme",
+   "name": "旧睡衣",
+   "looks": "以前的邻居姐姐送的珊瑚粉旧睡衣",
+   "when": [
+    "睡觉"
+   ],
+   "wear": [
+    "hand_me_down_pajamas"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "nightblack",
+   "name": "软软的家居服",
+   "looks": "黑色软软的长袖家居服",
+   "when": [
+    "睡觉",
+    "居家"
+   ],
+   "wear": [
+    "night_cozy"
+   ]
+  },
+  {
+   "id": "catsweat",
+   "name": "猫猫卫衣",
+   "looks": "粉色的猫猫卫衣，头上推着眼罩",
+   "when": [
+    "居家"
+   ],
+   "wear": [
+    "cat_sweat"
+   ]
+  },
+  {
+   "id": "lounge",
+   "name": "白色家居服",
+   "looks": "白色的大家居服，兔耳朵发饰",
+   "when": [
+    "居家"
+   ],
+   "wear": [
+    "loungewear",
+    "mofiette_bunny"
+   ],
+   "color": {
+    "mofiette_bunny": 2
+   }
+  },
+  {
+   "id": "angel",
+   "name": "小光环",
+   "looks": "大毛衣，头上飘着一个小光环",
+   "when": [
+    "居家",
+    "周末"
+   ],
+   "wear": [
+    "happy_halo",
+    "y2k_hair_clips",
+    "teddy_necklace"
+   ]
+  },
+  {
+   "id": "star",
+   "name": "星星眼镜",
+   "looks": "大毛衣、科幻小翅膀和投影眼镜，说自己是未来人",
+   "when": [
+    "周末"
+   ],
+   "wear": [
+    "projected_glasses",
+    "lattice_wings",
+    "sf_hat"
+   ]
+  },
+  {
+   "id": "fairy",
+   "name": "牙仙发夹",
+   "looks": "大毛衣，别着牙仙发夹，头发剪成了小波波",
+   "when": [
+    "日常"
+   ],
+   "wear": [
+    "tooth_fairy_pin",
+    "lapine_hair",
+    "mindmark_earring",
+    "fingerless_gloves",
+    "round_glasses"
+   ],
+   "color": {
+    "lapine_hair": 16
+   }
+  },
+  {
+   "id": "imp",
+   "name": "小恶魔",
+   "looks": "大毛衣，头上顶着小恶魔角",
+   "when": [
+    "万圣节",
+    "周末"
+   ],
+   "wear": [
+    "little_horns",
+    "subculture_nails"
+   ]
+  },
+  {
+   "id": "santa",
+   "name": "圣诞老人",
+   "looks": "圣诞老人的红袍子，头上是驯鹿角",
+   "when": [
+    "圣诞"
+   ],
+   "wear": [
+    "santa_dress",
+    "christmas_boots",
+    "reindeer_antlers"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "boxer",
+   "name": "小拳击手",
+   "looks": "运动外套和大大的拳击手套，说谁都别小看她",
+   "when": [
+    "跑步",
+    "周末"
+   ],
+   "wear": [
+    "training_wear",
+    "boxing_gloves"
+   ]
+  },
+  {
+   "id": "robot",
+   "name": "机器人",
+   "looks": "大毛衣外面装着机器人的铠甲，走路要配音",
+   "when": [
+    "周末"
+   ],
+   "wear": [
+    "robot_armor",
+    "smart_contact"
+   ]
+  },
+  {
+   "id": "builder",
+   "name": "小工头",
+   "looks": "T恤牛仔裤，戴着安全帽，腰上挂着一圈工具",
+   "when": [
+    "周末",
+    "日常"
+   ],
+   "wear": [
+    "tee_wide_jeans",
+    "helmet",
+    "tool_belt",
+    "loafers",
+    "name_tag"
+   ],
+   "color": {
+    "tee_wide_jeans": 9
+   }
+  },
+  {
+   "id": "rock",
+   "name": "小摇滚",
+   "looks": "盘扣外套、恶魔角、黑指甲和带刺的手环",
+   "when": [
+    "周末",
+    "跳舞"
+   ],
+   "wear": [
+    "frog_button_jacket",
+    "devil_horns",
+    "black_nails",
+    "thorn_bracelet",
+    "kids_shoes"
+   ],
+   "color": {
+    "devil_horns": 2
+   }
+  },
+  {
+   "id": "disco",
+   "name": "迪斯科",
+   "looks": "顶着一个巨大的爆炸头，手里拿着撒钱玩具",
+   "when": [
+    "跳舞"
+   ],
+   "wear": [
+    "sukajan_jacket",
+    "afro_hair",
+    "money_gun",
+    "big_glasses"
+   ],
+   "shorts": true
+  },
+  {
+   "id": "cub",
+   "name": "小兽",
+   "looks": "毛茸茸的爪子和另一对大耳朵大尾巴",
+   "when": [
+    "万圣节",
+    "周末"
+   ],
+   "wear": [
+    "304_ears_tail",
+    "paws_chest_fluff"
    ]
   }
  ],
@@ -79,7 +794,9 @@
    "塌掉的那边给我，你吃高的这边。"
   ]
  },
- "voice": null,
+ "voice": {
+  "own": true
+ },
  "temper": {
   "social": 0.75,
   "novelty": 0.8,

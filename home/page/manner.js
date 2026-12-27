@@ -35,7 +35,7 @@ const Manner = (() => {
     打哈欠: { tired: 1.8, night: 0.4 }, 抱着胳膊: { cross: 1.2, strain: 0.4, cold: 0.5 }, 背着手: { calm: 0.7, out: 0.3 }, 轻轻哼歌: { glad: 1, home: 0.3 }, 叹气: { sad: 1.3, tired: 0.5, strain: 0.7 }, 偷笑: { glad: 0.8, near: 0.2 }, 笑: { glad: 0.8, friend: 0.3 }, 低头: { sad: 1, shy: 0.6 }, 歪头: { near: 0.5 },
     拍手: { glad: 0.9 }, 转圈: { glad: 0.9, home: 0.6, near: -0.4, friend: 0.4 }, 小跳: { glad: 1.1 }, 比心: { friend: 0.9, near: 0.5, shy: -1, only: 'friend' }, 捧脸: { glad: 0.6, bored: 0.4, home: 0.2 }, 拉衣角: { shy: 1.5, lonely: 0.4 }, 加油: { glad: 0.4, strain: 0.4 }, 挠头: { shy: 0.9 }, 招手: { friend: 0.6, near: 0.4, only: 'friend' }
   }
-  const BIG = /拍手|转圈|小跳|加油|招手/; const MERRY = /拍手|转圈|小跳|加油|比心|捧脸|偷笑|轻轻哼歌|^笑$/; const NEVER = /^(挥手|鞠躬|点头|摇头|指一下|吃惊)$/ // big ones want strength; these answer something and are not done by oneself
+  const BIG = /拍手|转圈|小跳|加油|招手/; const MERRY = /拍手|转圈|小跳|加油|比心|捧脸|偷笑|轻轻哼歌|^笑$/; const NEVER = /^(挥手|鞠躬|点头|摇头|指一下|吃惊|双手挥)$/ // big ones want strength; these answer something and are not done by oneself
   const THEN = { 打哈欠: ['伸懒腰'], 转圈: ['偷笑', '理头发'], 小跳: ['笑', '拍手'], 叹气: ['抬头看天', '低头'], 看时间: ['东张西望'], 想事情: ['点头', '歪头'], 看手机: ['偷笑', '叹气'], 拉衣角: ['低头'], 挠头: ['偷笑'], 抬头看天: ['指一下'], 吃惊: ['捧脸'] } // one thing leads to another
   const MOODS = { glad: /开心|高兴|快乐|兴奋|期待|满足|愉快|雀跃|得意|喜/, sad: /难过|失落|伤心|沮丧|委屈|孤单|想家|寂寞|低落/, shy: /害羞|不好意思|紧张|忐忑|怯|难为情|慌/, cross: /生气|不服|烦|恼|赌气|不耐/, calm: /平静|安静|放松|安心|悠闲|舒服|惬意/ }
   M.mood = (word) => { const out = {}; for (const k in MOODS) if (MOODS[k].test(String(word || ''))) out[k] = 1; return out }
@@ -58,8 +58,8 @@ const Manner = (() => {
   // ----- with the words: what hands, head and face do at which part of a line. → [{ at: 0 … 1, act, face }] -----
   const SAYS = [
     [/拜拜|再见|回头见|明天见|晚安/, '挥手', 'glad'], [/对不起|抱歉|不好意思/, '鞠躬', 'shy'], [/谢谢|多谢|感谢/, '鞠躬', 'glad'], [/诶|咦|哇|真的(吗|假的)|什么[？?]/, '吃惊', 'wow'], [/哈哈|嘻嘻|噗/, '笑', 'glad'], [/嘿嘿|秘密|偷偷/, '偷笑', 'smug'], [/加油|一起努力|我要做|一定(会|要)/, '加油', 'star'],
-    [/太好了|好耶|成功了|长高了|好厉害|最喜欢/, '拍手', 'star'], [/你看|那边|那里|这个是/, '指一下', ''], [/过来|来嘛|跟我来|快来/, '招手', 'glad'], [/不知道|忘了|怎么说|那个…|嗯…|呃/, '挠头', 'shy'], [/不是|不要|不行|才没有|没有啦/, '摇头', ''], [/没错|好呀|好啊|可以呀|嗯[，。！]|对呀/, '点头', 'glad'],
-    [/害羞|别(看|说)了|脸红/, '拉衣角', 'shy'], [/好吃|好甜|好香|可爱/, '捧脸', 'glad'], [/想家|难过|塌掉|失败|可惜/, '低头', 'sad'], [/哼|讨厌|气死/, '抱着胳膊', 'sulk'], [/好困|困了/, '打哈欠', ''], [/为什么|是不是|[吗呢][？?]/, '歪头', '']
+    [/太好了|好耶|成功了|长高了|好厉害|最喜欢/, '拍手', 'star'], [/你看|那边|那里|这个是/, '指一下', ''], [/过来|来嘛|跟我来|快来/, '招手', 'glad'], [/糟了|完了|怎么办|好可怕/, '低头', 'pale'], [/不知道|忘了|怎么说|那个…|嗯…|呃/, '挠头', 'shy'], [/不是|不要|不行|才没有|没有啦/, '摇头', ''], [/没错|好呀|好啊|可以呀|嗯[，。！]|对呀/, '点头', 'glad'],
+    [/害羞|别(看|说)了|脸红/, '拉衣角', 'shy'], [/好吃|好甜|好香|想吃/, '捧脸', 'love'], [/可爱|喵|猫/, '捧脸', 'cat'], [/想家|难过|塌掉|失败|可惜/, '低头', 'sad'], [/哼|讨厌|气死/, '抱着胳膊', 'sulk'], [/略略略|才不告诉你|骗你的/, '偷笑', 'tongue'], [/好困|困了/, '打哈欠', 'sleepy'], [/为什么|是不是|[吗呢][？?]/, '歪头', 'think']
   ]
   M.words = (text, can = () => true) => {
     const s = String(text || ''); const out = []; const used = new Set(); let from = 0
@@ -71,7 +71,13 @@ const Manner = (() => {
     const act = { nod: '点头', shake: '歪头', jump: tired < 0.6 && close > 0.3 ? '小跳' : '笑', spin: tired < 0.6 && close > 0.6 ? '转圈' : '偷笑' }[did]; if (!act || Math.random() > 0.3 + 0.6 * close - 0.2 * shy) return null; return [act, some(1, 3)]
   }
   // they see you come: a stranger gets a glance or a small bow, a friend a wave from afar
-  M.greets = ({ close = 0, shy = 0.3, tired = 0 }) => { const r = Math.random(); if (close < 0.2) return r < 0.5 * shy ? '拉衣角' : r < 0.4 ? '点头' : ''; if (close < 0.55) return r < 0.5 ? '点头' : r < 0.8 - 0.4 * shy ? '挥手' : ''; return r < 0.55 ? '挥手' : r < 0.8 && tired < 0.6 ? '小跳' : '招手' }
-  M.FITS = FITS; M.THEN = THEN; M.SAYS = SAYS; return M
+  M.greets = ({ close = 0, shy = 0.3, tired = 0 }) => { const r = Math.random(); if (close < 0.2) return r < 0.5 * shy ? '拉衣角' : r < 0.4 ? '点头' : ''; if (close < 0.55) return r < 0.5 ? '点头' : r < 0.8 - 0.4 * shy ? '挥手' : ''; return r < 0.35 ? '挥手' : r < 0.55 ? '双手挥' : r < 0.8 && tired < 0.6 ? '小跳' : '招手' }
+  // One look has many faces: which of them, for those who have them (resident_moves.js); each time another one
+  const LOOKS = {
+    glad: ['微笑1', '微笑2', '开心1', '开心2', '呵呵', '好耶', '欸嘿'], sad: ['哭哭', '呃'], shy: ['害羞', '冒汗1', '略略略脸红', '着急'], smug: ['得意1', '得意2', '得意', '嘿嘿', '坏笑'], wow: ['吃惊', '大吃一惊', '哇', '白眼圆圆'], sulk: ['鼓嘴', '气鼓鼓', '黑脸'],
+    star: ['星星眼1', '星星眼2', '爱心1'], wink: ['单眼眨', '眨眼'], think: ['嗯？', '怎么了', '认真脸', '呆呆'], tongue: ['吐舌头', '略略略'], dizzy: ['晕圈圈1', '晕圈圈2'], sleepy: ['半眯眼', '睡着了'], cat: ['咪', '喵', '喵流口水'], love: ['爱心1', '爱心2', '爱心3'], pale: ['脸发青', '冒汗2'], call: ['喂']
+  }
+  M.look = (w, look, has) => { if (w.wished !== look) { w.wished = look; const l = (LOOKS[look] || []).filter((n) => has(n) && n !== (w.worn || {})[look]); const n = l.length ? l[Math.floor(Math.random() * l.length)] : look; w.wishes = n; (w.worn = w.worn || {})[look] = n } return w.wishes }
+  M.LOOKS = LOOKS; M.FITS = FITS; M.THEN = THEN; M.SAYS = SAYS; return M
 })()
 if (typeof module !== 'undefined') module.exports = Manner; else window.Manner = Manner
