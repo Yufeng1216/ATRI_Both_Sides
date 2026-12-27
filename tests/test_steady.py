@@ -52,8 +52,11 @@ class PipeTest(unittest.TestCase):
             p = subprocess.Popen(["node", "-e", code, path], cwd=os.path.join(ROOT, "home"), stdout=subprocess.PIPE)
             try:
                 time.sleep(2.5)
-                with open(path) as f:
-                    self.assertGreater(int(f.read()), 20)
+                n = ""
+                while not n:  # (it is being written again and again)
+                    with open(path) as f:
+                        n = f.read()
+                self.assertGreater(int(n), 20)
             finally:
                 p.kill()
                 p.stdout.close()
@@ -132,6 +135,16 @@ class VariedTest(unittest.TestCase):
         self.assertLessEqual(len(eats(home_plan.varied(can, ["zoo"], {"sushi": 0.1}))), 2)
         self.assertLessEqual(len(eats(home_plan.varied(can, [], {"sushi": 0.9}))), home_plan.FEW)
         self.assertEqual(home_plan.varied(["sushi"], ["ramen"]), ["sushi"])  # better that than nothing
+
+
+class DrowseTest(unittest.TestCase):
+    def test_fewer_pictures_only_while_nobody_touches_anything(self):
+        code = """const heard = {}; let pads = []; global.window = { addEventListener: (e, f) => { heard[e] = f } }; Object.defineProperty(global, 'navigator', { value: { getGamepads: () => pads }, configurable: true }); global.setInterval = () => 0
+            require('./page/drowse.js'); const D = window.Drowse; const at = (min) => { D.tick(D.last + min * 60000); return D.least }; const o = [at(1), at(5), at(20)]
+            heard.keydown(); o.push(D.least); at(20); D.calls = () => true; o.push(at(20)); D.calls = () => false; at(20)
+            pads = [{ connected: true, buttons: [{ pressed: true }], axes: [0, 0] }]; D.tick(); o.push(D.least); console.log(JSON.stringify(o))"""
+        out = subprocess.run(["node", "-e", code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        self.assertEqual(out.stdout.strip(), "[30,46,62,30,30,30]", out.stderr)
 
 
 if __name__ == "__main__":

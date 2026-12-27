@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
+/* global Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -176,6 +176,8 @@ function before (renderer, camera) {
   Guide.tick(scene, t, dt, mine, mine && you)
   if (!document.body.classList.contains('ready') && Worlds.ready(here) && !Signs.busy && who.placed && cam.ready) document.body.classList.add('ready')
 }
+// what is worth all the pictures though nobody touches anything: a ride, words, somebody moving close by
+Drowse.calls = () => !document.body.classList.contains('ready') || !!(me.on ? you : her).riding || Car.on || /cab|sail/.test((me.on ? you : her).pose) || Talk.speaking() || (me.on && her.placed && her.speed > 0.05 && her.pos.x < 5000 && Math.hypot(her.pos.x - you.pos.x, her.pos.z - you.pos.z) < 12)
 const plain = THREE.Object3D.prototype.onBeforeRender
 THREE.Object3D.prototype.onBeforeRender = function (renderer, s, camera) {
   if (this.isScene) { if (Mirror.busy || HerEyes.busy || Piecemeal.busy || GlobeLand.busy) return; scene = this; before(renderer, camera) } else plain.apply(this, arguments)

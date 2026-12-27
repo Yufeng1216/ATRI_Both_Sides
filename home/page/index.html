@@ -53,10 +53,11 @@
   body.ready #cover { opacity: 0; }
 </style>
 <link rel="stylesheet" href="manual.css"><link rel="stylesheet" href="talk.css">
+<script src="drowse.js"></script>
 <script>
-  // The world is quiet: 30 pictures a second are plenty, and leave the graphics card alone.
+  // The world is quiet: 30 pictures a second are plenty, and leave the graphics card alone; fewer still while nobody touches anything (drowse.js).
   { const raf = window.requestAnimationFrame.bind(window); let last = 0
-    window.requestAnimationFrame = (f) => raf(function step (t) { if (t - last < 30) return raf(step); last = t; f(t) }) }
+    window.requestAnimationFrame = (f) => raf(function step (t) { const left = Drowse.least - (t - last); if (left > 24) return setTimeout(() => raf(step), left - 14); if (left > 0) return raf(step); last = t; f(t) }) }
 </script>
 </head>
 <body>
