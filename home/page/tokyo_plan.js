@@ -1,7 +1,7 @@
 // Fills Tokyo's wards (tokyo_sites.js): houses wall to wall along every street, with their boards, then what is left of the
 // ground, then lamps, trees and the like along the kerbs, the stations, the crossings and the people. Worked out only when
 // somebody goes there. Everything is planned on the wards' own sheets; TokyoMap.put says where that is on the planet.
-/* global BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
+/* global Feast, BulletStop, Shuto, ShutoArt, Dome, Facades, Ads, Akihabara, Family, FamilyHomes, Bustle, CellarBar, Cellars, Corners, Crafts, Crowd, Dress, Extras, Flank, Folk, FoodHall, Hanabi, HanabiTime, Homes, Hotel, Icons, Inside, LiveHouse, Lookout, Luxe, Mansion, Modern, NooksArt, Old, Piece, Planet, Rail, Shapes, Shitamachi, Sights, Sites, Street, Todai, Tokyo, TokyoMap, Town, Train */
 'use strict'
 const TokyoPlan = (() => {
   const { sin, cos, PI, pm, row, oval, tile, sun, edge, bulb, shadow, pin, wire } = Shitamachi; const H = PI / 2; const { hypot } = Math
@@ -107,6 +107,7 @@ const TokyoPlan = (() => {
       const draw = kind === 'lamp' ? (f, i) => Icons.lamp(f, i, M.WARDS[mine[i][1]].sign) : kind === 'hall' ? (f, i) => (mine[i][1] === M.no.shinjuku ? Icons : Sights).hall(f, i) : drawn(kind); if (!draw) throw new Error('nobody draws ' + kind); const worn = (f, i) => { const ward = f.ward = M.WARDS[mine[i][1]].key; f.deep = window.Depths && window.Depths.WARDS.has(ward) ? i + 1 + mine[i][1] * 100 : 0; const coat = /^family/.test(kind) ? draw : Facades.coat(kind, ward, draw); Dress.on(kind, ward, coat, mine[i][2])(f, i) }
       put(r, size ? size[3] : kind in HIGH ? HIGH[kind] : /^street/.test(kind) ? 0 : /^flat/.test(kind) ? 0 : 8, worn, mine.map(([p]) => p))
     }
+    Feast.add(put, (P.plan.things.lamp || []).map(([p]) => p)) // what the festival of these days hangs up (tokyo_feast.js)
     for (const run of P.plan.lines) list.push(Old.poles(run))
     // the railway: its bed and wire, its posts, stations and level crossings (train.js, tokyo_rail.js)
     const L = M.rail.LONG; const n = Math.round(L / 2.4); const on = (s, off = 0, a = 0) => { const p = M.rail.at(s, off); return [p.x, p.z, p.yaw + a] }

@@ -305,7 +305,7 @@ How far back the camera stands is up to `camera_ease.js`: only a real wall or ho
 
 The world's hour is the computer's own unless you turn it with the little sun in the top right corner (`dial.js`, or the [ ] keys); a click or \ brings the real one back. The shift lives in `world_clock.js` only and moves light, shops, fireworks and music. What she does and what she knows of the time come from the desktop and stay real; she is only told that it looks like another hour.
 
-Tokyo has weather: `weather.js` works out three hours at a time, alike in the window and in node; `weather_show.js` lets it rain and snow, opens umbrellas and keeps the ground under eaves dry, and `weather_cars.js` the insides of the train, the tabby bus and the big wheel; `ink.js` draws the reflections of wet streets. `season.js` decides by the date about cherries, ginkgo, winter lights and what stands in the squares.
+Tokyo has weather: `weather.js` works out three hours at a time, alike in the window and in node; `weather_show.js` lets it rain and snow, opens umbrellas and keeps the ground under eaves dry, and `weather_cars.js` the insides of the train, the tabby bus and the big wheel; `ink.js` draws the reflections of wet streets. `season.js` decides by the date about cherries, ginkgo, winter lights and what stands in the squares. The days are as long as they really are in Tokyo (`season.js`). For eleven festivals, six days each, the streets hang up what belongs to them (`tokyo_feast.js`); on the last Saturday of a month the great fireworks go up over every ward. The settings in the book of keys turn to another season or festival and back to the calendar; the weather goes along.
 
 ### Sound
 

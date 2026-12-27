@@ -740,7 +740,9 @@ const Hanabi = (() => {
     const run = batch(g,60,null)
     return () => run(clock.value)
   }
-  H.move = g => {
+  // The night of the great fireworks (season.js: once a month): the same flowers over every other ward too, each place a little later than the last
+  H.city = (g,random,i) => H.move(g,null,i+1)
+  H.move = (g,random,late = 0) => {
     if (typeof document==='undefined') return
     const regular = batch(g,360,T.show), quarter = batch(g,900,T.finale)
     const inv = new THREE.Matrix4(), eye = new THREE.Vector3()
@@ -775,8 +777,13 @@ const Hanabi = (() => {
       }
     }
     return () => {
-      now = clock.value = T.at()
-      regular(now); quarter(now); H.glow = 0
+      now = T.at()
+      if (late && now>=0) {
+        const far = window.Folk && window.Folk.eye ? eye.set(0,0,0).applyMatrix4(g.matrix).applyMatrix4(g.parent.userData.carry).distanceTo(window.Folk.eye) : 0
+        now = far<82 && Season.hanabi(new Date(),(now/3600+18.5)%24) ? (now+late*53)%(T.LONG-60) : -1
+      }
+      clock.value = now
+      regular(now); if (!late) { quarter(now); H.glow = 0 }
       distance = Infinity
       wash.visible = now>=0
       wash.intensity = 0
@@ -823,6 +830,7 @@ const Hanabi = (() => {
     const p = site.places
     for (const key in p) put(key==='stall'?1.37:key==='stage'?1.64:1,key==='stall'?3:key==='stage'?4:0,H[key],p[key])
     live(1,H.move,p.barge); live(1,H.falls,p.bridge)
+    live(1,H.city,window.TokyoMap.WARDS.map((w,k) => [w.key,k]).filter(([key]) => key!=='ryogoku').flatMap(([,k]) => [[-15,-9],[14,9]].map((p) => window.TokyoMap.put(k,p))))
   }
 
   return H

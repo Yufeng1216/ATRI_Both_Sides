@@ -37,6 +37,7 @@ window.Pad = (() => {
     const down = g.buttons.map((b, i) => (i === 6 || i === 7 ? b.value > 0.45 : b.pressed)); const struck = (i) => down[i] && !was[i]
     const [lx, ly, far] = stick(g.axes[0], g.axes[1]); const [rx, ry, round] = stick(g.axes[2], g.axes[3]); if (far || round || down.some(Boolean)) hands(true);
     if (struck(9)) { if (down[6] && P.wheel < 2) { used = true; Manual.door() } else Manual.key('Slash') } if (struck(1) && Manual.shown()) { Manual.key('Slash'); was = down; return }
+    if (Manual.shown() && struck(0) && Manual.enter()) { was = down; return }
     if (Manual.shown()) { Manual.stick(down[14] ? -1 : down[15] ? 1 : lx * far, down[12] ? -1 : down[13] ? 1 : ly * far, performance.now()); keys.jump = false; was = down; return }
     if (Globe.big()) { // the map: the left stick leads the ring, the right one rolls it, the triggers bring it nearer
       if (far) Globe.point(lx * far * 520 * dt, ly * far * 520 * dt); if (round) Globe.roll(rx * 460 * dt, -ry * 460 * dt); if (struck(7)) Globe.zoom(-1); if (struck(6)) Globe.zoom(1)

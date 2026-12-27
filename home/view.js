@@ -47,10 +47,11 @@ class View {
     this.pages.add(s); this.onCount(this.pages.size)
     s.emit('hour', this.hour); s.emit('shift', this.shift); s.emit('doors', Doors.open); if (this.car && this.car()) s.emit('car', this.car())
     if (this.playing) s.emit('play', true)
+    if (this.settings) s.emit('settings', this.settings)
     if (this.picture) s.emit('picture', this.picture)
     if (this.talking) s.emit('talk', this.talking)
     if (this.residents && this.residents()) s.emit('residents', this.residents())
-    for (const kind of ['me', 'car', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock', 'guide', 'resident_said', 'resident_bye', 'door', 'front']) s.on(kind, (d) => this.onPage(kind, d, s.id))
+    for (const kind of ['me', 'car', 'hit', 'use', 'act', 'pat', 'hug', 'chat', 'voice', 'call', 'seen', 'clock', 'guide', 'resident_said', 'resident_bye', 'door', 'front', 'scene', 'setting']) s.on(kind, (d) => this.onPage(kind, d, s.id))
     s.on('disconnect', () => { this.pages.delete(s); this.onCount(this.pages.size) })
   }
 

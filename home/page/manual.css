@@ -64,3 +64,7 @@ body:not(.pad) #manual:not(.other) :is(.row, .tips) .p, body.pad #manual.other :
 body:not(.pad) #manual:not(.other) .which .k, body.pad #manual.other .which .k, body.pad #manual:not(.other) .which .p, body:not(.pad) #manual.other .which .p { background: var(--gold); color: var(--black); }
 /* the same handwriting as everywhere else has one weight only: what is loud gets a thicker pen */
 #manual .loud { -webkit-text-stroke: .045em currentColor; } #manual h1 i { -webkit-text-stroke: .035em currentColor; } #manual h2, #manual .which b, #manual kbd { -webkit-text-stroke: .025em currentColor; }
+/* the settings: a row that is chosen, its value between two arrows */
+#manual .row.pick { align-items: center; } #manual .row.pick .value { display: flex; align-items: center; gap: 12px; font-style: normal; }
+#manual .row.pick .value span { min-width: 8.5em; text-align: center; } #manual .row.pick button { all: unset; cursor: pointer; padding: 2px 12px; font: inherit; border-radius: 6px; } #manual .row.pick button:hover, #manual .row.pick.lit button { color: #ffd75e; }
+#manual .row.pick.lit { outline: 2px solid #ffd75e; outline-offset: 4px; border-radius: 8px; } #manual .note { margin-top: 18px; opacity: .75; min-height: 1.4em; }

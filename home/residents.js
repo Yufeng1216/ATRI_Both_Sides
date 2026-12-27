@@ -14,6 +14,7 @@ const Stroll = require('./page/stroll')
 const TokyoMap = require('./page/tokyo_map')
 const Clock = require('./world_clock')
 const Weather = require('./page/weather')
+const Season = require('./page/season')
 const { places } = require('./places')
 const { Ways } = require('./residents_way')
 const { Meetings, HER } = require('./meetings')
@@ -105,7 +106,7 @@ class Residents {
 
   _news () { // what happens to all of them; each thinks about it once
     const air = Weather.at(Date.now()).kind; if (air !== this.air) { const was = this.air; this.air = air; if (/rain|snow/.test(air) || /rain|snow/.test(was)) for (const p of this.all) p.news = `天气变了：${Weather.told()}` }
-    const fire = shows(Clock.real()); if (fire !== this.fire) { this.fire = fire; if (fire) for (const p of this.all) p.news = '两国隅田川边的花火大会刚刚开始放烟花，全城都看得见' }
+    const fire = shows(Clock.real()); if (fire !== this.fire) { this.fire = fire; if (fire) for (const p of this.all) p.news = Season.hanabi(new Date()) ? '今晚是每月一次的花火大会，满城都在放烟花，抬头就看得见' : '两国隅田川边的花火大会刚刚开始放烟花，全城都看得见' }
   }
 
   _live (p, now) {
@@ -126,7 +127,7 @@ class Residents {
     const o = Planet.get(p.key); const at = this.where(p); const free = places(p.key).filter((q) => this._open(q, h, p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, at, s))), q.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
     this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: this.feel.fits(p).map((q) => q.id) })
   }
-  _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told(), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, since: this._since(p), deeds: this.guest.deeds ? this.guest.deeds.seen(this.guest, this.where(p)) : '', near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
+  _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told() + (Season.festOf(new Date()) ? `，街上挂着${Season.FEST[Season.festOf(new Date())]}的装饰` : ''), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, since: this._since(p), deeds: this.guest.deeds ? this.guest.deeds.seen(this.guest, this.where(p)) : '', near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
   _since (p, now = Date.now()) { const m = p.state.kind === 'at' && p.since ? Math.round((now - p.since) / 60000) : 0; return m > 9 ? `你在这里已经${m < 55 ? Math.round(m / 5) * 5 + '分钟' : Math.round(m / 30) / 2 + '个小时'}了` : '' } // they feel time go by
   _near (p) { const o = Planet.get(p.key); const at = this.where(p); const her = this.her.place(); const by = (q, far) => q && Planet.of(q.x) === o && Walk.apart(o, at, q) < far && Home.together(at, q); return [...this.all.filter((q) => q !== p && Home.about(q) && by(this.where(q), 6)).map((q) => q.id), ...(by(her, 6) ? [HER] : [])] }
   _others (p) { // whom one could go and see now

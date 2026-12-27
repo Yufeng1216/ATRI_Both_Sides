@@ -496,6 +496,11 @@ class Home(Behavior):
             self._think(step)
 
     # ----- talking on the island: the window's keyboard and microphone -----
+    def _settings(self):
+        """What can be chosen in the window too."""
+        model = self.residents.model
+        self.world.send("settings", all=[{"name": "resident_model", "title": "居民模型", "now": model.now(), "of": model.choices()}])
+
     def choose_residents_model(self, choice):
         """设置 → 居民模型: counts from their next word on and is remembered."""
         model = self.residents.model
@@ -509,6 +514,7 @@ class Home(Behavior):
         model.choose(choice)
         self.host.state["resident_model"] = choice
         self.host.save_state()
+        self._settings()
         self.host.system_line(f"居民模型：{label}")
         self.host.quick_note(f"居民们换成 {label} 了", 3000)
         return True
@@ -615,6 +621,7 @@ class Home(Behavior):
         elif kind == "ready":
             self.hour_at, self.planet, self.ride, self.you.sky = 0.0, "home", "", None
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
+            self._settings()
             if self.at_home and self.visiting:
                 self._enter()
         elif kind == "done" and self.at_home:
@@ -685,6 +692,12 @@ class Home(Behavior):
             (self.visit if msg.get("way") == "in" else self.shut)()
         elif kind == "deeds":
             self.deeds = (str(msg.get("text") or "")[:120], time.time())
+        elif kind == "scene":
+            self.you.dressed(msg.get("season", ""), msg.get("fest", ""), msg.get("shows", ""))
+        elif kind == "setting":  # the settings in the window's book of keys (home/page/manual.js)
+            if msg.get("name") == "resident_model":
+                self.choose_residents_model(msg.get("value", ""))
+            self._settings()
         elif kind == "front":
             self.front = bool(msg.get("on"))
         elif kind == "entered" and self.at_home:

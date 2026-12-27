@@ -10,12 +10,13 @@ const Weather = (() => {
   const WET = [18, 20, 26, 26, 25, 36, 28, 24, 36, 30, 22, 18]; const SNOW = [80, 80, 20, 0, 0, 0, 0, 0, 0, 0, 0, 75]
   const zone = (ms) => new Date(ms).getTimezoneOffset() * 6e4
   function block (n) { // the weather of one stretch
-    const start = n * LONG; const d = new Date(start + zone(start)); const m = d.getMonth(); const eve = m === 11 && d.getDate() === 24 && d.getHours() >= 18 // it always snows on the evening of the 24th
+    const start = n * LONG; const d = new Date(start + zone(start)); const m = W.month === null ? d.getMonth() : W.month; const eve = d.getMonth() === 11 && m === 11 && d.getDate() === 24 && d.getHours() >= 18 // it always snows on the evening of the 24th
     // what comes, comes for a while: a stretch may take after the one before it
     const own = dice(dice(n, 3) < 0.35 ? n - 1 : n, 1) * 100; if (eve || own < WET[m]) return { kind: eve || dice(n >> 2, 2) * 100 < SNOW[m] ? 'snow' : 'rain', fall: eve ? 0.75 : 0.45 + 0.55 * dice(n, 4), cloud: 1 }
     return own < WET[m] + 22 ? { kind: 'cloud', fall: 0, cloud: 0.7 } : { kind: 'clear', fall: 0, cloud: 0 }
   }
   const soft = (k) => { k = max(0, min(1, k)); return k * k * (3 - 2 * k) }
+  W.month = typeof window !== 'undefined' && window.Season ? window.Season.month : null // you look at another season: it brings its weather (season.js; node is told by the window, main.js)
   W.fixed = null // set by hand, for a picture
   W.at = (ms = Date.now()) => {
     if (W.fixed) return { kind: 'clear', fall: 0, cloud: 0, wet: 0, white: 0, ...W.fixed }
