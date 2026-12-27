@@ -152,7 +152,7 @@ window.ResidentBody = (() => {
       if (talks) want.talk = 1; if (asleep || who.mood === 'shut') want.shut = 1; const f = who.looks || (who.looks = {}); Manner.face(f, want, Math.min(0.1, Math.max(0, t - (who.faced || t)))); who.faced = t
       const lids = Math.max(f.shut || 0, Manner.lids(who.lids || (who.lids = {}), t, { talks: who.talking, tired: who.tired })); const now = { shut: lids }; for (const k in f) if (k !== 'shut' && k !== 'none' && f[k] > 0) { const x = f[k]; now[k] = x * x * (3 - 2 * x) * (1 - lids) * (k === 'talk' ? 1 : 1 - 0.6 * (f.talk || 0)) } who.face(now)
       if (who.moves) ResidentMoves.show(who, b, t)
-      who.sway(t); if (who.cloth) who.cloth.tick(t, sits)
+      who.sway(t); if (who.cloth && !(window.Vr && Vr.rests(who.pos))) who.cloth.tick(t, sits)
     }
     who.seed = [...name].reduce((n, c) => n * 7 % 97 + c.charCodeAt(0), 0) % 40 / 10
     who.close = () => { who.gone = true; clear() }

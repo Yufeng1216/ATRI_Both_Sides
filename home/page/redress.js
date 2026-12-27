@@ -30,9 +30,9 @@ const Redress = (() => {
   R.tick = (camera, renderer) => {
     if (!now || now.fades) return; const { s, next } = now; if (city() !== s) { drop(now); now = null; R.busy = false; return } // the city is gone, and comes back in the new dress
     if (!now.there) return; if (!now.warm) { now.warm = Worlds.prepare(next, renderer, camera) }
-    if (!now.warm.work(9, false, true)) return
+    if (!now.warm.work(window.Vr && Vr.on ? 2.5 : 9, false, !(window.Vr && Vr.on))) return
     now.warm.close(); now.warm = null; const mine = now; mine.fades = true; const el = veil(); el.style.background = Sky.night > 0.5 ? '#0d1024' : '#fff'; void el.offsetWidth; el.style.opacity = 1
-    setTimeout(() => { if (now === mine) { hang(mine); now = null; R.busy = false } requestAnimationFrame(() => { el.style.opacity = 0 }) }, 360)
+    setTimeout(() => { if (now === mine) { if (window.Vr && Vr.on) Vr.dark(1); hang(mine); now = null; R.busy = false } requestAnimationFrame(() => { el.style.opacity = 0 }) }, 360)
   }
   return R
 })()

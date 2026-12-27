@@ -16,6 +16,7 @@ window.Vr = (() => {
 
   // ----- is there a headset? -----
   V.skip = (what) => V.on && count % LATER[what] !== 0 && (what === 'map' ? !Globe.big() : tight)
+  V.rests = (pos) => V.on && tight && count % 2 === 0 && !!rig.who && Math.hypot(pos.x - rig.who.x, pos.z - rig.who.z) > 6 // the clothes of somebody further off move with every other picture then
   V.look = async () => { const xr = navigator.xr; let yes = false; try { yes = !!xr && await xr.isSessionSupported('immersive-vr') } catch {} if (yes !== V.can) { V.can = yes; tell() } return yes }
   if (navigator.xr) { navigator.xr.addEventListener('devicechange', V.look); V.look() }
 
