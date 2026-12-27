@@ -6,8 +6,8 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"))
 
+import moved  # noqa: E402  before Qt
 from PyQt5.QtCore import QRect  # noqa: E402
-import moved  # noqa: E402
 
 import smoke  # noqa: E402
 

@@ -78,6 +78,7 @@ def _use_software_opengl():
 if CPU_RENDER:
     _use_software_opengl()
 
+import moved  # before Qt
 import yaml
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
@@ -89,7 +90,6 @@ from PyQt5.QtWidgets import (
 )
 
 import modes
-import moved
 from at_desk import AtDesk
 from brain import ChatEngine, strip_tags
 import selfcheck

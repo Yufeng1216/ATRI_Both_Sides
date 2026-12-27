@@ -2,6 +2,7 @@
 Run from the project folder:  venv\\Scripts\\python.exe -m unittest discover tests"""
 import os
 import re
+import subprocess
 import sys
 import time
 import unittest
@@ -506,6 +507,11 @@ class SelfCheckTest(unittest.TestCase):
         except md.PackageNotFoundError:
             self.skipTest("onnxruntime not installed")
         self.assertTrue(any("语音合成" in f for f in found))
+
+    def test_the_voice_loads_after_qt(self):  # moved.py: Qt's old C++ runtime must not be the first
+        for first in ("moved, PyQt5.QtWidgets", "moved, PyQt5.QtWidgets, sherpa_onnx", "moved, home_world"):
+            r = subprocess.run([sys.executable, "-c", f"import {first}, onnxruntime"], cwd=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app"), capture_output=True, text=True, errors="replace")
+            self.assertEqual(r.returncode, 0, first + r.stderr[-300:])
 
     def test_current_install_is_fine(self):
         import selfcheck

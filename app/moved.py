@@ -1,8 +1,18 @@
 """The folder was renamed, moved or copied to another computer: its Python still looks for its parts at the old place
 ("home" in venv/pyvenv.cfg). Only for a venv that carries all of Python itself; one that setup.bat made needs the Python it was made with.
-And Qt does not find its own plugins under a path with Chinese in it: it is told."""
+And Qt does not find its own plugins under a path with Chinese in it: it is told.
+Import this before PyQt5: Qt brings an old C++ runtime (msvcp140.dll), and whichever is loaded first is everybody's. With the old one
+onnxruntime (her voice, the residents') does not load; so Windows' own comes first."""
+import ctypes
 import os
 import re
+
+if os.name == "nt":
+    for _dll in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll"):
+        try:
+            ctypes.WinDLL(os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", _dll))
+        except OSError:  # Windows has none: Qt's then
+            pass
 
 
 def settle(venv):
