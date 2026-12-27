@@ -44,6 +44,7 @@ const Worlds = (() => {
     s.berth = Planet.bend(new THREE.Vector3(...s.o.stop)); s.stop = s.berth.clone().sub(new THREE.Vector3(...s.o.space)).normalize()
     const next = [0, 0]; const queue = WeatherShow.particles().map((m) => ({ m, near: 0 })); const waiting = []; const painting = []; const compiled = new Set()
     let survey = null; const near = s.order ? { put: false, there: false } : null; let merge = null; let built = false; let finished = false; let lastMerge = performance.now()
+    const standing = () => !!near && near.there
     function collect () {
       const old = queue.length
       for (const [i, group] of [s.root, s.small].entries()) while (next[i] < group.children.length) {
@@ -53,6 +54,7 @@ const Worlds = (() => {
         g.traverse((m) => {
           if (!m.geometry || !m.material) return
           const near = m.userData.lies ? m.userData.lies[0].distanceToSquared(s.stop) : m.userData.stopDistance ?? distance
+          if (standing() && m.userData.stopDistance !== undefined) { m.userData.held = true; m.visible = false } // a sheet of signs shows once the card has it: else dozens would go there with one picture
           queue.push({ m, near })
         })
       }
@@ -76,7 +78,7 @@ const Worlds = (() => {
           if (!compiled.has(m.material)) { renderer.compile(scene, camera); compiled.add(m.material) }
           if (map && map.image) { bytes += map.image.width * map.image.height * 4; renderer.initTexture(map) }
           for (const a of Object.values(g.attributes)) if (a.array) bytes += a.array.byteLength
-          draws++
+          draws++; if (m.userData.held) { m.userData.held = false; m.visible = true }
           g.drawRange.count = 3
           try { W.draw(scene, camera) } finally { g.drawRange.count = count }
         }
@@ -156,7 +158,7 @@ const Worlds = (() => {
         const flight = r && r.to === next; const rail = here !== next && Bullet.wants(PEOPLE()).includes(next); const deals = TokyoPlan.deals
         if (!w.warm) { if ((veiled || rail) && !flight && deals) { const o = Planet.get(next); w.s.order = NearFirst.from(() => { const p = rail ? Shinkansen.platform(next) : W.feet(); return p && Planet.of(p.x) === o ? p : null }, deals) } w.warm = prepare(w.s, renderer, camera) }
         if (flight && r.late) w.late = true
-        w.done = w.warm.work(veiled ? 180 : Vr.on ? 2.5 : w.late || w.near ? 14 : flight || rail ? 10.5 : 5, veiled, !Vr.on && (flight || rail || w.late || w.near)); w.near = w.near || (!!w.warm.near && w.warm.near())
+        w.done = w.warm.work(veiled ? 180 : Vr.on ? 2.5 : w.late ? 14 : flight || rail ? 10.5 : w.near ? 6 : 5, veiled, !Vr.on && (flight || rail || w.late)); w.near = w.near || (!!w.warm.near && w.warm.near())
         if (w.done) { w.warm.close(); w.warm = null; tidy() }
       } else {
         w.done = w.s.work(veiled ? 180 : next !== here && Bullet.wants(PEOPLE()).includes(next) ? 12 : next === here ? 30 : r && r.to === next && r.t > 6 ? 12 : 4); w.s.finish(w.done ? 0 : 45000)
