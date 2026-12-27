@@ -56,9 +56,9 @@ class Will {
   }
 
   // ----- you say nothing for a while -----
-  heard (t, text) { t.last = Date.now() + String(text || '').length * 190 } // they have spoken
+  heard (t, text) { t.spoke = true; t.last = Date.now() + String(text || '').length * 190 } // they have spoken
   yours (t) { t.quiet = 0; t.last = 0 }
-  types () { const t = this.all.talking; if (t && t.last) t.last = Date.now() }
+  types () { const t = this.all.talking; if (!t) return; t.typed = Date.now(); if (t.last) t.last = t.typed }
   _quiet (now) { const t = this.all.talking; if (!t || t.ends || !t.last || (t.quiet || 0) >= 2 || now - t.last < 15000) return; t.quiet = (t.quiet || 0) + 1; t.last = 0; this.all.ask(t.p, 'quiet') }
 }
 module.exports = { Will, YOU }

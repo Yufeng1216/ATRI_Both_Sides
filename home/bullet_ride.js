@@ -25,7 +25,6 @@ function offer (guest, p) {
 // → the same, once you sit in it
 function aboard (guest) {
   const t = of(guest.cabin); const to = NAMES[t.to]
-  const who = !t.waits && guest.residents && guest.residents.offer(guest.pos); if (who) return [`新干线 → ${to}   ${who[1]}`, who[2]]
   if (!t.waits) return [`新干线 → ${to}   还有 ${secs(t.left)} 秒   ${guest.alight ? '到站就下车   E  不下了' : 'E  到站下车'}`, () => { guest.alight = !guest.alight }]
   if (t.open < 1) return [`新干线 → ${to}`]
   return [S.WAIT - t.waits < 10 ? `${NAMES[t.city]}到了   E  下车` : `新干线 → ${to}   ${secs(t.waits)} 秒后发车   E  下车`, () => guest._board()]

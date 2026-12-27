@@ -333,6 +333,10 @@ class Residents(QObject):
                 resident_will.told(m), resident_sight.told(m), "眼前让你想起：" + "；".join(m.line(x) for x in minded) if minded else "",
                 f"{HER_NAME}（一个长头发的女孩）也在旁边，你们说的话她都听得见，她也可能插话。你想对她说话就直接叫她。" if msg.get("her") else ""])))
         text = str(msg.get("text") or "").strip()
+        at, first = self.opened.pop(who, (0, "")) if kind == "talk" else (0, "")
+        if time.time() - at < 60:  # they had spoken first, and this is what you say to it
+            t["said"].append((self.name(who), first))
+            t.setdefault("aside", []).append(f"你刚才先对他说了：“{first}”。下面是他的回答")
         if kind == "open":
             cue = "（他走到你旁边停下来，看着你，好像想说话，但还没开口。你先说一句。）"
             at, first = self.opened.pop(who, (0, ""))

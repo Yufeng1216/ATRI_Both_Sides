@@ -124,11 +124,10 @@ class Guest {
     if (this.inCab === Bullet.S) return Bullet.aboard(this)
     if (this.inCab === this.car && this.car.up()) return Math.abs(this.car.at.v) > 0.6 ? [''] : ['E  从下一个出口下去'] // the window does that (page/car.js)
     if (this.inCab === this.car) return Math.abs(this.car.at.v) > 0.6 ? [''] : ['E  下车', () => this._board()]
-    if (this.inCab === Train) { const c = Train.at(Date.now(), this.cabin); if (c.waits) return [`${Train.STOPS[c.stop].name}到了   E  下车`, () => this._board()]; const who = this.residents && this.residents.offer(p); return [`下一站 ${Train.STOPS[c.stop].name}   ${who ? who[1] : 'E  和旁边的人搭话'}`, who ? who[2] : () => this.chat(Folk.aboard())] }
+    if (this.inCab === Train) { const c = Train.at(Date.now(), this.cabin); if (c.waits) return [`${Train.STOPS[c.stop].name}到了   E  下车`, () => this._board()]; return [`下一站 ${Train.STOPS[c.stop].name}   E  和旁边的人搭话`, () => this.chat(Folk.aboard())] }
     if (this.inCab === Lookout) { const c = Lookout.at(Date.now()); return c.waits ? ['E  出电梯', () => this._board()] : [''] }
     if (this.inCab) return [this.inCab === Wheel ? 'E  下来' : 'E  下车', () => this._board()]
     if (this.sat) return this.sat.until ? [''] : [/电脑前/.test(this.sat.does) ? 'E  起来   左键 用电脑 · 右键 换屏幕 · 滚轮 凑近' : 'E  起来', () => this.up()]
-    const who = this.residents && this.residents.offer(p); if (who) return who.slice(1) // somebody one may talk to comes before things
     const all = []; const far = (x, z) => Walk.apart(this.planet(), p, { x, z }) // of several things in reach, the nearest
     const seat = near(this.planet().key, p, this.her()); if (seat && !(this.residents && this.residents.on(seat))) all.push([far(seat.at[0], seat.at[2]), `E  ${this.say(seat.say, seat.home)}`, () => this.sit(seat)])
     if (this.planet().key === 'tokyo') { const lift = this._lift(p, this.aloft()); if (lift) all.push(lift) }

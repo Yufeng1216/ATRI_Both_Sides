@@ -1,10 +1,10 @@
 // The people who live in Tokyo and Kyoto, in the window: where each is (../residents.js says what they are at, stroll.js and
 // train.js where that has them by now), and talking with one of them. Their words are over their head, yours are typed below;
-// who walks away, or presses Esc, has ended it. Bodies: resident_body.js, fetched when one comes near.
+// you need only stand by somebody and look at them: the line below is theirs then, and your voice goes to them. Who walks away has ended it. Bodies: resident_body.js, fetched when one comes near.
 /* global Manner, Pad, THREE, Person, Planet, Walk, Stroll, Train, Shinkansen, Bullet, Stories, Talk, ResidentBody */
 'use strict'
 const Residents = (() => {
-  const R = { all: {}, talk: null }; let send = () => {}
+  const R = { all: {}, talk: null, beside: null }; let send = () => {}
   const $ = (tag, cls) => { const e = document.createElement(tag); e.className = cls; return e }
   const form = $('form', ''); form.id = 'with'; const name = $('span', ''); const words = $('input', ''); words.maxLength = 300; form.append(name, words); document.body.appendChild(form)
   let typed = 0; words.addEventListener('input', () => { const p = R.all[R.talk]; if (p && p.who && !p.who.act && performance.now() - (p.nods || 0) > 5000) { p.nods = performance.now(); if (Math.random() < 0.4) ResidentAlive.play(p.who, Math.random() < 0.8 ? '点头' : '歪头') } // they listen
@@ -14,15 +14,16 @@ const Residents = (() => {
     send = (kind, d) => socket.emit(kind, d)
     socket.on('residents', (list) => { const now = {}; for (const s of list) now[s.id] = true; for (const id in R.all) if (!now[id]) drop(R.all[id]); for (const s of list) state(s) })
     socket.on('resident', state)
-    socket.on('resident_talk', (d) => { if (!d) { end(); return } const anew = !R.talk; R.talk = d.id; name.textContent = d.name; if (!anew) return; form.classList.add('on'); document.body.classList.add('with'); words.value = ''; words.placeholder = Pad.on ? 'LB 说话，B 离开' : ''; if (!Pad.on) { if (document.pointerLockElement) document.exitPointerLock(); words.focus() } wait(d.id) })
+    socket.on('resident_beside', (d) => { R.beside = d; bar() })
+    socket.on('resident_talk', (d) => { if (!d) { end(); return } R.talk = d.id; R.beside = null; bar(d.name) })
     socket.on('resident_heard', ({ text }) => say(text)) // what you said aloud
     socket.on('resident_line', ({ id, text, you: at }) => { speak(id, text, 0); if (at && R.all[id]) R.all[id].look = performance.now() + 3200 + text.length * 170 }) // to one another
     socket.on('resident_voice', (d) => ResidentVoice.got(d)); Sound.aside = ResidentVoice.on
     socket.on('resident_act', ({ id, act, you: at }) => { const p = R.all[id]; if (!p || !p.who) return; ResidentAlive.play(p.who, act); if (at) p.look = performance.now() + 2600 })
-    socket.on('resident_say', ({ id, text, act, end: last, voiced }) => { if (act && R.all[id] && R.all[id].who) { ResidentAlive.play(R.all[id].who, act); R.all[id].told = performance.now() } if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } aloud(id, voiced, () => speak(id, text, last ? 0 : Infinity)); if (last) { form.classList.remove('on'); words.blur() } })
+    socket.on('resident_say', ({ id, text, act, end: last, voiced }) => { if (act && R.all[id] && R.all[id].who) { ResidentAlive.play(R.all[id].who, act); R.all[id].told = performance.now() } if (!text) { const p = R.all[id]; if (p) { p.waits = false; p.until = 0 } return } aloud(id, voiced, () => speak(id, text, last ? 0 : Infinity)); if (last) words.blur() })
     socket.on('resident_nod', ({ id, stage, text }) => { const p = R.all[id]; if (!p) return; p.nod = performance.now() + 2600; p.waves = stage > 1; if (text) speak(id, text, 0) })
   }
-  const end = () => { const p = R.all[R.talk]; R.talk = null; form.classList.remove('on'); document.body.classList.remove('with'); words.blur(); if (p && p.until === Infinity) p.until = performance.now() + 1500 }
+  const end = () => { const p = R.all[R.talk]; R.talk = null; bar(); if (p && p.until === Infinity) p.until = performance.now() + 1500 }
   const speak = (id, text, keep) => { const p = R.all[id]; if (!p) return; p.b.textContent = text; const clock = performance.now(); p.says = clock + 700 + text.length * 95; p.plan = Manner.words(text, (n) => !!ResidentAlive.ACTS[n]).map((q) => ({ ...q, due: clock + 150 + q.at * text.length * 95 })); if (p.told && clock - p.told < 9000) p.plan = p.plan.slice(1); p.told = 0; p.until = keep || performance.now() + 3200 + text.length * 170; p.waits = false }
   // Words that are spoken appear when the voice begins, or after a while without it
   let held = null; const release = () => { if (!held) return; const { show, timer } = held; held = null; clearTimeout(timer); show() }
@@ -30,12 +31,22 @@ const Residents = (() => {
   ResidentVoice.began = (id) => { if (held && held.id === id) release() }
   const wait = (id) => { const p = R.all[id]; if (p) { Wait.think(p.b); p.until = Infinity; p.says = 0; p.waits = true } }
   const say = (text) => { const p = R.all[R.talk]; if (!text || !p || p.waits) return false; Talk.mine(text); send('resident_said', { text }); wait(R.talk); return true }; R.say = say
-  form.addEventListener('submit', (e) => { e.preventDefault(); if (say(words.value.trim())) words.value = '' })
+  form.addEventListener('submit', (e) => { e.preventDefault(); const text = words.value.trim(); if (!text) words.blur(); else if (say(text)) words.value = '' })
   const bye = () => { send('resident_bye'); end() }
+  const bar = (called) => { // whose line it is: with nobody by you it is ATRI's (#talk)
+    const on = !!(R.talk || R.beside); if (called || (R.beside && !R.talk)) name.textContent = called || R.beside.name; form.classList.toggle('on', on); document.body.classList.toggle('with', on); if (!on) { words.value = ''; words.blur() }
+    words.placeholder = Pad.on ? 'LB 说话' : 'T 打字   V 说话'
+  }
+  const begin = () => { if (R.talk || !R.beside) return; R.talk = R.beside.id; R.beside = null; send('resident_begin', { id: R.talk }) }
+  words.addEventListener('focus', begin)
   // without a keyboard: spoken instead of typed (ATRI writes it down: app/features/home.py), and a button to leave
-  R.key = (code) => { if (!R.talk) return false; if (code === 'KeyV') Talk.emit('voice', { text: 'resident' }); else if (code === 'KeyF' || code === 'Escape') bye(); else return false; return true }
+  R.key = (code) => {
+    if (!R.talk && (!R.beside || Talk.listening)) return false // she is listening already: that goes on to her
+    if (code === 'KeyV') { begin(); Talk.emit('voice', { text: 'resident' }) } else if (code === 'KeyT' || code === 'Enter') { if (document.pointerLockElement) document.exitPointerLock(); words.focus() } else if (R.talk && (code === 'KeyF' || code === 'Escape')) bye(); else return false
+    return true
+  }
   R.listening = (on) => form.classList.toggle('hot', on)
-  for (const kind of ['keydown', 'keyup', 'keypress']) words.addEventListener(kind, (e) => { e.stopPropagation(); if (kind === 'keydown' && e.code === 'Escape') { e.preventDefault(); bye() } })
+  for (const kind of ['keydown', 'keyup', 'keypress']) words.addEventListener(kind, (e) => { e.stopPropagation(); if (kind === 'keydown' && e.code === 'Escape') { e.preventDefault(); words.blur() } })
   R.typing = () => document.activeElement === words
 
   function state (s) { const p = R.all[s.id] = R.all[s.id] || { id: s.id, b: document.body.appendChild($('div', 'soft bubble')), until: 0, says: 0 }; p.model = s.model; if (p.s && p.s.outfit !== s.outfit) leave(p); p.was = p.s; p.s = s; p.deep = undefined; p.since = performance.now(); if (R.talk === s.id) name.textContent = s.name }
@@ -95,7 +106,7 @@ const Residents = (() => {
       // sitting down and getting up: over there within half a second
       const k = Math.min(1, (clock - p.since) / 450); if (k < 1 && p.was && w.placed && p.s.kind !== 'ride' && w.pos.distanceTo(spot.set(q.x, q.y, q.z)) < 3) w.pos.lerp(spot, 1 - Math.exp(-dt * 9)); else w.pos.set(q.x, q.y, q.z)
       if (!q.world && w.riding) w.riding = null; w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ResidentAlive.item(w)); w.pitch = 0
-      const eye = you && (R.talk === p.id || clock < (p.nod || 0) || clock < (p.look || 0)); const real = window.VrEyes && VrEyes.place; const to = eye ? Walk.toward(o, q, real || you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
+      const eye = you && (R.talk === p.id || (R.beside && R.beside.id === p.id) || clock < (p.nod || 0) || clock < (p.look || 0)); const real = window.VrEyes && VrEyes.place; const to = eye ? Walk.toward(o, q, real || you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
       if (R.talk === p.id && !/sit|floor/.test(w.pose)) { w.toYaw = to; w.pose = clock < p.says ? 'talk' : ''; w.hold('') } else { if (q.yaw !== null) w.toYaw = q.yaw; if (clock < p.says && !w.pose && !q.pace) w.pose = 'talk' }
       if (clock < (p.nod || 0) && p.waves && !w.pose && !q.pace) w.pose = 'wave'
       const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0

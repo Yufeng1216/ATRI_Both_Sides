@@ -47,7 +47,7 @@ class Residents {
       try { const who = read(f); who.id = f.slice(0, -5); if (who.needs && !fs.existsSync(path.join(__dirname, who.needs))) continue; if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
     }
     this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this); this.feel = new Feel(this); this.senses = new Senses(this)
-    view.residents = () => this.all.map((p) => this._shown(p)); guest.residents = this
+    view.residents = () => { this.by = undefined; return this.all.map((p) => this._shown(p)) }; guest.residents = this
     this.air = Weather.at(Date.now()).kind; this.fire = shows(Clock.real()); for (const p of this.all) { this.feel.start(p); p.block = this._block(p); this._place(p) }
   }
 
@@ -231,17 +231,28 @@ class Residents {
   }
 
   // ----- meeting you -----
-  // For guest.js: the one within reach, as E offers it
-  offer (at) {
-    if (this.talking || !at) return null; const o = this.guest.planet(); const g = this.guest; const train = g.inCab === Train || g.inCab === S
-    const near = this.all.filter((p) => p.key === o.key && Home.about(p) && (p.state.kind === 'ride') === train && (!train || this._aboard(p))).map((p) => [train ? 0.6 : Walk.apart(o, at, this.where(p)), p]).filter(([d, p]) => d < NEAR && (train || Home.together(at, p.at)) && (train || Math.abs(p.at.y - at.y) < 1.8)).sort((a, b) => a[0] - b[0])[0]
-    return near && [near[0], `E  ${near[1].bond.named ? '和' + near[1].who.name + '聊聊' : '和' + near[1].who.looks + '打招呼'}`, () => this.talk(near[1])]
+  // The one you stand by and look at: what you say goes to them, as it goes to ATRI otherwise (page/residents.js); no key comes before it.
+  // Somebody you are with already is not lost by a small turn of the head; and whom you look at more, them or her, decides.
+  beside () {
+    const g = this.guest; const at = g.pos; if (this.talking || !at || (g.asleep && g.asleep())) return null; const o = g.planet(); const train = g.inCab === Train || g.inCab === S; if (g.inCab && !train) return null
+    const off = (to) => { const d = Walk.toward(o, at, to) - g.yaw; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) }
+    const her = this.her.place(); const hers = her && Planet.of(her.x) === o && Walk.apart(o, at, her) < 4 ? off(her) : 9
+    const near = this.all.filter((p) => p.key === o.key && Home.about(p) && !Home.asleep(p) && (p.state.kind === 'ride') === train && (!train || this._aboard(p))).map((p) => {
+      if (train) return [0, p]; const to = this.where(p); const kept = this.by === p; const d = Walk.apart(o, at, to); const turn = off(to)
+      return [d < NEAR + (kept ? 0.8 : 0) && turn < (kept ? 1.5 : 1.1) && turn < hers + (kept ? 0.3 : 0) && Home.together(at, to) && Math.abs(to.y - at.y) < 1.8 ? turn + d * 0.2 : 99, p] }).filter(([much]) => much < 99).sort((a, b) => a[0] - b[0])[0]
+    return near ? near[1] : null
+  }
+  _by () { const p = this.beside(); if (p === this.by) return; this.by = p; this.view.tell('resident_beside', p && { id: p.id, name: this.called(p) }) }
+  begin (d) { // your first word to them, or you are about to say it
+    const p = d && this.get(d.id); const g = this.guest; if (this.talking && this.talking.p === p) return
+    if (!p || this.talking || !g.pos || g.planet().key !== p.key || !Home.about(p) || (p.state.kind === 'ride' ? !this._aboard(p) : Walk.apart(g.planet(), g.pos, this.where(p)) > LEFT)) { if (!this.talking) { this.by = null; this.view.tell('resident_talk', null) } return }
+    this.talk(p)
   }
   _aboard (p) { const g = this.guest; const s = p.state; return s.line === 'bullet' ? g.inCab === S && s.train === Math.floor(g.cabin / 36) && s.car === 1 : g.inCab === Train && s.train === g.cabin && s.car === 0 } // in one car with you
   talk (p) {
     if (this.meets.has(p.id)) this.meets.stop()
     this.talking = { p, since: Date.now() }; this.hold(p, this.guest.pos)
-    this.view.tell('resident_talk', { id: p.id, name: this.called(p) }); this._ask(p, 'open')
+    this.by = null; this.view.tell('resident_talk', { id: p.id, name: this.called(p) })
   }
   // ----- stopped for somebody, whatever they were at, and on again -----
   free (p) { return !p.held && !p.date && !(this.talking && this.talking.p === p) && !Home.asleep(p) && ((p.state.kind === 'walk' && !!p.trip) || (p.state.kind === 'at' && !p.trip)) }
@@ -260,22 +271,23 @@ class Residents {
   _ask (p, kind, text, more) {
     this.tell({ event: 'resident_ask', kind, id: p.id, text, ...more, ...this._now(p), doing: p.held ? `${this.doing({ ...p, state: p.held })}，被对方叫住停了下来` : this.doing(p), why: p.why || '', mood: p.mood || '', plan: this._block(p).name })
   }
-  said (d) { const t = this.talking; if (!t || !d || typeof d.text !== 'string') return; const text = d.text.trim().slice(0, 300); if (text) { this.will.yours(t); this._ask(t.p, 'talk', text) } } // from the window
+  said (d) { const t = this.talking; if (!t || !d || typeof d.text !== 'string') return; const text = d.text.trim().slice(0, 300); if (text) { t.spoke = true; this.will.yours(t); this._ask(t.p, 'talk', text) } } // from the window
   answer (c) { const p = this.get(c.id); if (p && c.act) c.act = this.moves(p, c.act); if (p && c.kind === 'notice') { this.notice.answer(p, c); return } if (!p || !this.talking || this.talking.p !== p) return; this.will.heard(this.talking, c.text); if (c.lead) this.will.lead(p, c.lead); if (c.kind === 'quiet' && !c.text) { if (c.act) this.view.tell('resident_act', { id: p.id, act: c.act, you: true }); return }
     this.view.tell('resident_say', { id: p.id, text: String(c.text || '').slice(0, 400), act: c.act || '', end: !!c.end, voiced: !!c.voiced }); if (c.end) this.talking.ends = Date.now() + (c.voiced ? 7000 : 4000) + String(c.text).length * 120 }
   bonds (all) { for (const p of this.all) if (all[p.id]) { const was = this.called(p); p.bond = { ...p.bond, ...all[p.id] }; this.view.tell('resident', this._shown(p)); if (this.talking && this.talking.p === p && was !== this.called(p)) this.view.tell('resident_talk', { id: p.id, name: this.called(p) }) } }
   _talk () {
     const t = this.talking; const g = this.guest; const o = g.pos && g.planet()
-    if (t) { const at = this.where(t.p); const p = t.p; if (!g.pos || o.key !== p.key || (t.ends && Date.now() > t.ends) || (p.state.kind === 'ride' ? !this._aboard(p) : Walk.apart(o, g.pos, at) > LEFT)) this.bye(); return }
-    if (!g.pos) return
+    if (t) { const at = this.where(t.p); const p = t.p; if (!g.pos || o.key !== p.key || (t.ends && Date.now() > t.ends) || (!t.spoke && Date.now() - (t.typed || t.since) > 40000) || (p.state.kind === 'ride' ? !this._aboard(p) : Walk.apart(o, g.pos, at) > LEFT)) this.bye(); return }
+    this._by(); if (!g.pos) return
     for (const p of this.all) { // paths that cross: they notice, and after a few times know your face
       if (p.key !== o.key || !Home.about(p) || !Home.together(g.pos, this.where(p))) continue; const d = Walk.apart(o, g.pos, this.where(p)); if (d > 4.5 || Date.now() - p.met < 6e5) continue
       p.met = Date.now(); this.tell({ event: 'resident_met', id: p.id }); if (this._near(p).includes(HER) && Date.now() - (p.saw || 0) > 3 * 36e5) { p.saw = Date.now(); this.saw('walk', [p]) } if (p.bond.stage > 0) this.view.tell('resident_nod', { id: p.id, stage: p.bond.stage, text: p.bond.stage > 1 && p.who.hello ? p.who.hello[p.bond.stage > 3 ? 1 : 0] || '' : '' })
     }
   }
   bye () { // either of you has left
-    const t = this.talking; if (!t) return; this.talking = null; const p = t.p; this.view.tell('resident_talk', null); this.tell({ event: 'resident_ask', kind: 'part', id: p.id })
-    if (p.state.kind !== 'ride') this.release(p)
+    const t = this.talking; if (!t) return; this.talking = null; const p = t.p; this.view.tell('resident_talk', null)
+    if (p.state.kind !== 'ride') this.release(p); if (!t.spoke) return // not a word was said
+    this.tell({ event: 'resident_ask', kind: 'part', id: p.id })
     p.asked = Math.min(p.asked, Date.now() - (this.set.think_every_minutes - 1) * 60000) // what was said may change what comes next
   }
   // You and she, before the eyes of those who are near: only they know of it

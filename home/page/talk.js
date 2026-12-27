@@ -21,7 +21,7 @@ const Talk = (() => {
     if (T.typing()) { if (e.code === 'Escape') { $('words').blur(); e.preventDefault() } return true }
     if ($('letter').style.display === 'block' && /Escape|KeyE|KeyF|Enter/.test(e.code)) { T.letter(''); return true }
     if (e.ctrlKey || e.altKey || e.repeat) return false
-    if (Residents.key(e.code)) return true
+    if (Residents.key(e.code)) { e.preventDefault(); return true }
     if (e.code === 'Enter' || e.code === 'KeyT') { if (document.pointerLockElement) document.exitPointerLock(); $('words').focus(); e.preventDefault(); return true }
     if (e.code === 'KeyV') { T.emit('voice'); return true }
     if (e.code === 'KeyC') { T.emit('call'); return true }

@@ -51,6 +51,17 @@ class WillTest(unittest.TestCase):
             out({ waits, there: !!there && there.came.includes(q.does), done: !R.will.leading, jumps })""")
         self.assertEqual(got, {"waits": True, "there": True, "done": True, "jumps": 0}, err)
 
+    def test_you_stand_by_somebody_and_speak(self):  # no key first; X is for doors and seats
+        got, err = world("""
+            await run(400); let p = free(); for (let i = 0; i < 30 && !p; i++) { await run(20); p = free() }
+            const by = () => { const l = told.filter(([k]) => k === 'resident_beside').pop(); return l && l[1] ? l[1].id : null }; const look = (d) => { guest.yaw = Walk.toward(o, guest.pos, R.where(p)) + d }
+            guest.pos = near(p.at, 1.5, 0); look(3); await run(1); const away = by(); look(0.3); await run(1); const at = by() === p.id; const free0 = !p.held && !R.talking
+            asked.length = 0; R.begin({ id: p.id }); R.said({ text: '你好呀' }); const first = asked.map((a) => a.kind + a.text).join(); const holds = R.talking && R.talking.p === p
+            guest.pos = near(p.at, 12, 0); await run(1); const parted = asked.filter((a) => a.kind === 'part').length; const none = by()
+            guest.pos = near(R.where(p), 1.5, 0); look(0); await run(1); asked.length = 0; if (by()) { R.begin({ id: by() }); R.bye() } const silent = asked.filter((a) => a.kind === 'part').length
+            R.begin({ id: 'nobody' }); const no = told[told.length - 1]; out({ away, at, free0, first, holds, parted, silent, no: no[0] + no[1], offers: /residents.offer/.test(require('fs').readFileSync('guest.js', 'utf8')) })""")
+        self.assertEqual(got, {"away": None, "at": True, "free0": True, "first": "talk你好呀", "holds": True, "parted": 1, "silent": 0, "no": "resident_talknull", "offers": False}, err)
+
     def test_a_word_more_when_you_are_silent_but_only_twice(self):
         got, err = world("""
             await run(400); let p = free(); for (let i = 0; i < 30 && !p; i++) { await run(20); p = free() }
