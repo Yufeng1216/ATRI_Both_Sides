@@ -30,7 +30,7 @@ const Round = (() => {
   }
 
   R.read = ({ position: P, normal: N, color: C, index: I }, mid = null) => {
-    const n = P.length / 3; const bits = new Int32Array(P.buffer, P.byteOffset, P.length); let size = 2 ** Math.ceil(Math.log2(n * 2 + 2)); let mask = size - 1; let slots = new Int32Array(size).fill(-1); const id = new Int32Array(n) // corners at the same spot
+    const n = P.length / 3; const bits = new Int32Array(P.length); for (let i = 0; i < P.length; i++) bits[i] = Math.round(P[i] * 4096); let size = 2 ** Math.ceil(Math.log2(n * 2 + 2)); let mask = size - 1; let slots = new Int32Array(size).fill(-1); const id = new Int32Array(n) // corners at the same spot, or as good as (where a tube closes its two ends are a hair apart)
     for (let i = 0; i < n; i++) { const j = i * 3; let h = Math.imul(bits[j], 73856093) ^ Math.imul(bits[j + 1], 19349663) ^ Math.imul(bits[j + 2], 83492791); h ^= h >>> 15; h = Math.imul(h, 2246822519); h ^= h >>> 13; h &= mask; for (;;) { const k = slots[h]; if (k < 0) { slots[h] = i; id[i] = i; break } const l = k * 3; if (bits[l] === bits[j] && bits[l + 1] === bits[j + 1] && bits[l + 2] === bits[j + 2]) { id[i] = k; break } h = (h + 1) & mask } }
     const W = turned({ P, N, I }, id, mid)
     // the edges that are bows: from spot a to spot b (a < b), the ways there, how far the middle is off
