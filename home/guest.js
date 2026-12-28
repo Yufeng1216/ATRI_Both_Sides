@@ -48,7 +48,7 @@ class Guest {
     const at = this.inCab ? this.inCab.seat(Date.now(), 1, this.cabin).pos : this.pos
     if (this.inCab === Bullet.S || this.inCab === this.car) this.pos = new Vec3(at.x, at.y, at.z) // from one planet to the other
     const s = this.sat; if (!s || !s.until) this.deeds.sat(s ? s.pose || '' : '')
-    this.view.tell('you', { pos: at, yaw: this.yaw, face: s ? s.yaw : this.inCab === this.car ? this.car.at.yaw : this.face, pitch: this.pitch, pose: this.inCab === this.car ? 'sit+drive' : this.inCab === Lookout ? 'cab1+lift' : this.inCab ? 'sit+cab1' + (this.inCab === Train ? `+rail${this.cabin}` : this.inCab === Wheel ? `+wheel${this.cabin}` : this.inCab === Bullet.S ? `+shin${this.cabin}` : '') : s ? s.pose : this.wet ? 'swim' : '', item: s && s.item ? s.item : '', sat: !!s, tilt: s ? s.tilt : undefined, put: this.puts, by: this.by })
+    this.view.tell('you', { pos: at, yaw: this.yaw, face: s ? s.yaw : this.inCab === this.car ? this.car.at.yaw : this.face, pitch: this.pitch, pose: this.inCab === this.car ? 'sit+drive' : this.inCab === Lookout ? 'cab1+lift' : this.inCab ? 'sit+cab1' + (this.inCab === Train ? `+rail${this.cabin}` : this.inCab === Wheel ? `+wheel${this.cabin}` : this.inCab === Bullet.S ? `+shin${this.cabin}` : '') : s ? s.pose : this.wet ? 'swim' : '', item: s && s.item ? s.item : this.given && Date.now() < this.given.until ? this.given.item : '', sat: !!s, tilt: s ? s.tilt : undefined, put: this.puts, by: this.by })
     if (this.inCab === Bullet.S) Bullet.arrives(this)
     if (this.inCab !== Bullet.S && this.inCab !== this.car) this._greet(at); this._hint([this.offer()[0], this.close()].filter(Boolean).join('   '))
   }

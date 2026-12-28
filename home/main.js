@@ -32,6 +32,7 @@ const { Guest } = require('./guest')
 const { Bus } = require('./bus')
 const { pair } = require('./bullet_ride')
 const { nearby } = require('./nearby')
+const Acts = require('./acts')
 const { Touch } = require('./touch')
 const Levels = require('./levels')
 const { Hush } = require('./hush')
@@ -64,7 +65,9 @@ body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
 const guide = new Guide(view, guest)
 const residents = new Residents(view, guest, say, met(body, view, hush))
-body.residents = residents; residents.bus = bus
+const gives = (item, told) => { guest.given = { item, until: Date.now() + 120000 }; view.tell('hint', told); setTimeout(() => view.tell('hint', ''), 5000) }
+body.gives = (item, name) => gives(item, `亚托莉把${name}递给了你`)
+body.residents = residents; residents.bus = bus; residents.gives = gives
 new HerSenses(body, guest, residents, say).start()
 guest.close = () => touch.hint(); guest.onTouch = (kind) => { if (touch.start(kind)) residents.saw(kind) }; body.hugs = () => touch.start('hug', true)
 const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
@@ -98,7 +101,7 @@ let near = ''; let hers = ''; let air = ''; let deed = ''
 setInterval(() => { // where you are and where she is, whenever that changes
   const now = guest.pos ? JSON.stringify({ event: 'you', planet: guest.planet().key, near: apart() < 12, asleep: guest.asleep(), does: guest.sat ? guest.sat.does : guest.inCab ? guest.riding() : guest.aloft() ? '在涩谷 SHIBUYA SKY 的天台上看风景' : ({ live: '在秋叶原的地下小剧场看偶像唱歌', bar: '在银座的地下酒吧里（你不进去，在门口等）', food: '在银座的地下食品街里逛', mansion1: '在台场塔楼公寓20楼的天空会所', mansion2: '在台场塔楼公寓35楼的家里' })[Levels.of(guest.pos)] || '' }) : ''
   if (now && now !== near) say(JSON.parse(now)); near = now
-  const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, car: body.inCar, ...(body.riding ? {} : nearby(body.place())) }) : ''
+  const at = body.place() ? JSON.stringify({ event: 'her', planet: body.planet().key, ride: body.riding || '', walks: body.walks, car: body.inCar, holds: Acts.holds(body), ...(body.riding || body.walks ? {} : { around: Acts.around(body) }), ...(body.riding ? {} : nearby(body.place())) }) : ''
   if (at && at !== hers) say(JSON.parse(at)); if (at) hers = at
   const did = body.place() && !/sleep/.test(body.pose) ? guest.deeds.seen(guest, body.place()) : ''; const same = did.replace(/^(刚刚|\d+ 秒前)/, ''); if (same !== deed) { deed = same; say({ event: 'deeds', text: same }) }
   const over = Weather.told(Weather.at(Date.now())); if (over !== air) say({ event: 'weather', told: over }); air = over // over Tokyo, the same the window shows

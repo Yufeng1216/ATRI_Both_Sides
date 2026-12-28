@@ -59,7 +59,7 @@ DECIDING = (
     "下雨未必还想去户外，爱热闹的人看见烟花会多留一会儿，约好的事会放在心上，刚做过的事不会马上再做。附来的图片是这个人此刻眼前看到的画面。\n"
     "心里闷、绷着，或者就是想换个地方，可以坐大肥鱼巴士去别的小星球散散心，【散心的去处】写着这个人爱去哪里、为什么；鱼背上最多坐两个人，可以叫上一位【可以同行】的熟人，也可以自己去。不用常去，刚去过就不去。\n"
     "只能从给出的清单里选，清单是现在真实能做的事，格式是“编号 做什么”。也可以去找清单里写着的熟人。\n"
-    '只输出 JSON：{"place": 编号或 null（null 就是照日程）, "find": "要去找的人的名字，不找就空字符串", "with": "一起坐大肥鱼的那位熟人的名字，不叫人就空字符串", "minutes": 在那里待几分钟（3 到 40）, "run": 是否跑着去, "why": "一句第一人称的理由，二十字以内", "mood": "此刻心情，六个字以内", '
+    '只输出 JSON：{"place": 编号或 null（null 就是照日程）, "find": "要去找的人的名字，不找就空字符串", "with": "一起坐大肥鱼的那位熟人的名字，不叫人就空字符串", "then": [接着还想顺路做的 0 到 2 件的编号，要和前面那件接得上], "bring": "去找人时顺手带给对方的一样小东西，如 汽水、书、面包，不带就空字符串", "minutes": 在那里待几分钟（3 到 40）, "run": 是否跑着去, "why": "一句第一人称的理由，二十字以内", "mood": "此刻心情，六个字以内", '
     '"acts": [到了以后会有的 2 到 4 个小动作，' + resident_choice.ACT + '，要像这个人此刻的样子], "mutter": "到了那里小声嘀咕的一句话，十五字以内，具体、像真人，没有就空字符串"}')
 NOTICING = (
     "有个人走到下面这个人旁边，站着没说话，已经好几秒了。按这个人的性格、心情、手上的事和两人的关系，写出此刻自然的反应。\n"
@@ -306,6 +306,7 @@ class Residents(QObject):
         return {"id": who, "kind": "decide", "n": msg.get("n"), "place": place if isinstance(place, int) and not isinstance(place, bool) else None,
                 "with": next((i for i in msg.get("mates") or [] if i in self.who and self.name(i) == str(a.get("with") or "").strip()), None),
                 "find": resident_will.YOU if find == HIM and resident_will.in_sight(msg, m) else next((i for i in known if find and self.name(i) == find), None),
+                "then": [n for n in (a.get("then") if isinstance(a.get("then"), list) else []) if isinstance(n, int) and n in all_there][:2], "bring": str(a.get("bring") or "")[:12],
                 "minutes": a.get("minutes") if isinstance(a.get("minutes"), (int, float)) else 10, "run": a.get("run") is True, "why": str(a.get("why") or ""), "mood": str(a.get("mood") or ""),
                 "acts": resident_choice.acts(a.get("acts")), "wear": resident_choice.chosen(msg, a.get("wear")), "mutter": self.spoken(a.get("mutter"))}
 

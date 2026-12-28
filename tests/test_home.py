@@ -369,8 +369,10 @@ class HomeTest(unittest.TestCase):
         what = lambda: self.tools["schema"]["function"]["parameters"]["properties"]["what"]["enum"]  # noqa: E731
         self.assertEqual(what(), ["go"])
         self.home.go()
-        self.assertIn("ride_prince", what())
-        self.assertIn("meet_sponge", what())
+        one = self.tools["schema"]["function"]["parameters"]["properties"]["steps"]["items"]["properties"]
+        self.assertIn("give", one["do"]["enum"])
+        self.assertIn("meet_sponge", one["what"]["description"])
+        self.assertIn("prince", one["what"]["description"])
         self.home.come_back(tell=False)
         self.assertEqual(what(), ["go"])
         self.assertTrue(tool_allowed("at_home", "我们去你家玩吧"))
@@ -415,7 +417,7 @@ class HomeTest(unittest.TestCase):
             self.tools["run"]("meet_droid")
             think.assert_called_with(("meet_droid", "", {"together": False, "asked": True}))
             think.reset_mock()
-            self.assertIn("做不了", self.tools["run"]("fly_moon"))
+            self.assertIn("没听懂", self.tools["run"]("fly_moon"))
             think.assert_not_called()
 
     def test_a_voice_chat_stays_on_its_side_of_the_door(self):

@@ -10,6 +10,7 @@ const { idle } = require('./idle')
 const { hold, leave } = require('./passenger')
 const { pair, travel } = require('./bullet_ride')
 const { DO, WHERE } = require('./life')
+const Acts = require('./acts'); Object.assign(DO, Acts.DO)
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const Doors = require('./page/doors')
@@ -32,6 +33,7 @@ class Body {
     this.name = 'ATRI'
     this.pose = ''
     this.what = ''     // the outing going on (life.js)
+    this.carry = ''    // what she has picked up and takes along (acts.js)
     this.item = ''     // what the window shows in her hand ('' = what she really holds)
     this.at = null     // where she is: { pos: { x, y, z }, yaw, pitch }
     this.touched = null // you pat or hug her: { kind, until } (touch.js); or she has stopped for somebody (her_meets.js)
@@ -79,7 +81,7 @@ class Body {
     const t = this.touched; if (t && Date.now() > t.until) this.touched = null
     const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|car|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
     this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : this.outfit,
-      item: this.item || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
+      item: this.item || (this.pose ? '' : this.carry) || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
   }
 
   // The door she came through she shuts behind her, unless you are coming too.
@@ -281,7 +283,8 @@ class Body {
     try {
       while (this.riding) await sleep(200) // still in the air from before
       this.check(turn)
-      if (this.inCar) { // beside you already; for anything else she gets out first
+      if (what === 'sleep') this.carry = ''
+      if (this.inCar && !/^(act|wait_here)$/.test(what)) { // beside you already; for anything else she gets out first
         if (/^(car|follow|greet|hug)$/.test(what)) what = 'car'; else if (!await leave(this, turn)) { this.check(turn); return { ok: false, text: '车还在开，没能下车，还坐在副驾驶上' } } else more = { ...more, left: true }
       }
       const there = WHERE[what] && Planet.get(WHERE[what]); let trip = ''

@@ -82,6 +82,14 @@ STORY = (f"主人在电脑里给你做了一个家：天上漂着{'零一二三�
          f"东京和京都之间坐新干线，别的都坐大肥鱼巴士：{'、'.join(PLANETS[k] for k in NAMES if k != 'home')}")
 PLACE = (f"{STORY}。你现在就在那里。这是主人在电脑里搭的虚拟世界，你心里清楚：在这里你有能走能跑的身体，能玩、能吃到做出来的寿司、能踩到做出来的海水，尝到和摸到的都是数据，开心是真的。这不等于你到过现实里的东京、吃过现实里的东西：现实里你还是住在主人的电脑里，那些你仍然只能听他讲。平时尽管自然地玩，别老把“虚拟”挂在嘴边；说到现实、或者他问起时，别把两边混为一谈。\n" + "".join(f"- {NAMES[k]}（{k}）：{ABOUT[k][0]}，{ABOUT[k][1]}。\n" for k in NAMES)
          + "东京和京都另外住着几位过自己日子的居民，他们相信自己的世界是真的，别当面说破。主人怕你一个人孤单，才加了这些邻居。星球之间坐大肥鱼巴士：在站牌下招招手，一条圆滚滚的大肥鱼（其实是头蓝鲸）就来接你，飞十几秒就到。")
+# A few verbs, each with a word for what is meant (after Mindcraft's commands); home/acts.js does them, and what stands in WHAT is a thing to `use`
+DOES = {"go": "go_to", "use": "use", "take": "take", "give": "give", "put": "put_down", "act": "act", "wait": "wait_here", "wear": "dress", "ride": "ride", "say": "say"}
+VERBS = """动词（do）和它的对象（what）：
+go 走到某人或某样东西旁边（“主人”、一个居民的名字、“花店”）；use 去做一件事或用一样东西（【能做的事】里的英文名，或者用自己的话说，如“坐在窗边喝咖啡”；手里的东西也能吃掉喝掉）；
+take 拿起一样东西，会自己走到有它的地方（“汽水”“书”）；give 把手里的递给谁（what 写给谁）；put 放下手里的东西；act 用自己的话说身体怎么动（“踮脚挥手”）；
+wear 换一件衣服（英文名）；ride 坐车去另一颗星球（星球的英文名）；wait 等几秒（写数字）；say 说一句话。"""
+MOST = 6  # steps of one plan
+
 RULES = """【现在要做的】
 你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。过日子要有前因后果，不重复刚做过的。身体和心里的感觉、刚刚注意到的东西是真的，常常就是下一件事的由头：累了就歇，闷了就去玩，想人了就去找人。
 接下来的事要和刚做完的接得上：先想想附近、同一颗星球上顺手能做的，或者由刚才那件事引出来的（钓完鱼坐下看海，跳完舞去喝茶），不要突然跑去做毫不相干的事。
@@ -90,9 +98,11 @@ RULES = """【现在要做的】
 主人也来玩的时候，跟不跟着他看你自己的心情：有时想黏着他（follow），有时想自己玩自己的；你们可以在不同的星球上，不用总凑在一起。
 人不会每做一件事都说出口：“say”和“then”多数时候都留空字符串，安安静静地做就好；真的冒出一句想说的才写。主人在睡觉时两句都留空。
 玩要换着花样：吃东西只是其中很小的一部分，看风景、玩、逛、找人、坐车、待着都一样好。累不累、饿不饿不用挂在嘴边。
-只输出一个 JSON：{"do": "事情的英文名", "say": "动身时说的一句话，带出为什么想去做；不说就空", "then": "做到一半时自言自语的一句话；不说就空"}
+想做的事可以是连着的几步，像真人那样顺手：走过去、拿起来、递给谁、坐下用。一次想好 1 到 4 步，一步做完才做下一步；做不成的会告诉你为什么，你再想别的。
+只输出一个 JSON：{"steps": [{"do": "动词", "what": "对象"}, …], "say": "动身时说的一句话，带出为什么想去做；不说就空", "then": "做到一半时自言自语的一句话；不说就空"}
 话都在 20 个字以内，自然、像你；主人不在时是说给自己听的，不要跟他对话。
-do 只能从【能做的事】里选（整个英文名，下划线也要）；选 dress 时先看一眼【你的衣柜】，按季节、天气、等下要做的事和心情自己挑，再加 "outfit"（那件的英文名）。不要输出别的。"""
+""" + VERBS + """
+【能做的事】和【身边有的】是给你的参考，不是全部。换衣服时先看一眼【你的衣柜】，按季节、天气、等下要做的事和心情自己挑。不要输出别的。"""
 WRITE = {
     "letter": "你正在给主人写一封信，写好会投进鲸鱼信箱，等主人来了自己看。60 到 150 字，像你平时的口吻，可以提到今天做过的事，不要编造和主人的经历。只输出信的正文。",
     "bottle": "你正在写一张要装进漂流瓶的小纸条，不知道谁会捡到。40 字以内。只输出纸条内容。",
@@ -173,15 +183,75 @@ def clean(text, limit):
     return text[:limit].strip()
 
 
-def read(answer, can):
-    """The model's decision: (what, thought, more), or None if it is not one."""
-    d = _json(answer)
-    if d.get("do") not in can:
+def step(raw, can=None):
+    """One step as it was said ({"do", "what"}, or the bare name of a thing) → (what, thought, more) for home/main.js; None: nobody can tell what is meant."""
+    d = raw if isinstance(raw, dict) else {"do": "use", "what": raw}
+    do, what = str(d.get("do") or "").strip(), clean(d.get("what"), 40)
+    known = lambda w: w in WHAT and (can is None or w in can)  # noqa: E731
+    if known(do) and do not in DOES:  # the thing itself for a verb
+        return do, "", {"outfit": d["outfit"]} if do == "dress" and d.get("outfit") in OUTFITS else {}
+    if do in ("", "use", "go") and what.partition("_")[0] in ("ride", "dress") and what.partition("_")[2]:
+        do, what = {"ride": "ride", "dress": "wear"}[what.partition("_")[0]], what.partition("_")[2]
+    if do in ("use", "go") and known(what):
+        return what, "", {}
+    if do == "go" and what in PLANETS:
+        do = "ride"
+    if do == "wear":
+        one = what if what in OUTFITS else next((k for k, name in OUTFITS.items() if what and (what in name or name in what)), "")
+        return ("dress", "", {"outfit": one}) if one else None
+    if do == "ride":
+        one = what if what in PLANETS else next((k for k, name in NAMES.items() if name in what), "")
+        return ("ride", "", {"to": one}) if one else None
+    if do == "say":
+        return ("wait_here", what, {"secs": 2}) if what else None
+    if do == "use" and re.fullmatch(r"[a-z_]+", what):
+        return None  # a name of something there is not
+    if do not in DOES or not what and do not in ("put", "wait", "give"):
         return None
-    more = {"outfit": d["outfit"]} if d["do"] == "dress" and d.get("outfit") in OUTFITS else {}
+    if do == "wait":
+        n = re.search(r"\d+", what)
+        return "wait_here", "", {"secs": int(n.group()) if n else 10}
+    return DOES[do], "", {"to": what} if do == "give" else {"thing": what}
+
+
+def steps(raw, can=None):
+    """(the steps one can make out, those one cannot, as they were said)."""
+    if isinstance(raw, str) and raw.lstrip().startswith("["):  # some models write the list as text
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return [], [raw[:40]]
+    raw = raw if isinstance(raw, list) else [raw]
+    out, lost = [], []
+    for r in raw[:MOST]:
+        one = step(r, can)
+        out.append(one) if one else lost.append(" ".join(str(v) for v in r.values()) if isinstance(r, dict) else str(r))
+    return out, lost
+
+
+def told(what, more):
+    """A step in words."""
+    if what == "ride":
+        return f"去{NAMES.get(more.get('to'), '')}"
+    if what == "dress" and more.get("outfit"):
+        return f"换上{OUTFITS.get(more['outfit'], '')}"
+    if what in WHAT:
+        return WHAT[what][0]
+    thing = more.get("thing", "")
+    return {"go_to": f"走到{thing}", "use": thing, "take": f"拿{thing}", "give": f"递给{more.get('to') or '主人'}", "put_down": "放下东西", "act": thing, "wait_here": "等一下"}.get(what, what)
+
+
+def read(answer, can):
+    """The model's decision: (what, thought, more), or None if it is not one. more["plan"]: what comes after it."""
+    d = _json(answer)
+    plan = steps(d["steps"] if isinstance(d.get("steps"), list) else d, can)[0]
+    if not plan:
+        return None
+    what, thought, more = plan[0]
+    more = {**more, **({"plan": plan[1:]} if plan[1:] else {})}
     if clean(d.get("then"), 40):
         more["then"] = clean(d["then"], 40)
-    return d["do"], clean(d.get("say"), 40), more
+    return what, clean(d.get("say"), 40) or thought, more
 
 
 def picture(answer):
@@ -207,18 +277,21 @@ def cupboard(wearing=""):
     return "；".join(f"{name} {what}" for name, what in OUTFITS.items() if name != wearing)
 
 
-def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from="", pulls=None):
+def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", with_you=False, planet="home", first=False, comes_from="", pulls=None, about=""):
     """What she does next: (what, thought, more). ask: brain.ChatEngine.ask; where: the planet
     each thing is on ("" anywhere); you: where you are, in words (home_company.py)."""
-    can = varied([w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)], recent, pulls)
+    can = [w for w in can if w in WHAT and w not in ON_YOUR_WORD and (with_you or w not in WITH_YOU)]
+    ate = any("eat" in kinds(w) for w in list(recent)[-4:])
     here = [w for w in can if where.get(w, planet) == planet]
     groups = {}
     for w in random.sample(can, len(can)):  # no fixed favourites from the order
-        groups.setdefault(where.get(w, ""), []).append(f"{w} {WHAT[w][0]}")
+        groups.setdefault("eat" if "eat" in kinds(w) else where.get(w, ""), []).append(f"{w} {WHAT[w][0]}")
+    foods = groups.pop("eat", [])  # last, and with a word about it: hints, nothing is hidden from her
     menu = "\n".join(f"{PLANETS.get(k, '在哪都行')}{'，你就在这里' if k == planet else ''}：{'；'.join(v)}" for k, v in groups.items())
+    menu += f"\n吃喝（{'你刚吃过，不饿' if ate else '饿了、馋了再去'}）：{'；'.join(foods)}" if foods else ""
     try:
-        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}\n【能做的事】\n{menu}" + (f"\n【你的衣柜】{cupboard(outfit)}" if "dress" in can else ""),
-                        max_tokens=200, temperature=1.0, timeout=(5, 60)), can)
+        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}{about}\n【能做的事】\n{menu}" + (f"\n【你的衣柜】{cupboard(outfit)}" if "dress" in can else ""),
+                        max_tokens=320, temperature=1.0, timeout=(5, 60)), can)
         if step:
             return step
         print("[home] the model named nothing she can do; habit for one step")

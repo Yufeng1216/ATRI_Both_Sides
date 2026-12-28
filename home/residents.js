@@ -26,6 +26,7 @@ const Closet = require('./residents_closet')
 const Motions = require('./page/motions')
 const Rail = require('./residents_rail')
 const Fish = require('./residents_whale')
+const Acts = require('./acts')
 const Kyoto = require('./kyoto_words')
 const Alive = require('./page/resident_alive')
 const { Notice } = require('./residents_notice')
@@ -126,7 +127,7 @@ class Residents {
 
   // ----- deciding -----
   _think (p, why, big) {
-    p.news = p.why = ''; const now = Date.now(); if (p.extra && now < p.extra.until && !big) { this._next(p); return }
+    p.news = p.why = ''; const now = Date.now(); if (p.failed) { why = `${why}，${p.failed}`; p.failed = '' } if (big) p.then = null; else if (p.then && p.then.length) { this._next(p); return } if (p.extra && now < p.extra.until && !big) { this._next(p); return }
     p.extra = null; if (!big && now - p.asked < (this._here(p) ? this.set.think_every_minutes : this.set.think_every_minutes_alone) * 60000) { this._next(p); return }
     p.asked = now; p.wait = now + 45000; p.ask = (p.ask || 0) + 1; const h = Clock.real(); const b = this._block(p); const i = p.day.indexOf(b); const later = p.day[(i + 1) % p.day.length]
     const o = Planet.get(p.key); const at = this.where(p); const free = places(p.key).filter((q) => this._open(q, h, p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, at, s))), q.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
@@ -148,6 +149,7 @@ class Residents {
     if (c.wear && Closet.list(p.who).some((o) => o.id === c.wear)) p.picked = { id: c.wear, at: Date.now() }
     const q = places(p.key).find((q) => q.id === c.place); if (q && this._open(q, Clock.real(), p)) { const minutes = Math.max(3, Math.min(40, Number(c.minutes) || 10)); p.extra = { place: q, until: Date.now() + minutes * 60000 + 6e5, stay: minutes, run: !!c.run }; if (q.fish) this._along(p, q, c.with) } // (as long again to get there)
     if (c.find && this._others(p).some((q) => q.id === c.find)) p.extra = { place: this._person_at(p, c.find), until: Date.now() + 1.2e6, stay: 0, run: false }
+    p.then = (Array.isArray(c.then) ? c.then : []).slice(0, 2).map((n) => places(p.key).find((q) => q.id === n)).filter((q) => q && !q.travel && q.id !== c.place); const thing = c.find ? Acts.item(c.bring) : ''; p.brings = thing ? { item: thing, to: c.find } : null // what comes after it, what they take along
     if (this.talking && this.talking.p === p) return; if (this.will.stays(p, p.extra)) this._to(p, p.state); else this._next(p)
   }
   // on the whale there is room for two: the one who was asked along comes, if they are free
@@ -159,6 +161,7 @@ class Residents {
   _next (p) {
     this.leave(p)
     if (p.extra && !p.extra.begun) { p.extra.begun = true; this.go(p, p.extra.place, p.extra.stay, p.extra.run); return }
+    while (p.then && p.then.length) { const q = p.then.shift(); if (!this._block(p).go.length || !this._open(q, Clock.real(), p)) continue; p.extra = { place: q, until: Date.now() + 1.2e6, stay: 10, run: false, begun: true }; this.go(p, q, 10, false); return }
     p.extra = null; const { block, place, why, back } = this._due(p); if (place && place.fish) this._along(p, place, (Fish.mates(this, p)[Math.floor(Math.random() * 2)] || {}).id); if (why) p.why = why; if (!place) { if (block.go.length && !back) { p.until = Date.now() + 60000; return } this.go(p, null, 0, false); return }
     this.go(p, place, block.stay || 5, !!block.run)
   }
@@ -178,7 +181,7 @@ class Residents {
     if (p.state.kind === 'in') { p.at = { ...p.door, y: this._high(p.who.home.city, p.door), yaw: p.at.yaw }; if (!place) { p.trip = p.goal = null; return } }
     if (Walk.apart(o, p.at, spot) < 0.6) { this._arrive(p); return }
     let legs = null; const out = await this.ways.find(p.key, p.at, spot); if (p.trip !== trip) return
-    if (!out) { p.trip = p.goal = null; if (p.state.kind === 'walk') this._stand(p); p.until = Date.now() + 60000; return }
+    if (!out) { p.failed = place ? `想去${place.does.slice(0, 20)}，路走不通` : ''; p.trip = p.goal = null; if (p.state.kind === 'walk') this._stand(p); p.until = Date.now() + 60000; return }
     if (spot.by) { // up to somebody, not into them
       const far = (q) => Math.hypot(q[0] - spot.x, q[1] - spot.z); let end = null; while (out.length > 1 && far(out[out.length - 1]) < spot.by) end = out.pop()
       if (end) { const a = out[out.length - 1]; let k = 1; while (k > 0 && far([a[0] + (end[0] - a[0]) * k, a[1] + (end[1] - a[1]) * k]) < spot.by) k -= 0.05; out.push([a[0] + (end[0] - a[0]) * Math.max(0.02, k), a[1] + (end[1] - a[1]) * Math.max(0.02, k)]) }
@@ -215,12 +218,17 @@ class Residents {
     if (p.mutter) { this.view.tell('resident_line', { id: p.id, text: p.mutter }); p.mutter = '' } // to themselves; heard only from close by
   }
   _found (p, place) { // come to see somebody: they are still there, or have gone a little further, or are gone
-    if (place.who === YOU) { this.will.came(p); return }
+    this._hands(p, place.who); if (place.who === YOU) { this.will.came(p); return }
     this._stand(p); p.place = null; const id = place.who; p.until = Date.now() + 4000; if (this.meets.recent(p.id, id) || this.meets.start(p.id, id)) return
     const at = id === HER ? this.her.place() : this.where(this.get(id)); const o = Planet.get(p.key); p.tries = (p.tries || 0) + 1
     if (p.tries < 4 && at && Planet.of(at.x) === o && (id === HER || Home.about(this.get(id))) && !Home.inside(at) && Walk.apart(o, p.at, at) > 3) this.go(p, this._person_at(p, id), 0, false); else p.tries = 0
   }
-  found (p, id) { if (p.trip && p.trip.place && p.trip.place.who === id) { p.trip = p.goal = null; this._stand(p); p.place = null; p.until = Date.now() + 5000 } }
+  // what they brought along they hand over
+  _hands (p, id) {
+    const b = p.brings; p.brings = null; if (!b || b.to !== id) return; const name = Acts.ITEMS[b.item][0]; const q = this.get(id); p.did.push(`把${name}递给了${id === YOU ? '他' : id === HER ? '亚托莉' : q.who.name}`)
+    if (id === YOU) this.gives(b.item, `${p.bond.named ? p.who.name : '对方'}把${name}递给了你`); else if (q) { q.did.push(`${p.who.name}给我带了${name}`); if (q.state.kind === 'at' && !q.trip && !q.state.item) this._to(q, { ...q.state, item: b.item }) }
+  }
+  found (p, id) { if (id === YOU) this._hands(p, id); if (p.trip && p.trip.place && p.trip.place.who === id) { p.trip = p.goal = null; this._stand(p); p.place = null; p.until = Date.now() + 5000 } }
   _settle (p, place, spot, tell) {
     const o = Planet.get(p.key); p.place = place; let at
     if (spot.seat) at = { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw }; else { const q = tell ? p.at : Walk.open(o, spot); at = { x: q.x, y: Walk.high(Walk.at(o, Walk.way(o, q.x, q.z))), z: q.z, yaw: Walk.toward(o, q, spot) } }

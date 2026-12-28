@@ -12,6 +12,7 @@ The world runs in home_world.py, what she does is decided in home_plan.py, what 
 time to the next is in home_life.py."""
 import ctypes
 import ctypes.wintypes
+import json
 import re
 import threading
 import time
@@ -48,7 +49,7 @@ TOUCH = 40          # s between two answers in words to being patted or hugged
 FEELS = 1800        # s after which how she feels is mentioned again though it has not changed
 TOOL = "at_home"
 TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
-AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|上|下|跟|过|回|带|帮|堆|捡|浇|喂|荡|吹|练|晒")
+AT_HOME = re.compile(r"去|来|走|坐|做|玩|陪|一起|换|弹|画|写|看|找|吃|喝|钓|抓|睡|跳|唱|放|骑|飞|游|上|下|跟|过|回|带|帮|堆|捡|拿|给|递|扔|抱|牵|摸|停|等|站|蹲|躺|穿|脱|用|浇|喂|荡|吹|练|晒")
 
 
 def full_screen():
@@ -106,6 +107,8 @@ class Home(Behavior):
         self.deeds = ("", 0.0)    # what she has seen you do with your body, and when (home/deeds.js)
         self.felt = ("", 0.0)     # how she felt when it was last told to the model, and when
         self.step = None          # (what, thought, more) to do next
+        self.plan = []            # ... and what comes after it
+        self.around, self.holds = [], ""  # what there is to use where she stands, what she has in her hand (home/acts.js)
         self.did, self.recent = [], []
         self.planet = "home"      # which planet she is on
         self.ride = ""            # in the air: the planet she is flying to
@@ -125,6 +128,7 @@ class Home(Behavior):
         self.shown = {}           # what the window's voice buttons show
         self.words, self.words_due = "", False
         self.next_at = 0.0
+        self.missed = 0           # how many things in a row did not work
         self.done_at, self.asked_at, self.wish = 0.0, 0.0, False  # when the last thing ended; your last wish; whether that was one
         self.back_at, self.told = 0.0, ""
         self.had_page = False
@@ -152,7 +156,7 @@ class Home(Behavior):
                     + (f"刚才你听见{'；'.join(self.heard)}。" if self.heard else "") + (f"你注意到{self.sensed}。" if self.sensed else "")
                     + (f"你亲眼看到主人{passing.just(self.deeds[1])}{self.deeds[0]}。" if self.deeds[0] and time.time() - self.deeds[1] < 60 else "") + self._feels() + (silence.ASLEEP if self.you.asleep else "")
                     + "你和主人说话是你们俩的专线，隔多远、在不在同一颗星球都听得见，别人听不见。跟不跟着他看你的心情，你也有自己想玩的。"
-                    + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。"
+                    + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。" + (f"你手里拿着{self.holds}。" if self.holds else "") + (f"你身边有：{'；'.join(self.around[:6])}。" if self.around else "")
                     + home_truth.RULE + self.truth.now()
                     + f"眼前是什么样你可以自己看：想看、或他问你看到什么时，用工具 {home_eyes.TOOL}。"
                     + "你不在主人的桌面上：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
@@ -248,6 +252,7 @@ class Home(Behavior):
         if visit:
             self.time.visit()
         self.felt = ("", 0.0)
+        self.plan = []
         self.step, self.did, self.doing, self.thinking, self.next_at, self.had_page = None, [], None, False, 0.0, False
         self.talk_at, self.shown, self.heard, self.sensed, self.feel = 0.0, {}, [], "", ""
         self.done_at, self.asked_at, self.wish = 0.0, 0.0, False
@@ -397,8 +402,12 @@ class Home(Behavior):
             self.eyes.gaze(self.host.engine, lambda: False if not self.at_home or self.doing is not mine else None if self.walks or self.ride else True, more.get("then", ""))
         self.world.send("do", what=what, say=thought, then="" if looks else more.get("then", ""), asked=bool(more.get("asked")), more={
             "outfit": more.get("outfit"), "title": more.get("title"), "picture": more.get("picture"),
-            "to": more.get("to"), "together": more.get("together"), "line": more.get("line"), "reply": more.get("reply"),
+            "to": more.get("to"), "thing": more.get("thing"), "secs": more.get("secs"), "together": more.get("together"), "line": more.get("line"), "reply": more.get("reply"),
             "letter": f"{more['text']}\n\n{time.strftime('%Y-%m-%d %H:%M')}" if what == "letter" and more.get("text") else None})
+
+    def _about(self):
+        """What is at hand, for the model."""
+        return (f"\n【手里】{self.holds}" if self.holds else "") + (f"\n【身边有的】{'；'.join(self.around)}" if self.around else "")
 
     def _rest(self):
         """Seconds to the next step (home_pace.py): longer as the hours go by, every step is a question to the model."""
@@ -413,7 +422,7 @@ class Home(Behavior):
         hour, with_you, planet, first = time.localtime().tm_hour, self.visiting, self.planet, not life.seen
         you = self.you.words(planet) + self.time.words(self._talked()) + self.you.air(planet) + self.you.daylight() + (f"。你刚刚注意到：{self.sensed}（常常就是这些勾起下一件想做的事）" if self.sensed else "") + (f"。你现在{self.feel}" if self.feel else "")
         pulls = dict(self.pulls)
-        where = dict(self.world.where)
+        where, about = dict(self.world.where), self._about()
         awake = home_pace.awake(self.visiting, time.time() - max(self.talk_at, self.asked_at))
         if awake:
             can = [w for w in can if w != "sleep"]
@@ -426,7 +435,7 @@ class Home(Behavior):
             step = what
             if step is None:
                 step = home_plan.decide(engine.ask, engine.persona, can, where, now_text(), hour, life.outfit, recent, did,
-                                        you, with_you, planet, first, comes_from, pulls)
+                                        you, with_you, planet, first, comes_from, pulls, about)
             made = home_plan.create(engine.ask, engine.persona, step[0], now_text(), life.outfit, did, you, planet)
             self.planned.emit(stay, (step[0], step[1], {**step[2], **made}))
 
@@ -436,8 +445,9 @@ class Home(Behavior):
     def _on_planned(self, stay, step):
         if self.at_home and stay == self.stay:
             self.step, self.thinking = step, False
+            self.plan = step[2].pop("plan", None) or self.plan
             if self.talking() and not self.wished:
-                self.step = None  # you have begun to talk: she thinks again afterwards
+                self.step, self.plan = None, []  # you have begun to talk: she thinks again afterwards
 
     def talking(self):
         return time.time() - self.talk_at < TALKING
@@ -445,8 +455,8 @@ class Home(Behavior):
     def _converse(self):
         """You say something: what she was about to start by herself waits, and is thought of anew."""
         self.talk_at = time.time()
-        if self.step and not self.wished:
-            self.step = None
+        if not self.wished:
+            self.step, self.plan = None, []
 
     # ----- doing what you ask (her tool, in the chat's own thread) -----
     def schema(self):
@@ -455,12 +465,12 @@ class Home(Behavior):
               "parameters": {"type": "object", "properties": {"what": {"type": "string", "enum": ["go"], "description": "go 带主人去你家"}},
                              "required": ["what"]}}
         if self.at_home:
-            can = {w: about for w, (about, *_) in home_plan.WHAT.items() if w != "dress"}
-            can.update({f"dress_{o}": f"换上{name}" for o, name in home_plan.OUTFITS.items()})
-            can.update({f"ride_{k}": f"坐{home_plan.carries(self.planet, k)}去{name}" for k, name in home_plan.PLANETS.items()})
-            fn["description"] = "在小星球上真的去做一件事，马上动身。主人叫你做什么、约你一起做什么或去哪颗星球时就用。"
-            fn["parameters"]["properties"]["what"] = {"type": "string", "enum": list(can),
-                                                      "description": "；".join(f"{w} {about}" for w, about in can.items())}
+            fn["description"] = "在这个世界里真的动手去做，马上动身。主人叫你做什么、约你一起做什么或去哪颗星球时就用；你自己想做也可以用。要几步才能做成的，按先后一次写全，例如去拿汽水给他：take 汽水，give 主人。"
+            things = "；".join(f"{w} {about}" for w, (about, *_) in home_plan.WHAT.items() if w != "dress")
+            fn["parameters"] = {"type": "object", "required": ["steps"], "properties": {"steps": {
+                "type": "array", "description": home_plan.VERBS, "items": {"type": "object", "required": ["do"], "properties": {
+                    "do": {"type": "string", "enum": list(home_plan.DOES)},
+                    "what": {"type": "string", "description": f"use 可以用这些英文名，也可以用自己的话说别的：{things}。wear：{'；'.join(f'{k} {v}' for k, v in home_plan.OUTFITS.items())}。ride：{'；'.join(f'{k} {v}' for k, v in home_plan.NAMES.items())}"}}}}}}
         return {"type": "function", "function": fn}
 
     def _offer(self):
@@ -472,7 +482,7 @@ class Home(Behavior):
         self.you.asked = text
         return bool((AT_HOME if self.at_home else TO_HOME).search(text))
 
-    def ask(self, what):
+    def ask(self, what="", steps=None):
         if not self.at_home:
             if self.host.gated or not self.available():
                 return f"去不了：{self.missing()}。照实告诉主人。"
@@ -480,19 +490,24 @@ class Home(Behavior):
             if self.host.on_phone():
                 return "好，你这就自己过去；主人在外面打电话，去不了，电话照样通着。用一句话告诉主人。"
             return "好，正在带主人过去，十来秒就到。用一句话告诉主人。"
-        name, _, which = what.partition("_")
-        if not (what in home_plan.WHAT or name == "dress" and which in home_plan.OUTFITS or name == "ride" and which in home_plan.PLANETS):
-            return "这件事在家里做不了。"
-        self.asked.emit(what)
-        return home_truth.setting_off(what, self.in_car)
+        plan, lost = home_plan.steps(steps or what)
+        if not plan:
+            return f"没听懂要做什么（{'、'.join(lost)}）。{home_plan.VERBS}"
+        self.asked.emit(json.dumps([[w, t, more] for w, t, more in plan], ensure_ascii=False))
+        note = f"（这几步没听懂，没有做：{'、'.join(lost)}）" if lost else ""
+        if len(plan) > 1:
+            note += f"（接下来依次：{'，'.join(home_plan.told(w, more) for w, _, more in plan)}）"
+        return home_truth.setting_off(plan[0][0], self.in_car) + note
 
     @guarded
     def _on_asked(self, what):
         if what == "go":
             self.go() if self.host.on_phone() else self.visit()  # on the phone you are not at the computer
         elif self.at_home and self.world.ready:
-            name, _, which = what.partition("_")
-            step = (what, "", {}) if what in home_plan.WHAT else (name, "", {"outfit" if name == "dress" else "to": which})
+            plan = [tuple(p) for p in json.loads(what)] if what.startswith("[") else home_plan.steps(what)[0]
+            if not plan:
+                return
+            step, self.plan = plan[0], plan[1:]
             step[2]["together"], step[2]["asked"] = self.you.together(), True
             self.asked_at = time.time()
             self.stay += 1  # whatever the model was deciding no longer counts
@@ -635,18 +650,25 @@ class Home(Behavior):
                 return  # the end of something you called her away from
             more, self.doing = self.doing[2], None
             self.wish, self.done_at = bool(more.get("asked")), time.time()
-            self.next_at = time.time() + self._rest()
+            left, self.plan = self.plan, []
+            self.next_at = time.time() + (self._rest() if msg.get("ok") or self.missed > 1 else 4)  # what did not work she thinks over at once, twice at most
+            self.missed = 0 if msg.get("ok") else self.missed + 1
             self.life.outfit = msg.get("outfit") or self.life.outfit
             self.planet = msg.get("planet") or self.planet
             self.life.seen = True
             if more.get("asked") and not msg.get("ok"):
-                self.truth.failed(msg["what"], msg.get("text", ""))
+                self.truth.failed(msg["what"], (msg.get("text") or f"没能{home_plan.told(msg['what'], more)}") + (f"；后面的{'、'.join(home_plan.told(w, m) for w, _, m in left)}也就没做" if left else ""))
+            elif not msg.get("ok"):
+                self.did.append(f"没做成：{msg.get('text') or home_plan.told(msg['what'], more)}")
             if msg.get("ok"):
                 self.life.made(msg["what"], more)
             if msg.get("ok") and msg.get("text") and (not self.did or self.did[-1] != msg["text"]):
                 self.did.append(msg["text"])
                 self.time.done(msg["text"])
                 self.host.engine.lived(re.sub(r"^坐(大肥鱼巴士|新干线)去了[^，]*，", "", msg["text"]))
+            if msg.get("ok") and left and not self.thinking:  # the next step of the same plan, at once
+                (what, thought, m), self.plan = left[0], left[1:]
+                self._think((what, thought, {**m, **({"asked": True, "together": more.get("together")} if more.get("asked") else {})}))
         elif kind.startswith("resident"):
             self.residents.heard(msg)
         elif kind == "seen":
@@ -674,6 +696,7 @@ class Home(Behavior):
             moved, self.planet, self.ride = msg["planet"] != self.planet, msg["planet"], msg.get("ride", "")
             self.walks, self.in_car = bool(msg.get("walks")), bool(msg.get("car"))
             self.at, self.by = msg.get("place") or "", msg.get("who") or []
+            self.around, self.holds = msg.get("around", self.around), msg.get("holds") or ""
             if moved and self.at_home:
                 self.host.engine.lived(f"坐{home_plan.carries(was, self.planet)}到了{home_plan.NAMES.get(self.planet, '')}")
         elif kind == "you" and self.visiting:

@@ -95,7 +95,7 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 主人让你玩小游戏、想和你一起玩、要跟你比跑酷时调用 play_game。
 主人让你换模型、换模式（比如“换成 Opus”“切到高性能”）时调用 switch_model；换衣服不算。
 主人让你在电脑上的某个程序里做事（放歌、搜东西、点按钮、打字、发消息、调设置）时调用 use_computer，task 写清楚完整要做什么；只是打开程序或网站用 open_app。
-主人说要去亚托莉的家、去小星球，或者（她在小星球上时）叫她做事、约她一起做什么、去哪颗星球时调用 at_home。
+主人说要去亚托莉的家、去小星球，或者（她在小星球上时）叫她做事、约她一起做什么、去哪颗星球时调用 at_home；要几步的（拿东西来给他）一次写全。
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
@@ -940,7 +940,7 @@ class ChatEngine:
         system = f"{PLANNER_RULES}\n现在是 {now_text()}。主人常住的城市：{home}。"
         body = self._body([{"role": "system", "content": system}] + context
                           + [{"role": "user", "content": model_prompt}],
-                          stream=False, tools=True, max_tokens=128, temperature=0.1)
+                          stream=False, tools=True, max_tokens=360, temperature=0.1)
         try:
             return self._complete(body, timeout=(5, 60))[1]
         except (requests.RequestException, ValueError, KeyError, IndexError) as e:
