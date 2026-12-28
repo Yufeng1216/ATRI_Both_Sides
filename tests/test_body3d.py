@@ -181,6 +181,19 @@ class StrollTest(unittest.TestCase):
         self.assertFalse(Stroll(Window(0), lambda: types.SimpleNamespace(left=lambda: 0, right=lambda: 500), lambda alone: True).go())
 
 
+class GateTest(unittest.TestCase):
+    def test_the_start_up_question_is_asked_by_live2d(self):
+        from form import Form
+        for chosen, after in (("3d", ["3d"]), ("live2d", [])):
+            f = Form(mock.Mock(gated=True, state={"form": chosen}), {})
+            with mock.patch.object(f, "_change") as change, mock.patch.object(f, "_dress"):
+                f.begin()
+                change.assert_not_called()
+                f.host.gated = False
+                f.begin()
+                self.assertEqual([c.args[0] for c in change.call_args_list], after)
+
+
 class HomeCupboardTest(unittest.TestCase):
     """home/her_wardrobe.js: she dresses from the cupboard of the model she is."""
 

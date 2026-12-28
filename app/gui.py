@@ -751,6 +751,7 @@ class Atri(QObject):
         if any(a in said for a in self.gate_answers):
             self.gated = False
             self.menus.sync()
+            self.form.begin()  # until now she was Live2D, whatever is chosen
             self.last_activity = time.time()
             expression, action, line = self.GATE_PASS
             self._say_line(line, expression, action)

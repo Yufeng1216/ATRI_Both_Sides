@@ -21,9 +21,9 @@ class Form:
         return pack.there()
 
     def begin(self):
-        """At start: the body she had last."""
-        if self.host.state.get("form") == "3d" and self.solid_there():
-            self._change("3d")
+        """At start: the body she had last. The start-up question is always asked by Live2D; once it is answered this is called again."""
+        if self.host.state.get("form") == "3d" and not self.host.gated and self.solid_there():
+            self._change("3d", night=False)
         else:
             self._dress()
 
@@ -37,8 +37,10 @@ class Form:
         h.save_state()
         h.system_line(f"样子换成 {motions.FORMS[which]}")
 
-    def _change(self, which):
-        h, night = self.host, outfits.is_for_night(self.host.avatar.outfit.name)
+    def _change(self, which, night=None):
+        h = self.host
+        if night is None:
+            night = outfits.is_for_night(h.avatar.outfit.name)
         motions.use(which)
         solid = None
         if which == "3d":
