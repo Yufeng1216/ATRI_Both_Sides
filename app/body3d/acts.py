@@ -156,5 +156,23 @@ NEAR = {"YES枕头": ["点头"], "NO枕头": ["摇头"], "小鸟": ["抬头"], "
         "加油": ["拍手", "蹦跳"], "挠头": ["扭捏"], "捂嘴": ["惊吓"], "指路": ["招手", "偷看"], "打电话": ["托腮", "歪头"], "晚安": ["闭眼"], "坐下": ["蹲下", "晃腿"], "蹲下": ["低头"], "吃东西": ["点头"],
         "走走": ["踏步"], "跑过来": ["踏步"]}
 INSTEAD = {n: next((m for m in near if m in ACTIONS), "") for n, near in NEAR.items() if n not in ACTIONS}
-IDLE_ACTIONS = [(n, a["idle"]) for n, a in _acts.items() if a.get("idle") and n in ACTIONS]          # what she does by herself, and how readily
-NIGHT_IDLE_ACTIONS = [(n, a["night"]) for n, a in _acts.items() if a.get("night") and n in ACTIONS]
+
+# ----- like a young lady: of what she can do she takes the graceful rather than the rough -----
+GRACEFUL = ("背手", "托腮", "捧脸", "并腿", "扭捏", "歪头", "点头", "挥手", "招手", "鞠躬", "比心", "捂嘴", "偷看", "摇摆", "转圈")
+ROUGH = ("叉腰", "抱胳膊", "踢腿", "跺脚", "抖腿", "晃腿", "单脚站", "蹲下", "挠头", "翻白眼", "跳起来", "拍手小跳", "跑过来")  # when it is really meant, or asked for
+BY_HERSELF = {"捧脸": 1, "并腿": 0.6}   # graceful, and good to do for no reason, whatever the model's list says
+FLOURISH = {n: a for n, a in {"大笑": "拍手", "震惊": "捂嘴", "心动": "捧脸"}.items() if a in ACTIONS}  # what goes with a face (motions.py: EXPRESSIONS) in place of a hop
+
+
+def grace(name):
+    """How much more readily than others she does this one."""
+    return 2.0 if name in GRACEFUL else 0.25 if name in ROUGH else 1.0
+
+
+def _readily(when, more=()):
+    much = {**dict(more), **{n: a[when] for n, a in _acts.items() if a.get(when)}}
+    return [(n, w * grace(n)) for n, w in much.items() if n in ACTIONS]
+
+
+IDLE_ACTIONS = _readily("idle", BY_HERSELF)   # what she does by herself, and how readily
+NIGHT_IDLE_ACTIONS = _readily("night")

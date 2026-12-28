@@ -263,6 +263,14 @@ def actions():
     return ACTIONS
 
 
+def grace(name):
+    """How readily she does this one where there is a choice: in 3D rather the graceful than the rough."""
+    if _form == "3d":
+        from body3d.acts import grace as theirs
+        return theirs(name)
+    return 1.0
+
+
 def can(name):
     """The action of that name, or what this body does for it; "" if neither has it."""
     if name in actions():
@@ -344,6 +352,11 @@ def prompt_section():
     body = "是你的 3D 身体：有手有脚，能转身，也会自己在屏幕上走动" if _form == "3d" else "是一个 Live2D 形象"
     fits = [(why, "或".join(f"[{n}]" for n in names if n in have)) for why, names in FITS]
     fits = "，".join(f"{why}→{tags}" for why, tags in fits if tags)
+    manner = ""
+    if _form == "3d":
+        from body3d.acts import GRACEFUL, ROUGH
+        nice, rough = ("、".join(n for n in names if n in have) for names in (GRACEFUL, ROUGH))
+        manner = f"\n5. 你的举止像文静的淑女：意思差不多时，优先选{nice}这类文雅的动作；{rough}这类大大咧咧的，只在情绪真的很强烈、或主人要你做时才用。"
     examples = "\n".join(line for line in EXAMPLES if all(t in EXPRESSIONS or t in have for t in re.findall(r"\[([^\]]+)\]", line)))
     return f"""【表情与动作标签】
 你在屏幕上的样子（桌面形态）{body}，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
@@ -354,7 +367,7 @@ def prompt_section():
 1. 每次回复的最开头必须先写一个表情标签。
 2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合{f"（{fits}）" if fits else ""}。
 3. 表情和动作都从上面列出的里面选。动作里实在没有合适的，才用自己的话写身体怎么动（三到十个字），会找列表里最接近的来做。
-4. [病娇][黑化] 只在吃醋、被冷落、隐藏性格爆发时偶尔使用。
+4. [病娇][黑化] 只在吃醋、被冷落、隐藏性格爆发时偶尔使用。{manner}
 例子：
 {examples}"""
 
@@ -417,6 +430,7 @@ class Animator:
         self.expr_now = {}
         self.expr_until = 0.0
         self.actions = []  # [(name, start_time)]
+        self.flourish = {}  # expression → what goes with it in this body, where that is not the one of the list
         self.along = set()  # those that go on beside whatever else she does
         self.glide, self.newest = None, None  # how she goes over into which action
 
@@ -428,7 +442,7 @@ class Animator:
         self.expr_name = name
         self.expr_target = self.put(EXPRESSIONS[name][1])
         self.expr_until = now + hold
-        extra = EXPRESSIONS[name][2]
+        extra = self.flourish.get(name, EXPRESSIONS[name][2])
         if flourish and changed and extra and not self.actions and random.random() < 0.6:
             self.play(extra, now)
             return extra

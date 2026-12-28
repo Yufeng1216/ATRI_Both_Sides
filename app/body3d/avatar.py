@@ -19,7 +19,7 @@ class Acts(motions.Animator):
 
     def __init__(self):
         super().__init__(acts.ACTIONS, words=True)
-        self.line, self.since = [], 0.0
+        self.line, self.since, self.flourish = [], 0.0, acts.FLOURISH
 
     def play(self, name, now):
         if name in self.table and self.table[name][2] and name not in self.line and not any(n == name and now - s < self.SEEN for n, s in self.actions):

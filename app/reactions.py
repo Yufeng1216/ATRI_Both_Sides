@@ -6,6 +6,8 @@ None (any time) or one of the moments below; ways for the moment you are in are 
 more likely, and "again" (you keep doing it) wins outright where it matters most."""
 import random
 
+import motions
+
 UPSET_MOODS = {"生气", "委屈", "寂寞", "吃醋"}  # not 气鼓鼓: a poked cheek is play
 
 
@@ -132,7 +134,7 @@ def _choose(options, now, when_of, avoid=None, strict=False):
     for o in options:
         when = when_of(o)
         if when is None:
-            weighted.append((o, 0.5 if now & {"upset", "again"} else 1.0))
+            weighted.append((o, (0.5 if now & {"upset", "again"} else 1.0) * min(map(motions.grace, o[1]), default=1.0)))  # (how she is feeling still counts most)
         elif when in now:
             weighted.append((o, 4.0))
     weighted = weighted or [(o, 1.0) for o in options]
