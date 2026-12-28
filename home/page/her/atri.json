@@ -2,115 +2,1321 @@
   "called": "3D 模型",
   "tall": 1.1477,
   "wardrobe": [
-    {"id": "sailor", "name": "赤脚水手服", "also": ["水手服"], "when": ["日常", "居家"], "wear": ["sailor"], "shorts": [0.5, 0.75]},
-    {"id": "sailor_shoes", "name": "水手服和便鞋", "also": ["上学水手服"], "when": ["日常", "上学", "保暖", "雨天"], "wear": ["sailor"], "shorts": [0.5, 0.75], "and": {"pinafore_dress": {"only": ["SlipOn_Chocolat001"], "hides": 0.2}}},
-    {"id": "lemon_dress", "name": "柠檬连衣裙", "also": ["泳装"], "when": ["日常", "轻装", "周末", "祭典"], "wear": ["lemon_dress"], "shorts": [0.5, 0.75], "and": {"pinafore_dress": {"only": ["SlipOn_Chocolat001"], "hides": 0.2}}},
-    {"id": "lemon_cardigan", "name": "柠檬连衣裙配开衫", "when": ["日常", "周末"], "wear": ["lemon_dress"], "shorts": [0.5, 0.75], "and": {"cardigan_tubetop": {"only": ["Outer_Cardigan", "Shoes"], "hides": 0.2, "sleeves": 0.13}}},
-    {"id": "frill_top", "name": "荷叶边上衣和短裤", "when": ["轻装", "跑步", "祭典", "跳舞"], "wear": ["frill_top"], "and": {"cardigan_tubetop": {"only": ["Shoes"], "hides": 0.2}}},
-    {"id": "pinafore_dress", "name": "毛衣背带裙", "when": ["日常", "上学", "周末"], "wear": ["pinafore_dress"], "shorts": [0.57, 0.75]},
-    {"id": "pinafore_cardigan", "name": "背带裙配长开衫", "when": ["保暖", "圣诞", "万圣节", "雨天"], "wear": ["pinafore_dress"], "shorts": [0.57, 0.75], "and": {"cardigan_tubetop": {"only": ["Outer_Cardigan"]}}},
-    {"id": "hand_me_down_pajamas", "name": "姐姐给的睡衣", "also": ["睡衣"], "when": ["睡觉"], "wear": ["hand_me_down_pajamas"], "shorts": [0.55, 0.75]},
-    {"id": "night_cozy", "name": "夜晚家居服", "when": ["睡觉", "居家"], "wear": ["night_cozy"]}
+    {
+      "id": "sailor",
+      "name": "Atri 水手服",
+      "when": [
+        "日常",
+        "居家",
+        "上学",
+        "雨天"
+      ],
+      "wear": [
+        "sailor"
+      ],
+      "also": [
+        "水手服"
+      ]
+    },
+    {
+      "id": "lemon_dress",
+      "name": "柠檬连衣裙",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "lemon_dress"
+      ],
+      "also": [
+        "泳装"
+      ]
+    },
+    {
+      "id": "snowy_knit",
+      "name": "雪绒针织衫",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "snowy_knit"
+      ]
+    },
+    {
+      "id": "hand_me_down_pajamas",
+      "name": "姐姐给的睡衣",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "hand_me_down_pajamas"
+      ],
+      "also": [
+        "睡衣"
+      ]
+    },
+    {
+      "id": "night_cozy",
+      "name": "夜晚家居服",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "night_cozy"
+      ]
+    },
+    {
+      "id": "nightgown",
+      "name": "睡裙",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "nightgown"
+      ]
+    },
+    {
+      "id": "frill_top",
+      "name": "荷叶边上衣",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "frill_top"
+      ]
+    },
+    {
+      "id": "cardigan_tubetop",
+      "name": "开衫和抹胸",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "cardigan_tubetop"
+      ]
+    },
+    {
+      "id": "pinafore_dress",
+      "name": "简约背带裙",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "pinafore_dress"
+      ]
+    },
+    {
+      "id": "summer_casual",
+      "name": "夏日休闲",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "summer_casual"
+      ]
+    },
+    {
+      "id": "pearl_pink_dress",
+      "name": "珍珠粉白裙装",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "pearl_pink_dress"
+      ]
+    },
+    {
+      "id": "bellivelle",
+      "name": "Bellivelle 圣诞装",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "bellivelle"
+      ]
+    },
+    {
+      "id": "loungewear",
+      "name": "部屋着 家居服",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "loungewear"
+      ]
+    },
+    {
+      "id": "cat_sweat",
+      "name": "猫猫卫衣",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "cat_sweat"
+      ]
+    },
+    {
+      "id": "lazy_day",
+      "name": "懒懒的一天",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "lazy_day"
+      ]
+    },
+    {
+      "id": "sleep_vest",
+      "name": "睡觉背心",
+      "when": [
+        "睡觉",
+        "居家"
+      ],
+      "wear": [
+        "sleep_vest"
+      ]
+    },
+    {
+      "id": "sailor_cardigan",
+      "name": "水手开衫",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "sailor_cardigan"
+      ]
+    },
+    {
+      "id": "tee_wide_jeans",
+      "name": "T恤和阔腿牛仔裤",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "tee_wide_jeans"
+      ]
+    },
+    {
+      "id": "friends_fit",
+      "name": "Friends Fit",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "friends_fit"
+      ]
+    },
+    {
+      "id": "outfit_g",
+      "name": "衣装 G",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "outfit_g"
+      ]
+    },
+    {
+      "id": "outfit_k",
+      "name": "衣装 K",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "outfit_k"
+      ]
+    },
+    {
+      "id": "outfit_i",
+      "name": "衣装 I",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "outfit_i"
+      ]
+    },
+    {
+      "id": "lime_summer",
+      "name": "Lime 夏装",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "lime_summer"
+      ]
+    },
+    {
+      "id": "summer_bloom",
+      "name": "夏日花开",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "summer_bloom"
+      ]
+    },
+    {
+      "id": "summer_casual_set",
+      "name": "夏日休闲套装",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "summer_casual_set"
+      ]
+    },
+    {
+      "id": "spring_senpai",
+      "name": "春天学姐装",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "spring_senpai"
+      ]
+    },
+    {
+      "id": "sukajan_jacket",
+      "name": "横须贺外套",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "sukajan_jacket"
+      ]
+    },
+    {
+      "id": "night_walker",
+      "name": "夜行者衣装",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "night_walker"
+      ]
+    },
+    {
+      "id": "hana_skirt",
+      "name": "Hana 裙子",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "hana_skirt"
+      ]
+    },
+    {
+      "id": "sol_paraiso",
+      "name": "度假服",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "sol_paraiso"
+      ]
+    },
+    {
+      "id": "z9_anniversary_gift",
+      "name": "Z9 周年礼服",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "z9_anniversary_gift"
+      ]
+    },
+    {
+      "id": "warm_8pm",
+      "name": "暖意午后8点",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "warm_8pm"
+      ]
+    },
+    {
+      "id": "sailor_uniform",
+      "name": "黑色水手服",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "sailor_uniform"
+      ]
+    },
+    {
+      "id": "simple_outfit",
+      "name": "简易装",
+      "when": [
+        "日常",
+        "上学"
+      ],
+      "wear": [
+        "simple_outfit"
+      ]
+    },
+    {
+      "id": "vintage_long_dress",
+      "name": "怀旧长裙",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "vintage_long_dress"
+      ]
+    },
+    {
+      "id": "hydrangea_dress",
+      "name": "紫阳花裙",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "hydrangea_dress"
+      ]
+    },
+    {
+      "id": "ruche_long_dress",
+      "name": "长裙 ruche",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "ruche_long_dress"
+      ]
+    },
+    {
+      "id": "ciel_gown",
+      "name": "礼服 ciel",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "ciel_gown"
+      ]
+    },
+    {
+      "id": "little_witch",
+      "name": "小魔女裙",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "little_witch"
+      ]
+    },
+    {
+      "id": "etofelia",
+      "name": "Etofelia",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "etofelia"
+      ]
+    },
+    {
+      "id": "pom_pom_kiss",
+      "name": "Pom Pom Kiss",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "pom_pom_kiss"
+      ]
+    },
+    {
+      "id": "melty_calling",
+      "name": "Melty Calling",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "melty_calling"
+      ]
+    },
+    {
+      "id": "mellow",
+      "name": "Mellow",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "mellow"
+      ]
+    },
+    {
+      "id": "swan_gown",
+      "name": "天鹅纱礼服",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "swan_gown"
+      ]
+    },
+    {
+      "id": "spindle_waltz",
+      "name": "Spindle Waltz 连衣裙",
+      "when": [
+        "周末",
+        "跳舞",
+        "祭典",
+        "圣诞",
+        "万圣节"
+      ],
+      "wear": [
+        "spindle_waltz"
+      ]
+    },
+    {
+      "id": "bell_maid",
+      "name": "铃铛女仆装",
+      "when": [
+        "日常",
+        "居家"
+      ],
+      "wear": [
+        "bell_maid"
+      ]
+    },
+    {
+      "id": "love_core_maid",
+      "name": "LOVE-CORE 女仆装",
+      "when": [
+        "日常",
+        "居家"
+      ],
+      "wear": [
+        "love_core_maid"
+      ]
+    },
+    {
+      "id": "snowflare",
+      "name": "Snowflare",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "snowflare"
+      ]
+    },
+    {
+      "id": "pere_noel",
+      "name": "Père Noël 圣诞装",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "pere_noel"
+      ]
+    },
+    {
+      "id": "santa_dress",
+      "name": "圣诞裙",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "santa_dress"
+      ]
+    },
+    {
+      "id": "noel_bell",
+      "name": "Noël Bell 圣诞裙",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "noel_bell"
+      ]
+    },
+    {
+      "id": "pvz_zombie",
+      "name": "PVZ 僵尸装",
+      "when": [
+        "保暖",
+        "圣诞",
+        "万圣节",
+        "雨天"
+      ],
+      "wear": [
+        "pvz_zombie"
+      ]
+    },
+    {
+      "id": "training_wear",
+      "name": "训练服",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "training_wear"
+      ]
+    },
+    {
+      "id": "fitness_wear",
+      "name": "小小运动服",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "fitness_wear"
+      ]
+    },
+    {
+      "id": "tank_and_shorts",
+      "name": "背心和短裤",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "tank_and_shorts"
+      ]
+    },
+    {
+      "id": "short_shirt",
+      "name": "短衬衫",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "short_shirt"
+      ]
+    },
+    {
+      "id": "jacket",
+      "name": "夹克",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "jacket"
+      ]
+    },
+    {
+      "id": "coat",
+      "name": "外套",
+      "when": [
+        "跑步",
+        "轻装"
+      ],
+      "wear": [
+        "coat"
+      ]
+    }
   ],
-  "for_doll": {"sundress": "lemon_dress", "yukata": "frill_top", "swimsuit": "lemon_dress", "pajamas": "hand_me_down_pajamas", "spring": "lemon_cardigan", "summer": "frill_top", "autumn": "pinafore_dress", "winter": "pinafore_cardigan"},
-  "as_doll": {"sailor_shoes": "sailor", "lemon_dress": "sundress", "lemon_cardigan": "spring", "frill_top": "summer", "pinafore_dress": "autumn", "pinafore_cardigan": "winter", "night_cozy": "pajamas", "hand_me_down_pajamas": "pajamas"},
+  "for_doll": {
+    "sailor": "sailor",
+    "sundress": "lemon_dress",
+    "yukata": "frill_top",
+    "swimsuit": "lemon_dress",
+    "pajamas": "hand_me_down_pajamas",
+    "spring": "cardigan_tubetop",
+    "summer": "summer_casual",
+    "autumn": "pinafore_dress",
+    "winter": "snowy_knit"
+  },
+  "as_doll": {
+    "lemon_dress": "sundress",
+    "cardigan_tubetop": "spring",
+    "frill_top": "summer",
+    "summer_casual": "summer",
+    "pinafore_dress": "autumn",
+    "snowy_knit": "winter",
+    "bellivelle": "winter",
+    "night_cozy": "pajamas",
+    "hand_me_down_pajamas": "pajamas"
+  },
   "motions": {
-    "stand": ["31"],
-    "idle": ["31", "31", "31", "42", "80", "116"],
-    "talk": ["32", "75", "76", "77", "78"],
-    "walk": ["0", "1", "2", "84", "85", "87"],
-    "walk_late": ["4", "94"],
-    "run": ["6", "89", "90"]
+    "stand": [
+      "31"
+    ],
+    "idle": [
+      "31",
+      "31",
+      "31",
+      "42",
+      "80",
+      "116"
+    ],
+    "talk": [
+      "32",
+      "75",
+      "76",
+      "77",
+      "78",
+      "26"
+    ],
+    "walk": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "8",
+      "9",
+      "10",
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "83",
+      "84",
+      "85",
+      "86",
+      "87",
+      "95"
+    ],
+    "walk_late": [
+      "4",
+      "5",
+      "94"
+    ],
+    "run": [
+      "6",
+      "7",
+      "88",
+      "89",
+      "90",
+      "91",
+      "92",
+      "93"
+    ]
   },
   "acts": {
-    "点头": {"clips": ["29"], "secs": 2.4, "again": true, "angle": 25},
-    "摇头": {"clips": ["30"], "secs": 2.4, "again": true},
-    "歪头": {"idle": 2, "night": 1},
-    "低头": {"angle": -20},
-    "抬头": {"clips": ["41"], "secs": 4.0, "angle": 35, "idle": 1},
-    "东张西望": {"clips": ["79", "80", "81"], "secs": 5.0, "idle": 3},
-    "偷看": {"angle": -40, "idle": 1},
-    "鞠躬": {"clips": ["18", "19"], "secs": 3.2, "angle": 45},
-    "挺胸": {"clips": ["127"], "secs": 4.0, "angle": 20, "look": {"得意1": 1}},
-    "眨眼": {"look": {"单眼眨": 1}},
-    "闭眼": {"look": {"眨眼": 1}, "night": 2},
-    "翻白眼": {"look": {"白眼圆圆": 1}},
-    "晕": {"look": {"晕圈圈2": 1}},
-    "蹦跳": {"angle": 20},
-    "摇摆": {"idle": 2},
-    "扭捏": {"clips": ["110", "111"], "secs": 5.0, "angle": 40, "idle": 0.6},
-    "凑近": {"angle": -25},
-    "后退": {"angle": 45},
-    "惊吓": {"angle": 40, "look": {"吃惊": 1}},
-    "心跳": {"look": {"爱心2": 1}},
-    "蹭蹭": {"look": {"喵": 1}},
-    "叹气": {"angle": 20},
-    "打哈欠": {"angle": 20, "night": 4},
-    "伸懒腰": {"clips": ["28"], "secs": 2.1, "idle": 1},
-    "睡着": {"angle": -20, "look": {"睡着了": 1}, "night": 2},
-    "呆毛摇": {"idle": 1},
-    "晃腿": {"angle": -45, "idle": 1.5},
-    "踢腿": {"angle": -45},
-    "跺脚": {"angle": -25},
-    "踮脚": {"angle": -45, "idle": 1.5},
-    "并腿": {"clips": ["110"], "secs": 4.0, "angle": 40},
-    "踏步": {"angle": -45},
-    "单脚站": {"angle": -45, "idle": 1},
-    "抖腿": {"angle": -20},
-    "挥手": {"clips": ["20", "21", "22", "122"], "secs": 4.0, "angle": -10, "look": {"微笑2": 1}},
-    "双手挥手": {"clips": ["27", "96", "97", "98"], "secs": 5.0, "look": {"微笑1": 1}},
-    "招手": {"clips": ["25"], "secs": 4.0, "again": true, "angle": 45},
-    "拍手": {"clips": ["99", "100", "101", "103", "104"], "secs": 4.5, "angle": 20, "look": {"微笑1": 1}},
-    "转圈": {"clips": ["107", "108"], "secs": 5.0, "look": {"微笑1": 1}, "idle": 0.5},
-    "跳舞": {"clips": ["49", "50", "53", "59", "60", "61", "62"], "secs": 9.5, "look": {"开心2": 1}},
-    "拍手小跳": {"clips": ["118", "119", "120"], "secs": 5.0, "angle": 20, "look": {"好耶": 1}, "idle": 0.4},
-    "比心": {"clips": ["112", "113", "114", "115"], "secs": 4.5, "angle": -20, "look": {"爱心2": 1}},
-    "捧脸": {"clips": ["109"], "secs": 5.0, "look": {"爱心1": 1}},
-    "托腮": {"clips": ["116"], "secs": 6.0, "angle": 20, "idle": 2},
-    "背手": {"clips": ["42", "73"], "secs": 5.5, "angle": -60, "idle": 2, "night": 1},
-    "抱胳膊": {"clips": ["82"], "secs": 5.5, "angle": 20},
-    "叉腰": {"clips": ["127"], "secs": 5.0, "angle": 20, "look": {"得意1": 1}},
-    "加油": {"clips": ["124"], "secs": 4.5, "angle": 40, "look": {"星星眼1": 1}},
-    "挠头": {"clips": ["125", "126"], "secs": 5.0, "angle": -30, "look": {"欸嘿": 1}},
-    "捂嘴": {"clips": ["121"], "secs": 5.0, "angle": 20, "look": {"大吃一惊": 1}},
-    "指路": {"clips": ["23", "24"], "secs": 3.4, "angle": -20},
-    "打电话": {"clips": ["34"], "secs": 3.0, "angle": -20},
-    "晚安": {"clips": ["128"], "secs": 6.0, "angle": -20, "look": {"眨眼": 1}},
-    "坐下": {"clips": ["63", "67", "68", "70"], "secs": 9.5, "angle": 90, "inward": true, "slow": 1.0, "idle": 1.5, "night": 1.5},
-    "蹲下": {"clips": ["47"], "secs": 2.8, "angle": -75, "slow": 0.75, "idle": 0.7},
-    "吃东西": {"clips": ["45"], "secs": 2.8, "angle": -20}
+    "点头": {
+      "clips": [
+        "29"
+      ],
+      "secs": 2.4,
+      "again": true
+    },
+    "摇头": {
+      "clips": [
+        "30"
+      ],
+      "secs": 2.4,
+      "again": true
+    },
+    "歪头": {
+      "idle": 2,
+      "night": 1
+    },
+    "低头": {},
+    "抬头": {
+      "clips": [
+        "41"
+      ],
+      "secs": 4.0,
+      "idle": 1
+    },
+    "东张西望": {
+      "clips": [
+        "79",
+        "80",
+        "81"
+      ],
+      "secs": 5.0,
+      "idle": 3
+    },
+    "偷看": {
+      "idle": 1
+    },
+    "鞠躬": {
+      "clips": [
+        "18",
+        "19",
+        "74",
+        "117"
+      ],
+      "secs": 3.2
+    },
+    "挺胸": {
+      "clips": [
+        "127"
+      ],
+      "secs": 4.0,
+      "look": {
+        "得意1": 1
+      }
+    },
+    "眨眼": {
+      "look": {
+        "单眼眨": 1
+      }
+    },
+    "闭眼": {
+      "look": {
+        "眨眼": 1
+      },
+      "night": 2
+    },
+    "翻白眼": {
+      "look": {
+        "白眼圆圆": 1
+      }
+    },
+    "晕": {
+      "look": {
+        "晕圈圈2": 1
+      }
+    },
+    "蹦跳": {},
+    "摇摆": {
+      "idle": 2
+    },
+    "扭捏": {
+      "clips": [
+        "110",
+        "111"
+      ],
+      "secs": 5.0,
+      "idle": 0.6
+    },
+    "凑近": {},
+    "后退": {},
+    "惊吓": {
+      "look": {
+        "吃惊": 1
+      }
+    },
+    "心跳": {
+      "look": {
+        "爱心2": 1
+      }
+    },
+    "蹭蹭": {
+      "look": {
+        "喵": 1
+      }
+    },
+    "叹气": {},
+    "打哈欠": {
+      "night": 4
+    },
+    "伸懒腰": {
+      "clips": [
+        "28"
+      ],
+      "secs": 2.1,
+      "idle": 1
+    },
+    "睡着": {
+      "look": {
+        "睡着了": 1
+      },
+      "night": 2
+    },
+    "呆毛摇": {
+      "idle": 1
+    },
+    "晃腿": {
+      "idle": 1.5
+    },
+    "踢腿": {},
+    "跺脚": {},
+    "踮脚": {
+      "idle": 1.5
+    },
+    "并腿": {
+      "clips": [
+        "110"
+      ],
+      "secs": 4.0
+    },
+    "踏步": {},
+    "单脚站": {
+      "idle": 1
+    },
+    "抖腿": {},
+    "挥手": {
+      "clips": [
+        "20",
+        "21",
+        "22",
+        "122",
+        "123"
+      ],
+      "secs": 4.0,
+      "look": {
+        "微笑2": 1
+      }
+    },
+    "双手挥手": {
+      "clips": [
+        "27",
+        "96",
+        "97",
+        "98"
+      ],
+      "secs": 5.0,
+      "look": {
+        "微笑1": 1
+      }
+    },
+    "招手": {
+      "clips": [
+        "25"
+      ],
+      "secs": 4.0,
+      "again": true
+    },
+    "拍手": {
+      "clips": [
+        "99",
+        "100",
+        "101",
+        "102",
+        "103",
+        "104",
+        "105",
+        "106"
+      ],
+      "secs": 4.5,
+      "look": {
+        "微笑1": 1
+      }
+    },
+    "转圈": {
+      "clips": [
+        "107",
+        "108"
+      ],
+      "secs": 5.0,
+      "look": {
+        "微笑1": 1
+      },
+      "idle": 0.5
+    },
+    "跳舞": {
+      "clips": [
+        "49",
+        "50",
+        "51",
+        "52",
+        "53",
+        "54",
+        "55",
+        "56",
+        "57",
+        "58",
+        "59",
+        "60",
+        "61",
+        "62"
+      ],
+      "secs": 9.5,
+      "look": {
+        "开心2": 1
+      }
+    },
+    "拍手小跳": {
+      "clips": [
+        "118",
+        "119",
+        "120"
+      ],
+      "secs": 5.0,
+      "look": {
+        "好耶": 1
+      },
+      "idle": 0.4
+    },
+    "比心": {
+      "clips": [
+        "112",
+        "113",
+        "114",
+        "115"
+      ],
+      "secs": 4.5,
+      "look": {
+        "爱心2": 1
+      }
+    },
+    "捧脸": {
+      "clips": [
+        "109"
+      ],
+      "secs": 5.0,
+      "look": {
+        "爱心1": 1
+      }
+    },
+    "托腮": {
+      "clips": [
+        "116"
+      ],
+      "secs": 6.0,
+      "idle": 2
+    },
+    "背手": {
+      "clips": [
+        "42",
+        "73"
+      ],
+      "secs": 5.5,
+      "idle": 2,
+      "night": 1
+    },
+    "抱胳膊": {
+      "clips": [
+        "33",
+        "82"
+      ],
+      "secs": 5.5
+    },
+    "叉腰": {
+      "clips": [
+        "127"
+      ],
+      "secs": 5.0,
+      "look": {
+        "得意1": 1
+      }
+    },
+    "加油": {
+      "clips": [
+        "124"
+      ],
+      "secs": 4.5,
+      "look": {
+        "星星眼1": 1
+      }
+    },
+    "挠头": {
+      "clips": [
+        "125",
+        "126"
+      ],
+      "secs": 5.0,
+      "look": {
+        "欸嘿": 1
+      }
+    },
+    "捂嘴": {
+      "clips": [
+        "121"
+      ],
+      "secs": 5.0,
+      "look": {
+        "大吃一惊": 1
+      }
+    },
+    "指路": {
+      "clips": [
+        "23",
+        "24"
+      ],
+      "secs": 3.4
+    },
+    "打电话": {
+      "clips": [
+        "34"
+      ],
+      "secs": 3.0
+    },
+    "晚安": {
+      "clips": [
+        "128"
+      ],
+      "secs": 6.0,
+      "look": {
+        "眨眼": 1
+      }
+    },
+    "坐下": {
+      "clips": [
+        "63",
+        "64",
+        "65",
+        "66",
+        "67",
+        "68",
+        "69",
+        "70",
+        "71",
+        "72"
+      ],
+      "secs": 9.5,
+      "slow": 1.0,
+      "idle": 1.5,
+      "night": 1.5,
+      "angle": 90,
+      "inward": true
+    },
+    "蹲下": {
+      "clips": [
+        "47",
+        "48"
+      ],
+      "secs": 2.8,
+      "slow": 0.75,
+      "idle": 0.7,
+      "angle": 90,
+      "inward": true
+    },
+    "吃东西": {
+      "clips": [
+        "45"
+      ],
+      "secs": 2.8
+    },
+    "坐着": {
+      "clips": [
+        "36",
+        "37",
+        "38"
+      ],
+      "secs": 5.0,
+      "angle": 90,
+      "inward": true,
+      "slow": 0.8,
+      "hint": "像坐在椅子上一样坐一会儿"
+    },
+    "靠栏杆": {
+      "clips": [
+        "35"
+      ],
+      "secs": 4.0,
+      "hint": "靠在栏杆上歇一会儿"
+    },
+    "起身": {
+      "clips": [
+        "39"
+      ],
+      "secs": 2.4,
+      "hint": "起身站直"
+    },
+    "起床": {
+      "clips": [
+        "40"
+      ],
+      "secs": 3.0,
+      "hint": "从床上起来伸展"
+    },
+    "拿东西": {
+      "clips": [
+        "43"
+      ],
+      "secs": 2.8,
+      "hint": "从桌上拿东西"
+    },
+    "按按钮": {
+      "clips": [
+        "44"
+      ],
+      "secs": 2.2,
+      "hint": "伸手按一下或开门"
+    },
+    "浇花": {
+      "clips": [
+        "46"
+      ],
+      "secs": 3.8,
+      "hint": "拿起水壶浇花"
+    }
   },
   "faces": {
-    "微笑": {"微笑2": 1},
-    "开心": {"微笑1": 1},
-    "大笑": {"好耶": 1},
-    "温柔": {"微笑2": 0.8},
-    "得意": {"得意": 1},
-    "坏笑": {"嘿嘿": 1},
-    "害羞": {"害羞": 1},
-    "心动": {"爱心2": 1},
-    "撒娇": {"喵": 1},
-    "期待": {"星星眼1": 1},
-    "好奇": {"怎么了": 0.8},
-    "疑惑": {"喂": 1},
-    "思考": {"认真脸": 1},
-    "惊讶": {"吃惊": 1},
-    "震惊": {"大吃一惊": 1},
-    "害怕": {"脸发青": 1},
-    "紧张": {"冒汗1": 1},
-    "委屈": {"哭哭": 0.6},
-    "难过": {"哭哭": 0.8},
-    "哭泣": {"哭哭": 1},
-    "失落": {"半眯眼": 1},
-    "生气": {"气鼓鼓": 1},
-    "气鼓鼓": {"鼓嘴": 1},
-    "吃醋": {"鼓嘴": 0.8},
-    "嫌弃": {"冒汗2": 1},
-    "无语": {"半眯眼": 1},
-    "困倦": {"半眯眼": 1},
-    "认真": {"认真脸": 1},
-    "病娇": {"黑脸": 0.7},
-    "黑化": {"黑脸": 1}
+    "微笑": {
+      "微笑2": 1
+    },
+    "开心": {
+      "微笑1": 1
+    },
+    "大笑": {
+      "好耶": 1
+    },
+    "温柔": {
+      "微笑2": 0.8
+    },
+    "得意": {
+      "得意": 1
+    },
+    "坏笑": {
+      "嘿嘿": 1
+    },
+    "害羞": {
+      "害羞": 1
+    },
+    "心动": {
+      "爱心2": 1
+    },
+    "撒娇": {
+      "喵": 1
+    },
+    "期待": {
+      "星星眼1": 1
+    },
+    "好奇": {
+      "怎么了": 0.8
+    },
+    "疑惑": {
+      "喂": 1
+    },
+    "思考": {
+      "认真脸": 1
+    },
+    "惊讶": {
+      "吃惊": 1
+    },
+    "震惊": {
+      "大吃一惊": 1
+    },
+    "害怕": {
+      "脸发青": 1
+    },
+    "紧张": {
+      "冒汗1": 1
+    },
+    "委屈": {
+      "哭哭": 0.6
+    },
+    "难过": {
+      "哭哭": 0.8
+    },
+    "哭泣": {
+      "哭哭": 1
+    },
+    "失落": {
+      "半眯眼": 1
+    },
+    "生气": {
+      "气鼓鼓": 1
+    },
+    "气鼓鼓": {
+      "鼓嘴": 1
+    },
+    "吃醋": {
+      "鼓嘴": 0.8
+    },
+    "嫌弃": {
+      "冒汗2": 1
+    },
+    "无语": {
+      "半眯眼": 1
+    },
+    "困倦": {
+      "半眯眼": 1
+    },
+    "认真": {
+      "认真脸": 1
+    },
+    "病娇": {
+      "黑脸": 0.7
+    },
+    "黑化": {
+      "黑脸": 1
+    }
   },
-  "closed": ["单眼眨", "咪", "喵", "嘿嘿", "好耶", "微笑1", "欸嘿", "眨眼", "睡着了"]
+  "closed": [
+    "单眼眨",
+    "咪",
+    "喵",
+    "嘿嘿",
+    "好耶",
+    "微笑1",
+    "欸嘿",
+    "眨眼",
+    "睡着了"
+  ]
 }

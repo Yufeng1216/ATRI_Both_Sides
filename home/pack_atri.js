@@ -41,14 +41,6 @@ async function studio (T, scene, D, item, colors, say) {
     made.setAttribute('uv', new T.Float32BufferAttribute(at, 2)); m.geometry = made; mt.map = picture(canvas)
   }
 
-  // ----- under a skirt: short, dark sports trousers, painted on the skin; from the waist down to `low` -----
-  function shorts (low, high) {
-    const b = c.own.Body_base; const g = b.geometry; const mt = [].concat(b.material)[0]; const img = plain; const q = new T.BufferGeometry(); const uv = g.attributes.uv; const n = uv.count; const ps = new Float32Array(n * 3); for (let i = 0; i < n; i++) { ps[i * 3] = uv.getX(i) - Math.floor(uv.getX(i)); ps[i * 3 + 1] = uv.getY(i) - Math.floor(uv.getY(i)) }
-    q.setAttribute('position', new T.BufferAttribute(ps, 3)); q.setAttribute('rest', g.attributes.rest)
-    const mat = new T.ShaderMaterial({ side: T.DoubleSide, depthTest: false, vertexShader: 'attribute vec3 rest; varying vec3 vR; void main() { vR = rest; gl_Position = vec4((modelMatrix * vec4(position, 1.)).xy * 2. - 1., 0., 1.); }', fragmentShader: `varying vec3 vR; void main() { if (vR.y < ${low.toFixed(4)} || vR.y > ${high.toFixed(4)} || abs(vR.x) > .2) discard; float hem = smoothstep(${(low + 0.009).toFixed(4)}, ${(low + 0.0075).toFixed(4)}, vR.y); gl_FragColor = vec4(mix(vec3(.205, .215, .265), vec3(.13, .135, .18), hem), 1.); }` })
-    const over = sheet(img.width, img.height, () => { for (const [x, y] of [[2, 0], [-2, 0], [0, 2], [0, -2], [0, 0]]) show({ geometry: q, material: mat }, x / img.width, y / img.height) })
-    const out = document.createElement('canvas'); out.width = img.width; out.height = img.height; const x = out.getContext('2d'); x.drawImage(img, 0, 0); x.drawImage(over, 0, 0); mt.map = picture(out); for (const k of [].concat(b.material)) if (/^Body/.test(k.name)) k.map = mt.map
-  }
   const plain = [].concat(c.own.Body_base.material)[0].map.image; const bare = [].concat(c.own.Body_base.material).map((m) => m.map)
 
   // ----- how a hem lies on the lap: the moves of a point for the left and the right thigh lifted all the way (looks.js: flexGL, lapGL, tierGL) -----
@@ -63,10 +55,6 @@ async function studio (T, scene, D, item, colors, say) {
   const cling = (m) => (m.userData.skirt ? (x, y) => { if (y > 0.67) return null; const k = 1 - ss(0.6, 0.67, y); const leg = 0.97 * (1 - ss(0.545, 0.645, y)); const l = ss(-0.055, 0.055, x); return [1 - k, [['Hips', k * (1 - leg)], ['UpperLegL', k * leg * l], ['UpperLegR', k * leg * (1 - l)]]] } : null)
   // Pieces of two sets, or two layers of one, that would show through one another: the inner one is drawn in a little under the outer (p: its points)
   function fit (m, set, p, and) {
-    const skin = m === c.own.Body_base; const night = c.worn.includes('hand_me_down_pajamas'); const from = skin && c.worn.some((id) => CLINGS.test(id)) ? 0.46 : night && (skin || !laps(m, p)) ? 0.53 : 0
-    if (from) for (let i = 0; i < p.length; i += 3) { // the shorts on her thighs
-      const k = 1 - 0.45 * ss(from, from + 0.05, p[i + 1]) * (night ? 1 - ss(0.72, 0.8, p[i + 1]) : 1); const x = sign(p[i]) * 0.049; if (abs(p[i]) < 0.13) { p[i] = x + (p[i] - x) * k; p[i + 2] = -0.009 + (p[i + 2] + 0.009) * k }
-    }
     if (!set) return; const by = set.id === 'lemon_dress' && and.includes('cardigan_tubetop') && m.userData.skirt ? (y) => 1 - 0.27 * ss(0.44, 0.54, y) * (1 - ss(0.76, 0.87, y)) : null; if (!by) return
     for (let i = 0; i < p.length; i += 3) { const k = by(p[i + 1]); p[i] *= k; p[i + 2] *= k }
   }
@@ -86,9 +74,8 @@ async function studio (T, scene, D, item, colors, say) {
   async function put (id, { shorts: low, colour = 0, off = [], and = {} } = {}) {
     for (const w of [...c.worn]) if (w !== id) c.off(w); await c.wear(id); for (const w in and) await add(w, and[w]); if (colour) await c.color(id, colour); const h = !!D.hat[id]; ahoge.scale.copy(whole).multiplyScalar(h ? 0.001 : 1); g.g.parts[0].ms[1].visible = !h; c.pose({ raw: 1 }, 0)
     if (CLINGS.test(id)) for (const part of c.items[id].parts) for (const m of part.ms) if (m.isSkinnedMesh && m.skeleton.bones.some((b) => /skirt/i.test(b.name))) m.userData.skirt = true
-    if (CLINGS.test(id)) { const g = await c.load(id); const p = c.own.Body_base.geometry.attributes.rest; g.hid = { ...g.hid, Body_base: (g.hid.Body_base || new Uint8Array(p.count / 3)).map((h, i) => (h || (Math.abs(p.getX(i * 3)) < 0.2 && p.getY(i * 3) > 0.572 && p.getY(i * 3) < 0.84) ? 1 : 0)) }; c.refresh() } // her hips under it: seated they would show through the cloth
     for (const part of c.items[id].parts) for (const m of part.ms) { if (off.length && off.some((n) => m.name === n)) m.visible = false; if (m.visible && !done.has(m) && !Array.isArray(m.material) && m.material.userData.rest) { done.add(m); painted(m) } }
-    [].concat(c.own.Body_base.material).forEach((m, i) => { m.map = bare[i] }); if (low) shorts(low[0], low[1])
+    [].concat(c.own.Body_base.material).forEach((m, i) => { m.map = bare[i] })
     say(`${id}: ` + [id, ...Object.keys(and)].flatMap((w) => c.items[w].parts).flatMap((p) => p.ms.filter((m) => m.visible).map((m) => m.name)).join(', '))
   }
   // ----- what her hair hangs on, how it swings (springs.js of her dressing room says the same in its own words), and the back it lies on: as thick as what she wears -----

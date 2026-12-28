@@ -216,7 +216,7 @@ class HomeCupboardTest(unittest.TestCase):
     def test_the_authors_own_and_the_old_names_still_mean_something(self):
         doll = pack._read("doll.json")["wardrobe"]
         got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), %s.map(W.named)]))" % json.dumps([o["id"] for o in doll]), ["atri", "doll"])
-        self.assertNotIn("nightgown", got[0])
+        self.assertIn("nightgown", got[0])
         self.assertIn(got[1], got[0])
         self.assertTrue(all(n in got[0] for n in got[2]), got[2])
         self.assertEqual(got[2][0], "sailor")
@@ -283,7 +283,7 @@ class BodyTest(unittest.TestCase):
                 self.assertTrue(set(face) <= looks, (name, face))
         for c in [c for l in (*acts.CLIPS.values(), acts.IDLE, acts.TALK, acts.WALK, acts.WALK_LATE, acts.RUN) for c in l]:
             self.assertIn(c, self.moves.clips)
-        self.assertNotIn("nightgown", pack.closet())
+        self.assertIn("nightgown", pack.closet())
 
     def test_from_one_action_to_the_next_without_a_leap_and_back_to_the_front(self):
         b, a, now = self.body(), Acts(), Now()
