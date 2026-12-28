@@ -14,13 +14,12 @@ SHAPES = ((450, "v_ou"), (800, "v_oh"), (1500, "v_aa"), (2300, "v_e"), (3600, "v
 
 
 class Acts(motions.Animator):
-    """One action after the other: what is on comes to its end (or is broken off once it has been seen), she stands up straight,
-    turns for the next, and only then begins it (body.py: ready_for)."""
-    SEEN, WAIT = 1.6, 3.5   # seconds an action has before the next may break it off; the longest she gets ready
+    """One action after the other: the next takes over once the one before has been seen, out of the pose she has then (body.py)."""
+    SEEN, WAIT = 1.6, 3.5   # seconds an action has before the next may break it off; the longest she takes to get up for one
 
     def __init__(self):
         super().__init__(acts.ACTIONS, words=True)
-        self.line, self.cut, self.since = [], False, 0.0
+        self.line, self.since = [], 0.0
 
     def play(self, name, now):
         if name in self.table and self.table[name][2] and name not in self.line and not any(n == name and now - s < self.SEEN for n, s in self.actions):
@@ -30,22 +29,21 @@ class Acts(motions.Animator):
     def busy(self, now):
         return bool(self.line) or super().busy(now)
 
-    def step(self, now, ready):
-        """What she is to get ready for; ready(name): whether she is. Returns (the next, one that begins now)."""
+    def step(self, now, up=True):
+        """The action that begins now, or "". up: she is on her feet."""
         self.actions = [(n, s) for n, s in self.actions if now - s <= self.table[n][1]]
         if not self.line:
-            return "", ""
+            return ""
         if self.actions:
             self.since = now
             if now - self.actions[-1][1] < self.SEEN:
-                return "", ""
-            self.actions, self.cut = [], True
-        name = self.line[0]
-        if ready(name) or now - self.since > self.WAIT:
-            self.line.pop(0)
-            super().play(name, now)
-            return "", name
-        return name, ""
+                return ""
+            self.actions = []
+        if not up and self.line[0] in acts.ON_HER_FEET and now - self.since <= self.WAIT:
+            return ""
+        name = self.line.pop(0)
+        super().play(name, now)
+        return name
 
 
 class Wearing:
@@ -108,11 +106,10 @@ class Solid:
         if self.body is None:
             return False
         now = self.now
-        now.then, begins = self.anim.step(t, self.body.ready_for) if not (self.stroll.on or now.held) else ("", "")
+        begins = self.anim.step(t, self.body.up) if not (self.stroll.on or now.held) else ""
         if begins in acts.STROLLS:
             self.stroll.go(acts.STROLLS[begins])
         now.small, dy, scale = self.anim.frame(t)
-        now.cut, self.anim.cut = now.cut or self.anim.cut, False
         now.small = {**now.small, "_dy": dy, "_scale": scale}
         now.act = self.anim.actions[-1] if self.anim.actions else None
         now.look, now.late = self.anim.expr_name, time.localtime(t).tm_hour in (23, 0, 1, 2, 3, 4, 5)

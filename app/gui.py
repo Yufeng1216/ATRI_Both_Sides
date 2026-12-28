@@ -482,7 +482,7 @@ class AtriWidget(QOpenGLWidget):
                 self.moved.emit()
                 self._track_shake(e.globalPos())
                 if self.solid is None and not any(n == "晃腿" for n, _ in self.anim.actions):
-                    self.play("晃腿")  # legs dangle while she is carried
+                    self.anim.play("晃腿", time.time(), along=True)  # legs dangle while she is carried, whatever else she does
             return
         self._track_rub(e.pos())
 

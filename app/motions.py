@@ -359,6 +359,51 @@ def prompt_section():
 {examples}"""
 
 
+# ---------------------------------------------------------------- from one action to the next
+GLIDE = 0.45    # seconds from the pose she has to the next action, at least
+TOGETHER = 0.1  # actions asked for in the same breath belong together and do not take each other's place
+
+
+class Glide:
+    """From the pose she had when something else began into that. What is left of the old pose keeps its speed for a moment, slows down and
+    fades while the new one comes, so that she goes straight over: no jump, and not by way of standing straight."""
+    RUN_OUT = 0.15  # seconds until the old movement has come to rest
+
+    def __init__(self, was, before, dt, first, there, now):
+        """was, before: the values now and dt seconds ago; first: those the new begins with; there: {key: seconds until it has its pose}."""
+        self.start, self.keys = now, {}
+        for k in set(was) | set(first):
+            x, long = was.get(k, 0.0), max(GLIDE, there.get(k, 0.0))
+            waits = abs(x) > 1e-3 and there.get(k, GLIDE) < GLIDE  # what comes quicker than the old goes comes in as that goes, not on top of it
+            self.keys[k] = x - (0.0 if waits else first.get(k, 0.0)), (x - before.get(k, 0.0)) / dt if dt > 0 else 0.0, long, waits
+        self.long = max([k[2] for k in self.keys.values()] or [0.0])
+
+    def over(self, now):
+        return now - self.start >= self.long
+
+    def blend(self, new, now):
+        """The values of the new, and with them what is left of the old."""
+        t, out = max(0.0, now - self.start), dict(new)
+        r = min(1.0, t / self.RUN_OUT)
+        runs = self.RUN_OUT * r * (1 - r) ** 2
+        for k, (x, v, long, waits) in self.keys.items():
+            if t < long:
+                s = t / long
+                come = s * s * (3 - 2 * s)
+                out[k] = x * (1 - come) + v * runs + new.get(k, 0.0) * (come if waits else 1.0)
+        return out
+
+
+def arrives(pose, long, most=1.2):
+    """{key: seconds until an action has got there} for pose(t) → {key: how much}: the one before lets go of her in that time."""
+    steps = [pose(i * 0.05) for i in range(int(min(long, most) / 0.05) + 1)]
+    out = {}
+    for k in {k for p in steps for k in p}:
+        way = [abs(p.get(k, 0.0)) for p in steps]
+        out[k] = next(i for i, v in enumerate(way) if v >= 0.85 * max(way)) * 0.05
+    return out
+
+
 # ---------------------------------------------------------------- animator
 class Animator:
     """Combines the current expression, running actions and outfit into per-frame offsets.
@@ -372,6 +417,8 @@ class Animator:
         self.expr_now = {}
         self.expr_until = 0.0
         self.actions = []  # [(name, start_time)]
+        self.along = set()  # those that go on beside whatever else she does
+        self.glide, self.newest = None, None  # how she goes over into which action
 
     # --- control ---
     def set_expression(self, name, now, hold=12.0, flourish=True):
@@ -387,17 +434,39 @@ class Animator:
             return extra
         return None
 
-    def play(self, name, now):
+    def play(self, name, now, along=False):
+        """It takes the place of what she is doing, from the pose she has. along: it goes on beside the others."""
         if name not in self.table or self.table[name][2] is None:
             return
-        # Restarting the same action is better than stacking two copies of it.
-        self.actions = [(n, s) for n, s in self.actions if n != name]
-        self.actions.append((name, now))
+        old = [(n, s) for n, s in self.actions if n == name or not along and n not in self.along and now - s >= TOGETHER]
+        if old or self.glide:
+            was, before = (self._gliding(old, t) for t in (now, now - 1 / 60))
+            self.glide = Glide(was, before, 1 / 60, self._pose(name, 0.0), arrives(lambda t: self._pose(name, t), self.table[name][1]), now)
+            self.newest = name, now
+        self.along = self.along | {name} if along else self.along - {name}
+        self.actions = [a for a in self.actions if a not in old] + [(name, now)]
 
     def busy(self, now):
         return any(now - s < self.table[n][1] for n, s in self.actions)
 
     # --- per frame ---
+    def _pose(self, name, t):
+        """What an action makes of her at that moment; _dy and _scale as they are, the others as parameters."""
+        _, dur, fn = self.table[name]
+        sem = fn(t, dur) if 0 <= t <= dur else {}
+        return {**self.put(sem), **{k: sem[k] for k in ("_dy", "_scale") if k in sem}}
+
+    def _gliding(self, actions, now):
+        """These actions together, the newest of them still on its way out of the pose before it."""
+        out, new = {}, {}
+        for a in actions:
+            into = new if a == self.newest else out
+            for k, v in self._pose(a[0], now - a[1]).items():
+                into[k] = into.get(k, 0.0) + v
+        for k, v in (self.glide.blend(new, now) if self.glide else new).items():
+            out[k] = out.get(k, 0.0) + v
+        return out
+
     def frame(self, now):
         """Return (param offsets, y offset, scale offset)."""
         if self.expr_target and now > self.expr_until:
@@ -413,22 +482,13 @@ class Animator:
             self.expr_now[pid] = cur
             params[pid] = cur
 
-        dy = 0.0
-        dscale = 0.0
-        alive = []
-        for name, start in self.actions:
-            _, dur, fn = self.table[name]
-            t = now - start
-            if t > dur:
-                continue
-            alive.append((name, start))
-            sem = fn(t, dur)
-            dy += sem.get("_dy", 0.0)
-            dscale += sem.get("_scale", 0.0)
-            for pid, v in self.put(sem).items():
-                params[pid] = params.get(pid, 0.0) + v
-        self.actions = alive
-
+        self.actions = [(n, s) for n, s in self.actions if now - s <= self.table[n][1]]
+        moves = self._gliding(self.actions, now)
+        if self.glide and self.glide.over(now):
+            self.glide = None
+        dy, dscale = moves.pop("_dy", 0.0), moves.pop("_scale", 0.0)
+        for pid, v in moves.items():
+            params[pid] = params.get(pid, 0.0) + v
         return params, dy, dscale
 
 

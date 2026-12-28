@@ -21,6 +21,7 @@ import silence  # noqa: E402
 from body3d import acts, pack  # noqa: E402
 from body3d.avatar import Acts  # noqa: E402
 from body3d.body import Body, Now  # noqa: E402
+from body3d.rig import local  # noqa: E402
 from body3d.stroll import SIDE, Stroll  # noqa: E402
 
 KEYS = {"ax", "ay", "az", "bx", "by", "bz", "ex", "ey", "open", "smile", "mouth", "mopen", "_dy", "_scale", "whirl", "sink"}
@@ -125,17 +126,73 @@ class FormTest(unittest.TestCase):
 
 
 class ActsTest(unittest.TestCase):
-    def test_one_after_the_other_and_only_when_she_is_ready(self):
-        a, yes, no = Acts(), lambda n: True, lambda n: False
+    def test_the_next_takes_over_at_once_when_the_one_before_has_been_seen(self):
+        a = Acts()
         a.play("挥手", 0.0)
         a.play("坐下", 0.1)
-        self.assertEqual(a.step(0.2, no), ("挥手", ""))   # she gets ready for it first
-        self.assertEqual(a.step(0.3, yes), ("", "挥手"))
-        self.assertEqual(a.step(0.5, yes), ("", ""))       # and it is seen before the next breaks it off
-        self.assertFalse(a.cut)
-        self.assertEqual(a.step(0.3 + a.SEEN + 0.1, no), ("坐下", ""))
-        self.assertTrue(a.cut and a.busy(2.1) and not a.actions)
-        self.assertEqual(a.step(0.3 + 2 * a.SEEN + a.WAIT, no), ("", "坐下"))  # nothing keeps her waiting for ever
+        self.assertEqual(a.step(0.2), "挥手")
+        self.assertEqual(a.step(0.5), "")   # it is seen before the next breaks it off
+        self.assertEqual(a.step(0.2 + a.SEEN + 0.1), "坐下")
+        self.assertEqual([n for n, _ in a.actions], ["坐下"])   # nothing in between
+
+    def test_from_the_ground_she_gets_up_before_she_hops_or_walks_off(self):
+        a = Acts()
+        for name in ("蹦跳", "走走"):
+            a.play(name, 0.0)
+            self.assertEqual(a.step(0.1, up=False), "")
+            self.assertTrue(a.busy(0.1))
+            self.assertEqual(a.step(0.2, up=True), name)
+            a.actions = []
+        a.play("蹦跳", 10.0)
+        self.assertEqual(a.step(10.1 + a.WAIT, up=False), "蹦跳")  # nothing keeps her waiting for ever
+        a.actions = []
+        a.play("挥手", 20.0)
+        self.assertEqual(a.step(20.0, up=False), "挥手")
+
+
+class FlatTest(unittest.TestCase):
+    """The Live2D form (motions.Animator): from the pose she has into the next action."""
+
+    def run_(self, plan, secs):
+        a, out, plan = motions.Animator(), [], list(plan)
+        for i in range(int(secs * 60)):
+            t = i / 60
+            while plan and plan[0][0] <= t:
+                a.play(plan.pop(0)[1], 100 + t)
+            p, dy, scale = a.frame(100 + t)
+            out.append({**p, "_dy": dy * 500, "_scale": scale * 100})
+        return a, out
+
+    def test_never_a_jump_however_quickly_one_follows_the_other(self):
+        names = [n for n, (_, _, fn) in motions.ACTIONS.items() if fn]
+        for shift in range(1, len(names), 5):
+            for gap in (0.13, 0.37, 0.9):
+                plan = [(1 + i * gap, names[(i * shift) % len(names)]) for i in range(8)]
+                _, out = self.run_(plan, 9)
+                for i, (x, y) in enumerate(zip(out, out[1:])):
+                    for k in set(x) | set(y):
+                        most = 12.0 if k in ("Param39", "Param8", "Param11", "_dy") else 9.0
+                        self.assertLess(abs(x.get(k, 0) - y.get(k, 0)), most, (plan, i / 60, k))
+
+    def test_the_same_pose_again_stays_where_it_is_and_a_like_one_is_gone_to_directly(self):
+        for second, deep in (("低头", 18), ("鞠躬", 22)):
+            _, out = self.run_([(0, "低头"), (1.5, second)], 2.4)
+            on_the_way = [-p["ParamAngleY"] for p in out[80:140]]
+            self.assertGreater(min(on_the_way), 14, second)    # not by way of standing straight
+            self.assertLess(max(on_the_way), deep + 0.5, second)  # nor lower than either
+
+    def test_what_is_asked_for_in_one_breath_is_done_together_and_all_of_it_ends(self):
+        a, out = self.run_([(0, "踢腿"), (0, "晃腿")], 0.5)
+        self.assertEqual([n for n, _ in a.actions], ["踢腿", "晃腿"])
+        _, out = self.run_([(0, "低头"), (0.5, "歪头")], 4)
+        self.assertEqual(out[-1], {"_dy": 0.0, "_scale": 0.0})
+
+    def test_her_legs_dangle_beside_whatever_else_she_does(self):
+        a = motions.Animator()
+        a.play("惊吓", 0.0)
+        a.play("晃腿", 0.3, along=True)
+        a.play("踢腿", 0.6)
+        self.assertEqual([n for n, _ in a.actions], ["晃腿", "踢腿"])
 
 
 class Window:
@@ -293,10 +350,9 @@ class BodyTest(unittest.TestCase):
             for k, name in plan.items():
                 if abs(k - t) < 0.0125:
                     a.play(name, 50 + t)
-            now.then, _ = a.step(50 + t, b.ready_for)
+            a.step(50 + t, b.up)
             now.small, dy, scale = a.frame(50 + t)
             now.small = {**now.small, "_dy": dy, "_scale": scale}
-            now.cut, a.cut = now.cut or a.cut, False
             now.act = a.actions[-1] if a.actions else None
             b.tick(now, 1 / 40)
             W, P = b.rig.W[b.number].copy(), b.rig.P[b.number].copy()
@@ -308,6 +364,26 @@ class BodyTest(unittest.TestCase):
             before = W, P
         ahead = sum(-b.rig.W[b.dress.human[n]][:, 2] for n in ("hips", "chest"))
         self.assertLess(abs(math.atan2(ahead[0], ahead[2])), 0.25)
+
+    def test_she_does_not_stand_up_straight_between_two_gestures(self):
+        b, now = self.body(), Now()
+        hand = lambda: b.rig.P[b.dress.human["rightHand"]][1]  # noqa: E731
+        for i in range(80):
+            b.tick(now, 1 / 40)
+        down = hand()
+        for name, start in (("抱胳膊", 1.0), ("比心", 3.0), ("捂嘴", 5.0)):
+            now.act, high = (name, start), []
+            for i in range(80):
+                b.tick(now, 1 / 40)
+                high.append(hand())
+            if start > 1:
+                self.assertGreater(min(high), down + 0.1, name)  # her hand does not hang by her side on the way
+
+    def test_her_arms_go_round_her_not_through_her(self):
+        b, q = self.body(), lambda n: local(self.moves.pose(acts.CLIPS[n][0], 1.5)[0], self.moves.up)
+        for name in ("抱胳膊", "比心", "打电话"):
+            self.assertGreater(max(b.arms.way_round(q("背手"), q(name)).values()), 0.2, name)
+        self.assertEqual(max(b.arms.way_round(q("叉腰"), q("叉腰")).values()), 0.0)
 
     def test_she_walks_a_quarter_turn_from_the_front(self):
         b, now = self.body(), Now()

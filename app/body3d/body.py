@@ -6,13 +6,16 @@ import random
 
 import numpy as np
 
+from motions import Glide, arrives
 from . import acts
+from .arms import Arms
 from .rig import EYE, Rig, between, local, matrices, turn
 
 TALL = 1.60       # metres from the lower to the upper edge of her window: room for her arms over her head
 FEET = 0.13       # and under her soles: a foot or a hand put forward is seen lower than the others
 EYES, FAR = 1.02, 5.0   # the onlooker: as high as her face, so many metres off
-BLEND = 0.45      # seconds from one motion to the next
+BLEND, FAR_BLEND = 0.45, 0.75   # seconds from one motion to the next: where little has to move, and where an arm has half a turn to go
+RUN_OUT = 0.2     # seconds in which the movement she is torn out of comes to rest
 DEG = math.pi / 180
 
 
@@ -24,9 +27,8 @@ def soft(a, b, x):
 class Now:
     """What is going on: small = {semantic key: how much} (motions.py), act = (name, when it began) or None, look = which face,
     gaze = where she looks (x to the right, y up, -1..1), lips = {viseme: how much}, talks, late, pace (m/s), way (0 to the front, + to the right),
-    then = what comes next (she gets ready for it), cut = something was broken off,
     inward (+1: the middle of the screen is to her window's right), held (carried by the mouse), push = how fast she is carried (m/s to the right, up)."""
-    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward, then, cut = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1, "", False
+    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1
 
 
 class Body:
@@ -38,7 +40,7 @@ class Body:
         self.kind, self.clip, self.at, self.k = "", None, 0.0, 1.0
         self.gaze = [0.0, 0.0]
         self.face, self.shown, self.blink, self.next_blink = {}, {}, 9.0, 2.0
-        self.t, self.whirl, self.off, self.aside, self.eyes_to_you, self.left = 0.0, 0.0, {}, 0.0, 0.0, 0.0
+        self.t, self.whirl, self.off, self.aside, self.eyes_to_you = 0.0, 0.0, {}, 0.0, 0.0
         self.last = None
 
     def wear(self, dress):
@@ -49,6 +51,7 @@ class Body:
         for p in dress.parts:
             if p.name == "face" and self.faces and self.faces[0] == len(p.pos):
                 p.looks = {**p.looks, **self.faces[1]}
+        self.arms = Arms(dress, self.name)
         self.look = {p.name: p for p in dress.parts if p.looks}
         self.shown, self.last = {}, None
 
@@ -60,7 +63,7 @@ class Body:
             return ("run", acts.RUN) if now.pace > 1.3 else ("walk", acts.WALK_LATE if now.late else acts.WALK)
         if now.act and acts.CLIPS.get(now.act[0]):
             return f"{now.act[0]}@{now.act[1]:.2f}", acts.CLIPS[now.act[0]]
-        if now.act or now.then:  # small moves are laid on top of plain standing, and from it she goes on to the next
+        if now.act:  # small moves are laid on top of plain standing
             return "stand", [acts.STAND]
         if now.talks:
             return "talk", acts.TALK
@@ -68,12 +71,21 @@ class Body:
 
     def _start(self, kind, clips):
         had, slow = self.clip, max(acts.SLOW.get(k.split("@")[0], 0) for k in (self.kind, kind))
-        self.long, self.kind = 0.25 if kind == "held" else slow or BLEND, kind
+        if slow == 0 and self.k < 1 and self.rises:
+            slow = self.long * (1 - self.k)  # still on her way up
+        self.kind, self.rises = kind, slow > 0
         self.clip = random.choice([c for c in clips if c != had] or clips)
-        self.at, self.k, self.was, self.was_high = 0.0, 0.0, self.turns, self.high
-        if self.was is not None:  # what she stands or sits on before and after, so that nothing sinks or floats in between
+        self.at, self.k, self.was, self.was_high, self.speed = 0.0, 0.0, self.turns, self.high, self.going
+        self.was_ahead, self.was_aside, self.long = self.now_ahead, self.now_aside, 0.25 if kind == "held" else max(slow, BLEND)
+        if self.was is not None:
             q, high = self.moves.pose(self.clip, 0.0)
-            self.low = self._low(self.turns, self.high), self._low(local(q, self.moves.up), high)
+            q = local(q, self.moves.up)
+            if kind != "held":
+                far = 2 * math.acos(min(1.0, float(np.abs((self.was * q).sum(1)).min())))
+                self.long = max(self.long, BLEND + (FAR_BLEND - BLEND) * soft(0.6, 2.6, far))
+            self.round = self.arms.way_round(self.was, q) if kind != "held" else {}
+            # what she stands or sits on before and after, so that nothing sinks or floats in between
+            self.low = self._low(self.was, self.was_high) if self.level is None else self.level
 
     def pace(self, clip):
         """How fast (m/s) she gets on with a motion, so that her soles do not slide."""
@@ -81,7 +93,8 @@ class Body:
 
     def _motion(self, now, dt):
         kind, clips = self._which(now)
-        if kind != self.kind or ((now.act or now.then) and kind == "stand" and self.clip not in clips):
+        had = self.turns, self.high
+        if kind != self.kind or (now.act and kind == "stand" and self.clip not in clips):
             self._start(kind, clips)
         go = max(0.6, min(1.9, now.pace / max(0.2, self.pace(self.clip)))) if kind in ("walk", "run") else 0.35 if kind == "held" else 1.0
         self.at += dt * go
@@ -91,13 +104,27 @@ class Body:
         q = local(q, self.moves.up)
         self.k = min(1.0, self.k + dt / self.long)
         k = soft(0, 1, self.k)
+        self.level = None
         if self.was is not None and k < 1:
-            q, high = between(self.was, q, k), self.was_high + (high - self.was_high) * k
+            level = self.low * (1 - k) + self._low(q, high) * k
+            t = min(RUN_OUT, self.k * self.long)
+            on = t - t * t / (2 * RUN_OUT)  # the pose she comes from moves on for a moment, so that nothing stops dead
+            was = self.was + self.speed[0] * on
+            q = between(was / np.linalg.norm(was, axis=1, keepdims=True), q, k)
+            high = self.was_high + self.speed[1] * on + (high - self.was_high - self.speed[1] * on) * k
+            if self.held < 0.02:
+                self.level = level
+                high += (level - self._low(q, high)) / self.hips
         self.turns, self.high = q, high
+        if had[0] is not None and dt > 0:
+            self.going = (np.where((had[0] * q).sum(1, keepdims=True) < 0, -q, q) - had[0]) / dt, (high - had[1]) / dt
 
-    was = None
-    was_high, long, low, then = 1.0, BLEND, (0.0, 0.0), ""
-    small_was, small_off, cut_at = {}, {}, -9.0
+    was, level, act_was, glide = None, None, None, None
+    was_high, long, low, rises = 1.0, BLEND, 0.0, False
+    was_ahead = was_aside = now_ahead = now_aside = 0.0
+    going = speed = 0.0, 0.0
+    small_was, small_before = {}, ({}, 0.0)
+    round, wide = {}, {"left": 0.0, "right": 0.0}  # how far each arm has to be held out on the way over, and is
 
     def _low(self, turns, high):
         """The height of the lowest of what may touch the ground, beside what it is when she stands."""
@@ -109,9 +136,10 @@ class Body:
         feet = [P[n[s + b]][1] - at[n[s + b]][1] for s in ("left", "right") for b in ("Foot", "Toes") if s + b in n]
         return float(min(feet + [P[n["leftLowerLeg"]][1] - 0.05, P[n["rightLowerLeg"]][1] - 0.05, P[n["hips"]][1] - 0.10]))
 
-    def ready_for(self, name):
-        """Whether she stands upright and still enough, turned the right way, to begin it."""
-        return self.kind == "stand" and self.clip == acts.STAND and self.k >= 1 and abs(self.left) < 0.3 and self.then == name
+    @property
+    def up(self):
+        """Whether she is on her feet: neither on the ground nor on her way up."""
+        return self.kind.split("@")[0] not in acts.SLOW and (self.k >= 1 or not self.rises)
 
     # ----- where the front is -----
     def ahead(self, clip):
@@ -138,22 +166,17 @@ class Body:
 
     def _turn(self, now, dt):
         """She turns to the front (or to where she goes) like someone turning: gets going, slows down, and never at a jump."""
-        name, aside = now.act[0] if now.act else now.then, 0.0
+        name, aside = now.act[0] if now.act else "", 0.0
         if name and now.pace <= 0.05 and not now.held:
             aside = acts.ANGLES.get(name, 0) * DEG * (now.inward if name in acts.INWARD else 1)
         if now.act or now.pace > 0.05 or now.held:
-            self.aside, self.then = aside, ""
-        elif self.kind != "stand" or self.k >= 0.8:  # what was before is over first: she is up again; then back to the front, and only then aside for the next
-            far = max(abs(aside), abs(self.aside)) > 1
-            if not now.then:
-                self.aside, self.then = 0.0, ""
-            elif now.then != self.then and far and self.aside and abs(self.left) < 0.3:
-                self.aside = 0.0
-            elif now.then != self.then and (not far or abs(self.left) < 0.3):
-                self.aside, self.then = aside, now.then
-        by = now.way + self.aside - self.ahead(self.clip) - self.facing
-        by = math.atan2(math.sin(by), math.cos(by))
-        self.left = by
+            self.aside = aside
+        elif self.kind != "stand" or self.k >= 0.8:  # nothing comes after: she is up again first, then back to the front
+            self.aside = 0.0
+        k, ahead = soft(0, 1, self.k), self.ahead(self.clip)  # she turns as she goes over into the next motion, not before it
+        self.now_ahead = self.was_ahead + math.remainder(ahead - self.was_ahead, 2 * math.pi) * k
+        self.now_aside = self.was_aside + (self.aside - self.was_aside) * k if now.act else self.aside
+        by = math.remainder(now.way + self.now_aside - self.now_ahead - self.facing, 2 * math.pi)
         for _ in range(4):
             self.whirl += (34 * by - 11.7 * self.whirl) * dt / 4
             self.whirl = max(-3.6, min(3.6, self.whirl))
@@ -161,21 +184,26 @@ class Body:
             by -= self.whirl * dt / 4
 
     # ----- all of it -----
-    def _soft(self, now):
-        """An action that is broken off lets go of her slowly."""
-        if now.cut:
-            now.cut, self.cut_at = False, self.t
-            self.small_off = {k: self.small_was.get(k, 0.0) - now.small.get(k, 0.0) for k in set(self.small_was) | set(now.small) if k != "whirl"}
-            self.facing += self.small_was.get("whirl", 0.0) - now.small.get("whirl", 0.0)
-        left = 1 - soft(0, 0.5, self.t - self.cut_at)
-        if left > 0:
-            now.small = {k: now.small.get(k, 0.0) + self.small_off.get(k, 0.0) * left for k in set(now.small) | set(self.small_off)}
-        self.small_was = now.small
+    def _soft(self, now, dt):
+        """The small moves of one action go over into those of the next (or let go of her, if there is none)."""
+        if now.act != self.act_was:
+            before, ago = self.small_before
+            _, long, fn = acts.ACTIONS[now.act[0]] if now.act else ("", 0.0, lambda t, d: {})
+            self.glide = Glide(self.small_was, before, ago, now.small, arrives(lambda t: fn(t, long), long), self.t)
+            round_, on, *_ = self.glide.keys.pop("whirl", (0.0, 0.0))
+            self.facing, self.whirl = self.facing + round_, self.whirl + on
+        self.act_was = now.act
+        if self.glide:
+            now.small = self.glide.blend(now.small, self.t)
+            self.glide = None if self.glide.over(self.t) else self.glide
+        self.small_before, self.small_was = (self.small_was, dt), now.small
 
     def tick(self, now, dt):
         self.t += dt
-        self._soft(now)
+        self._soft(now, dt)
         self._motion(now, dt)
+        out = math.sin(math.pi * self.k) if self.k < 1 else 0.0
+        self.wide = {o: v + (self.round.get(o, 0.0) * out - v) * (1 - math.exp(-dt * 20)) for o, v in self.wide.items()}
         ease = 1 - math.exp(-dt * 7)
         self._turn(now, dt)
         self.held += ((1.0 if now.held else 0.0) - self.held) * (1 - math.exp(-dt * 9))
@@ -194,9 +222,6 @@ class Body:
             where = neck + turn(z=-self.leans) @ (where - neck)
         rig = self.rig
         rig.pose(M, spin, where)
-        if self.k < 1 and self.was is not None and self.held < 0.02:
-            k = soft(0, 1, self.k)
-            rig.P[:, 1] += self.low[0] * (1 - k) + self.low[1] * k - (self._lowest() - now.small.get("_dy", 0.0) + self.sinks)
         if self.last is None:
             rig.settle()
         turned = spin @ self.last.T if self.last is not None else EYE
@@ -228,7 +253,7 @@ class Body:
                 M[n[side + "Foot"]] = turn(get("foot" + one) - 0.5 * h) @ M[n[side + "Foot"]]
             elif get("foot" + one):
                 M[n[side + "Foot"]] = turn(get("foot" + one)) @ M[n[side + "Foot"]]
-            arm, wide, bend = get("arm" + one), get("wide" + one) + 0.55 * h, get("bend" + one) + 0.5 * h
+            arm, wide, bend = get("arm" + one), get("wide" + one) + 0.55 * h + (self.wide[side] if self.wide[side] > 1e-3 else 0.0), get("bend" + one) + 0.5 * h
             if arm or wide or bend:
                 M[n[side + "UpperArm"]] = turn(arm, 0, -k * wide) @ M[n[side + "UpperArm"]]
                 M[n[side + "LowerArm"]] = M[n[side + "LowerArm"]] @ turn(0, -k * bend, 0)
