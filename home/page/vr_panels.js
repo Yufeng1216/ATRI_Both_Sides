@@ -31,6 +31,12 @@ window.VrPanels = (() => {
   function put (p, where, turn, size) { p.want = 1; p.mesh.matrix.compose(where, turn, s.set(p.size[0] * size, p.size[1] * size, 1)); p.mesh.matrixWorldNeedsUpdate = true }
   // how the map lies just now, by some of its places and the ring round the one picked: while it is turned it is painted often, else four times a second (a painting takes 10 ms)
   const turned = (map) => { const all = map.getElementsByClassName('mark'); let s = map.style.width; for (let i = 0; i < all.length; i += 5) s += all[i].style.transform; const ring = map.getElementsByClassName('ring')[0]; return ring ? s + ring.style.cssText : s }
+  // beside the map, turned towards you: who lives here, where they are and what they are at (globe.js). Painted only when a line of it changes. The two of them stand round your middle
+  const ASIDE = 0.21
+  function crew (before, yaw) {
+    const list = document.querySelector('#globe .crew'); if (!list) return; stay('crew', yaw); const p = panel('crew', list, { slow: 250 }); const [w, h] = p.size || [1, 1]; const size = Math.min(DOT, 1 / h) // as large as it was painted: to ask the page at every picture is dear
+    before(p, 0, 2.2, yaw - Math.atan(0.5) - 0.03 - Math.atan(w * size / 2), size)
+  }
   function lay (dt, middle) {
     for (const p of all.values()) p.want = 0; eye.copy(middle.position); const ground = P.stand || q.identity(); up.copy(UP).applyQuaternion(ground)
     // over heads
@@ -47,7 +53,7 @@ window.VrPanels = (() => {
     if (line && !page) before(told('talk', line), -0.5, 2, follow, DOT * 0.8)
     const letter = $('letter'); if (letter && letter.style.display === 'block') before(panel('letter', letter), -0.04, 2, stay('letter', yaw)); else stays.letter = undefined
     if (book) { if (stays.book === undefined) words(); const e = document.querySelector('#manual .whole') || $('manual'); before(panel('book', e, { plate: '#1d2350f2', room: 26, slow: 140 }), 0, 2.4, stay('book', yaw), Math.min(DOT, 1.3 / e.getBoundingClientRect().width)) } else stays.book = undefined
-    if (map && $('globe')) { const p = panel('map', $('globe'), { room: 60, plate: '#1d2350b8', round: true }); const now = turned($('globe')); if (now !== p.lies) { p.lies = now; p.moved = performance.now() } p.slow = performance.now() - p.moved < 300 ? 45 : 250; p.changed = 0; p.dirty = true; before(p, 0, 2.2, stay('map', yaw), 1 / Math.max(300, $('globe').getBoundingClientRect().width)) } else stays.map = undefined
+    if (map && $('globe')) { const p = panel('map', $('globe'), { room: 60, plate: '#1d2350b8', round: true, less: 'crew' }); const now = turned($('globe')); if (now !== p.lies) { p.lies = now; p.moved = performance.now() } p.slow = performance.now() - p.moved < 300 ? 45 : 250; p.changed = 0; p.dirty = true; const mid = stay('map', yaw); before(p, 0, 2.2, mid + ASIDE, 1 / Math.max(300, p.size ? p.size[0] - 120 : 0)); crew(before, mid + ASIDE) } else stays.map = stays.crew = undefined
     const desk = VrDesk.lay(group, eye, ground, yaw, dt); if (desk) before(told('desk', desk), -0.6, 1.9, follow, DOT * 0.62)
     if (note) before(told('note', note), -0.05, 2, follow)
     for (const p of all.values()) { p.material.opacity += ((p.want || 0) - p.material.opacity) * (1 - Math.exp(-dt * 12)); p.mesh.visible = p.material.opacity > 0.02 && !!p.size }

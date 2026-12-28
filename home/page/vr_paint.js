@@ -21,8 +21,9 @@ window.VrPaint = (() => {
   function whole (e) {
     let i = drawn.get(e); if (!i) { const c = e.cloneNode(true); const b = e.viewBox.baseVal; c.setAttribute('width', b.width * 2); c.setAttribute('height', b.height * 2); i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(c)); drawn.set(e, i) } return i.complete && i.naturalWidth ? i : null
   }
+  let skip = '' // what hangs on the thing but gets a picture of its own
   function walk (g, e, k, ox, oy, root) {
-    const cs = getComputedStyle(e); if (cs.display === 'none' || (!root && (cs.visibility === 'hidden' || +cs.opacity < 0.05))) return; const r = e.getBoundingClientRect(); g.save(); if (!root) g.globalAlpha *= +cs.opacity
+    if (skip && !root && e.className === skip) return; const cs = getComputedStyle(e); if (cs.display === 'none' || (!root && (cs.visibility === 'hidden' || +cs.opacity < 0.05))) return; const r = e.getBoundingClientRect(); g.save(); if (!root) g.globalAlpha *= +cs.opacity
     const x = (r.left - ox) * k; const y = (r.top - oy) * k; const w = r.width * k; const h = r.height * k
     if (e.tagName === 'CANVAS') { if (e.width) g.drawImage(e, x, y, w, h); g.restore(); return } if (e.tagName === 'svg' || e.tagName === 'SVG') { if (e.querySelector('defs')) { const i = whole(e); if (i) g.drawImage(i, x, y, w, h) } else shape(g, e, k, ox, oy); g.restore(); return }
     const round = Math.min(w / 2, h / 2, /%/.test(cs.borderTopLeftRadius) ? w / 2 : (parseFloat(cs.borderTopLeftRadius) || 0) * k); const edge = parseFloat(cs.borderTopWidth) || 0
@@ -34,8 +35,8 @@ window.VrPaint = (() => {
     g.restore()
   }
   // el, as large as it is laid out, k times finer, with some room round it; plate: a ground of its own where the page has only drawn one with tricks
-  P.draw = (canvas, el, k = 2, { plate = '', room = 6, round = false } = {}) => {
-    const r = el.getBoundingClientRect(); const w = Math.ceil(r.width) + room * 2; const h = Math.ceil(r.height) + room * 2; if (r.width < 2 || r.height < 2) return null; const W = Math.min(2048, w * k); const f = W / w; canvas.width = Math.round(W); canvas.height = Math.round(h * f); const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height)
+  P.draw = (canvas, el, k = 2, { plate = '', room = 6, round = false, less = '' } = {}) => {
+    skip = less; const r = el.getBoundingClientRect(); const w = Math.ceil(r.width) + room * 2; const h = Math.ceil(r.height) + room * 2; if (r.width < 2 || r.height < 2) return null; const W = Math.min(2048, w * k); const f = W / w; canvas.width = Math.round(W); canvas.height = Math.round(h * f); const g = canvas.getContext('2d'); g.clearRect(0, 0, canvas.width, canvas.height)
     if (plate && round) { g.fillStyle = plate; g.beginPath(); g.arc(canvas.width / 2, canvas.height / 2, Math.min(r.width, r.height) * f / 2, 0, 7); g.fill() } else if (plate) { g.fillStyle = plate; const s = 9 * f; g.beginPath(); g.moveTo(s, 0); g.lineTo(canvas.width, 0); g.lineTo(canvas.width - s, canvas.height); g.lineTo(0, canvas.height); g.fill() }
     walk(g, el, f, r.left - room, r.top - room, true); return [w, h]
   }
