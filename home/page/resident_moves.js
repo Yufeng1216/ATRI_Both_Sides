@@ -4,7 +4,7 @@
 /* global THREE */
 'use strict'
 window.ResidentMoves = (() => {
-  const M = {}; const files = new Map(); const HAVE = new Set(['chiffon']); const ARM = /Arm|Hand/; const LEG = /Leg|Foot|hips/; const LONGEST = 7
+  const M = {}; const files = new Map(); const HAVE = new Set(['chiffon', 'eku']); const ARM = /Arm|Hand/; const LEG = /Leg|Foot|hips/; const LONGEST = 7
   const read = (name) => { if (!files.has(name)) files.set(name, fetch(`residents/${name}.moves.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() }).then((b) => { const n = new DataView(b).getUint32(0, true); return { ...JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), q: new Int16Array(b, 4 + n) } }).catch((e) => { files.delete(name); console.warn('moves', name, String(e)); return null })); return files.get(name) }
   const a = new THREE.Quaternion(); const b = new THREE.Quaternion(); const c = new THREE.Quaternion(); const e = new THREE.Euler()
   // her other looks, by the names of the closet: for the face mesh of whatever she wears

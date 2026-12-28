@@ -7,7 +7,7 @@ window.ResidentBody = (() => {
   const TOP = 0.2 // how high a seat is over the spot one sits on (../seats.js)
   const SIZE = 1.08 // of the models' own metres (measure.js)
   const KINDS = { pos: Uint16Array, nor: Int8Array, uv: Uint16Array, bone: Uint8Array, much: Uint8Array }
-  const files = new Map(); const WHOLE = new Set(['chiffon']) // whose clothes come each with all of her (../pack_chiffon.js)
+  const files = new Map(); const WHOLE = new Set(['chiffon', 'eku']) // whose clothes come each with all of her (../pack_chiffon.js)
   const load = (name) => fetch(`residents/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then(async (raw) => {
     const long = new DataView(raw).getUint32(0, true); const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))); const from = 4 + long; const get = (Kind, [at, n]) => new Kind(raw, from + at, n); const k = head.span / 65535 * SIZE
     const map = await new THREE.TextureLoader().loadAsync(`residents/${name}.webp`); map.encoding = THREE.sRGBEncoding; map.flipY = false; map.anisotropy = 8

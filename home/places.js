@@ -1,5 +1,5 @@
 // What there is to do on a planet for somebody who lives there (residents.js): every seat (seats.js) and every small thing to do
-// (uses.js) that is on the ground and not in your own rooms (in a resident's home: `home` says whose, `own`: for nobody else, `bed`), with where one stands for it. The same list goes to the model that decides for them, by number.
+// (uses.js) that is on the ground and not in your own rooms (in a resident's home: `home` says whose, `own`: for nobody else, `who`: for that one of them alone, `bed`), with where one stands for it. The same list goes to the model that decides for them, by number.
 const Planet = require('./page/planet')
 const Walk = require('./page/walk')
 const { SEATS } = require('./seats')
@@ -15,10 +15,10 @@ function places (key) {
   if (made[key]) return made[key]
   const o = Planet.get(key); const list = []; const by = new Map()
   const ward = (x, z) => { if (key === 'kyoto') return require('./kyoto_words').near(x, z); if (key !== 'tokyo') return ''; const M = require('./page/tokyo_map'); return M.WARDS[M.ward(Walk.way(o, x, z))].name }
-  const add = (does, x, z, more, { home, own } = {}) => {
+  const add = (does, x, z, more, { home, own, who } = {}) => {
     if (PRIVATE.test(does)) return
     const spot = { does, x, z, ...more }; const had = by.get(does); if (had) { had.spots.push(spot); return }
-    const one = { id: list.length + 1, city: key, does, ward: ward(x, z), adult: BARRED.test(does), spots: [spot], ...(home ? { home, ...(own ? { own } : {}), ...(/sleep/.test(more.pose) ? { bed: true } : {}) } : {}) }; by.set(does, one); list.push(one)
+    const one = { id: list.length + 1, city: key, does, ward: ward(x, z), adult: BARRED.test(does), spots: [spot], ...(home ? { home, ...(own ? { own } : {}), ...(who ? { who } : {}), ...(/sleep/.test(more.pose) ? { bed: true } : {}) } : {}) }; by.set(does, one); list.push(one)
   }
   for (const s of SEATS[key] || []) { const [x, y, z] = s.at; if ((!o.hills && ((y > 66 && !s.home) || y < 63.5)) || !s.does || (/sleep/.test(s.pose) && !s.home)) continue; add(s.does, x, z, { y, yaw: s.yaw, pose: s.pose, item: s.item || '', seat: true }, s) }
   for (const u of USES[key] || []) {

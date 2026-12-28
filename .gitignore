@@ -58,6 +58,8 @@ home/page/voice/real/
 
 /home/page/bgm/*.local.m4a
 
-# The girl over your flat in the tower: bought, not ours to pass on (home/pack_chiffon.js makes these)
+# The two sisters over your flat in the tower: bought, not ours to pass on (home/pack_chiffon.js makes these)
 home/page/residents/chiffon*
+home/page/residents/eku*
 home/residents/voices/chiffon.*
+home/residents/voices/eku.*

@@ -4,7 +4,7 @@
 // the street, seen from before it (upstairs in the tower: of the flat, whose window looks away from the street: `up`).
 // (`uses` lie before the thing, on its front: whoever looks for the way takes the nearest free spot, which must not be behind the house)
 // What they look like: tokyo_family_homes.js and tokyo_home_<id>.js; who may in and out: ../homes.js.
-// `own`: only for whoever lives there; the rest is for guests too. ATRI and the other residents do nothing in there.
+// `own`: only for whoever lives there; `who`: only for that one of them; the rest is for guests too. ATRI and the other residents do nothing in there.
 // `name` is for the lists the residents choose from; on a prompt it stands only once they have told you what they are called.
 'use strict'
 const Family = (() => {
@@ -91,11 +91,12 @@ const Family = (() => {
         use([0.27, 0.45], '照照镜子', '的镜子前跟自己招手', 'wave', '', 5, '镜子里的人慢半拍。|镜框上贴着胶条，记着脚的位置。')
       ]
     },
-    chiffon: { // the storey over your flat in the tower by the bay (tokyo_mansion.js), behind a door of her own
+    chiffon: { // the storey over your flat in the tower by the bay (tokyo_mansion.js), behind a door of her own; her elder sister lives with her (WITH)
       ward: 'odaiba', name: '雪纺的家', at: [15.2, 21.3, Math.PI], foot: [], holds: [[-3.05, 3.05, -2.7, 2.75]], site: 'mansion',
       up: { y: UP, same: true }, door: { ...Mansion.DOOR, y: UP }, inside: [-1.55, -2.1], step: [0, 5],
       seats: [
-        sleep([1.98, 0.66, -1.05]),
+        { ...sleep([2.44, 0.66, -1.05]), who: 'chiffon' }, { ...sleep([1.5, 0.66, -0.84]), who: 'eku', does: '的大床外侧睡觉' }, // a bed for two
+        { ...own(seat([2.3, 0.46, 0.34], [1, 0], '坐到修书桌前', '的修书桌前补一本旧书', 'sit+write', 'pen')), who: 'eku' },
         own(seat([-2.24, 0.46, -1.0], [-1, 0], '坐到梳妆台前', '的梳妆台前梳头发', 'sit')),
         own(seat([0.75, 0.2, 2.06], [0, 1], '坐到小钢琴前', '的玩具钢琴前弹练习曲', 'floor+piano')),
         seat([-1.28, 0.2, 1.25], [1, 0], '坐到软垫上', '的圆桌边吃戚风蛋糕', 'floor+tea', 'cake'), seat([0.08, 0.2, 1.25], [-1, 0], '坐到软垫上', '的圆桌边喝草莓牛奶', 'floor+tea', 'cup'),
@@ -104,9 +105,11 @@ const Family = (() => {
       uses: [
         own(use([-2.2, 1.55], '看烤箱', '的小烤箱前等戚风蛋糕长高', 'peer', '', 20, '长高了！长高了！')),
         own(use([-2.2, 0.75], '打发蛋白', '的料理台前打发蛋白', 'paint', '', 22, '盆倒过来也不会掉，就成功了。')),
-        own(use([0.1, -1.95], '挑衣服', '的衣柜前挑今天穿什么', 'think', '', 16, '蝴蝶结要左边还是右边？')),
+        own(use([-2.2, 2.15], '煮热可可', '的料理台边煮热可可', 'pour', '', 16, '两杯，小的那杯多放一颗棉花糖。')),
+        use([2.15, 0.34], '看看修书桌', '的修书桌前看一本拆开的旧书', 'peer', '', 6, '线拆了一半，每一帖都夹着编号的小纸条。|糨糊碗旁边放着半块巧克力，包装纸折得很整齐。|薄得像雾的纸，补在一个虫洞上，几乎看不出来。'),
+        own(use([-0.06, -1.95], '挑衣服', '的衣柜前挑今天穿什么', 'think', '', 16, '蝴蝶结要左边还是右边？')),
         own(use([0.75, -0.6], '练跳舞', '的地毯中间学跳舞', 'dance', '', 22, '转圈的地方又多转了一圈。')),
-        use([0.1, -1.95], '看看衣柜', '的衣柜前看一排小裙子', 'peer', '', 6, '按颜色排的：草莓、奶油、薄荷、天空。|最里面那件大毛衣的袖子特别长。|柜门上贴着一张纸：明天穿这件！（划掉）这件！'),
+        use([-0.06, -1.95], '看看衣柜', '的衣柜前看一排小裙子', 'peer', '', 6, '按颜色排的：草莓、奶油、薄荷、天空。|最里面那件大毛衣的袖子特别长。|柜门上贴着一张纸：明天穿这件！（划掉）这件！'),
         use([-2.2, 1.3], '闻闻烤箱', '的小烤箱前闻香味', 'think', '', 6, '是香草和鸡蛋的味道。|计时器是一只小鸡，它还没有叫。|玻璃后面，蛋糕正在一点一点长高。'),
         use([2.15, 2.15], '抱抱玩偶', '的玩偶堆前抱起一只熊', 'hug', '', 6, '最大的那只熊叫“店长”。|每一只都系着蝴蝶结，每一个结都有点歪。|软得整条胳膊都陷进去了。'),
         use([-0.4, 2.35], '看看窗外', '的落地窗前看海湾', 'peer', '', 7, '摩天轮正好在窗户正中间。|往下数一层，就是我的窗户。|窗上贴着一朵云，外面也有一朵。')
@@ -123,7 +126,8 @@ const Family = (() => {
       flat(1.82, 0.23, 0.46, 0.95), flat(1.83, 1.55, 0.41, 0.22), flat(-0.9, 1.8, 0.71, 0.27), flat(-0.9, 1.08, 0.2, 0.2), flat(0.4, 1.3, 0.24, 0.24), flat(0.1, 0, 0.29, 0.29), flat(-0.41, 0.07, 0.17, 0.17) // bed, trunk, machine, chair, the dress, ottoman and its table
     ]]
   }
-  const F = { ALL, IDS: Object.keys(ALL), DOORS: {} }
+  const WITH = { eku: 'chiffon' } // who lives in whose home
+  const F = { ALL, IDS: Object.keys(ALL), DOORS: {}, home: (id) => WITH[id] || id }
   for (const id in ALL) { const { door, room } = ALL[id]; F.DOORS[id] = { home: id, ...door }; if (room) F.DOORS[id + '.room'] = { home: id, ...room } } // as in doors.js
   const o = () => Planet.get('tokyo'); const yaw = ([u, v]) => Math.atan2(-u, -v)
   F.place = (id) => { const q = ALL[id]; return q.place || (q.place = M.put(M.no[q.ward], q.at)) } // on the planet's map
@@ -137,7 +141,7 @@ const Family = (() => {
   // where on the floor of the house p is: [x, z]
   F.local = (id, p) => { const [px, pz, a = 0] = F.place(id); const v = Walk.way(o(), o().mid[0] + px, o().mid[1] + pz); const w = Walk.way(o(), p.x, p.z); const d = v[0] * w[0] + v[1] * w[1] + v[2] * w[2]; if (d < 0.9) return [99, 99]; const R = o().r + 1 + (ALL[id].up ? ALL[id].up.y : 0); const t = Walk.turned(v, w.map((q, i) => (q / d - v[i]) * R), true); const c = Math.cos(a); const s = Math.sin(a); return [t[0] * c - t[2] * s, t[0] * s + t[2] * c] }
   F.holds = (id, p) => { const { holds, up } = ALL[id]; if (p.y !== undefined && Math.abs(p.y - 64 - (up ? up.y : 0)) > (up && up.same ? 1.3 : 4)) return false; const [x, z] = F.local(id, p); return holds.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1) } // within its walls (a tower stands on what nobody walks on: it can do without the height)
-  const told = (id, q) => ({ home: id, ...(q.own ? { own: true } : {}), say: q.say, does: `${q.on}${ALL[id].name}${q.does}`, pose: q.pose || '', item: q.item || '' })
+  const told = (id, q) => ({ home: id, ...(q.own ? { own: true } : {}), ...(q.who ? { who: q.who } : {}), say: q.say, does: `${q.on}${ALL[id].name}${q.does}`, pose: q.pose || '', item: q.item || '' })
   F.seats = () => F.IDS.flatMap((id) => ALL[id].seats.map((q) => { const p = F.on(id, q.at, q.look); const [mx, mz] = o().mid; return { ...told(id, q), ...(q.pose === 'sleep' ? { look: p.yaw } : {}), at: [p.x - mx, p.y, p.z - mz], yaw: p.yaw } })) // as in ../seats.js
   F.uses = () => F.IDS.flatMap((id) => ALL[id].uses.map((q) => { const { up } = ALL[id]; const p = F.on(id, [q.at[0], up ? 0.14 : 0, q.at[1]]); const [mx, mz] = o().mid; return { ...told(id, q), at: [p.x - mx, p.z - mz], ...(up ? { y: p.y } : {}), from: q.from, secs: q.secs, told: q.told } })) // as in ../uses.js
   F.shy = (does) => F.IDS.reduce((s, id) => s.replace(ALL[id].name, '一户人家'), does) // without saying whose
