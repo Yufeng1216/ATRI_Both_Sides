@@ -3,8 +3,9 @@
 Three sets, and which one shows depends on where things stand:
 - before the start-up question is answered: only the text box and 退出;
 - out on a phone call: only 结束手机通话 and 退出 (phone_call.py builds that one);
-- otherwise the full menu: quick things first, then what she has and remembers, then
-  how she runs (设置).
+- otherwise the full menu, in three parts: what you do with her now; her clothes, looks, company
+  and memory, the clipboard and how she runs (设置); and hiding or leaving. In a submenu a line
+  separates what belongs together, and what one looks at stands above what one switches.
 When that changes, a menu still open from before is closed (sync()).
 
 The host (the Atri controller) is used through: gated, on_phone(), call, ears, avatar,
@@ -83,32 +84,30 @@ class Menus:
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
-        if h.form.solid_there():
-            menu.addMenu(self._form_menu(menu))
+        menu.addMenu(self._form_menu(menu))
 
         company = menu.addMenu("陪伴")
         company.addAction("好感度与心情", h.show_mood)
+        company.addAction("她现在的状态", h.status.show)
         company.addAction("纪念日…", h.edit_anniversaries)
-        company.addSeparator()
-        for behavior in h.behaviors:
-            company.addAction(behavior.menu_action(company))
-            for item in behavior.menu_items(company):
-                company.addAction(item)
-
-        clip = menu.addMenu("剪贴板助手")
-        h.desk.only(clip)
-        for kind in self.clip_tasks:
-            label = f"{kind}（{keys[kind]}）" if kind in keys else kind
-            clip.addAction(label, lambda k=kind: h.clipboard_task(k))
+        for part in self._parts(h.behaviors):
+            company.addSeparator()
+            for behavior in part:
+                company.addAction(behavior.menu_action(company))
+                for item in behavior.menu_items(company):
+                    company.addAction(item)
 
         memory = menu.addMenu("记忆")
         memory.addAction("对话历史", h.show_history)
         memory.addAction("她的记忆", h.memory_view.open)
-        memory.addAction("她现在的状态", h.status.show)
         memory.addSeparator()
         memory.addAction("清空聊天记录", h.clear_memory)
 
-        menu.addSeparator()
+        clip = menu.addMenu("剪贴板助手")
+        h.desk.only(clip)
+        for kind in self.clip_tasks:  # (what follows a tab stands in a column of its own at the right)
+            clip.addAction(f"{kind}\t{keys[kind]}" if kind in keys else kind, lambda k=kind: h.clipboard_task(k))
+
         settings_menu = menu.addMenu("设置")
         modes = settings_menu.addMenu("模式")
         for name, label in h.modes.labels():
@@ -119,12 +118,20 @@ class Menus:
             modes.addAction(act)
             self.mode_actions.append((name, act))
         settings_menu.addMenu(self._resident_menu(settings_menu))
+        settings_menu.addSeparator()
         settings_menu.addMenu(self._mic_menu(settings_menu))
         settings_menu.addMenu(h.phone.menu(settings_menu))
 
+        menu.addSeparator()
         menu.addAction("显示 / 隐藏亚托莉", h.toggle_avatar)
         menu.addAction("退出", h.quit)
         return menu
+
+    @staticmethod
+    def _parts(behaviors):
+        """The switches of 陪伴, those of a kind together: she speaks first, she looks, and what she does by herself."""
+        parts = [[b for b in behaviors if b.part == part] for part in ("speaks", "looks", "")]
+        return [p for p in parts if p]
 
     def _gate(self):
         """While the start-up question is unanswered: only the text box to answer it, and a
@@ -191,19 +198,28 @@ class Menus:
         return menu
 
     def _fill_outfit_menu(self, menu):
+        for act in menu.actions():
+            if act.menu():
+                act.menu().deleteLater()  # (clear() leaves the shelves of the last time behind)
         menu.clear()
-        current = self.host.avatar.outfit.name
-        for name, info in outfits.hangs().items():
-            act = QAction(name, menu, checkable=True)  # the same tick as the 陪伴 switches
+        current, have, shelves = self.host.avatar.outfit.name, outfits.hangs(), outfits.shelves()
+
+        def hang(onto, name):
+            act = QAction(name, onto, checkable=True)  # the same tick as the 陪伴 switches
             act.setChecked(name == current)
-            menu.addAction(act)
-            act.setToolTip(info["hint"])
+            act.setToolTip(have[name]["hint"])
             act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
-        menu.addSeparator()
-        menu.addAction("表情动作预览", self.host.show_preview)
+            onto.addAction(act)
+        if len(shelves) > 1 and current in have:  # what she has on, then the rest by occasion
+            hang(menu, current)
+            menu.addSeparator()
+        for title, names in shelves:
+            onto = menu.addMenu(title) if title else menu
+            for name in names:
+                hang(onto, name)
 
     def _form_menu(self, parent):
-        """样子: Live2D or 3D (form.py), and whether she walks about. Only there when the files of the 3D model are."""
+        """样子: Live2D or 3D (form.py) and whether she walks about, where the files of the 3D model are; and all her faces and moves to look at."""
         menu = QMenu("样子", parent)
         menu.aboutToShow.connect(lambda m=menu: self._fill_form_menu(m))
         return menu
@@ -211,7 +227,7 @@ class Menus:
     def _fill_form_menu(self, menu):
         menu.clear()
         form = self.host.form
-        for which, label in (("live2d", "Live2D"), ("3d", "3D")):
+        for which, label in (("live2d", "Live2D"), ("3d", "3D")) if form.solid_there() else ():
             act = QAction(label, menu, checkable=True)
             act.setChecked(motions.form() == which)
             act.triggered.connect(lambda _, w=which: form.set(w))
@@ -222,6 +238,8 @@ class Menus:
             act.setChecked(form.strolls())
             act.triggered.connect(lambda on: form.let_stroll(on))
             menu.addAction(act)
+        menu.addSeparator()
+        menu.addAction("表情动作预览", self.host.show_preview)
 
     def _choose_outfit(self, name):
         avatar = self.host.avatar

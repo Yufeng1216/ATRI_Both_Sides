@@ -85,6 +85,17 @@ class FormTest(unittest.TestCase):
             told = motions.prompt_section()
             self.assertFalse([n for n in motions.ACTIONS if f"[{n}]" in told])
 
+    def test_a_full_cupboard_is_hung_by_occasion_and_nothing_is_lost(self):
+        few = {n: dict(hint="日常", id=n, sleeps=False) for n in ("a", "b")}
+        many = {f"{when}{i}": dict(hint=f"{when}、别的", id="x", sleeps=False) for i in range(6) for when in ("日常", "睡觉", "雪天")}
+        motions.use("3d")
+        with mock.patch.object(outfits, "_solid", few):
+            self.assertEqual(outfits.shelves(), [("", ["a", "b"])])
+        with mock.patch.object(outfits, "_solid", many):
+            got = outfits.shelves()
+        self.assertEqual([title for title, _ in got], ["日常", "睡衣和家居", "雪天"])
+        self.assertEqual(sorted(n for _, names in got for n in names), sorted(many))
+
     def test_the_menus_can_ask_which_body_there_is(self):  # they do so while they are built
         with open(os.path.join(ROOT, "app", "gui.py"), encoding="utf-8") as f:
             code = f.read()

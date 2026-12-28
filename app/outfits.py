@@ -37,6 +37,22 @@ def hangs():
     return _solid
 
 
+FEW = 12  # so many are looked through in one list
+OCCASIONS = {"睡觉": "睡衣和家居", "保暖": "冬装和节日", "周末": "裙装和礼服", "跑步": "运动和轻装"}  # first word of `when` → what that part of the cupboard is called
+
+
+def shelves():
+    """[(what it is called, [names])]: a full cupboard by occasion, in the order of the list; a small one is a single shelf without a name."""
+    have = hangs()
+    if len(have) <= FEW:
+        return [("", list(have))]
+    out = {}
+    for name, o in have.items():
+        first = o["hint"].split("、")[0] or "其他"
+        out.setdefault(OCCASIONS.get(first, first), []).append(name)
+    return list(out.items())
+
+
 def worn(state):
     """What she has on, from her saved settings."""
     return state.get(KEYS[motions.form()][0], "")

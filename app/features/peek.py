@@ -24,6 +24,7 @@ RULE = "不要提到“系统提示”和“窗口标题”这几个字。）"
 class Peek(Behavior):
     key = "watch_windows"
     label = "允许她偷偷窥屏"
+    part = "looks"
     at_desk = True
     interval = 5000
     said_on = "开（平时只看窗口标题；她过来搭话时会看一眼那个窗口）"

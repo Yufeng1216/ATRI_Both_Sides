@@ -99,6 +99,7 @@ class Behavior(QObject):
     key = ""            # state.json key for the switch ("" = not saved)
     label = ""          # menu item
     name = ""           # how the history window names it (default: label)
+    part = ""           # which switches it stands with in the menu: "speaks", "looks", or what she does by herself
     interval = 5000     # ms between ticks while enabled
     default = False
     at_desk = False     # only while she is on the desktop, not while she is in Home (at_desk.py)

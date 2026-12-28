@@ -2,7 +2,7 @@
 when, what she is doing, what she wears, where you are, what she did last. The program keeps it
 (the model never writes it), and it goes with every turn right after your words: whatever was
 said earlier in the chat ("我在东京呢"), these are the last lines she reads. It is not kept in
-the history. Also in data/status.md, to look at: 右键 → 记忆 → 她现在的状态."""
+the history. Also in data/status.md, to look at: 右键 → 陪伴 → 她现在的状态."""
 import os
 import time
 

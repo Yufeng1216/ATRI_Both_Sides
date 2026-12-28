@@ -10,6 +10,7 @@ from .base import Behavior
 class Thoughts(Behavior):
     key = "bring_up_thoughts"
     label = "记着心事主动提起"
+    part = "speaks"
     name = "心事"
     default = True
     interval = 20000

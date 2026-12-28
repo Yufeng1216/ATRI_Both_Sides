@@ -16,6 +16,7 @@ from .base import Behavior, guarded
 class CameraGlance(Behavior):
     key = "camera_glance"
     label = "偶尔用摄像头看看我"
+    part = "looks"
     at_desk = True
     interval = 30000
     said_on = "开（每二三十分钟看一眼，画面不保存）"

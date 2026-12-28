@@ -8,6 +8,7 @@ from .base import Behavior
 
 class IdleTalk(Behavior):
     label = "主动找我聊天"
+    part = "speaks"
     name = "主动聊天"
     interval = 5000
     said_on, said_off = "开", "关"
