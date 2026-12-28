@@ -12,6 +12,7 @@ const { pair, travel } = require('./bullet_ride')
 const { DO, WHERE } = require('./life')
 const Acts = require('./acts'); Object.assign(DO, Acts.DO)
 const Planet = require('./page/planet')
+const Wardrobe = require('./her_wardrobe')
 const Walk = require('./page/walk')
 const Doors = require('./page/doors')
 const route = (...a) => Doors.through(() => require('./route').route(...a)) // what is shut she opens
@@ -80,7 +81,7 @@ class Body {
     }
     const t = this.touched; if (t && Date.now() > t.until) this.touched = null
     const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|car|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
-    this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : this.outfit,
+    this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : Wardrobe.out(this.outfit, this.planet().key),
       item: this.item || (this.pose ? '' : this.carry) || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
   }
 
@@ -198,7 +199,7 @@ class Body {
     await this.go(turn, from.stop, 1); await this.emptyHand()
     await this.look(v(from.berth)); this.pose = 'wave'
     while (this.bus.busy) { this.check(turn); await sleep(200) }
-    this.check(turn); this.riding = o.key
+    this.check(turn); this.riding = o.key; if (o.key !== 'home') this.outfit = Wardrobe.day(this, o.key) // she looks at the weather there before she goes
     try { await this.bus.fly(from, o, { her: true, you: along }, () => { this.pose = ''; this._set(o.stop[0] + 0.5, o.stop[2] + 0.5, this.at.yaw); this.server.run(`tp ${this.name} ${o.stop.join(' ')}`); if (along) this.onRide(o) }) } finally { this.riding = '' }
     this.check(turn)
   }

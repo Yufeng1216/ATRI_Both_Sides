@@ -18,7 +18,7 @@ window.ResidentBody = (() => {
       g.setAttribute('skinIndex', new THREE.BufferAttribute(get(head.keep || head.many ? Uint16Array : KINDS.bone, p.bone), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(get(KINDS.much, p.much), 4, true))
       const Index = p.wide === 2 ? Uint16Array : Uint32Array; g.setIndex(new THREE.BufferAttribute(get(Index, p.tri), 1))
       const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''; if (!name.includes('.') && !WHOLE.has(name)) ResidentSkin.on(m, name) // (her own skin is left as her maker painted it)
-      const moods = Object.fromEntries(Object.entries(p.moods).map(([mood, [at, by]]) => [mood, [get(Index, at), get(Float32Array, by)]])); return { g, m, moods, still: Object.keys(moods).length ? pos.slice() : null }
+      const moods = Object.fromEntries(Object.entries(p.moods).map(([mood, [at, by]]) => [mood, [get(Index, at), get(Float32Array, by)]])); return { name: p.name, g, m, moods, still: Object.keys(moods).length ? pos.slice() : null }
     })
     if (head.keep) return { parts, keep: head.keep, cloth: head.cloth }
     return { bones: head.bones.map(([name, up, at, human]) => ({ name, up, at: at.map((v) => v * SIZE), human })), parts, sway: head.sway, balls: head.balls, cloth: head.cloth, tall: head.tall * SIZE }

@@ -86,13 +86,16 @@ flowchart TD
     B -- "your words saved at once,<br/>her reply when done; of pictures only the words" --> H["data/history.json"]
     B -- "cleared on quit, then into her memory;<br/>the rest at the next start" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "sentence by sentence" --> V["voice.py · voice_steps.py<br/>Genie-TTS"]
-    B -- "expression and action tags" --> L["Live2D<br/>motions.py, reactions.py"]
+    B -- "expression and action tags" --> L["her body: Live2D or 3D<br/>motions.py, reactions.py, form.py"]
+    L --- B3["body3d/<br/>her 3D model"]
     L -- "changing clothes" --> SM["smoke.py<br/>cartoon puff, changes while hidden"]
     V --> PB["playback.py"]
     PB --> SUB["subtitles.py"]
     PB --> S["speakers"]
     PB -- "on a phone call" --> PH["the phone<br/>via phone.py"]
 ```
+
+**Two bodies on the desktop.** Right-click → 样子 changes between Live2D (as long as nothing else is chosen) and 3D; it is remembered. Everything else is the same for either: voice, faces, touches, clothes, games. `motions.py` and `outfits.py` answer for the body she has now, so the list of actions she is told follows it; a name only the other body knows becomes the nearest thing here. `body3d/` is read only when 3D is chosen: `pack.py` her files (those of Home), `rig.py` bones and springs of hair and hems, `body.py` which motion, where she faces and what her face does, `acts.py` the list of actions and from which angle each is seen best, `draw.py` the picture, `stroll.py` her walks across the screen, `avatar.py` ties them to the window. One action follows the other: she comes to an end, stands up straight, turns, and then begins. If her model cannot be read or drawn, she is Live2D again and the history window says why.
 
 `gui.py` only wires the parts together; each part above is its own module in `app/`. Every call turn's timing is logged to `data/latency_log.txt`. `genie_data.py` fetches what the voice needs during setup; `convert_voice.py` turns a GPT-SoVITS voice into the form she speaks with; `moved.py` keeps everything starting after the folder has been moved.
 
@@ -238,7 +241,7 @@ flowchart LR
     ST --> WO
     WO --> HJ["home.js<br/>camera, input"]
     SK["sky.js, heavens.js, skyline.js<br/>sky, clouds and the grey city beyond Tokyo: dawn, day, dusk and night by the hour of world_clock.js"] --> HJ
-    DL["doll.js, doll_her.js, doll_seasons.js<br/>her: a 3D doll and clothes for four seasons"] --> PE["people.js<br/>stand, walk, sit, hold things, hug"] --> HJ
+    DL["her_body.js, her_clothes.js<br/>her: a 3D model, dressed by her_wardrobe.js;<br/>doll.js, doll_her.js, doll_seasons.js without its files, or if you choose the doll in the settings"] --> PE["people.js<br/>stand, walk, sit, hold things, hug"] --> HJ
     BL["blocky.js<br/>you: a block figure and its skin"] --> PE
     WK["walk.js<br/>walking, bumping, climbing, swimming on the ball"] --> SR["steer.js<br/>your keys; tells the world where you are"] --> HJ
     WH["whale.js<br/>the whale bus, round whatever is between"] --> HJ

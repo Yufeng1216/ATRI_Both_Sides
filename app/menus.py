@@ -11,12 +11,13 @@ The host (the Atri controller) is used through: gated, on_phone(), call, ears, a
 phone, home, desk, behaviors, state, save_state(), history, set_outfit(name), modes (modes.py),
 toggle_input(), toggle_call(), toggle_avatar(), show_mood(), edit_anniversaries(),
 clipboard_task(kind), show_history(), memory_view (memory_view.py), clear_memory(),
-show_preview(), quit(), status (status.py)."""
+show_preview(), quit(), status (status.py), form (form.py)."""
 from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QAction, QApplication, QMenu, QSystemTrayIcon
 
 from ears import mic_names
-from outfits import OUTFITS
+import motions
+import outfits
 
 
 class Menus:
@@ -82,6 +83,7 @@ class Menus:
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
+        menu.addMenu(self._form_menu(menu))
 
         company = menu.addMenu("陪伴")
         company.addAction("好感度与心情", h.show_mood)
@@ -180,11 +182,17 @@ class Menus:
         self.host.save_state()
         self.host.history.add_line("系统", f"麦克风：{name or '跟随系统默认'}")
 
-    # ----- 换装 -----
+    # ----- 换装, 样子 -----
     def _outfit_menu(self, parent):
+        """What hangs in the cupboard of the body she has now."""
         menu = QMenu("换装", parent)
+        menu.aboutToShow.connect(lambda m=menu: self._fill_outfit_menu(m))
+        return menu
+
+    def _fill_outfit_menu(self, menu):
+        menu.clear()
         current = self.host.avatar.outfit.name
-        for name, info in OUTFITS.items():
+        for name, info in outfits.hangs().items():
             act = QAction(name, menu, checkable=True)  # the same tick as the 陪伴 switches
             act.setChecked(name == current)
             menu.addAction(act)
@@ -192,13 +200,29 @@ class Menus:
             act.triggered.connect(lambda _, n=name: self._choose_outfit(n))
         menu.addSeparator()
         menu.addAction("表情动作预览", self.host.show_preview)
-        menu.aboutToShow.connect(lambda m=menu: self._refresh_outfit_menu(m))
+
+    def _form_menu(self, parent):
+        """样子: Live2D or 3D (form.py), and whether she walks about."""
+        menu = QMenu("样子", parent)
+        menu.aboutToShow.connect(lambda m=menu: self._fill_form_menu(m))
         return menu
 
-    def _refresh_outfit_menu(self, menu):
-        current = self.host.avatar.outfit.name
-        for act, name in zip(menu.actions(), OUTFITS):
-            act.setChecked(name == current)
+    def _fill_form_menu(self, menu):
+        menu.clear()
+        form = self.host.form
+        for which, label in (("live2d", "Live2D"), ("3d", "3D")):
+            there = which == "live2d" or form.solid_there()
+            act = QAction(label if there else f"{label}（没有模型文件）", menu, checkable=True)
+            act.setChecked(motions.form() == which)
+            act.setEnabled(there)
+            act.triggered.connect(lambda _, w=which: form.set(w))
+            menu.addAction(act)
+        if motions.form() == "3d":
+            menu.addSeparator()
+            act = QAction("自己在屏幕上走动", menu, checkable=True)
+            act.setChecked(form.strolls())
+            act.triggered.connect(lambda on: form.let_stroll(on))
+            menu.addAction(act)
 
     def _choose_outfit(self, name):
         avatar = self.host.avatar

@@ -1,4 +1,6 @@
-"""ATRI's outfits: the four that come with the Live2D model, switched by its parameters."""
+"""ATRI's outfits on the desktop: the four that come with the Live2D model, switched by its parameters; or, while she is there as her 3D
+model, those of her cupboard in Home (home/her_closet.json, body3d/pack.py)."""
+import motions
 
 # The model draws each garment and the shoes from these parameters (0 = off, 30 = on).
 GARMENT_PARAMS = {
@@ -19,6 +21,47 @@ OUTFITS = {
 ALIASES = {"白色泳装": "泳装", "粉色睡衣": "睡衣", "星空睡衣": "睡衣"}
 DEFAULT_OUTFIT = "泳装"
 NIGHT_OUTFIT = "睡衣"
+SOLID = {"水手服": "水手服和便鞋", "上学水手服": "水手服和便鞋", "睡衣": "姐姐给的睡衣", "白色泳装": "柠檬连衣裙", "泳装": "柠檬连衣裙", "连衣裙": "柠檬连衣裙"}  # what the names of the one cupboard mean in the other
+KEYS = {"live2d": ("outfit", "day_outfit"), "3d": ("outfit3d", "day_outfit3d")}  # where state.json keeps what she wears now, and by day
+_solid = {}  # {name: what it is}, read once
+
+
+def hangs():
+    """{name: {hint, ...}}: what she can put on as she is now."""
+    if motions.form() != "3d":
+        return OUTFITS
+    if not _solid:
+        from body3d import pack
+        for i, o in pack.closet().items():
+            _solid[o["name"]] = dict(hint="、".join(o["when"]), id=i, sleeps="睡觉" in o["when"])
+    return _solid
+
+
+def worn(state):
+    """What she has on, from her saved settings."""
+    return state.get(KEYS[motions.form()][0], "")
+
+
+def named(name):
+    """The outfit that is meant, by its name here; "" if there is none."""
+    have = hangs()
+    if name in have:
+        return name
+    name = SOLID.get(name, name) if motions.form() == "3d" else ALIASES.get(name, name)
+    return name if name in have else next((n for n in have if name and (name in n or n in name)), "")
+
+
+def everyday():
+    return DEFAULT_OUTFIT if motions.form() != "3d" else next((n for n in hangs() if hangs()[n]["id"] == "sailor_shoes"), next(iter(hangs()), ""))
+
+
+def for_night():
+    return NIGHT_OUTFIT if motions.form() != "3d" else next((n for n, o in hangs().items() if o["sleeps"]), everyday())
+
+
+def is_for_night(name):
+    o = hangs().get(name) or {}
+    return bool(o.get("sleeps")) or o.get("garment") == "camisole"
 
 
 def outfit_params(name):

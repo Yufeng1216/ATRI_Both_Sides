@@ -79,7 +79,7 @@ const Shinkansen = (() => {
   // Who sits in seat n (0 to 11) of car 0 to 2: { planet, pos, yaw } on the map as Train.sits has it; world, turn (x, y, z, w), up: exactly, for
   // the window. One looks the way the train goes; while the seats turn over nobody should sit down (at().free).
   S.sits = (now, train, car, n) => {
-    const c = S.car(now, train, car); const [along, across] = S.SEATS[n]; const a = Math.PI * (1 - c.t.seats); const [ca, sa] = [Math.cos(a), Math.sin(a)]; const pos = add(add(add(c.pos, c.dir, along), c.right, across), c.up, FLOOR + 0.24); const dir = c.dir.map((q, i) => q * ca + c.right[i] * sa); const right = c.right.map((q, i) => q * ca - c.dir[i] * sa) // whoever sits there turns with the seat
+    const c = S.car(now, train, car); const [along, across] = S.SEATS[n]; const a = Math.PI * (1 - c.t.seats); const [ca, sa] = [Math.cos(a), Math.sin(a)]; const pos = add(add(add(c.pos, c.dir, along), c.right, across), c.up, FLOOR + 0.265); const dir = c.dir.map((q, i) => q * ca + c.right[i] * sa); const right = c.right.map((q, i) => q * ca - c.dir[i] * sa) // whoever sits there turns with the seat
     return { ...S.map(pos, dir), world: pos, dir, up: c.up, turn: quat(right, c.up, dir.map((q) => -q)) }
   }
 

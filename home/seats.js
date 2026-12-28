@@ -28,7 +28,7 @@ const SEATS = {
     { say: '弹钢琴', does: '坐在小屋里弹钢琴', at: [10.6, 64.3, -4.9], yaw: -PI / 2, pose: 'sit+piano' },
     { say: '坐到书桌前', does: '坐在小屋的书桌前', at: [8.35, 64.3, -6.8], yaw: 0, pose: 'sit' },
     { say: '坐到梳妆台前', does: '坐在小屋的梳妆台前', at: [10.5, 64.3, -6.65], yaw: 0, pose: 'sit' },
-    { say: '躺下睡觉', does: '躺在小屋的贝壳床靠右的那一半', at: [6.54, 64.62, -5.5], yaw: PI, pose: 'sleep' },
+    { say: '躺下睡觉', does: '躺在小屋的贝壳床靠右的那一半', at: [6.54, 64.62, -5.64], yaw: PI, pose: 'sleep' },
     { say: '荡秋千', does: '在花树下荡秋千', at: [-3.5, 64.6, -5.6], yaw: PI, pose: 'swing' },
     { say: '坐下喝茶', does: '坐在院子的茶桌边喝茶', at: [1.7, 64.25, -3.5], yaw: PI / 2, pose: 'sit+tea', item: 'cup' },
     { say: '坐下喝茶', does: '坐在院子的茶桌边喝茶', at: [-0.7, 64.25, -3.5], yaw: -PI / 2, pose: 'sit+tea', item: 'cup' },

@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Redress, Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, Doll, DollHer, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
+/* global Redress, Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, HerBody, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -45,7 +45,7 @@ function furnish (renderer) {
   lamps = [[8, 67, -6, 12, 0xffd9a0], [8, 65.5, -1, 9, 0xffd9a0], [2.5, 65.5, 14, 11, 0xffe2b8], [2.5, 65.5, 21, 10, 0xffe2b8], [0.5, 66, -3, 10, 0xffcfd8], [25, 66, 4, 10, 0xffe2b8], [36.5, 66, 8, 10, 0xffe2b8], [-12.5, 78, -9.5, 24, 0xfff0c8]].map(([x, y, z, far, color]) => {
     const l = new THREE.PointLight(color, 0, far, 1.4); l.position.copy(Planet.bend(new THREE.Vector3(x, y, z))); scene.add(l); return l
   })
-  Computer.start(renderer, socket, word); scene.add(her.group, you.group); Doll.wear(her, DollHer); Blocky.wear(you)
+  Computer.start(renderer, socket, word); scene.add(her.group, you.group); HerBody.wear(her); Blocky.wear(you)
 }
 
 // ----- mouse and keys -----

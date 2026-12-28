@@ -59,8 +59,8 @@ ON_YOUR_WORD = ("car", "getout")  # never by her own idea alone: when you ask, o
 THOUGHTS = ["今天的海风好舒服", "主人现在在忙什么呀", "好——开始吧", "萝卜子一个人也能过得很好哦"]
 
 HOME = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "home")
-with open(os.path.join(HOME, "life.js"), encoding="utf-8") as _f:  # her cupboard is there and nowhere else
-    OUTFITS = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const OUTFITS = \{(.*?)\}", _f.read(), re.S).group(1)))
+with open(os.path.join(HOME, "her_wardrobe.js"), encoding="utf-8") as _f:  # the doll's cupboard is there and nowhere else; what hangs in it today her home tells (hangs)
+    OUTFITS = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const DOLL = \{(.*?)\}", _f.read(), re.S).group(1)))
 with open(os.path.join(HOME, "npcs.json"), encoding="utf-8") as _f:
     NPCS = json.load(_f)
 for _k, _n in NPCS.items():
@@ -270,6 +270,13 @@ def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
             + (you or "主人不在，你一个人。")
             + ("这是你第一次来：主人刚把这个家做好送给你，一切都是新的。" if first else "")
             + "\n【刚才做过】" + ("；".join(did[-8:]) or "（刚到家）") + (f"\n{comes_from}" if comes_from else ""))
+
+
+def hangs(wears):
+    """What her home found in the cupboard: {id: what one sees} (home/her_wardrobe.js)."""
+    if wears:
+        OUTFITS.clear()
+        OUTFITS.update(wears)
 
 
 def cupboard(wearing=""):

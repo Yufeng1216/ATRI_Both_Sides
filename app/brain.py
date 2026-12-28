@@ -101,7 +101,7 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
 TAG_RE = re.compile(r"\[([^\[\]\n]{1,8})\]")
-MAX_TAG_LEN = 8
+MAX_TAG_LEN = 14
 
 # Characters that end a spoken sentence. Commas only split very long sentences.
 SENTENCE_END = set("。！？!?…~～\n")

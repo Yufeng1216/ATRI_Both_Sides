@@ -28,7 +28,7 @@ const Props = (() => {
     House.build(s); P.swing = Garden.build(s).swing; P.boat = Shore.build(s).boat; s.later(() => Meadow.build(s.root, s)); Stories.stop('home', s); Far.fill('home', s, HomeFar.THINGS)
     const e = Math.PI + 0.35; picture(s, -8.5 + Math.sin(e) * 0.105, 1.4, 4.4 + Math.cos(e) * 0.105, [-0.1, e], 1.02)
     s.put(5.03, -4, Math.PI / 2, (f) => { f.soft(0.96, 0.96, 0.05, 0.03, [0xd3a552, 0xf6dc98], 0, 2.35, 0); f.ball(0.05, 0xf6dc98, 0, 2.86, 0.01) }); picture(s, 5.075, 2.35, -4, [0, Math.PI / 2], 0.82)
-    P.quilts = [5.66, 6.54].map((x) => { const q = s.mover((g) => { g.position.set(x, 0.92, -5.8); g.add(House.quilt()); g.scale.x = x > 6 ? 1.06 : 1; return null }); q.visible = false; return q }) // hers, yours
+    P.quilts = [5.66, 6.54].map((x) => { const q = s.mover((g) => { g.position.set(x, 0.85, -5.73); g.add(House.quilt()); g.scale.x = x > 6 ? 1.06 : 1; return null }); q.visible = false; return q }) // hers, yours
     paint(P.rows); s.later(() => Kite.build(s.root)); return s
   }
   P.close = () => { art.canvas = null; P.scene = null }

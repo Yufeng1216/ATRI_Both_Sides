@@ -1,0 +1,103 @@
+"""Which body she has on the desktop: the Live2D picture or her 3D model (样子 in the right-click menu; remembered, Live2D unless chosen).
+
+Everything else stays the same for either: the window, her voice, faces, touches, clothes, the things she does by herself. What differs
+follows motions.form(): the list of what she can do and what she is told of it (motions.py), her clothes (outfits.py) and how she moves
+(body3d/). Only the 3D one walks about on the screen. Nothing of 3D is read before it is chosen."""
+import time
+
+import motions
+import outfits
+from outfits import KEYS
+
+
+class Form:
+    def __init__(self, host, config):
+        self.host, self.config = host, config
+        host.avatar.broken.connect(self._broken)
+        host.avatar.arrived.connect(self._arrived)
+
+    def solid_there(self):
+        from body3d import pack
+        return pack.there()
+
+    def begin(self):
+        """At start: the body she had last."""
+        if self.host.state.get("form") == "3d" and self.solid_there():
+            self._change("3d")
+        else:
+            self._dress()
+
+    def set(self, which):
+        """From the menu."""
+        h = self.host
+        if which == motions.form() or which == "3d" and not self.solid_there():
+            return
+        self._change(which)
+        h.state["form"] = which
+        h.save_state()
+        h.system_line(f"样子换成 {motions.FORMS[which]}")
+
+    def _change(self, which):
+        h, night = self.host, outfits.is_for_night(self.host.avatar.outfit.name)
+        motions.use(which)
+        solid = None
+        if which == "3d":
+            from body3d.avatar import Solid
+            solid = Solid(h.avatar, h._screen_area, self.may_walk)
+        h.avatar.wear_body(solid)
+        if h.preview is not None:
+            h.preview.close()
+            h.preview = None
+        self._dress(night)
+
+    def _dress(self, night=False):
+        name = self.host.state.get(KEYS[motions.form()][0], "")
+        if night:
+            name = outfits.for_night()
+        self.host.set_outfit(name, save=False, animate=False)
+
+    def _arrived(self):
+        """She has been read: out of a puff of smoke, as when she changes clothes."""
+        a = self.host.avatar
+        if self.config.get("outfit_smoke", True) and a.isVisible():
+            self.host.smoke.play(a.geometry, a.unveil)
+        else:
+            a.unveil()
+
+    # ----- her clothes, kept apart for either body -----
+    def wears(self, name):
+        now, day = KEYS[motions.form()]
+        self.host.state[now] = name
+        if not outfits.is_for_night(name):
+            self.host.state[day] = name
+
+    def day(self):
+        return self.host.state.get(KEYS[motions.form()][1], "") or outfits.everyday()
+
+    # ----- walking about -----
+    def strolls(self):
+        return bool(self.host.state.get("strolls", True))
+
+    def let_stroll(self, on):
+        self.host.state["strolls"] = bool(on)
+        self.host.save_state()
+        if not on and self.host.avatar.solid is not None:
+            self.host.avatar.solid.stroll.stop()
+
+    def may_walk(self, alone):
+        """alone: she sets out of her own accord, so only when nothing at all is going on; else whether she may go on."""
+        h, a = self.host, self.host.avatar
+        if not a.isVisible() or a._press_global is not None or h.typing() or h.home.at_home:
+            return False
+        if not alone:
+            return True
+        return not (h.gated or not self.strolls() or not self.config["idle_animations"] or h.busy() or h.on_call() or h.on_phone() or h.runner.playing()
+                    or h.input_bar.isVisible() or h.ears.listening or a.underMouse() or a.anim.busy(time.time()) or h.preview is not None and h.preview.isVisible())
+
+    def _broken(self, why):
+        """Her 3D body could not be read or painted: she goes on as Live2D, and it says so in the history window."""
+        if motions.form() != "3d":
+            return
+        print("3D body:", why)
+        self._change("live2d")
+        self.host.system_line(f"3D 模型显示不了，先换回 Live2D（{why}）")

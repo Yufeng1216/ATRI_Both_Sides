@@ -27,7 +27,8 @@ const { Server, PORT } = require('./server')
 const { CityStore } = require('./city_store')
 const { View } = require('./view')
 const { Body } = require('./body')
-const { ACTIVITIES, WHERE, OUTFITS } = require('./life')
+const { ACTIVITIES, WHERE } = require('./life')
+const Wardrobe = require('./her_wardrobe')
 const { Guest } = require('./guest')
 const { Bus } = require('./bus')
 const { pair } = require('./bullet_ride')
@@ -131,7 +132,7 @@ function turn (h) {
 }
 
 function have ({ outfit, picture, letters }, show) {
-  if (OUTFITS[outfit]) body.outfit = outfit
+  if (Wardrobe.named(outfit)) body.outfit = Wardrobe.named(outfit)
   if (Array.isArray(picture)) { body.picture = view.picture = picture; if (show) view.tell('picture', picture) }
   if (Array.isArray(letters)) guest.letters = letters.slice(-5)
 }
@@ -177,7 +178,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: Planet.LIST.map((o) => o.key).map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE, wears: Wardrobe.all() }); say({ event: 'residents', places: Planet.LIST.map((o) => o.key).map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 

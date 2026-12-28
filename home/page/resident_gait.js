@@ -10,7 +10,7 @@ window.ResidentGait = (() => {
   const SOLE = [[0, 17], [0.09, 0], [0.38, 0], [0.5, -16], [0.62, -50], [0.74, -34], [0.88, 2], [1, 17]] // against the ground, toes up
   const at = (list, p) => { p -= Math.floor(p); let i = 1; while (list[i][0] < p) i++; const [a, b] = [list[i - 1], list[i]]; const k = (p - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * k * k * (3 - 2 * k) }
   // after the pose: who, their bones, seconds
-  return (who, b, t) => {
+  const walk = (who, b, t) => {
     const g = who.gait || (who.gait = { p: 0, t }); const dt = Math.min(0.1, Math.max(0, t - g.t)); g.t = t
     const v = who.speed * 4.3 * (who.size || 1); const on = who.pose ? 0 : Math.min(1, Math.max(0, (v - 0.12) / 0.6)); if (!on) return 0
     const run = Math.min(1, Math.max(0, (v - 2.4) / 1.6)); const wide = Math.min(1.25, 0.62 + 0.26 * v); g.p = (g.p + dt * v / (0.72 + 0.42 * v)) % 1
@@ -25,4 +25,6 @@ window.ResidentGait = (() => {
     b.spine.rotation.set(0.01, -0.13 * s * wide, -0.03 * Math.sin(g.p * 2 * Math.PI) * on)
     return { s: s * wide, run }
   }
+  walk.sole = (p) => at(SOLE, p) * RAD // (her_body.js)
+  return walk
 })()

@@ -60,7 +60,7 @@ const Residents = (() => {
     for (const r of [0.6, 0.9, 1.2, 1.5]) for (let i = 0; i < 12; i++) { const d = f(Math.sin(i * Math.PI / 6) * r, -Math.cos(i * Math.PI / 6) * r); if (fits(d)) return d } return 0
   }
   // [floor, back, feet drawn back] of the seat: in the trains it is known
-  const under = (p) => { const s = p.s; if (s.kind === 'ride') return s.line === 'bullet' ? [0.24, 0.15] : [0.27, 0.21, true]; if (!/^sit/.test(s.pose || '')) return []; if (p.deep === undefined) p.deep = deep(s); return [p.deep] }
+  const under = (p) => { const s = p.s; if (s.kind === 'ride') return s.line === 'bullet' ? [0.24, 0.15] : s.line === 'whale' ? [Whale.floor, 0.2] : [0.27, 0.21, true]; if (!/^sit/.test(s.pose || '')) return []; if (p.deep === undefined) p.deep = deep(s); return [p.deep] }
 
   const at = (p, now) => {
     const s = p.s; if (s.kind === 'walk') { const q = Stroll.at(s.leg, now); return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, pace: q.there ? 0 : s.leg.pace } }

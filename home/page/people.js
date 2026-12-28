@@ -177,6 +177,7 @@ class Person {
     if (this.lively) { HerMotion.idle(this, dt, t); HerMotion.gaze(this, this.lively(), dt, t) }
     if (this.swing > 0) { this.swing = Math.max(0, this.swing - dt * 3.4); this.rarm.rotation.x += Math.sin(Math.max(0, this.swing) * Math.PI) * 1.5 }
     for (const k of ['r', 'l']) { const arm = this[k + 'arm'].rotation; const a = arm.x; const bent = a * (0.15 + 0.4 * ease(0.2, 0.7, a) * (1 - ease(1.3, 2.2, a))); arm.x = a - bent; this[k + 'elbow'].rotation.x = bent + 0.12 + (this.lively && !this.pose && this.gait && this.speed > 0.03 ? this.gait.bend + this.gait[k] : 0) } // an arm lifted halfway bends at the elbow
+    if (this.fit) this.fit() // on a seat as her own body needs it (her_body.js)
     if (this.lively || this.eases) HerMotion.blend(this, t)
     this.finish(t)
     if (ride) g.quaternion.copy(ride.turn)

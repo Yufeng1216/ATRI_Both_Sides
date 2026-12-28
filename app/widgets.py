@@ -10,8 +10,9 @@ from PyQt5.QtWidgets import (
     QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTextBrowser, QVBoxLayout, QWidget,
 )
 
-from motions import ACTIONS, EXPRESSIONS
-from outfits import OUTFITS
+import motions
+import outfits
+from motions import EXPRESSIONS
 
 
 # ---------------------------------------------------------------- global hotkeys
@@ -437,22 +438,23 @@ class PreviewPanel(QWidget):
 
     def __init__(self, avatar, set_outfit):
         super().__init__()
-        self.avatar = avatar
+        self.avatar, self.form = avatar, motions.form()  # what she can do depends on the body she has
+        moves, wears = motions.actions(), outfits.hangs()
         self.setWindowTitle("表情动作预览")
         self.setWindowFlags(Qt.WindowStaysOnTopHint | Qt.Tool)
         layout = QVBoxLayout(self)
-        actions = [n for n in ACTIONS if ACTIONS[n][2] is not None]
+        actions = [n for n in moves if moves[n][2] is not None]
         for title, names, handler in (
             ("表情（持续 6 秒）", list(EXPRESSIONS), lambda n: avatar.set_expression(n, hold=6.0, flourish=False)),
             ("动作", actions, lambda n: avatar.play(n)),
-            ("衣服", list(OUTFITS), set_outfit),
+            ("衣服", list(wears), set_outfit),
         ):
             layout.addWidget(QLabel(f"<b>{title}</b>"))
             grid = QGridLayout()
             for i, name in enumerate(names):
                 btn = QPushButton(name)
-                info = EXPRESSIONS.get(name) or ACTIONS.get(name)
-                btn.setToolTip(info[0] if info else OUTFITS[name]["hint"])
+                info = EXPRESSIONS.get(name) or moves.get(name)
+                btn.setToolTip(info[0] if info else wears[name]["hint"])
                 btn.clicked.connect(lambda _, n=name, h=handler: h(n))
                 grid.addWidget(btn, i // 6, i % 6)
             layout.addLayout(grid)

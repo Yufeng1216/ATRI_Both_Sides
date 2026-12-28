@@ -15,27 +15,24 @@ const Trips = require('./outings')
 const Sites = require('./page/tokyo_sites')
 const { SEATS } = require('./seats')
 const { ride } = require('./passenger')
+const Wardrobe = require('./her_wardrobe')
 
 const PI = Math.PI
 const tokyo = (ward, x, z, y = 64) => { const p = Sites.spot(ward, x, z); const { mid } = get('tokyo'); return [mid[0] + p[0], y, mid[1] + p[1]] } // a spot of one of Tokyo's wards
 const pick = (list) => list[Math.floor(Math.random() * list.length)]
 const mix = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
 const FLOWERS = { cornflower: '矢车菊', white_tulip: '白色郁金香', oxeye_daisy: '滨菊', azure_bluet: '茜草花', pink_tulip: '粉色郁金香', lily_of_the_valley: '铃兰', blue_orchid: '蓝兰花' }
-const OUTFITS = { sailor: '水手服', sundress: '蓝色连衣裙和草帽', yukata: '牵牛花浴衣', swimsuit: '水手领连体泳装', pajamas: '星星睡衣',
-  spring: '春天的樱花野餐裙', summer: '夏天的海风裙裤和船锚帽', autumn: '秋天的橡果斗篷', winter: '冬天的牛角扣大衣和红围巾' }
-const SEASON = () => ['winter', 'spring', 'summer', 'autumn'][Math.floor((new Date().getMonth() + 1) % 12 / 3)]
-const PLAIN = ['sailor', 'sundress', 'yukata'] // what she picks from by herself, and what the season asks for
 const FISH = { cod: '鳕鱼', salmon: '鲑鱼', tropical_fish: '热带鱼', pufferfish: '河豚' }
 
 const DO = {
   // ----- at home -----
   async comb (turn) { await this.seat(turn, [9, 64, -6], [10.5, 64.3, -6.65], 0, 'sit+comb', 'comb'); await this.wait(turn, 24); return '在梳妆台前把长头发梳顺了' },
   async dress (turn, { outfit }) {
-    const now = OUTFITS[outfit] ? outfit : pick([...PLAIN, SEASON(), SEASON()].filter((o) => o !== this.outfit))
+    const own = outfit && Wardrobe.named(outfit); const now = own || Wardrobe.suits({ planet: this.planet().key, but: this.outfit }); if (own) this.picked = { id: own, at: Date.now() }
     await this.go(turn, [9, 64, -6], 1); await this.emptyHand(); await this.look(new Vec3(10.5, 65.5, -7.5)); await this.wait(turn, 1.5)
     this.outfit = now; this.pose = 'dance'; await this.wait(turn, 3.2); this.pose = ''
     await this.seat(turn, [9, 64, -6], [10.5, 64.3, -6.65], 0, 'sit'); await this.wait(turn, 6)
-    return `换上了${OUTFITS[now]}，对着镜子转了一圈`
+    return `换上了${Wardrobe.all()[now]}，对着镜子转了一圈`
   },
   async piano (turn) { await this.seat(turn, [9, 64, -5], [10.6, 64.3, -4.9], -PI / 2, 'sit+piano'); await this.wait(turn, 45); return '弹了一首钢琴曲' },
   async desk (turn) { await this.seat(turn, [8, 64, -6], [8.35, 64.3, -6.8], 0, 'sit+write', 'pen'); await this.wait(turn, 32); return '趴在书桌上写写画画了一会儿' },
@@ -46,8 +43,8 @@ const DO = {
     return '铺好了床，抱着鲸鱼玩偶坐了一会儿'
   },
   async sleep (turn) {
-    const day = this.outfit; this.outfit = 'pajamas'
-    try { await this.seat(turn, [7, 64, -6], [5.66, 64.62, -5.5], PI, 'sleep'); await this.wait(turn, 300) } finally { this.outfit = day }
+    this.outfit = Wardrobe.suits({ bed: true })
+    try { await this.seat(turn, [7, 64, -6], [5.66, 64.62, -5.64], PI, 'sleep'); await this.wait(turn, 300) } finally { this.outfit = Wardrobe.day(this, 'home') }
     return '在贝壳床上睡了一觉'
   },
 
@@ -279,4 +276,4 @@ for (const w of HOME) WHERE[w] = 'home'
 for (const w of TOWN) WHERE[w] = 'tokyo'
 for (const [key, npc] of Object.entries(NPCS)) WHERE[`meet_${key}`] = npc.planet
 
-module.exports = { DO, WHERE, ACTIVITIES: Object.keys(DO), OUTFITS }
+module.exports = { DO, WHERE, ACTIVITIES: Object.keys(DO) }

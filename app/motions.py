@@ -235,6 +235,44 @@ ACTIONS = {
     "换回衣服": ("换回平时的衣服", 0.0, None),
 }
 
+# ---------------------------------------------------------------- the two forms
+# She is on the screen as a Live2D picture or as her 3D model (gui.py: 样子). They share the faces above; what she can do differs
+# (3D: body3d/acts.py), and so does what she is told about it. A name only the other form has is carried out as the nearest thing here.
+FORMS = {"live2d": "Live2D 形象", "3d": "3D 模型"}
+_form = "live2d"
+_INSTEAD = {"挥手": "摇摆", "双手挥手": "蹦跳", "招手": "凑近", "拍手": "蹦跳", "转圈": "摇摆", "跳舞": "摇摆", "拍手小跳": "蹦跳", "比心": "心跳", "捧脸": "心跳", "托腮": "歪头", "背手": "扭捏",
+            "抱胳膊": "挺胸", "叉腰": "挺胸", "加油": "蹦跳", "挠头": "扭捏", "捂嘴": "惊吓", "指路": "偷看", "打电话": "歪头", "晚安": "闭眼", "坐下": "晃腿", "蹲下": "低头", "吃东西": "点头",
+            "走走": "踏步", "跑过来": "踏步"}
+
+
+def use(form):
+    """Which body she has now; the 3D one's list is only read when it is asked for."""
+    global _form
+    _form = form if form in FORMS else "live2d"
+
+
+def form():
+    return _form
+
+
+def actions():
+    """{name: (hint, seconds, fn)} of the body she has now."""
+    if _form == "3d":
+        from body3d.acts import ACTIONS as theirs
+        return theirs
+    return ACTIONS
+
+
+def can(name):
+    """The action of that name, or what this body does for it; "" if neither has it."""
+    if name in actions():
+        return name
+    if _form == "3d":
+        from body3d.acts import INSTEAD
+        return INSTEAD.get(name, "")
+    return _INSTEAD.get(name, "")
+
+
 # Outfit changes are handled by her window, not the animator.
 OUTFIT_ACTIONS = {"换睡衣", "换回衣服"}
 OUTFIT_TAG_PREFIX = "换装:"
@@ -253,6 +291,8 @@ ALIASES = {
     "眨眼睛": "眨眼", "wink": "眨眼", "哈欠": "打哈欠", "睡觉": "睡着", "睡": "睡着", "YES": "YES枕头",
     "NO": "NO枕头", "yes": "YES枕头", "no": "NO枕头", "颤抖": "发抖", "嗯": "点头", "不": "摇头",
     "荡腿": "晃腿", "晃脚": "晃腿", "踢": "踢腿", "跺": "跺脚", "踮脚尖": "踮脚", "小碎步": "踏步", "金鸡独立": "单脚站",
+    "招呼": "挥手", "打招呼": "挥手", "再见": "挥手", "拜拜": "挥手", "鼓掌": "拍手", "旋转": "转圈", "舞蹈": "跳舞", "爱心": "比心", "坐": "坐下", "蹲": "蹲下", "走路": "走走", "散步": "走走",
+    "走一走": "走走", "跑": "跑过来", "跑步": "跑过来", "手背后": "背手", "双手叉腰": "叉腰", "抱臂": "抱胳膊",
 }
 
 def resolve_tag(tag):
@@ -263,15 +303,14 @@ def resolve_tag(tag):
     tag = tag.strip()
     for prefix in (OUTFIT_TAG_PREFIX, "换装：", "换衣服:", "换衣服："):
         if tag.startswith(prefix):
-            from outfits import ALIASES as OUTFIT_ALIASES, OUTFITS
-            name = tag[len(prefix):].strip()
-            name = OUTFIT_ALIASES.get(name, name)
-            return ("action", OUTFIT_TAG_PREFIX + name) if name in OUTFITS else None
+            import outfits
+            name = outfits.named(tag[len(prefix):].strip())
+            return ("action", OUTFIT_TAG_PREFIX + name) if name else None
     tag = ALIASES.get(tag, tag)
     if tag in EXPRESSIONS:
         return "expression", tag
-    if tag in ACTIONS:
-        return "action", tag
+    if can(tag):
+        return "action", can(tag)
     near = nearest(tag)
     return ("action", near) if near else None
 
@@ -282,7 +321,7 @@ def nearest(words):
         return ""
     pairs = lambda s: {s[i:i + 2] for i in range(len(s) - 1)}
     mine, best = pairs(words), ("", 0.0)
-    for name, (what, *_) in ACTIONS.items():
+    for name, (what, *_) in actions().items():
         much = 2 * len(mine & pairs(name)) + len(mine & pairs(what)) + (2 if name in words else 0)
         if much > best[1]:
             best = (name, much)
@@ -290,31 +329,38 @@ def nearest(words):
 
 
 def prompt_section():
-    from outfits import OUTFITS
+    from outfits import hangs
     named = lambda table: "；".join(n if h == n else f"{n}={h}" for n, (h, _, _) in table.items())  # each once, with what it means
-    exprs, acts = named(EXPRESSIONS), named(ACTIONS)
-    outfits = "、".join(OUTFITS)
+    exprs, acts = named(EXPRESSIONS), named(actions())
+    solid = _form == "3d"
+    outfits = "、".join(hangs())
+    body = ("是你的 3D 身体：有手有脚，能转身、走路、跳舞，也会自己在屏幕上走动" if solid else "是一个 Live2D 形象")
+    refuse = "[摇头]" if solid else "[摇头]或[NO枕头]"
+    more = "\n[开心][挥手]主人早上好！[期待][转圈]看，今天这身好不好看？\n[微笑][走走]坐久了，我活动一下。" if solid else ""
     return f"""【表情与动作标签】
-你在屏幕上的样子（桌面形态）是一个 Live2D 形象，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
+你在屏幕上的样子（桌面形态）{body}，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
 表情（会一直保持，直到换另一个）：{exprs}
 动作（做一次就结束）：{acts}
 换衣服：写 [换装:衣服名]，衣服有：{outfits}。只在主人让你换、或者场景很合适时才换（比如要睡觉了换睡衣）。
 规则：
 1. 每次回复的最开头必须先写一个表情标签。
-2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合（同意→[点头]，拒绝→[摇头]或[NO枕头]，困了→[打哈欠]）。
+2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合（同意→[点头]，拒绝→{refuse}，困了→[打哈欠]）。
 3. 表情只能用上面列出的。动作里没有正合适的，就用自己的话写，比如 [轻轻挥了挥手]，会找最接近的来做。
 4. [病娇][黑化] 只在吃醋、被冷落、隐藏性格爆发时偶尔使用。
 例子：
 [开心][蹦跳]主人回来啦！[撒娇]今天有没有想萝卜子呀~
 [吃醋][偷看]主人刚才在和谁聊天？[病娇]萝卜子……会一直看着主人的哦。
-[得意][挺胸]毕竟我是高性能的嘛！"""
+[得意][挺胸]毕竟我是高性能的嘛！{more}"""
 
 
 # ---------------------------------------------------------------- animator
 class Animator:
-    """Combines the current expression, running actions and outfit into per-frame offsets."""
+    """Combines the current expression, running actions and outfit into per-frame offsets.
+    table: the actions it knows; words: the offsets stay in the short words above instead of Live2D's parameters."""
 
-    def __init__(self):
+    def __init__(self, table=None, words=False):
+        self.table = ACTIONS if table is None else table
+        self.put = (lambda s: {k: v for k, v in s.items() if not k.startswith("_")}) if words else to_params
         self.expr_name = "平静"
         self.expr_target = {}
         self.expr_now = {}
@@ -327,7 +373,7 @@ class Animator:
             return None
         changed = name != self.expr_name
         self.expr_name = name
-        self.expr_target = to_params(EXPRESSIONS[name][1])
+        self.expr_target = self.put(EXPRESSIONS[name][1])
         self.expr_until = now + hold
         extra = EXPRESSIONS[name][2]
         if flourish and changed and extra and not self.actions and random.random() < 0.6:
@@ -336,14 +382,14 @@ class Animator:
         return None
 
     def play(self, name, now):
-        if name not in ACTIONS or ACTIONS[name][2] is None:
+        if name not in self.table or self.table[name][2] is None:
             return
         # Restarting the same action is better than stacking two copies of it.
         self.actions = [(n, s) for n, s in self.actions if n != name]
         self.actions.append((name, now))
 
     def busy(self, now):
-        return any(now - s < ACTIONS[n][1] for n, s in self.actions)
+        return any(now - s < self.table[n][1] for n, s in self.actions)
 
     # --- per frame ---
     def frame(self, now):
@@ -365,7 +411,7 @@ class Animator:
         dscale = 0.0
         alive = []
         for name, start in self.actions:
-            _, dur, fn = ACTIONS[name]
+            _, dur, fn = self.table[name]
             t = now - start
             if t > dur:
                 continue
@@ -373,7 +419,7 @@ class Animator:
             sem = fn(t, dur)
             dy += sem.get("_dy", 0.0)
             dscale += sem.get("_scale", 0.0)
-            for pid, v in to_params(sem).items():
+            for pid, v in self.put(sem).items():
                 params[pid] = params.get(pid, 0.0) + v
         self.actions = alive
 
@@ -388,6 +434,10 @@ NIGHT_IDLE_ACTIONS = [("打哈欠", 4), ("闭眼", 3), ("睡着", 2), ("歪头",
 
 
 def pick_idle_action(hour):
-    pool = NIGHT_IDLE_ACTIONS if hour >= 23 or hour < 6 else IDLE_ACTIONS
+    late = hour >= 23 or hour < 6
+    pool = NIGHT_IDLE_ACTIONS if late else IDLE_ACTIONS
+    if _form == "3d":
+        from body3d import acts
+        pool = acts.NIGHT_IDLE_ACTIONS if late else acts.IDLE_ACTIONS
     names, weights = zip(*pool)
     return random.choices(names, weights=weights, k=1)[0]

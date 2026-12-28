@@ -5,6 +5,8 @@
 const Whale = (() => {
   const W = { ride: null }; const COME = 3.5; const FLY = 24; const GO = 4 // seconds, as in home/bus.js
   const HOVER = 7; const BELLY = 0.8 // it levels out so high above a stop before it sinks; its belly keeps clear of the ground there
+  // Two benches on its back, to sit on as on any other: DECK is where the feet stand, SEAT the spot of whoever sits (people.js: the cushion is 0.2 higher), ROWS how far back
+  const DECK = 1.25; const SEAT = DECK + 0.26; const ROWS = [-0.24, 0.84]; const row = (i, of) => new THREE.Vector3(0, SEAT, ROWS[of > 1 && i ? 1 : 0]).applyMatrix4(g.matrixWorld)
   let g = null; const parts = {};
   function build (scene) {
     const FIN = [0x6fb0e0, 0x3a7cba]; const GOLD = [0xd3a552, 0xf6dc98]; const CREAM = [0xe6edf6, 0xffffff]
@@ -21,10 +23,10 @@ const Whale = (() => {
       for (let i = -5; i <= 5; i++) { const a = i * 0.19; const from = chin(a) + 0.2; f.tube(Array.from({ length: 12 }, (_, n) => skin(from + (0.35 - Math.abs(i) * 0.09 - from) * n / 11, a, 0)), 0.02, 0xa9c8de, 0.008) } // pleats of the throat, lying in its skin
       for (const k of [1, -1]) { f.egg(0.09, 0.16, 0.15, 0x22304a, k * 1.33, 0.1, -1.88); f.ball(0.05, 0xffffff, k * 1.41, 0.17, -1.93); f.ball(0.024, 0xffffff, k * 1.42, 0.05, -1.84); f.tube([[k * 1.3, 0.3, -2.08], [k * 1.38, 0.36, -1.9], [k * 1.4, 0.3, -1.7]], 0.02, 0x356fa8); f.egg(0.05, 0.09, 0.17, 0xf6b3c1, k * 1.36, -0.13, -1.66) }
       for (let i = 0; i < 26; i++) { const a = i * 2.4; const z = -2.4 + i * 0.19; const r = 1.0 - Math.abs(z) * 0.1; if (Math.abs(Math.cos(a)) > 0.45) f.egg(0.05 + i % 3 * 0.02, 0.018, 0.06 + i % 2 * 0.03, 0xcfe8f8, Math.cos(a) * r * 1.22, 0.62 - Math.abs(Math.cos(a)) * 0.2, z, 0, 0, -Math.sign(Math.cos(a)) * 0.9) } // freckles of light
-      // the saddle: a quilted seat for two, fringe, rails, flowers, a lantern in front
-      f.soft(1.75, 0.16, 2.6, 0.08, CREAM, 0, 1.08, 0); f.soft(1.5, 0.2, 2.36, 0.09, [0x5aa3d8, 0x9fd4f4], 0, 1.15, 0); for (const z of [-0.5, 0.55]) { f.soft(1.2, 0.12, 0.78, 0.06, [0x78bce8, 0xc1e5f5], 0, 1.25, z); for (const x of [-0.35, 0, 0.35]) f.ball(0.03, 0xf6dc98, x, 1.31, z) } f.soft(1.3, 0.5, 0.14, 0.07, [0x5aa3d8, 0x9fd4f4], 0, 1.45, 1.12, 0.15)
+      // the saddle: a quilted deck with two benches on it, fringe, rails, flowers, a lantern in front
+      f.soft(1.75, 0.16, 2.6, 0.08, CREAM, 0, 1.08, 0); f.soft(1.5, 0.2, 2.36, 0.09, [0x5aa3d8, 0x9fd4f4], 0, 1.15, 0); for (const z of ROWS) { const top = SEAT + 0.2; f.soft(1.16, top - 0.1 - DECK + 0.06, 0.4, 0.05, [0x5aa3d8, 0x9fd4f4], 0, (top - 0.1 + DECK - 0.06) / 2, z + 0.02); f.soft(1.24, 0.12, 0.48, 0.06, [0x78bce8, 0xc1e5f5], 0, top - 0.06, z); f.soft(1.24, 0.36, 0.1, 0.05, [0x5aa3d8, 0x9fd4f4], 0, top + 0.13, z + 0.29, 0.12); for (const x of [-0.35, 0, 0.35]) f.ball(0.03, 0xf6dc98, x, top + 0.16, z + 0.235) }
       for (let i = 0; i < 14; i++) for (const k of [1, -1]) { f.tube([[k * 0.86, 1.05, -1.2 + i * 0.185], [k * 1.0, 0.92, -1.2 + i * 0.185], [k * 1.06, 0.74, -1.2 + i * 0.185]], 0.035, [0xfffaf2, 0xf6b3c1, 0x78bce8][i % 3], 0.02); f.ball(0.04, GOLD, k * 1.07, 0.7, -1.2 + i * 0.185) }
-      for (const k of [1, -1]) { f.tube([[k * 0.82, 1.2, -1.2], [k * 0.86, 1.62, -0.9], [k * 0.86, 1.64, 0], [k * 0.86, 1.62, 0.9], [k * 0.82, 1.2, 1.2]], 0.035, GOLD); for (const z of [-0.55, 0, 0.55]) f.rod(0.02, 0.02, 0.44, GOLD, k * 0.85, 1.42, z); for (let i = 0; i < 9; i++) f.ball(0.06, [0xffffff, 0xf6b3c1, 0x78bce8][i % 3], k * 0.88, 1.68, -0.8 + i * 0.2) }
+      for (const k of [1, -1]) { f.tube([[k * 0.82, 1.2, -1.2], [k * 0.86, 1.84, -0.95], [k * 0.86, 1.88, 0], [k * 0.86, 1.84, 0.95], [k * 0.82, 1.2, 1.24]], 0.035, GOLD); for (const z of [-0.55, 0, 0.55]) f.rod(0.02, 0.02, 0.68, GOLD, k * 0.85, 1.54, z); for (let i = 0; i < 9; i++) f.ball(0.06, [0xffffff, 0xf6b3c1, 0x78bce8][i % 3], k * 0.88, 1.92, -0.8 + i * 0.2) }
       f.tube([[0, 1, -1.6], [0, 1.9, -1.72], [0, 2.32, -1.95], [0, 2.3, -2.2]], 0.04, GOLD); f.cone(0.2, 0.16, GOLD, 0, 2.2, -2.2); f.as('glow', () => f.ball(0.15, 0xfff0c0, 0, 2.02, -2.2)); f.rod(0.11, 0.08, 0.05, GOLD, 0, 1.86, -2.2); f.star(0.15, 0xf6dc98, 0, 2.52, -1.96)
       f.tube([[0, 1.05, -2.0], [0.02, 1.22, -2.02], [0, 1.36, -2.05]], 0.05, 0xc1e5f5, 0.02)
     }))
@@ -56,9 +58,10 @@ const Whale = (() => {
   }
   // The world sets its riders down at the other end as soon as it has left the ground: so by then it has to be in the air here
   // as well, however slow this window is just then. gone: so far off that the planet it came from is only a shape.
+  W.floor = SEAT - DECK
   W.start = (d) => { const a = berth(d.from); const b = berth(d.to); W.ride = { a, b, you: d.you, her: d.her, t: 0, from: d.from, to: d.to, since: performance.now(), gone: false, far: Math.min(Planet.get(d.from).r * 2.4 + 40, a.at.distanceTo(b.at) * 0.45) } }
   // where one of the residents sits on it (residents_whale.js), one of so many; null while it is not in the air
-  W.rider = (i, of) => { if (!W.ride || !W.flies) return null; const p = new THREE.Vector3(0, 1.02, of < 2 ? -0.1 : i ? 0.6 : -0.45).applyMatrix4(g.matrixWorld); return { x: p.x, y: p.y, z: p.z, turn: g.quaternion } }
+  W.rider = (i, of) => { if (!W.ride || !W.flies) return null; const p = row(i, of); return { x: p.x, y: p.y, z: p.z, turn: g.quaternion } }
   const smooth = (k) => k * k * (3 - 2 * k); const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10) // on the long way to Tokyo: just as slow at either end
   // Moves it and whoever sits on it. Returns true while they are in the air.
   W.tick = (scene, t, dt, her, you) => {
@@ -84,7 +87,7 @@ const Whale = (() => {
     const beat = Math.sin(t * 2.2); parts.fin1.rotation.z = beat * 0.35; parts['fin-1'].rotation.z = -beat * 0.35; parts.tail.rotation.x = Math.sin(t * 2.2 - 0.8) * 0.28
     g.updateMatrixWorld(true); W.flies = flying
     if (flying) {
-      for (const [who, on, z] of [[her, r.her, r.you ? -0.45 : -0.1], [you, r.you, r.her ? 0.6 : -0.1]]) if (on) who.riding = { pos: new THREE.Vector3(0, 1.02, z).applyMatrix4(g.matrixWorld), turn: g.quaternion }
+      for (const [who, on, i] of [[her, r.her, 0], [you, r.you, 1]]) if (on) who.riding = { pos: row(i, r.her && r.you ? 2 : 1), turn: g.quaternion }
       const m = parts.trail.find((q) => q.life <= 0); if (m) { m.life = 1; m.position.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.4, 3.6).applyMatrix4(g.matrixWorld); m.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5) }
     } else her.riding = you.riding = null
     for (const m of parts.trail) { m.life -= dt * 0.5; m.visible = m.life > 0; m.position.addScaledVector(m.v, dt); m.material.opacity = Math.max(0, m.life); m.scale.setScalar(0.4 + m.life); m.updateMatrixWorld(true) }

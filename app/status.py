@@ -6,6 +6,7 @@ the history. Also in data/status.md, to look at: 右键 → 记忆 → 她现在
 import os
 import time
 
+import outfits
 from PyQt5.QtCore import QObject, QTimer
 
 HEAD = ("【你现在的状态】（程序记的，以这里为准：前面聊天里说过的位置和在做的事可能早就过去了。"
@@ -38,7 +39,7 @@ class Status(QObject):
             you = ""
         back = h.home.back_at
         return [("位置", "主人的电脑桌面上" + (f"（{clock(back)} 从小星球回来的，已经不在星球上了）" if back else "")),
-                ("正在做", doing), ("穿着", h.state.get("outfit", "")), ("主人", you)]
+                ("正在做", doing), ("穿着", outfits.worn(h.state)), ("主人", you)]
 
     def text(self):
         return "\n".join(f"- {k}：{v}" for k, v in self.lines())

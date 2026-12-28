@@ -25,6 +25,7 @@ window.Embrace = (() => {
   // the top of a head along its middle: [z, y] from before to behind
   const heads = new WeakMap()
   const crown = (who) => {
+    if (who.crown) return who.crown // (her_body.js)
     const had = heads.get(who); if (had && had.of === who.outfit) return had; const line = [-0.12, -0.06, 0, 0.06, 0.12].map((z) => [z, 0.2]); const v = V(); who.head.updateWorldMatrix(true, true); const back = who.head.matrixWorld.clone().invert()
     who.head.traverse((m) => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(back); if (abs(v.x) < 0.05) for (const l of line) if (abs(v.z - l[0]) < 0.04) l[1] = max(l[1], v.y) } })
     const one = { of: who.outfit, line }; heads.set(who, one); return one
@@ -60,5 +61,5 @@ window.Embrace = (() => {
     if (hug && !lies) { const y = you.rarm.position.y; const m = soft(0.25, 1.1, s) * k; reach(her, 'l', joint(you.body, 0.03, y - 0.06, 0.17), V(-1, 0.35, 0.2), m); reach(her, 'r', joint(you.body, -0.03, y * 0.55, 0.17), V(1, -0.6, 0.2), m) } else if (!hug && !lies) for (const [n, x] of [['r', 0.02], ['l', -0.02]]) reach(her, n, joint(her.body, x, sits ? 0.1 : 0.03, -0.19), V(x * 40, -0.4, 0.5), k)
     her.group.updateMatrixWorld(true); you.group.updateMatrixWorld(true)
   }
-  return { tick, reach }
+  return { reach, tick, reach }
 })()

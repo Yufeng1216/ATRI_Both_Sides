@@ -53,6 +53,7 @@ const Manual = (() => {
     { title: '节日的街景', now: chosen.fest || '', of: [['', '跟着电脑日历'], ['none', '不要'], ...Season.FESTS.map((k) => [k, Season.FEST[k]])], set: (v) => { chosen.fest = v; changed = true } },
     { title: '回到电脑时钟的样子', go: () => { chosen.season = chosen.fest = ''; changed = true; M.say('clock', null); M.open(false) } },
     ...(window.Vr && (Vr.can || Vr.on) ? [{ title: 'VR', word: Vr.on ? '回到平面' : '戴上头显', go: () => { M.open(false); if (Vr.on) Vr.stop(); else Vr.start().catch((e) => console.warn('VR: ' + e.message)) } }, { title: 'VR 走动时边缘变暗', now: Vr.set.edge ? 'on' : 'off', of: [['on', '开'], ['off', '关']], set: (v) => { Vr.set.edge = v === 'on'; Vr.keep() } }] : []), // (vr.js)
+    ...(window.HerBody && HerBody.has ? [{ title: '亚托莉的样子', now: HerBody.now(), of: [['model', '3D 模型'], ['doll', '手工小人']], set: (v) => HerBody.pick(v) }] : []), // (her_body.js)
     ...theirs.map((s) => ({ title: s.title, now: s.now, of: s.of, set: (v) => { s.now = v; M.say('setting', { name: s.name, value: v }) } }))
   ]
   const draw = () => {

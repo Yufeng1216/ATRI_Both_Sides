@@ -15,6 +15,7 @@ import re
 import sys
 import threading
 import time
+import traceback
 
 for _out in (sys.stdout, sys.stderr):  # her log (app/launch.pyw) takes every character there is
     if hasattr(_out, "reconfigure"):
@@ -102,12 +103,15 @@ from menus import Menus
 from phone_call import PhoneCall
 from playback import Playback
 from voice_chat import VoiceChat
+from form import Form
 from features import Browse, CameraGlance, Floor, Home, IdleTalk, Peek, RunnerPlay, Thoughts
 from ears import Ears
 from heartbeat import Heartbeat
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
 from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
-from outfits import ALIASES as OUTFIT_ALIASES, DEFAULT_OUTFIT, NIGHT_OUTFIT, OUTFITS, OutfitRenderer
+import motions
+import outfits
+from outfits import OutfitRenderer
 import reactions
 from smoke import SmokeCloud
 from status import Status
@@ -267,6 +271,8 @@ class AtriWidget(QOpenGLWidget):
     stroked = pyqtSignal()             # mouse rubbed back and forth over her head
     menu_requested = pyqtSignal(QPoint)
     moved = pyqtSignal()
+    arrived = pyqtSignal()             # her 3D body has been read and could be shown
+    broken = pyqtSignal(str)           # her 3D body cannot be shown (form.py puts her back)
 
     def __init__(self):
         super().__init__()
@@ -281,6 +287,12 @@ class AtriWidget(QOpenGLWidget):
         self.lip_sync = float(config["lip_sync_strength"])
         self.anim = Animator()
         self.outfit = OutfitRenderer()
+        self.flat = self.anim, self.outfit  # how she moves and what she wears as Live2D
+        self.solid = None  # her 3D body (body3d/avatar.py) while she has that form (form.py)
+        self.veiled = False  # the 3D body is still being read: Live2D is seen meanwhile
+        self._gone, self._last_frame = [], None  # bodies to be cleared away with the GL context at hand
+        self.feet_x = FEET_CENTER_X
+        self._size = None  # (height given by _fit, how much larger than in the settings)
         self.setMouseTracking(True)
         self._rub_dir = 0
         self._rub_x = None
@@ -295,11 +307,52 @@ class AtriWidget(QOpenGLWidget):
         self._click_timer.timeout.connect(self.clicked.emit)
 
         self._frame_timer = QTimer(self)
-        self._frame_timer.timeout.connect(self.update)
+        self._frame_timer.timeout.connect(self._frame)
         self._frame_timer.start(16)
 
     # ----- GL -----
+    def wear_body(self, solid):
+        """Another body: the 3D one, or None for Live2D. The one before is cleared away with the next picture."""
+        if self.solid is not None:
+            self._gone.append(self.solid)
+        self.solid, self.veiled, self._told = solid, solid is not None and self.model is not None, False
+        self.anim, self.outfit = (solid.anim, solid.outfit) if solid else self.flat
+        self.feet_x = solid.FEET_X if solid else FEET_CENTER_X
+        if not self.veiled:
+            self._fit()
+
+    def unveil(self):
+        """The 3D body takes the place of the picture."""
+        if self.veiled:
+            self.veiled = False
+            self._fit()
+
+    def _fit(self):
+        """A window of the right shape round the same feet."""
+        solid, pg = self.solid, self.geometry()
+        high = float(config["avatar_height"])
+        shape = solid.WIDE if solid else float(config["avatar_width"]) / high
+        grown = self._size[1] if self._size else pg.height() / high  # what the wheel has made of her
+        if self._size and abs(pg.height() - self._size[0]) > 1:
+            grown *= pg.height() / self._size[0]
+        h = round(high * grown * (solid.HIGH if solid else 1.0))
+        w, feet = round(h * shape), pg.left() + pg.width() * (FEET_CENTER_X if solid else 0.5)
+        self.setGeometry(round(feet - w * self.feet_x), pg.bottom() + 1 - h, w, h)
+        self._size = h, grown
+        self.moved.emit()
+        self.update()
+
+    def _frame(self):
+        now = time.time()
+        if self.solid is not None and not self.veiled:
+            self.solid.tick(now, min(0.1, now - (self._last_frame or now)))
+        self._last_frame = now
+        self.update()
+
     def initializeGL(self):
+        self.model = None  # read with the first picture of it, so not at all while she is 3D
+
+    def _load_model(self):
         live2d.glInit()
         self.model = live2d.LAppModel()
         self.model.LoadModelJson(os.path.join(os.getcwd(), LIVE2D_DIRECTORY, config["live2d_model"]))
@@ -313,15 +366,18 @@ class AtriWidget(QOpenGLWidget):
 
     LOOK_RESET_SECONDS = 1.0  # mouse still this long: she looks straight ahead again
 
-    def _look_at_cursor(self):
-        """Eyes and head follow the mouse while it moves, and turn back to the front
-        once it has been still for a second (Live2D eases the turn either way)."""
-        now = time.time()
+    def cursor_seen(self, now):
+        """Where the mouse is in her window; None once it has been still for a second."""
         pos = QCursor.pos()
         if pos != getattr(self, "_last_cursor", None):
             self._last_cursor, self._cursor_moved = pos, now
-        if now - getattr(self, "_cursor_moved", 0.0) < self.LOOK_RESET_SECONDS:
-            cursor = self.mapFromGlobal(pos)
+        return self.mapFromGlobal(pos) if now - getattr(self, "_cursor_moved", 0.0) < self.LOOK_RESET_SECONDS else None
+
+    def _look_at_cursor(self):
+        """Eyes and head follow the mouse while it moves, and turn back to the front
+        once it has been still for a second (Live2D eases the turn either way)."""
+        cursor = self.cursor_seen(time.time())
+        if cursor is not None:
             self.model.Drag(cursor.x(), cursor.y())
         else:
             self.model.Drag(self.width() / 2, self.height() / 2)
@@ -331,16 +387,24 @@ class AtriWidget(QOpenGLWidget):
             self.model.Resize(w, h)
 
     def paintGL(self):
-        if not self.model:
-            live2d.clearBuffer(0.0, 0.0, 0.0, 0.0)
+        while self._gone:
+            self._gone.pop().close()
+        if self.solid is not None and not self.veiled:
+            self._paint_solid()
             return
+        if self.veiled and not self._told and (self.solid.ready or self.solid.failed):
+            self._told = True
+            self.broken.emit(self.solid.failed) if self.solid.failed else self.arrived.emit()
+        if not self.model:
+            self._load_model()
+            self.model.Resize(self.width(), self.height())
         self._look_at_cursor()
         # live2d-py does not restore parameters between frames, so values added last
         # frame would pile up. Put everything we touched back to its default first.
         for pid in self._touched:
             self.model.SetParameterValue(pid, self.param_defaults.get(pid, 0.0))
         self.model.Update()
-        params, dy, dscale = self.anim.frame(time.time())
+        params, dy, dscale = self.flat[0].frame(time.time())
         for pid, value in params.items():
             self.model.AddParameterValue(pid, value)
         self._touched = set(params)
@@ -350,8 +414,23 @@ class AtriWidget(QOpenGLWidget):
             self.model.AddParameterValue(StandardParams.ParamMouthOpenY,
                                          self.wav.GetRms() * self.lip_sync)
             self._touched.add(StandardParams.ParamMouthOpenY)
-        self.outfit.apply_params(self.model)
-        self.outfit.paint(self, self.model, lambda: live2d.clearBuffer(0.0, 0.0, 0.0, 0.0))
+        self.flat[1].apply_params(self.model)
+        self.flat[1].paint(self, self.model, lambda: live2d.clearBuffer(0.0, 0.0, 0.0, 0.0))
+
+    def _paint_solid(self):
+        self.model = None  # Live2D's pictures need not lie on the card meanwhile
+        ratio = self.devicePixelRatioF()
+        try:
+            shown = self.solid.paint(self.defaultFramebufferObject(), round(self.width() * ratio), round(self.height() * ratio))
+            trouble = self.solid.failed
+        except Exception as e:  # noqa: BLE001 - PyQt5 ends the program on an error in here
+            traceback.print_exc()
+            shown, trouble = False, f"{type(e).__name__}: {e}"
+        if not shown:
+            live2d.clearBuffer(0.0, 0.0, 0.0, 0.0)
+        if trouble:
+            self.solid.failed = ""
+            self.broken.emit(trouble)
 
     # ----- expressions and actions -----
     def set_expression(self, name, hold=12.0, flourish=True):
@@ -359,7 +438,11 @@ class AtriWidget(QOpenGLWidget):
 
     def play(self, *names):
         for name in names:
-            self.anim.play(name, time.time())
+            name = motions.can(name)  # what this body does for it
+            if self.solid is not None and name:
+                self.solid.play(name)
+            elif name:
+                self.anim.play(name, time.time())
 
     def start_lipsync(self, path):
         self.wav.Start(path)
@@ -384,6 +467,8 @@ class AtriWidget(QOpenGLWidget):
             self._shake_anchor, self._shake_dir, self._shake_turns = e.globalPos(), (0, 0), []
 
     def region_at(self, pos):
+        if self.solid is not None and not self.veiled:
+            return self.solid.region_at(pos.x(), pos.y())
         return body_region(pos.x() / max(1, self.width()), pos.y() / max(1, self.height()))
 
     def mouseMoveEvent(self, e):
@@ -396,7 +481,7 @@ class AtriWidget(QOpenGLWidget):
                 self.move(self._press_window + delta)
                 self.moved.emit()
                 self._track_shake(e.globalPos())
-                if not any(n == "晃腿" for n, _ in self.anim.actions):
+                if self.solid is None and not any(n == "晃腿" for n, _ in self.anim.actions):
                     self.play("晃腿")  # legs dangle while she is carried
             return
         self._track_rub(e.pos())
@@ -444,6 +529,8 @@ class AtriWidget(QOpenGLWidget):
             else:
                 self.drag_finished.emit((e.globalPos() - self._press_global).manhattanLength())
             self._press_global = None
+            if self.solid is not None and self._dragged:
+                self.solid.stroll.put()
 
     def mouseDoubleClickEvent(self, e):
         if e.button() == Qt.LeftButton:
@@ -592,11 +679,12 @@ class Atri(QObject):
                        if self.on_phone() else h())
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
-        self.set_outfit(self.state.get("outfit", DEFAULT_OUTFIT), save=False, animate=False)
+        self.preview = None
+        self.form = Form(self, config)  # Live2D or 3D (form.py)
+        self.form.begin()
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._idle_animation)
         self.anim_timer.start(1000)
-        self.preview = None
         self.engine_ready = False
 
         self.menus.setup_tray(self)
@@ -776,7 +864,7 @@ class Atri(QObject):
         area, pg = self._screen_area(), self.avatar.geometry()
         if self.call.active:  # on a call the phone pill sits alone, centred under her feet
             w = VoiceIsland.WIDTHS["call"]
-            cx = pg.left() + int(pg.width() * FEET_CENTER_X)
+            cx = pg.left() + int(pg.width() * self.avatar.feet_x)
             cx = min(max(cx, area.left() + w // 2), area.right() - w // 2)
             y = min(pg.bottom() + 4, area.bottom() - VoiceIsland.HEIGHT - 4)
             self.island.place(cx, y, center=True)
@@ -784,7 +872,7 @@ class Atri(QObject):
         width = max(260, min(420, int(pg.width() * 0.9)))
         self.input_bar.setFixedWidth(width)
         # She stands a little right of the window centre (feet at ~0.47-0.62 of its width).
-        x = pg.left() + int(pg.width() * FEET_CENTER_X) - width // 2
+        x = pg.left() + int(pg.width() * self.avatar.feet_x) - width // 2
         x = min(max(x, area.left()), area.right() - width)
         y = min(pg.bottom() + 4, area.bottom() - self.input_bar.height() - 4)
         self.input_bar.move(x, y)
@@ -1004,9 +1092,9 @@ class Atri(QObject):
             if name.startswith(OUTFIT_TAG_PREFIX):
                 self.set_outfit(name[len(OUTFIT_TAG_PREFIX):])
             elif name == "换睡衣":
-                self.set_outfit(NIGHT_OUTFIT)
+                self.set_outfit(outfits.for_night())
             elif name == "换回衣服":
-                self.set_outfit(self.state.get("day_outfit", DEFAULT_OUTFIT))
+                self.set_outfit(self.form.day())
             else:
                 self.avatar.play(name)
         if flourish or actions:
@@ -1154,7 +1242,7 @@ class Atri(QObject):
         text = self.mood.status_line()
         self.history.add_line("系统", text.replace("\n", "；"))
         pg = self.avatar.geometry()
-        self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.32)),
+        self._float(text, QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.top() + int(pg.height() * 0.32)),
                     rise=60, seconds=4.5, size=13, end_scale=0.9)
 
     def _float(self, text, center, **kw):
@@ -1180,7 +1268,7 @@ class Atri(QObject):
         """A short status line: in the bubble when she is quiet, floating when she talks."""
         if self._busy():
             pg = self.avatar.geometry()
-            self._float(text, QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.top() + int(pg.height() * 0.35)),
+            self._float(text, QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.top() + int(pg.height() * 0.35)),
                         rise=50, seconds=3.0, size=13, end_scale=0.9)
         else:
             self._show_bubble(text)
@@ -1195,7 +1283,7 @@ class Atri(QObject):
             center = QPoint(g.center().x(), g.top() - 18)
         else:
             pg = self.avatar.geometry()
-            center = QPoint(pg.left() + int(pg.width() * FEET_CENTER_X), pg.bottom() - 30)
+            center = QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.bottom() - 30)
         short = text if len(text) <= 30 else text[:29] + "…"
         self._float(short, center, rise=170, seconds=2.8, size=14)
 
@@ -1204,7 +1292,7 @@ class Atri(QObject):
         if abs(delta) < 1.5:
             return
         pg = self.avatar.geometry()
-        center = QPoint(pg.left() + int(pg.width() * (FEET_CENTER_X + 0.12)), pg.top() + int(pg.height() * 0.38))
+        center = QPoint(pg.left() + int(pg.width() * (self.avatar.feet_x + 0.12)), pg.top() + int(pg.height() * 0.38))
         color = (255, 120, 150) if delta > 0 else (170, 170, 185)
         self._float(f"♥ {delta:+.0f}", center, rise=70, seconds=1.8, size=16, color=color, pill=False, end_scale=0.8)
 
@@ -1292,16 +1380,12 @@ class Atri(QObject):
         safe_file.write_json(config["state_file"], self.state)
 
     def set_outfit(self, name, save=True, animate=True):
-        name = OUTFIT_ALIASES.get(name, name)
-        if name not in OUTFITS:
-            name = DEFAULT_OUTFIT  # e.g. an outfit saved in state.json that no longer exists
+        name = outfits.named(name) or outfits.everyday()  # e.g. an outfit saved in state.json that no longer exists
         if animate and config.get("outfit_smoke", True) and self.avatar.isVisible() and name != self.avatar.outfit.name:
             self.smoke.play(self.avatar.geometry, lambda: self.avatar.outfit.set_outfit(name))  # changes behind the smoke
         else:
             self.avatar.outfit.set_outfit(name)
-        self.state["outfit"] = name
-        if OUTFITS[name]["garment"] != "camisole":
-            self.state["day_outfit"] = name
+        self.form.wears(name)
         if save:
             self._save_state()
 
@@ -1358,7 +1442,7 @@ class Atri(QObject):
             night = hour >= 23 or hour < 7
             if self.pajama_state is not None and night != self.pajama_state:
                 # Only at the 23:00 / 07:00 boundaries, so a manual choice is kept otherwise.
-                self.set_outfit(NIGHT_OUTFIT if night else self.state.get("day_outfit", DEFAULT_OUTFIT))
+                self.set_outfit(outfits.for_night() if night else self.form.day())
             self.pajama_state = night
         if not config["idle_animations"] or not self.avatar.isVisible():
             return
@@ -1368,7 +1452,7 @@ class Atri(QObject):
         self.next_idle_anim = now + random.uniform(10, 25)
 
     def show_preview(self):
-        if self.preview is None:
+        if self.preview is None or self.preview.form != motions.form():
             self.preview = PreviewPanel(self.avatar, self.set_outfit)
         self.preview.show()
         self.preview.raise_()

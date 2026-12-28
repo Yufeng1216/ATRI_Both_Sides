@@ -4,10 +4,10 @@
 // when is an editable list of occasion and temperature tags.
 'use strict'
 const Closet = require('./residents_closet')
-const profile = (who) => ({ id: who.id, list: Closet.list(who) })
+const profile = (who) => { const list = Closet.list(who); return { id: who.id, list, turns: who.turns || list.length > 12 } }
 
 function pick (who, { hour = 12, month, date = '', weather = '', warmth, place = '', block = '' } = {}) {
-  const { id, list } = profile(who)
+  const { id, list, turns } = profile(who)
   const day = date instanceof Date ? date.toISOString().slice(0, 10) : String(date).split('T')[0]
   const m = Number(month || day.split('-')[1])
   const has = (o, tag) => o.when?.includes(tag)
@@ -15,7 +15,7 @@ function pick (who, { hour = 12, month, date = '', weather = '', warmth, place =
   // Somebody with a cupboard full goes through all of it, a day or half of one each; the others keep to the one thing they have for it.
   const days = Math.floor(Date.parse(day + 'T00:00:00Z') / 86400000) || 0
   const turn = all => all[(days + part * 7) % all.length]?.id
-  const first = tag => { const all = list.filter(o => has(o, tag)); return list.length > 12 ? turn(all) : all[0]?.id }
+  const first = tag => { const all = list.filter(o => has(o, tag)); return turns ? turn(all) : all[0]?.id }
   const where = typeof place === 'string' ? place : [place?.name, place?.does, place?.kind].join(' ')
   const what = typeof block === 'string' ? block : block?.name || ''
   const home = place?.bed || place?.home === true || /^(home|bed|家|家里|在家|卧室)$/.test(where)
@@ -48,7 +48,7 @@ function pick (who, { hour = 12, month, date = '', weather = '', warmth, place =
   for (const c of [id, day, m, hour < 12 ? 0 : hour < 18 ? 1 : 2].join('/')) hash = (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0
   const pool = list.filter(o => has(o, '日常') || (hot && has(o, '轻装')))
   if (hot) pool.push(...list.filter(o => has(o, '轻装')))
-  if (list.length > 12 && pool.length) return turn(pool)
+  if (turns && pool.length) return turn(pool)
   return pool[hash % pool.length]?.id || list[0]?.id || 'original'
 }
 

@@ -20,7 +20,7 @@ const there = (model, id) => fs.existsSync(path.join(AT, `${model}${id === 'orig
 // → [{ id, name, looks, when }]
 function list (who) {
   const all = labels(who.model); const mine = who.wardrobe || []; if (!all) return mine.filter((w) => w.name)
-  return mine.filter((w) => all[w.id] && there(who.model, w.id)).map((w) => { const o = all[w.id]; return { id: w.id, name: o.name, group: o.group, looks: `${o.name}（${words(o)}）`, when: [...(DAYS[o.group] || ['日常']), ...(o.group !== '睡衣居家' && warm(o) > 0.75 ? ['保暖'] : []), ...(o.group !== '睡衣居家' && warm(o) < 0.4 ? ['轻装'] : [])] } })
+  return mine.filter((w) => all[w.id] && there(who.model, w.id)).map((w) => { const o = all[w.id]; const name = w.name || o.name; return { id: w.id, name, group: o.group, looks: `${name}（${words(o)}）`, when: w.when || [...(DAYS[o.group] || ['日常']), ...(o.group !== '睡衣居家' && warm(o) > 0.75 ? ['保暖'] : []), ...(o.group !== '睡衣居家' && warm(o) < 0.4 ? ['轻装'] : [])] } })
 }
 const sleeps = (o) => !!o && (o.when || []).includes('睡觉')
 // for the model: [[id, what one sees]]
