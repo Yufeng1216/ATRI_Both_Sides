@@ -231,7 +231,7 @@ flowchart LR
 ```mermaid
 flowchart LR
     SH["shapes.js<br/>造型工具，把东西贴着球面放好"] --> CR["crafts、sculpt、signs、shelters<br/>单车和雕像、人物造型、招牌、候车亭"]
-    CR --> HM["props.js<br/>家：home_house、garden、shore、meadow、kite、mirror"]
+    CR --> HM["props.js<br/>家：home_house、garden、swing_ride、shore、meadow、kite、mirror"]
     CR --> ST["stories.js<br/>另外六颗星球"]
     TW["town.js<br/>沿街一栋挨一栋排房子"] --> TK["东京（见下）"] --> ST
     TW --> BA["和平谷<br/>bamboo_town、noodles（鹅面馆）、<br/>bamboo_shops（武馆等）、bamboo_yard"] --> ST

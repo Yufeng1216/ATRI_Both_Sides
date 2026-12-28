@@ -35,7 +35,7 @@ const Props = (() => {
   P.tick = (t, dt, night, her, here, yours = '') => {
     if (!P.scene || here !== 'home') return
     { const anyone = (pose) => her.pose.includes(pose) || yours.includes(pose); P.quilts[0].visible = her.pose.includes('sleep'); P.quilts[1].visible = yours.includes('sleep')
-      P.swing.rotation.x = anyone('swing') ? Math.sin(t * 2) * 0.5 : Math.sin(t * 0.9) * 0.05
+      P.swing.rotation.x = anyone('swing') ? SwingRide.angle(t) : Math.sin(t * 0.9) * 0.05
       const b = P.boat; if (her.pose.includes('sail')) { b.position.x = her.pos.x; b.position.z = her.pos.z; b.rotation.y = her.yaw }
       b.position.y = -1.05 + Math.sin(t * 1.4) * 0.05; b.rotation.z = Math.sin(t * 1.1) * 0.05
     }

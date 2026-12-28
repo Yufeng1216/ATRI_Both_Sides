@@ -2,7 +2,7 @@
 // puts everything together: our block pictures, the people, the camera, and you, when you come
 // in yourself. planet.js wraps the world round a ball, sky.js is what is outside it, props.js
 // her things, talk.js the talking.
-/* global Redress, Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, HerBody, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
+/* global SwingRide, Redress, Season, Thunder, Drowse, Gestures, Bullet, Shinkansen, KyotoAir, CameraEase, Carry, Measure, Sight, Signs, Dial, StreetSound, StreetGlow, WeatherShow, Doors, Lookout, THREE, Person, HerBody, Blocky, Planet, Steer, Worlds, Props, Eye, Sky, Stories, Whale, Fx, Talk, Globe, Sound, Crowd, Music, Station, HerEyes, CarMirrors, CarRear, Piecemeal, Guide, Pad, Manual, Residents, io */
 'use strict'
 const $ = (id) => document.getElementById(id)
 const me = { on: false, yaw: 0, pitch: -0.15 }
@@ -112,9 +112,7 @@ function before (renderer, camera) {
   Measure.fit(you, her)
   Car.carry(her); her.update(dt, t); you.update(dt, t); Embrace.tick(her, you, t); Carry.show(dt, you); Car.show(scene, dt, here, me.on && cam.far < 1.3, Sky.night || 0, me.on && you.placed && !you.riding ? you.pos : null, (me.on ? you : her).pos)
   over.camera = camera
-  for (const who of [her, you]) if (who.pose.includes('swing')) { // whoever sits on it goes with it
-    const a = Math.sin(t * 2) * 0.5; who.group.position.set(-3.5, 67.45 - Math.cos(a) * 2.72 - 0.24, -5.6 - Math.sin(a) * 2.72); who.group.rotation.x = -a; who.group.updateMatrixWorld(true)
-  }
+  for (const who of [her, you]) SwingRide.tick(who, t)
   const seatTurn = Tabby.hold(her); if (!me.on && seatTurn) cam.yaw += seatTurn
   if (turns && Vr.on) { Vr.face(turns.yaw); turns = null } if (turns) { me.yaw += Math.atan2(Math.sin(turns.yaw - me.yaw), Math.cos(turns.yaw - me.yaw)) * (1 - Math.exp(-dt * 4.5)); me.pitch *= Math.exp(-dt * 3); if (performance.now() > turns.till) turns = null }
   me.yaw = Tabby.hold(you, me.yaw); her.talking = Talk.speaking(); her.settle(); you.settle(); Ink.wrap(renderer, fit, (draw, what, eye) => { Mirror.draw(renderer, draw, what, eye, here === 'home' && !flying, [[her.group, her.placed], [you.group, youHere]], youHere && me.on && cam.now > 1.3 && you.pos.x < 5000 ? Planet.bend(head.set(you.pos.x, you.pos.y + (/sit/.test(you.pose) ? 1.05 : 1.45) * (you.size || 1), you.pos.z)) : null); HerEyes.draw(renderer, draw, what, eye, her, you, youHere); const seated = me.on && cam.now < 1.3 && Car.on; CarRear.draw(renderer, what, Car, seated, you); CarMirrors.draw(renderer, what, eye, Car, seated, you); Piecemeal.run(renderer, draw) })

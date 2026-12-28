@@ -231,7 +231,7 @@ All one sees in the window is drawn by `home/page/`; the world itself has only t
 ```mermaid
 flowchart LR
     SH["shapes.js<br/>the drawing kit, lays things on the ball"] --> CR["crafts, sculpt, signs, shelters<br/>bicycles and statues, figures, boards, bus shelters"]
-    CR --> HM["props.js<br/>home: home_house, garden, shore, meadow, kite, mirror"]
+    CR --> HM["props.js<br/>home: home_house, garden, swing_ride, shore, meadow, kite, mirror"]
     CR --> ST["stories.js<br/>the other six planets"]
     TW["town.js<br/>lines the streets with houses, wall to wall"] --> TK["东京 (see below)"] --> ST
     TW --> BA["和平谷<br/>bamboo_town, noodles (the goose's noodle house),<br/>bamboo_shops (kung fu hall and more), bamboo_yard"] --> ST
