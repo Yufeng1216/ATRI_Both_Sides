@@ -104,7 +104,7 @@ const Residents = (() => {
       if (guest && guest.id !== p.id && q && !q.world && !q.sky && Planet.of(q.x) === Planet.of(guest.pos.x) && Walk.apart(Planet.of(q.x), guest.pos, q) < 14) far = Math.min(far, SEE - 1)
       if (far > DONE) { leave(p); p.b.style.opacity = 0; continue }
       if (!p.who) { if (far > SEE) continue; body(p, q.yaw || 0) }
-      if (ResidentVoice.who === p.id) { ResidentVoice.tick(far, p.who && p.who.placed ? p.who.pos : null); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
+      if (ResidentVoice.who === p.id) { ResidentVoice.tick(far); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
       const w = p.who; w.group.visible = far < SEE && !(camera && inside(camera, q)); if (!w.group.visible) continue
       // sitting down and getting up: over there within half a second
       const k = Math.min(1, (clock - p.since) / 450); if (k < 1 && p.was && w.placed && p.s.kind !== 'ride' && w.pos.distanceTo(spot.set(q.x, q.y, q.z)) < 3) w.pos.lerp(spot, 1 - Math.exp(-dt * 9)); else w.pos.set(q.x, q.y, q.z)
