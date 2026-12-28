@@ -8,7 +8,7 @@ import random
 import re
 
 WHAT = {  # name in home/life.js: (what it is, how likely without a model by day, in the evening)
-    "comb": ("在梳妆台前梳头发", 2, 2), "dress": ("换衣服（outfit 选一套）", 1, 0),
+    "comb": ("在梳妆台前梳头发", 2, 2), "dress": ("换衣服（从【你的衣柜】里选一件）", 1, 0),
     "piano": ("弹钢琴", 2, 3), "desk": ("在书桌前写写画画", 1, 4), "read": ("坐在床边看书", 2, 3),
     "tidy": ("铺床、抱鲸鱼玩偶", 1, 2), "sleep": ("在贝壳床上睡觉", 0, 1),
     "letter": ("给主人写信，投进鲸鱼信箱", 1, 1), "water": ("给蓝绣球浇水", 2, 1),
@@ -18,7 +18,7 @@ WHAT = {  # name in home/life.js: (what it is, how likely without a model by day
     "rabbits": ("喂兔子", 2, 1), "cat": ("陪小白猫玩", 2, 2), "dance": ("在草地上跳舞", 1, 1),
     "bubbles": ("吹肥皂泡", 1, 1), "stars": ("用望远镜看星星（天黑才看得到）", 0, 3),
     "lighthouse": ("到灯塔边看整颗小星球", 1, 1), "fish": ("在栈桥钓鱼，再放回海里", 1, 1),
-    "sail": ("驾小帆船出海转一圈", 1, 0), "swim": ("换泳装游泳", 1, 0), "shells": ("在沙滩捡贝壳", 1, 0),
+    "sail": ("驾小帆船出海转一圈", 1, 0), "swim": ("下海游泳", 1, 0), "shells": ("在沙滩捡贝壳", 1, 0),
     "castle": ("堆沙堡", 1, 0), "sunbathe": ("在躺椅上晒太阳", 1, 0),
     "bottle": ("写张纸条装进漂流瓶扔进海里", 1, 1), "sea": ("坐在栈桥尽头看海", 1, 3),
     "busstop": ("去星球另一边的大肥鱼巴士站坐坐", 1, 1), "kite": ("在草地上放风筝", 1, 0),
@@ -86,14 +86,14 @@ PLACE = (f"{STORY}。你现在就在那里。这是主人在电脑里搭的虚�
 DOES = {"go": "go_to", "use": "use", "take": "take", "give": "give", "put": "put_down", "act": "act", "wait": "wait_here", "wear": "dress", "ride": "ride", "say": "say"}
 VERBS = """动词（do）和它的对象（what）：
 go 走到某人或某样东西旁边（“主人”、一个居民的名字、“花店”）；use 去做一件事或用一样东西（【能做的事】里的英文名，或者用自己的话说，如“坐在窗边喝咖啡”；手里的东西也能吃掉喝掉）；
-take 拿起一样东西，会自己走到有它的地方（“汽水”“书”）；give 把手里的递给谁（what 写给谁）；put 放下手里的东西；act 用自己的话说身体怎么动（“踮脚挥手”）；
-wear 换一件衣服（英文名）；ride 坐车去另一颗星球（星球的英文名）；wait 等几秒（写数字）；say 说一句话。"""
+take 拿起一样东西，会自己走到有它的地方（“汽水”“书”）；give 把手里的递给谁（what 写给谁）；put 放下手里的东西；act 身体做一个动作（从【身体会做的动作】里选）；
+wear 换一件衣服（【你的衣柜】里的英文名）；ride 坐车去另一颗星球（星球的英文名）；wait 等几秒（写数字）；say 说一句话。"""
 MOST = 6  # steps of one plan
 
 RULES = """【现在要做的】
 你在自己的小星球上过日子。根据现在的时间、心情、刚做过的事，决定接下来想做的一件事。过日子要有前因后果，不重复刚做过的。身体和心里的感觉、刚刚注意到的东西是真的，常常就是下一件事的由头：累了就歇，闷了就去玩，想人了就去找人。
 接下来的事要和刚做完的接得上：先想想附近、同一颗星球上顺手能做的，或者由刚才那件事引出来的（钓完鱼坐下看海，跳完舞去喝茶），不要突然跑去做毫不相干的事。
-主人叫你做的事做完了，就多在那里待一会儿，或者去找他，别马上走开。困了也有个过程：先回家，梳头、换睡衣，最后才睡；深夜没人陪的时候再去睡。
+主人叫你做的事做完了，就多在那里待一会儿，或者去找他，别马上走开。困了也有个过程：先回家，梳头、换上睡觉穿的，最后才睡；深夜没人陪的时候再去睡。
 想去别的星球玩就去，会自动坐大肥鱼巴士（东京和京都之间是新干线）；去了就在那里多待一两件事再走，别老待在一颗星球上，也别总不回家。
 主人也来玩的时候，跟不跟着他看你自己的心情：有时想黏着他（follow），有时想自己玩自己的；你们可以在不同的星球上，不用总凑在一起。
 人不会每做一件事都说出口：“say”和“then”多数时候都留空字符串，安安静静地做就好；真的冒出一句想说的才写。主人在睡觉时两句都留空。
@@ -234,7 +234,7 @@ def told(what, more):
     if what == "ride":
         return f"去{NAMES.get(more.get('to'), '')}"
     if what == "dress" and more.get("outfit"):
-        return f"换上{OUTFITS.get(more['outfit'], '')}"
+        return f"换上{OUTFITS.get(more['outfit'], '').split('（')[0]}"
     if what in WHAT:
         return WHAT[what][0]
     thing = more.get("thing", "")
@@ -266,14 +266,18 @@ def picture(answer):
 
 
 def state(now, outfit, did, you="", planet="home", first=False, comes_from=""):
-    return (f"【现在】{now}。你在{PLANETS.get(planet, PLANETS['home'])}，穿着{OUTFITS.get(outfit, '水手服')}。"
+    return (f"【现在】{now}。你在{PLANETS.get(planet, PLANETS['home'])}，穿着{(OUTFITS.get(outfit) or next(iter(OUTFITS.values()))).split('，适合')[0]}。"
             + (you or "主人不在，你一个人。")
             + ("这是你第一次来：主人刚把这个家做好送给你，一切都是新的。" if first else "")
             + "\n【刚才做过】" + ("；".join(did[-8:]) or "（刚到家）") + (f"\n{comes_from}" if comes_from else ""))
 
 
-def hangs(wears):
-    """What her home found in the cupboard: {id: what one sees} (home/her_wardrobe.js)."""
+MOVES = []  # what her body can do in there, by name
+
+
+def hangs(wears, moves=()):
+    """What her home found: in the cupboard, {id: what one sees} (home/her_wardrobe.js), and of what her body can do (home/acts.js)."""
+    MOVES[:] = moves or MOVES
     if wears:
         OUTFITS.clear()
         OUTFITS.update(wears)
@@ -297,7 +301,7 @@ def decide(ask, persona, can, where, now, hour, outfit, recent, did, you="", wit
     menu = "\n".join(f"{PLANETS.get(k, '在哪都行')}{'，你就在这里' if k == planet else ''}：{'；'.join(v)}" for k, v in groups.items())
     menu += f"\n吃喝（{'你刚吃过，不饿' if ate else '饿了、馋了再去'}）：{'；'.join(foods)}" if foods else ""
     try:
-        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}{about}\n【能做的事】\n{menu}" + (f"\n【你的衣柜】{cupboard(outfit)}" if "dress" in can else ""),
+        step = read(ask(f"{persona}\n\n{PLACE}\n\n{RULES}", f"{state(now, outfit, did, you, planet, first, comes_from)}{about}\n【能做的事】\n{menu}" + (f"\n【身体会做的动作】{'、'.join(MOVES)}" if MOVES else "") + (f"\n【你的衣柜】{cupboard(outfit)}" if "dress" in can else ""),
                         max_tokens=320, temperature=1.0, timeout=(5, 60)), can)
         if step:
             return step

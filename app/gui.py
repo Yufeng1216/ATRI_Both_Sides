@@ -633,6 +633,7 @@ class Atri(QObject):
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.home.visited.connect(self.phone.home_changed)
+        self.form = Form(self, config)  # Live2D or 3D (form.py); the menus ask it
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
         screen = self.app.primaryScreen().availableGeometry()
@@ -680,7 +681,6 @@ class Atri(QObject):
             if not self.hotkeys.register(combo, handler):
                 self.history.add_line("系统", f"快捷键 {combo} 被别的程序占用了，可以在 config.yaml 的 hotkeys 里换一个。")
         self.preview = None
-        self.form = Form(self, config)  # Live2D or 3D (form.py)
         self.form.begin()
         self.anim_timer = QTimer(self)
         self.anim_timer.timeout.connect(self._idle_animation)

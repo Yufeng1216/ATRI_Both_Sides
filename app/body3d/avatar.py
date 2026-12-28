@@ -62,8 +62,8 @@ class Wearing:
 
 
 class Solid:
-    WIDE = 0.92      # her window's width as a share of its height: arms and hair need more room than the Live2D picture
-    HIGH = 1.16      # and higher than that one's, so that she herself is as tall in either form
+    WIDE = 0.88      # her window's width as a share of its height: arms and hair need more room than the Live2D picture
+    HIGH = 1.237     # and higher than that one's, so that she herself is as tall in either form
     FEET_X = 0.5
 
     def __init__(self, avatar, area, may):

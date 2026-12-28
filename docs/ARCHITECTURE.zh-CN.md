@@ -86,8 +86,7 @@ flowchart TD
     B -- "你的话一发出就存，<br/>她的回答说完再存；图片只留文字" --> H["data/history.json"]
     B -- "退出时先清空，再整理记忆；<br/>没做完的下次启动补上" --> LS["last_session.py<br/>data/last_session.json"]
     B -- "一句一句" --> V["voice.py · voice_steps.py<br/>Genie-TTS"]
-    B -- "表情和动作标签" --> L["她的身体：Live2D 或 3D<br/>motions.py、reactions.py、form.py"]
-    L --- B3["body3d/<br/>她的 3D 模型"]
+    B -- "表情和动作标签" --> L["Live2D<br/>motions.py、reactions.py"]
     L -- "换衣服" --> SM["smoke.py<br/>卡通烟雾，藏在烟里换"]
     V --> PB["playback.py"]
     PB --> SUB["subtitles.py"]
@@ -95,7 +94,7 @@ flowchart TD
     PB -- "手机通话时" --> PH["手机<br/>经 phone.py"]
 ```
 
-**桌面上的两种样子。** 右键 → 样子，在 Live2D（没选过就是它）和 3D 之间换，会记住。其它都一样：声音、表情、触摸反应、换衣服、小游戏。`motions.py` 和 `outfits.py` 按她现在的样子回答，所以告诉她的动作列表也跟着变；只有另一种样子才有的动作，换成这边最接近的。`body3d/` 只在选了 3D 时才读：`pack.py` 读她的文件（和 Home 同一份），`rig.py` 骨骼和头发、衣摆的弹簧，`body.py` 做哪个动作、朝哪边、脸上什么表情，`acts.py` 动作列表和每个动作最好看的角度，`draw.py` 画，`stroll.py` 在屏幕上走动，`avatar.py` 把它们接到窗口上。动作一个接一个：先收住、站直、转身，再开始下一个。模型读不了或画不出来时自动换回 Live2D，历史窗口里会写原因。
+**3D 形象，只在有自己的模型文件时才有。** 这个仓库里，她在桌面上是 Live2D，在 Home 里是用代码画的小人。她的 3D 模型不在仓库里（见 [ASSETS.md](../ASSETS.md)），没有那些文件就完全看不到它，菜单里也不会出现。有文件时，右键 → 样子（`form.py`），在 Live2D（没选过就是它）和 3D 之间换，会记住；Home 改用 `her_body.js`、`her_clothes.js`，穿什么由 `her_wardrobe.js` 决定，设置里可以换回小人。其它都一样：声音、表情、触摸反应、换衣服、小游戏。`motions.py` 和 `outfits.py` 按她现在的样子回答，所以告诉她的动作列表也跟着变；只有另一种样子才有的动作，换成这边最接近的。`body3d/` 只在选了 3D 时才读：`pack.py` 读她的文件（和 Home 同一份），`rig.py` 骨骼和头发、衣摆的弹簧，`body.py` 做哪个动作、朝哪边、脸上什么表情，`acts.py` 动作列表和每个动作最好看的角度，`draw.py` 画，`stroll.py` 在屏幕上走动，`avatar.py` 把它们接到窗口上。动作一个接一个：先收住、站直、转身，再开始下一个。模型读不了或画不出来时自动换回 Live2D，历史窗口里会写原因。
 
 `gui.py` 只负责把各部分接起来，上面每一块都是 `app/` 里独立的模块。每轮通话的耗时记在 `data/latency_log.txt`。`genie_data.py` 在安装时下载语音要用的数据；`convert_voice.py` 把 GPT-SoVITS 的声音模型转换成她用的格式；`moved.py` 让整个文件夹换了位置也能启动。
 
@@ -241,7 +240,7 @@ flowchart LR
     ST --> WO
     WO --> HJ["home.js<br/>镜头、输入"]
     SK["sky.js、heavens.js、skyline.js<br/>天空、云和东京远处的灰色楼群，过清晨、白天、黄昏、夜晚；钟点来自 world_clock.js"] --> HJ
-    DL["her_body.js、her_clothes.js<br/>她：3D 模型，穿什么由 her_wardrobe.js 决定；<br/>没有模型文件、或在设置里选了小人时用 doll.js、doll_her.js、doll_seasons.js<br/>her_motion.js：像人一样走、姿势之间慢慢过渡、站着坐着的小动作、会看你"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
+    DL["doll.js、doll_her.js、doll_seasons.js<br/>她：3D 人偶和四季衣服<br/>her_motion.js：像人一样走、姿势之间慢慢过渡、站着坐着的小动作、会看你"] --> PE["people.js<br/>站、走、坐、拿东西、拥抱"] --> HJ
     BL["blocky.js<br/>你：方块人和皮肤"] --> PE
     WK["walk.js<br/>在球面上走、撞、爬、游"] --> SR["steer.js<br/>你的按键，把位置告诉世界"] --> HJ
     WH["whale.js<br/>大肥鱼巴士，绕开中间的星球"] --> HJ

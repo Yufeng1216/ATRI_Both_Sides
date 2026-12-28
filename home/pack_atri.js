@@ -58,20 +58,35 @@ async function studio (T, scene, D, item, colors, say) {
     lapGL: (x, y, z) => { const h = ss(0.665, 0.605, y); if (!h) return null; const ax = abs(x); const fr = ss(-0.03, 0.03, z); const x1 = ax < 0.1 ? ax : 0.1 + 0.045 * (1 - exp(-(ax - 0.1) / 0.045)); const dx = x1 - 0.049; const hang = max(0, x1 - 0.112) * 0.8; const mid = (1 - ss(0, 0.034, ax)) * ss(0.585, 0.5, y); const cz = -0.01 + sqrt(max(0.0048 - dx * dx, 0.0002)) + max(z, 0) * 0.05 - 0.058 * mid; const bz = -0.066 * ss(0, 0.11, -z) + min(z, 0) * 0.12; return [h, sign(x) * x1, y - 0.07 * fr * (1 - 0.8 * ss(0.085, 0.125, x1)) * ss(0.62, 0.53, y), mix(bz, cz, fr) - hang] },
     tierGL: (x, y, z) => { const h = ss(0.75, 0.67, y) * ss(0, 0.04, z); return h ? [h, x, y, z + 0.026] : null }
   }
-  function laps (m) { // → [left, right]: [dx, dy, dz] of every point, or null
-    const vert = [].concat(m.material)[0].userData.vert; const kind = vert && Object.keys(LAPS).find((k) => D[k] === vert); if (!kind) return null; const p = m.geometry.attributes.position; const out = [new Float32Array(p.count * 3), new Float32Array(p.count * 3)]
+  // A skirt that hangs on bones of its own knows nothing of the thighs: from the hips down it goes along with them, as the coat does (looks.js), and lies on the lap the same way
+  const CLINGS = /^lemon_dress$/
+  const cling = (m) => (m.userData.skirt ? (x, y) => { if (y > 0.67) return null; const k = 1 - ss(0.6, 0.67, y); const leg = 0.97 * (1 - ss(0.545, 0.645, y)); const l = ss(-0.055, 0.055, x); return [1 - k, [['Hips', k * (1 - leg)], ['UpperLegL', k * leg * l], ['UpperLegR', k * leg * (1 - l)]]] } : null)
+  // Pieces of two sets, or two layers of one, that would show through one another: the inner one is drawn in a little under the outer (p: its points)
+  function fit (m, set, p, and) {
+    const skin = m === c.own.Body_base; const night = c.worn.includes('hand_me_down_pajamas'); const from = skin && c.worn.some((id) => CLINGS.test(id)) ? 0.46 : night && (skin || !laps(m, p)) ? 0.53 : 0
+    if (from) for (let i = 0; i < p.length; i += 3) { // the shorts on her thighs
+      const k = 1 - 0.45 * ss(from, from + 0.05, p[i + 1]) * (night ? 1 - ss(0.72, 0.8, p[i + 1]) : 1); const x = sign(p[i]) * 0.049; if (abs(p[i]) < 0.13) { p[i] = x + (p[i] - x) * k; p[i + 2] = -0.009 + (p[i + 2] + 0.009) * k }
+    }
+    if (!set) return; const by = set.id === 'lemon_dress' && and.includes('cardigan_tubetop') && m.userData.skirt ? (y) => 1 - 0.27 * ss(0.44, 0.54, y) * (1 - ss(0.76, 0.87, y)) : null; if (!by) return
+    for (let i = 0; i < p.length; i += 3) { const k = by(p[i + 1]); p[i] *= k; p[i + 2] *= k }
+  }
+  function laps (m, at) { // → [left, right]: [dx, dy, dz] of every point, or null
+    const vert = [].concat(m.material)[0].userData.vert; const kind = m.userData.skirt ? 'lapGL' : vert && Object.keys(LAPS).find((k) => D[k] === vert); if (!kind) return null; const p = m.userData.skirt ? { count: at.length / 3, getX: (i) => at[i * 3], getY: (i) => at[i * 3 + 1], getZ: (i) => at[i * 3 + 2] } : m.geometry.attributes.position; const out = [new Float32Array(p.count * 3), new Float32Array(p.count * 3)]
     for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; const to = LAPS[kind](...v); if (!to) continue; const left = kind === 'tierGL' ? 0.5 : ss(-0.055, 0.055, v[0]); for (let k = 0; k < 3; k++) { const d = (to[k + 1] - v[k]) * to[0]; out[0][i * 3 + k] = d * left; out[1][i * 3 + k] = d * (1 - left) } } return out
   }
 
   const done = new Set()
-  // Shoes or a cardigan of another set, worn with this one: its other pieces are not there, nor do they hide any skin (`from`: what is under it below that height is not drawn)
-  async function add (id, { only, hides = 0 }) {
-    const g = await c.load(id); g.cov = {}; const body = c.own.Body_base; const p = body.geometry.attributes.position; body.updateWorldMatrix(true, false); const v = new T.Vector3(); const all = g.had || (g.had = g.hid); g.hid = {}
-    for (const n in all) g.hid[n] = n === 'Body_base' ? all[n].map((h, i) => (h && v.fromBufferAttribute(p, i * 3).applyMatrix4(body.matrixWorld).y < hides ? 1 : 0)) : new Uint8Array(all[n].length)
+  // Shoes or a cardigan of another set, worn with this one: its other pieces are not there, nor do they hide any skin but what is lower than `hides`
+  // and, with `sleeves`, further out than that
+  async function add (id, { only, hides = 0, sleeves = 9 }) {
+    const g = await c.load(id); g.cov = {}; const p = c.own.Body_base.geometry.attributes.rest; const all = g.had || (g.had = g.hid); g.hid = {}
+    for (const n in all) g.hid[n] = n === 'Body_base' ? all[n].map((h, i) => (h && (p.getY(i * 3) < hides || Math.abs(p.getX(i * 3)) > sleeves) ? 1 : 0)) : new Uint8Array(all[n].length)
     for (const part of g.parts) for (const m of part.ms) { if (m.userData.seen === undefined) m.userData.seen = m.visible; m.visible = m.userData.seen && only.includes(m.name) } await c.wear(id)
   }
   async function put (id, { shorts: low, colour = 0, off = [], and = {} } = {}) {
     for (const w of [...c.worn]) if (w !== id) c.off(w); await c.wear(id); for (const w in and) await add(w, and[w]); if (colour) await c.color(id, colour); const h = !!D.hat[id]; ahoge.scale.copy(whole).multiplyScalar(h ? 0.001 : 1); g.g.parts[0].ms[1].visible = !h; c.pose({ raw: 1 }, 0)
+    if (CLINGS.test(id)) for (const part of c.items[id].parts) for (const m of part.ms) if (m.isSkinnedMesh && m.skeleton.bones.some((b) => /skirt/i.test(b.name))) m.userData.skirt = true
+    if (CLINGS.test(id)) { const g = await c.load(id); const p = c.own.Body_base.geometry.attributes.rest; g.hid = { ...g.hid, Body_base: (g.hid.Body_base || new Uint8Array(p.count / 3)).map((h, i) => (h || (Math.abs(p.getX(i * 3)) < 0.2 && p.getY(i * 3) > 0.572 && p.getY(i * 3) < 0.84) ? 1 : 0)) }; c.refresh() } // her hips under it: seated they would show through the cloth
     for (const part of c.items[id].parts) for (const m of part.ms) { if (off.length && off.some((n) => m.name === n)) m.visible = false; if (m.visible && !done.has(m) && !Array.isArray(m.material) && m.material.userData.rest) { done.add(m); painted(m) } }
     [].concat(c.own.Body_base.material).forEach((m, i) => { m.map = bare[i] }); if (low) shorts(low[0], low[1])
     say(`${id}: ` + [id, ...Object.keys(and)].flatMap((w) => c.items[w].parts).flatMap((p) => p.ms.filter((m) => m.visible).map((m) => m.name)).join(', '))
@@ -85,6 +100,6 @@ async function studio (T, scene, D, item, colors, say) {
     for (const kind in HAIR) groups['Hair ' + kind] = { ...HAIR[kind], bones: chains.filter((l) => l.kind === kind).map((l) => bones.findIndex((b) => b.name === l.bones[0].name)).filter((i) => i >= 0), balls: kind === 'ahoge' ? [] : kind === 'side' ? [head] : [head, ...back] }
   }
   const top = D.measure(c).top + 0.011
-  return { c, put, laps, chains, top, sways, pieces: () => g.g.parts[0].ms }
+  return { c, put, laps, cling, fit, chains, top, sways, pieces: () => g.g.parts[0].ms }
 }
 module.exports = { SCRIPTS, studio }

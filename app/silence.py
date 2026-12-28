@@ -28,8 +28,8 @@ def with_leave(prompt):
 
 def gestures(expression, actions):
     """What of it can be seen in Home."""
-    found = [HOME[a] for a in actions or [] if a in HOME]
-    return found[:2] or ([FACE[expression]] if expression in FACE else [])
+    found, new = [HOME[a] for a in actions or [] if a in HOME], [a for a in actions or [] if a not in HOME]
+    return found[:2] or new[:1] + ([FACE[expression]] if expression in FACE else [])  # new: a name this list does not have; home/acts.js looks for the nearest
 
 
 def words(text):

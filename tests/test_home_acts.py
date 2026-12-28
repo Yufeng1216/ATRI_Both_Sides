@@ -89,6 +89,7 @@ class WorldTest(unittest.TestCase):
         self.assertEqual((got["tea"][0], got["far"][0], got["none"], got["items"]), ("home", "sponge", None, ["soda", "book", ""]))
         self.assertGreater(got["near"], 0)
 
+    @unittest.skipUnless(all(os.path.exists(os.path.join(ROOT, "home", "page", "residents", w + ".bin")) for w in ("chiffon", "eku")), "the two sisters are not in the repository")
     def test_two_on_the_whale_there_and_back(self):
         got = node("""
           const { Residents } = require('./residents'); const Fish = require('./residents_whale'); const { places } = require('./places'); const P = require('./page/planet')

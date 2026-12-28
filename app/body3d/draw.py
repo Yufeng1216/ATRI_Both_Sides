@@ -87,9 +87,12 @@ class Mesh:
 
 class Painter:
     SAMPLES = 4
+    TWICE = 2  # painted so many times as large and made small again: thin lines, hair and the edges of what is cut out of her picture stay smooth
 
     def __init__(self):
         self.program = _program()
+        if b"llvmpipe" in (gl.glGetString(gl.GL_RENDERER) or b"").lower():
+            self.TWICE = 1  # the processor alone (gui.py --cpu) has enough to do
         self.at = {n: gl.glGetUniformLocation(self.program, n) for n in ("bones", "look", "line", "size", "paint", "face")}
         self.bones, self.paint, self.meshes, self.sheet, self.dress = int(gl.glGenTextures(1)), 0, [], None, None
 
@@ -105,7 +108,7 @@ class Painter:
         gl.glGenerateMipmap(gl.GL_TEXTURE_2D)
         gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MIN_FILTER, gl.GL_LINEAR_MIPMAP_LINEAR)
         gl.glTexParameteri(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_MAG_FILTER, gl.GL_LINEAR)
-        gl.glTexParameterf(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_LOD_BIAS, -0.6)
+        gl.glTexParameterf(gl.GL_TEXTURE_2D, gl.GL_TEXTURE_LOD_BIAS, -0.3)
         gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
         dress.picture = None  # it lies on the card now
 
@@ -129,17 +132,23 @@ class Painter:
             gl.glFramebufferRenderbuffer(gl.GL_FRAMEBUFFER, spot, gl.GL_RENDERBUFFER, what)
         if gl.glCheckFramebufferStatus(gl.GL_FRAMEBUFFER) != gl.GL_FRAMEBUFFER_COMPLETE:
             raise RuntimeError("no picture to paint on")
-        self.sheet = ((w, h), frame, [int(colour), int(deep)])
+        small, flat = int(gl.glGenFramebuffers(1)), int(gl.glGenRenderbuffers(1))  # where the samples are put together, still as large
+        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, small)
+        gl.glBindRenderbuffer(gl.GL_RENDERBUFFER, flat)
+        gl.glRenderbufferStorage(gl.GL_RENDERBUFFER, gl.GL_RGBA8, w, h)
+        gl.glFramebufferRenderbuffer(gl.GL_FRAMEBUFFER, gl.GL_COLOR_ATTACHMENT0, gl.GL_RENDERBUFFER, flat)
+        self.sheet = ((w, h), frame, [int(colour), int(deep), flat], small)
         return frame
 
     def _tear(self):
         if self.sheet:
-            gl.glDeleteFramebuffers(1, [self.sheet[1]])
-            gl.glDeleteRenderbuffers(2, self.sheet[2])
+            gl.glDeleteFramebuffers(2, [self.sheet[1], self.sheet[3]])
+            gl.glDeleteRenderbuffers(3, self.sheet[2])
             self.sheet = None
 
     def draw(self, skin, look, w, h, onto, line=1.0):
         """skin: Rig.skin(); look: 4x4, from metres to the picture; w, h: pixels; onto: the frame it belongs in."""
+        small, (w, h), line = (w, h), (w * self.TWICE, h * self.TWICE), line * self.TWICE
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self._sheets(w, h))
         gl.glViewport(0, 0, w, h)
         gl.glClearColor(0, 0, 0, 0)
@@ -180,8 +189,11 @@ class Painter:
         gl.glActiveTexture(gl.GL_TEXTURE0)
         gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
         gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, self.sheet[1])
-        gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, onto)
+        gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, self.sheet[3])
         gl.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.GL_COLOR_BUFFER_BIT, gl.GL_NEAREST)
+        gl.glBindFramebuffer(gl.GL_READ_FRAMEBUFFER, self.sheet[3])
+        gl.glBindFramebuffer(gl.GL_DRAW_FRAMEBUFFER, onto)
+        gl.glBlitFramebuffer(0, 0, w, h, 0, 0, *small, gl.GL_COLOR_BUFFER_BIT, gl.GL_LINEAR)
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, onto)
 
     def close(self):

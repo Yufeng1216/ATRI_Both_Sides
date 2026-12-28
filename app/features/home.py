@@ -649,7 +649,7 @@ class Home(Behavior):
                     self._enter()
         elif kind == "ready":
             self.hour_at, self.planet, self.ride, self.you.sky = 0.0, "home", "", None
-            home_plan.hangs(msg.get("wears"))
+            home_plan.hangs(msg.get("wears"), msg.get("moves"))
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
             self._settings()
         elif kind == "done" and self.at_home:

@@ -83,7 +83,8 @@ class Menus:
         menu.addSeparator()
 
         menu.addMenu(self._outfit_menu(menu))
-        menu.addMenu(self._form_menu(menu))
+        if h.form.solid_there():
+            menu.addMenu(self._form_menu(menu))
 
         company = menu.addMenu("陪伴")
         company.addAction("好感度与心情", h.show_mood)
@@ -202,7 +203,7 @@ class Menus:
         menu.addAction("表情动作预览", self.host.show_preview)
 
     def _form_menu(self, parent):
-        """样子: Live2D or 3D (form.py), and whether she walks about."""
+        """样子: Live2D or 3D (form.py), and whether she walks about. Only there when the files of the 3D model are."""
         menu = QMenu("样子", parent)
         menu.aboutToShow.connect(lambda m=menu: self._fill_form_menu(m))
         return menu
@@ -211,10 +212,8 @@ class Menus:
         menu.clear()
         form = self.host.form
         for which, label in (("live2d", "Live2D"), ("3d", "3D")):
-            there = which == "live2d" or form.solid_there()
-            act = QAction(label if there else f"{label}（没有模型文件）", menu, checkable=True)
+            act = QAction(label, menu, checkable=True)
             act.setChecked(motions.form() == which)
-            act.setEnabled(there)
             act.triggered.connect(lambda _, w=which: form.set(w))
             menu.addAction(act)
         if motions.form() == "3d":

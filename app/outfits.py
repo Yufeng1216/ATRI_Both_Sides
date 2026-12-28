@@ -21,19 +21,19 @@ OUTFITS = {
 ALIASES = {"白色泳装": "泳装", "粉色睡衣": "睡衣", "星空睡衣": "睡衣"}
 DEFAULT_OUTFIT = "泳装"
 NIGHT_OUTFIT = "睡衣"
-SOLID = {"水手服": "水手服和便鞋", "上学水手服": "水手服和便鞋", "睡衣": "姐姐给的睡衣", "白色泳装": "柠檬连衣裙", "泳装": "柠檬连衣裙", "连衣裙": "柠檬连衣裙"}  # what the names of the one cupboard mean in the other
 KEYS = {"live2d": ("outfit", "day_outfit"), "3d": ("outfit3d", "day_outfit3d")}  # where state.json keeps what she wears now, and by day
 _solid = {}  # {name: what it is}, read once
 
 
 def hangs():
-    """{name: {hint, ...}}: what she can put on as she is now."""
+    """{name: {hint, ...}}: what she can put on as she is now. For the 3D form her_closet.json is the only list: `when` is what she is told
+    about a piece, `also` are other names for it, and the first one that is not for the night is what she wears every day."""
     if motions.form() != "3d":
         return OUTFITS
     if not _solid:
         from body3d import pack
         for i, o in pack.closet().items():
-            _solid[o["name"]] = dict(hint="、".join(o["when"]), id=i, sleeps="睡觉" in o["when"])
+            _solid[o["name"]] = dict(hint="、".join(o["when"]), id=i, sleeps="睡觉" in o["when"], also=o.get("also", []))
     return _solid
 
 
@@ -47,12 +47,12 @@ def named(name):
     have = hangs()
     if name in have:
         return name
-    name = SOLID.get(name, name) if motions.form() == "3d" else ALIASES.get(name, name)
-    return name if name in have else next((n for n in have if name and (name in n or n in name)), "")
+    name = ALIASES.get(name, name)
+    return name if name in have else next((n for n, o in have.items() if name in o.get("also", ())), "") or next((n for n in have if name and (name in n or n in name)), "")
 
 
 def everyday():
-    return DEFAULT_OUTFIT if motions.form() != "3d" else next((n for n in hangs() if hangs()[n]["id"] == "sailor_shoes"), next(iter(hangs()), ""))
+    return DEFAULT_OUTFIT if motions.form() != "3d" else next((n for n, o in hangs().items() if not o["sleeps"]), "")
 
 
 def for_night():

@@ -12,12 +12,14 @@ const DOLL = { sailor: '水手服', sundress: '蓝色连衣裙和草帽', yukata
 const PLAIN = ['sailor', 'sundress', 'yukata'] // the doll's: what she picks from by herself, and what the season asks for
 const HOLDS = 10 * 3600000 // what she chose herself holds for the day
 
-const hangs = () => Closet.list(WHO)
+const hangs = () => Closet.list(WHO).filter((o) => o.looks) // (without the files the list has names only: nothing of it is there to put on)
 const season = (d) => ['winter', 'spring', 'summer', 'autumn'][Math.floor((d.getMonth() + 1) % 12 / 3)]
 const some = (list) => list[Math.floor(Math.random() * list.length)]
 
 // → { id: what one sees }
 const all = () => { const l = hangs(); return l.length ? Object.fromEntries(l.map((o) => [o.id, o.looks])) : DOLL }
+// the same for her to choose from: with what it is good for
+const told = () => { const l = hangs(); return l.length ? Object.fromEntries(l.map((o) => [o.id, `${o.looks}，适合${o.when.join('、')}`])) : DOLL }
 // the same thing by the name it has in this cupboard; '' when there is no such thing
 const named = (id) => { const have = all(); return have[id] ? id : have[OLD[id]] ? OLD[id] : have[BACK[id]] ? BACK[id] : '' }
 
@@ -31,6 +33,4 @@ function suits ({ planet = 'home', bed = false, now = new Date(), but = '' } = {
 }
 // what she would have on now if she thinks about it: her own choice of today, or what suits
 const day = (body, planet) => (body.picked && Date.now() - body.picked.at < HOLDS && named(body.picked.id)) || suits({ planet })
-// the same as it is worn there: the bare feet stay at home
-const out = (id, planet) => (id === 'sailor' && planet !== 'home' && all().sailor_shoes ? 'sailor_shoes' : id)
-module.exports = { all, named, suits, day, out, DOLL }
+module.exports = { all, told, named, suits, day, DOLL }

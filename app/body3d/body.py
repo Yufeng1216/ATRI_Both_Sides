@@ -9,8 +9,8 @@ import numpy as np
 from . import acts
 from .rig import EYE, Rig, between, local, matrices, turn
 
-TALL = 1.50       # metres from the lower to the upper edge of her window: room for her arms over her head
-FEET = 0.065      # and under her soles
+TALL = 1.60       # metres from the lower to the upper edge of her window: room for her arms over her head
+FEET = 0.13       # and under her soles: a foot or a hand put forward is seen lower than the others
 EYES, FAR = 1.02, 5.0   # the onlooker: as high as her face, so many metres off
 BLEND = 0.45      # seconds from one motion to the next
 DEG = math.pi / 180

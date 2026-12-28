@@ -81,7 +81,7 @@ class Body {
     }
     const t = this.touched; if (t && Date.now() > t.until) this.touched = null
     const way = this.pose.split('+').filter((p) => /^(sit|floor|sleep|swing|cab|car|lift|rail|wheel)/.test(p)); const pose = t ? t.kind === 'met' ? (this.pose || (Date.now() < t.says ? 'talk' : t.pose || '')) : [...way, t.kind === 'hug' ? 'hugged' : 'patted'].join('+') : this.pose
-    this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : Wardrobe.out(this.outfit, this.planet().key),
+    this.view.tell('her', { pos, yaw, pitch, pose: wet ? 'swim' : pose, outfit: wet ? 'swimsuit' : this.outfit,
       item: this.item || (this.pose ? '' : this.carry) || (t && t.kind === 'met' && t.item) || (this.pose || this.seated || !held ? (held && this.pose === 'fish' ? held.name : '') : held.name) })
   }
 

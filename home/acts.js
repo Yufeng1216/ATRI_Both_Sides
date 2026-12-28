@@ -93,4 +93,6 @@ const DO = {
   },
   async wait_here (turn, { secs }) { await this.wait(turn, Math.max(1, Math.min(120, Number(secs) || 10))); return '在原地等了一会儿' }
 }
-module.exports = { DO, ITEMS, around, item, place, holds: (body) => (body.carry ? ITEMS[body.carry][0] : '') }
+// a gesture by its own name, or the one that comes nearest to a word of hers; '' if there is none
+const gesture = (name) => (/^[a-z]+$/.test(name) ? name : (MOVES[Motions.find(name, Object.keys(MOVES)).split('|')[0]] || '').replace('!', ''))
+module.exports = { DO, gesture, moves: Object.keys(MOVES), ITEMS, around, item, place, holds: (body) => (body.carry ? ITEMS[body.carry][0] : '') }

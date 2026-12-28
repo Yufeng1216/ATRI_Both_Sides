@@ -143,7 +143,7 @@ const DO = {
   async swim (turn) {
     await this.go(turn, [-5, 63, 13], 1); await this.emptyHand()
     for (const p of [[-3, 62, 17], [6, 62, 20], [9, 62, 17]]) { await this.go(turn, p, 2); await this.wait(turn, 1.5) }
-    await this.go(turn, [-6, 63, 12], 1); return '换上泳装，在海湾里游了一圈'
+    await this.go(turn, [-6, 63, 12], 1); return '在海湾里游了一圈'
   },
   async shells (turn) {
     let n = 0

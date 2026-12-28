@@ -2,6 +2,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import types
@@ -12,6 +13,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "app"))
 
+import home_plan  # noqa: E402
 import motions  # noqa: E402
 import outfits  # noqa: E402
 import reactions  # noqa: E402
@@ -69,13 +71,50 @@ class FormTest(unittest.TestCase):
         motions.use("live2d")
         self.assertEqual(motions.resolve_tag("挥手")[0], "action")
 
+    def test_what_is_added_to_the_lists_is_in_the_prompt_by_itself(self):
+        motions.use("3d")
+        with mock.patch.object(outfits, "_solid", {"雨衣": dict(hint="下雨", id="rain", sleeps=False)}), mock.patch.dict(acts.ACTIONS, {"倒立": ("用手站着", 3.0, None)}):
+            told = motions.prompt_section()
+            self.assertIn("倒立=用手站着", told)
+            self.assertIn("雨衣=下雨", told)
+            self.assertEqual(outfits.named("雨衣"), "雨衣")
+            for name in ("水手服", "睡衣", "泳装", "连衣裙"):
+                self.assertNotIn(name, told)
+        with mock.patch.object(outfits, "_solid", {}), mock.patch.dict(acts.ACTIONS, {"站好": ("站直", 3.0, None)}, clear=True):  # nothing is named that she does not have
+            told = motions.prompt_section()
+            self.assertFalse([n for n in motions.ACTIONS if f"[{n}]" in told])
+
+    def test_the_menus_can_ask_which_body_there_is(self):  # they do so while they are built
+        with open(os.path.join(ROOT, "app", "gui.py"), encoding="utf-8") as f:
+            code = f.read()
+        self.assertLess(code.index("self.form = Form("), code.index("self.menus = Menus("))
+
+    def test_only_tags_that_there_are_stand_in_the_prompts(self):
+        for form in motions.FORMS:
+            motions.use(form)
+            with mock.patch.object(outfits, "_solid", {"雨衣": dict(hint="下雨", id="rain", sleeps=False)}):
+                tags = re.findall(r"\[([^\[\]]+)\]", motions.prompt_section() + silence.MAY)
+            strange = [t for t in tags if t not in motions.EXPRESSIONS and t not in motions.actions() and t != "名字" and not t.startswith("换装:")]
+            self.assertEqual(strange, [], form)
+
+    def test_her_home_tells_what_there_is(self):
+        with mock.patch.object(home_plan, "OUTFITS", {"sailor": "水手服"}), mock.patch.object(home_plan, "MOVES", []):
+            home_plan.hangs({"rain": "雨衣（黄色，长袖），适合雨天"}, ["倒立"])
+            asked = []
+            home_plan.decide(lambda *a, **k: asked.append(a) or "{}", "", ["dress"], {}, "下午", 15, "rain2", [], [])
+            told = "\n".join(map(str, asked[0]))
+            self.assertIn("rain 雨衣（黄色，长袖），适合雨天", told)
+            self.assertIn("【身体会做的动作】倒立", told)
+            for name in ("水手服", "睡衣", "泳装"):
+                self.assertNotIn(name, told)
+
     def test_clothes_of_either_cupboard(self):
         self.assertEqual(outfits.named("泳衣") or "泳装", "泳装")
-        have = {"水手服和便鞋": dict(hint="", id="sailor_shoes", sleeps=False), "姐姐给的睡衣": dict(hint="", id="p", sleeps=True)}
+        have = {"赤脚水手服": dict(hint="", id="sailor", sleeps=False, also=["水手服"]), "水手服和便鞋": dict(hint="", id="sailor_shoes", sleeps=False, also=["上学水手服"]), "姐姐给的睡衣": dict(hint="", id="p", sleeps=True)}
         with mock.patch.object(outfits, "_solid", have):
             motions.use("3d")
-            self.assertEqual((outfits.named("水手服"), outfits.named("睡衣"), outfits.named("宇航服")), ("水手服和便鞋", "姐姐给的睡衣", ""))
-            self.assertEqual((outfits.everyday(), outfits.for_night()), ("水手服和便鞋", "姐姐给的睡衣"))
+            self.assertEqual((outfits.named("水手服"), outfits.named("上学水手服"), outfits.named("睡衣"), outfits.named("宇航服")), ("赤脚水手服", "水手服和便鞋", "姐姐给的睡衣", ""))
+            self.assertEqual((outfits.everyday(), outfits.for_night()), ("赤脚水手服", "姐姐给的睡衣"))
             self.assertTrue(outfits.is_for_night("姐姐给的睡衣"))
         motions.use("live2d")
         self.assertTrue(outfits.is_for_night(outfits.for_night()))
@@ -146,23 +185,28 @@ class HomeCupboardTest(unittest.TestCase):
     """home/her_wardrobe.js: with the files of her model she dresses from her own cupboard, without them from the doll's."""
 
     def ask(self, code, files):
-        fake = "require('fs').existsSync = (p) => " + ("true" if files else "!/atri\\./.test(String(p))") + ";"
+        fake = "" if files else "const fs = require('fs'); for (const k of ['existsSync', 'statSync', 'readFileSync']) { const real = fs[k]; fs[k] = (p, ...a) => { if (!/residents.atri\\./.test(String(p))) return real(p, ...a); if (k === 'existsSync') return false; throw new Error('not there') } };"
         out = subprocess.run(["node", "-e", fake + "const W = require('./her_wardrobe');" + code], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
     def test_without_the_files_it_is_the_doll(self):
-        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), W.named('sailor')]))", False)
+        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), W.named('sailor'), W.suits({})]))", False)
         self.assertIn("winter", got[0])
-        self.assertEqual(got[1:], ["pajamas", "sailor"])
+        self.assertEqual(got[1:3], ["pajamas", "sailor"])
+        self.assertTrue(got[3] in got[0] and all(got[0].values()), got)
 
     @unittest.skipUnless(pack.there(), "her 3D model is not on this computer")
     def test_with_them_it_is_her_own_and_the_old_names_still_mean_something(self):
-        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), Object.keys(W.DOLL).map(W.named), W.out('sailor', 'tokyo'), W.out('sailor', 'home')]))", True)
+        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), Object.keys(W.DOLL).map(W.named)]))", True)
         self.assertNotIn("nightgown", got[0])
         self.assertIn(got[1], got[0])
         self.assertTrue(all(n in got[0] for n in got[2]), got[2])
-        self.assertEqual(got[3:], ["sailor_shoes", "sailor"])
+        self.assertEqual(got[2][0], "sailor")
+        told, moves, one = self.ask("const A = require('./acts'); console.log(JSON.stringify([W.told(), A.moves, [A.gesture('nod'), A.gesture('挥手'), A.gesture('托着下巴琢磨'), A.gesture('翻跟斗')]]))", True)
+        self.assertEqual(set(told), set(got[0]))
+        self.assertTrue(all("适合" in v for v in told.values()) and "点头" in moves)
+        self.assertEqual(one, ["nod", "wave", "think", ""])
 
 
 @unittest.skipUnless(pack.there(), "her 3D model is not on this computer")

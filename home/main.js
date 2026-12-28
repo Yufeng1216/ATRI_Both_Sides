@@ -147,7 +147,7 @@ async function command (c) {
     const r = await body.do(c.what, more)
     if (!r.stopped) { say({ event: 'done', what: c.what, outfit: body.outfit, planet: body.planet().key, ...r }); body.rest(!!c.asked) }
   } else if (c.cmd === 'say') mutter(c.text)
-  else if (c.cmd === 'gesture') { for (const [i, name] of (Array.isArray(c.names) ? c.names : []).slice(0, 2).entries()) setTimeout(() => view.tell('gesture', { who: 'her', name: String(name) }), i * 1700) } // an answer without words (page/gestures.js)
+  else if (c.cmd === 'gesture') { for (const [i, name] of (Array.isArray(c.names) ? c.names : []).map((n) => Acts.gesture(String(n))).filter(Boolean).slice(0, 2).entries()) setTimeout(() => view.tell('gesture', { who: 'her', name }), i * 1700) } // an answer without words (page/gestures.js)
   else if (c.cmd === 'settings') { view.settings = c.all; view.tell('settings', c.all) } // what the desktop lets one choose (page/manual.js)
   else if (c.cmd === 'mine') hush.talk(), view.tell('mine', String(c.text).slice(0, 300))
   else if (c.cmd === 'reply') { hush.talk(); body.listen(); view.tell('reply', String(c.text).slice(-600)) } else if (c.cmd === 'talk') { view.talking = { mic: !!c.mic, call: !!c.call }; view.tell('talk', view.talking) } else if (c.cmd === 'listen') body.listen()
@@ -178,7 +178,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE, wears: Wardrobe.all() }); say({ event: 'residents', places: Planet.LIST.map((o) => o.key).map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE, wears: Wardrobe.told(), moves: Acts.moves }); say({ event: 'residents', places: Planet.LIST.map((o) => o.key).map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 
