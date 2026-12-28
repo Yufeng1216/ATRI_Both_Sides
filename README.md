@@ -16,6 +16,21 @@ On the other, seven little planets, where she lives.
 
 </div>
 
+## Thanks and disclaimer
+
+This is the first thing I have ever made. It is not as polished as it should be, and I keep working on it. It stands on the work of others. Thank you:
+
+| Where | What (license) |
+|---|---|
+| The world behind the screen | [three.js](https://github.com/mrdoob/three.js) (MIT) · [mineflayer](https://github.com/PrismarineJS/mineflayer), [prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer) (MIT) · [Socket.IO](https://github.com/socketio/socket.io) (MIT) |
+| The desktop | [PyQt5](https://www.riverbankcomputing.com/software/pyqt/) (GPL v3) · [live2d-py](https://github.com/Arkueid/live2d-py) (MIT; the Live2D Cubism SDK in it is under Live2D's own terms) |
+| Speaking and listening | [Genie-TTS](https://github.com/High-Logic/Genie-TTS), [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) (MIT) · [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) (its own model license) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0) |
+| A mind on your own computer | [Ollama](https://github.com/ollama/ollama) (MIT) |
+| Music, lettering, residents | [FreePD](https://github.com/0lhi/FreePD) (CC0) · [Xiaolai](https://github.com/lxgw/kose-font) (SIL OFL 1.1) · VRoid's sample models (CC0; AvatarSample A and B under their own terms) · Chiffon's model by こまど / komado (BOOTH, not in this repository) |
+| AI that helped write the code | Claude Opus 5.6 · Codex Astra 6.3 |
+
+**Disclaimer**: an unofficial, non-commercial fan work by one person. It is not affiliated with, authorized or endorsed by the makers of *ATRI -My Dear Moments-*. ATRI, and the characters, places and names from other works that appear here, belong to their respective owners; the license of the code does not cover them. If something here is yours and should not be, please [open an issue](https://github.com/Yufeng1216/ATRI_Both_Sides/issues) and I will change it or take it down. Provided as is, without warranty of any kind. Item by item: [ASSETS](ASSETS.md).
+
 ## This side: the desktop
 
 ATRI stands on your desktop. Type to her or just talk; she answers in her own voice, and you can see on her face when she is happy or shy.

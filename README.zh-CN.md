@@ -18,6 +18,21 @@
 
 </div>
 
+## 致谢与免责声明
+
+这是我第一次做的作品，打磨得还不够成熟，很多地方还会慢慢改。它能做出来，靠的是这些作品和作者，谢谢你们：
+
+| 用在哪里 | 作品（许可） |
+|---|---|
+| 里世界 | [three.js](https://github.com/mrdoob/three.js)（MIT） · [mineflayer](https://github.com/PrismarineJS/mineflayer)、[prismarine-viewer](https://github.com/PrismarineJS/prismarine-viewer)（MIT） · [Socket.IO](https://github.com/socketio/socket.io)（MIT） |
+| 桌面 | [PyQt5](https://www.riverbankcomputing.com/software/pyqt/)（GPL v3） · [live2d-py](https://github.com/Arkueid/live2d-py)（MIT；内含的 Live2D Cubism SDK 按 Live2D 自己的条款） |
+| 说话和听话 | [Genie-TTS](https://github.com/High-Logic/Genie-TTS)、[GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（MIT） · [SenseVoice](https://github.com/FunAudioLLM/SenseVoice)（自有模型许可） · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)（Apache 2.0） |
+| 本地大脑 | [Ollama](https://github.com/ollama/ollama)（MIT） |
+| 音乐、字体、居民 | [FreePD](https://github.com/0lhi/FreePD)（CC0） · [小赖字体](https://github.com/lxgw/kose-font)（SIL OFL 1.1） · VRoid 官方示例模型（CC0，AvatarSample A、B 用其自有条款） · 雪纺的模型出自 こまど / komado（BOOTH，不在本仓库） |
+| 一起写代码的 AI | Claude Opus 5.6 · Codex Astra 6.3 |
+
+**免责声明**：这是非官方、非商业的个人同人作品，与《ATRI -My Dear Moments-》的权利方无关，也没有得到他们的授权或认可。亚托莉以及出现在这里的其他作品的角色、地名和名称，版权都归各自的权利人；仓库里的代码许可不包括它们。如果你是权利人，觉得哪里不合适，请[提一个 issue](https://github.com/Yufeng1216/ATRI_Both_Sides/issues)，我会尽快修改或撤下。项目按现状提供，不作任何担保。逐项归属见 [ASSETS](ASSETS.md)。
+
 ## 表 · 桌面
 
 ATRI 就站在你的桌面上。你可以打字，也可以直接跟她说话，她会用自己的声音回答你，开心和害羞都写在脸上。
