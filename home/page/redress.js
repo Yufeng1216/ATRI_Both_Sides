@@ -16,13 +16,16 @@ const Redress = (() => {
     if (Season.look() === shown(s) && !s.mixed) { WeatherShow.fresh(); return }
     s.layered(); const mark = s.dress.mark; const scene = () => { const next = new Shapes.Scene('tokyo'); next.mark = mark; return next } // what is still being put up goes into the new layer from here on
     const mine = now = { s, mark, parts: [scene(), scene()], close: null, warm: null, there: false, t: performance.now() }; R.busy = true
-    word('正在换上' + (Season.FEST[Season.fest] || Season.TITLE[Season.now]) + '的样子')
+    thin(mine, Built.close(s)); word('正在换上' + (Season.FEST[Season.fest] || Season.TITLE[Season.now]) + '的样子')
     Built.look(mine.parts, Season.look(), mark, () => (mine.close = Built.close(s))).then((ok) => { if (now !== mine) return drop(mine); if (ok) mine.there = true; else again('nothing to put on') })
   }
   const again = (why) => { Revive.tell('festival: ' + why); location.reload() }
   const first = Season.look(); const shown = (s) => s.hung || first
   const free = (m) => { if (m.geometry) m.geometry.dispose(); for (const q of [].concat(m.material || [])) if (q.map) { q.map.dispose(); q.dispose() } }
   const drop = ({ parts, warm }) => { if (warm) warm.close(); for (const next of parts) for (const g of [next.root, next.small]) for (const m of g.children.slice()) if (m !== next.small) { g.remove(m); free(m) } }
+  // What hangs where nobody sees it goes before anything new comes: a festival is up to a quarter of a gigabyte, and both of them at once were
+  // too much for a computer with little memory left (the window died)
+  const thin = ({ s, mark }, close) => { for (const to of [s.root, s.small]) for (const m of to.children.slice()) if (m.userData.wear && m.userData.wear !== mark && m.userData.lies && !close([...m.userData.lies[0].toArray(), m.userData.lies[1]])) { to.remove(m); free(m) } }
   // The old things down, the new ones up: with the first part only what is close by; boards hang all over the city on the same sheets, they go at once
   function hang ({ s, mark, parts, close }) {
     const next = parts.shift(); const last = !parts.length

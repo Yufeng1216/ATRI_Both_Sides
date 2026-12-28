@@ -17,7 +17,7 @@
 //        {"event":"seen","id":1,"picture":"base64 jpeg","names":[["八公",3]]}
 //        {"event":"residents","who":[...],"places":[...]}  {"event":"resident_ask","id":"vivi","kind":"decide|open|talk|part",...}  {"event":"resident_met","id":"vivi"}
 //        {"event":"resident_did",...}  {"event":"resident_saw",...}  {"event":"resident_meet","who":["vivi","atri"],...}  {"event":"resident_met_done",...}  {"event":"resident_date","kept":true}
-//        {"event":"front","on":true} (whether the window is the one you are using)  {"event":"pages","n":1}  {"event":"entered"}  {"event":"failed","why":"..."}
+//        {"event":"front","on":true} (whether the window is the one you are using)  {"event":"pages","n":1}  {"event":"bye"} (a page goes of itself)  {"event":"entered"}  {"event":"failed","why":"..."}
 const path = require('path')
 const readline = require('readline')
 
@@ -166,7 +166,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     view.onPage = (kind, d, page) => {
       if (kind === 'chat') { const text = String(d || '').trim().slice(0, 500); if (text) { hush.talk(); body.listen(); say({ event: 'chat', text }) } } else if (kind === 'door') say({ event: 'door', way: d === 'in' ? 'in' : 'out' }); else if (kind === 'seen') { if (d && Number.isInteger(d.id)) say({ event: 'seen', id: d.id, picture: typeof d.picture === 'string' ? d.picture : '', names: Array.isArray(d.names) ? d.names.slice(0, 12) : [], hidden: residents.unseen(d.hidden) }) } else if (kind === 'front') { view.front = !!d; say({ event: 'front', on: !!d }) } else if (kind === 'scene') { Weather.month = d && Number.isInteger(d.month) && d.month >= 0 && d.month < 12 ? d.month : null; if (d) say({ event: 'scene', season: String(d.season || ''), fest: String(d.fest || ''), shows: String(d.shows || '') }) } else if (kind === 'setting') { if (d && typeof d.name === 'string') say({ event: 'setting', name: d.name.slice(0, 30), value: String(d.value || '').slice(0, 60) }) } else if (kind === 'clock') { turn(d) } else if (kind === 'guide') { guide.pick(d) } else if (kind === 'resident_said') { hush.talk(); residents.said(d) } else if (kind === 'resident_begin') { hush.talk(); residents.begin(d) } else if (kind === 'resident_types') { residents.will.types() } else if (kind === 'resident_bye') { residents.bye() } else if (kind === 'voice' || kind === 'call') { hush.talk(); body.listen(); say({ event: kind, text: d && (d.text === 'resident' || d.text === 'desk') ? d.text : '' }) } else guest.on(kind, d, page)
     }
-    view.onCount = (n) => say({ event: 'pages', n })
+    view.onCount = (n) => say({ event: 'pages', n }); view.onBye = () => say({ event: 'bye' })
     const now = new Date(); view.setHour(now.getHours() + now.getMinutes() / 60)
     await view.listen()
     say({ event: 'page', url: `http://127.0.0.1:${WEB}/` })

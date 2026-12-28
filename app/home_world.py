@@ -1,6 +1,7 @@
 """她的家, the machinery: runs home/main.js (a little Minecraft server only this computer can
 reach, her body in it, and the page that shows it) and opens the window onto it.
 What it is for, and when, is features/home.py's business."""
+import ctypes
 import json
 import os
 import shutil
@@ -23,6 +24,15 @@ SERVER = os.path.join(DATA, "server")
 PROFILE = os.path.join(DATA, "window")  # the browser's, for this window alone
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PATIENCE = 20  # seconds the world has to save itself
+
+
+def memory_left():
+    """How many GB Windows still has to give (its page file included): with none of it left the page in the window dies."""
+    class Status(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in "abcdefg"]
+    s = Status(size=ctypes.sizeof(Status))
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+    return s.d / 2 ** 30
 
 
 def missing():
@@ -74,7 +84,10 @@ class World(QObject):
         self.due = False
         self.url, self.up = "", False
         os.makedirs(DATA, exist_ok=True)
-        with open(os.path.join(DATA, "home.log"), "w", encoding="utf-8") as log:
+        log = os.path.join(DATA, "home.log")
+        if os.path.exists(log) and os.path.getsize(log):
+            os.replace(log, os.path.join(DATA, "home.1.log"))  # what went wrong the last time is still there to be read
+        with open(log, "w", encoding="utf-8") as log:
             self.proc = subprocess.Popen(["node", os.path.join(CODE, "main.js"), SERVER, shutil.which("java")],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                          cwd=CODE, creationflags=NO_WINDOW, env=dict(os.environ, ATRI_PYTHON=sys.executable))  # (for home/computer.js)

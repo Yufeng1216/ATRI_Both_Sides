@@ -14,6 +14,7 @@
   // The page goes (another festival, a new start): all it has on the card is given back at once. Left to itself Edge keeps it until some later
   // tidying up, while the next page already fills the card anew: after two or three changes there was no room left and the window died.
   window.addEventListener('pagehide', () => {
+    try { navigator.sendBeacon('/bye') } catch {} // who goes without this word has died (app/features/home.py opens the window again)
     due = true; for (const c of document.querySelectorAll('canvas')) { const gl = c.getContext('webgl2') || c.getContext('webgl'); const e = gl && gl.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); c.width = c.height = 1 }
   })
   window.addEventListener('unhandledrejection', (e) => tell((e.reason && e.reason.stack) || e.reason))

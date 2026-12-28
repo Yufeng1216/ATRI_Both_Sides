@@ -38,6 +38,7 @@ from home_residents import HER_FILE
 from .base import Behavior, guarded
 
 RELOAD = 40         # s a page may take to come back while its window is still open
+DIED = 12           # s without it, and without a word of it going: it has died, the window is opened anew
 WARM_UP = 60        # s before she leaves: the world starts already, so the window opens at once
 KEEP = 180          # s an unused world stays up
 STUCK = 300         # s after which an outing is given up
@@ -94,6 +95,7 @@ class Home(Behavior):
         self.icon = None
         self.at_home = False
         self.visiting = False     # you are in there too
+        self.bye, self.died = False, []  # whether the page said that it goes; when one has died
         self.you = home_company.Company()
         self.stay = 0             # number of this stay; answers for an older one are ignored
         self.left_at = 0.0
@@ -708,22 +710,37 @@ class Home(Behavior):
             self._greet()
         elif kind == "pages":
             if msg["n"]:
-                self.had_page = True
+                self.had_page, self.bye = True, False
                 if self.icon:
                     self.icon.hide()
             elif self.had_page and self.at_home:
                 self.had_page = False
                 QTimer.singleShot(2500, lambda: self._window_gone(RELOAD))  # a reload is not a goodbye
+        elif kind == "bye":
+            self.bye = True
         elif kind in ("failed", "ended") and self.at_home:
             print(f"[home] {msg.get('why', 'ended')} (data/home/home.log)")
             self.host.on_status("Home 没能打开，详情在 data/home/home.log")
             self.user_at = time.time()
             self.come_back(tell=False)
 
+    def _window_died(self):
+        """The page went without a word, its window is still there: mostly there was no memory left. You are not sent home for
+        that; the window begins again where you were, with what you had picked."""
+        now = time.time()
+        self.died = [t for t in self.died if now - t < 300] + [now]
+        print(f"[home] {time.strftime('%H:%M:%S')} the page in the window has died ({home_world.memory_left():.1f} GB of memory left)")
+        if len(self.died) <= 2:
+            self.host.on_status("电脑内存不够，Home 的画面断了，正在重新打开")
+            self.window.close()
+            self._open(quietly=not self.visiting)
+
     @guarded
     def _window_gone(self, tries=0):
         """You closed the window: after a visit she comes back with you, else she stays there, and her icon is the way in."""
         if self.at_home and not self.had_page and tries and self.window.open:  # Edge still has it: the page only begins again, which takes a while
+            if not self.bye and tries == RELOAD - DIED:
+                self._window_died()
             QTimer.singleShot(1000, lambda: self._window_gone(tries - 1))
         elif self.at_home and not self.had_page:
             if self.visiting:

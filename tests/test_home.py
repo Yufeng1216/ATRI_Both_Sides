@@ -289,6 +289,27 @@ class HomeTest(unittest.TestCase):
             waits.pop()()
             self.assertFalse(self.home.visiting)
 
+    def test_a_page_that_dies_is_opened_again_and_one_that_only_goes_is_not(self):  # (no memory left while a festival was being put up)
+        for word, opened in ((False, 2), (True, 1)):
+            waits = []
+            with mock.patch.object(self.home, "available", lambda: True), mock.patch("features.home.QTimer.singleShot", lambda ms, f: waits.append(f)):
+                self.home.died, self.world.url = [], "x"
+                self.home.window.show.reset_mock()
+                self.home.visit()
+                self.home._on_world({"event": "page", "url": "x"})
+                self.home.window.show.reset_mock()
+                self.home._on_world({"event": "pages", "n": 1})
+                self.home.window.open = True
+                if word:
+                    self.home._on_world({"event": "bye"})
+                self.home._on_world({"event": "pages", "n": 0})
+                for _ in range(20):
+                    waits.pop()()
+                self.assertEqual(self.home.window.show.call_count, opened - 1)
+                self.assertTrue(self.home.visiting)
+                self.home._on_world({"event": "pages", "n": 1})
+                self.home.come_back()
+
     def test_you_are_let_in_as_soon_as_there_is_a_page_and_she_stays_where_she_lives(self):
         with mock.patch.object(self.home, "available", lambda: True):
             self.home.visit()
