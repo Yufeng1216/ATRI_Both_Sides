@@ -6,11 +6,11 @@
 window.ResidentSway = (who, all, file, SIZE, whole = false) => { // whole: chains nobody set anything for (../pack_chiffon.js)
   const V = () => new THREE.Vector3()
   const balls = file.balls.map(([b, at, r]) => ({ on: all[b], at: V().fromArray(at).multiplyScalar(SIZE), r: r * SIZE, now: V() }))
-  const ALONG = whole ? 0.9 : 0.75; const MOST = 0.38 // a chain of eight links is a whip: each goes no further than this from where it belongs (radians), and calms down soon
+  const ALONG = whole ? 0.9 : 0.75; const MOST = 0.26; const FAST = 1.2 // a chain of eight links is a whip: each goes no further than this from where it belongs (radians), turns no faster (radians a second), and calms down soon
   const list = []; const SETTLE = 0.7 // seconds after she is set down somewhere: she only just takes up her pose, and what hangs on her does not fly after it
   for (const g of file.sway) {
     if (/Bust|^Skirt/.test(g.name)) continue
-    const calm = whole ? { ...g, drag: Math.max(g.drag, 0.5) } : g; const down = (j) => {
+    const calm = whole ? { ...g, drag: Math.max(g.drag, 0.7) } : g; const down = (j) => {
       const many = whole && j.children.filter((c) => c.isBone).length > 2; if (many) { for (const c of j.children) if (c.isBone) down(c); return } // what a whole head of hair hangs on is no lock of it
       const kid = j.children.find((c) => c.isBone); const tip = kid ? kid.position.clone() : j.position.clone().setLength(0.07 * SIZE); const long = tip.length()
       if (long > 1e-4) list.push({ j, axis: tip.normalize(), long, g: calm, balls: g.balls.map((i) => balls[i]), now: V(), was: V() })
@@ -18,7 +18,7 @@ window.ResidentSway = (who, all, file, SIZE, whole = false) => { // whole: chain
     }
     for (const b of g.bones) down(all[b])
   }
-  const at = V(); const next = V(); const dir = V(); const d = V(); const turn = new THREE.Quaternion(); const q = new THREE.Quaternion(); const s = V(); const here = V(); const last = V(); let then = -1; let put = 0; const was0 = new THREE.Matrix4(); const move = new THREE.Matrix4(); const with_ = V()
+  const at = V(); const next = V(); const dir = V(); const d = V(); const turn = new THREE.Quaternion(); const q = new THREE.Quaternion(); const q2 = new THREE.Quaternion(); const s = V(); const here = V(); const last = V(); let then = -1; let put = 0; const was0 = new THREE.Matrix4(); const move = new THREE.Matrix4(); const with_ = V()
   // sitting: hair and hems lie on the seat and before its back, not in them
   const U = V(); const B = V()
   const kept = (seat, g, p) => { d.subVectors(p, g.position); const high = d.dot(U); if (high < seat.top) p.addScaledVector(U, seat.top - high); const far = d.dot(B); if (seat.back && high < 0.72 && far > seat.back) p.addScaledVector(B, seat.back - far) }
@@ -37,8 +37,9 @@ window.ResidentSway = (who, all, file, SIZE, whole = false) => { // whole: chain
       for (const b of balls) { let r = b.r * b.big + g.thick * SIZE * s.x; if (whole) r = Math.min(r, at.distanceTo(b.now)); if (next.distanceToSquared(b.now) < r * r) next.sub(b.now).setLength(r).add(b.now).sub(at).setLength(long).add(at) }
       if (whole) { d.subVectors(next, at).normalize(); const a = d.angleTo(dir); if (a > MOST) next.copy(at).addScaledVector(d.lerp(dir, 1 - MOST / a).normalize(), long) }
       if (seat) for (let k = 0; k < 2; k++) { kept(seat, who.group, next); next.sub(at).setLength(long).add(at) }
+      q2.copy(turn).invert().multiply(q.setFromUnitVectors(dir, d.subVectors(next, at).normalize())).multiply(turn)
+      if (whole && !anew && !seat) { j.quaternion.rotateTowards(q2, FAST * dt / rounds); next.copy(axis).applyQuaternion(j.quaternion).applyQuaternion(turn).multiplyScalar(long).add(at) } else j.quaternion.copy(q2)
       was.copy(now); now.copy(next)
-      j.quaternion.copy(turn).invert().multiply(q.setFromUnitVectors(dir, d.subVectors(next, at).normalize())).multiply(turn)
       j.updateMatrix(); j.matrixWorld.multiplyMatrices(j.parent.matrixWorld, j.matrix)
     }
   }

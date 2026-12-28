@@ -63,24 +63,6 @@
    ]
   },
   {
-   "id": "simple_sweatshirt_set",
-   "wear": [
-    "simple_sweatshirt_set"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
-   "id": "warm_8pm",
-   "wear": [
-    "warm_8pm"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
    "id": "mellow",
    "wear": [
     "mellow"
@@ -102,15 +84,6 @@
    "id": "pearl_pink_dress",
    "wear": [
     "pearl_pink_dress"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
-   "id": "luxury_dress",
-   "wear": [
-    "luxury_dress"
    ],
    "own": [
     "Spats"
@@ -162,15 +135,6 @@
    ]
   },
   {
-   "id": "yurumofu_roomwear",
-   "wear": [
-    "yurumofu_roomwear"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
    "id": "logo_room_shirt",
    "wear": [
     "logo_room_shirt"
@@ -198,23 +162,13 @@
    ]
   },
   {
-   "id": "santa_dress",
-   "wear": [
-    "santa_dress"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
    "id": "spindle_waltz",
    "wear": [
     "spindle_waltz"
    ],
    "own": [
     "Spats"
-   ],
-   "tight": true
+   ]
   },
   {
    "id": "snowflare",
@@ -244,27 +198,9 @@
    ]
   },
   {
-   "id": "z9_anniversary_gift",
-   "wear": [
-    "z9_anniversary_gift"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
    "id": "fitness_wear",
    "wear": [
     "fitness_wear"
-   ],
-   "own": [
-    "Spats"
-   ]
-  },
-  {
-   "id": "sleepwear",
-   "wear": [
-    "sleepwear"
    ],
    "own": [
     "Spats"
