@@ -76,6 +76,18 @@ class Form:
     def day(self):
         return self.host.state.get(KEYS[motions.form()][1], "") or outfits.everyday()
 
+    def by_the_clock(self, hour):
+        """In either form: from 23 to 7 something for the night, then what she wears by day. Only when the night begins or ends, so that what
+        you choose in between stays; if that was while she was off, or before the start-up question was answered, she makes up for it."""
+        h, night = self.host, hour >= 23 or hour < 7
+        was = h.state.get("dressed_for_night")
+        if h.gated or was == night:
+            return
+        h.state["dressed_for_night"] = night
+        if (night or was is not None) and outfits.is_for_night(h.avatar.outfit.name) != night:
+            h.set_outfit(outfits.for_night() if night else self.day(), save=False)
+        h.save_state()
+
     # ----- walking about -----
     def strolls(self):
         return bool(self.host.state.get("strolls", True))

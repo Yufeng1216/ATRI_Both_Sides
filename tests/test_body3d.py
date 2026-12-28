@@ -262,6 +262,74 @@ class GateTest(unittest.TestCase):
                 self.assertEqual([c.args[0] for c in change.call_args_list], after)
 
 
+class ClockTest(unittest.TestCase):
+    """form.py: something for the night at 23, and back at 7, in either form."""
+
+    def tearDown(self):
+        motions.use("live2d")
+
+    def test_she_changes_when_the_night_begins_and_ends_even_if_she_was_off_then(self):
+        from form import Form
+        hung = {"毛衣": dict(hint="日常", id="a", sleeps=False), "睡裙": dict(hint="睡觉", id="b", sleeps=True), "裙子": dict(hint="日常", id="c", sleeps=False)}
+        for form, day, night, other in (("3d", "毛衣", "睡裙", "裙子"), ("live2d", "水手服", "睡衣", "泳装")):
+            motions.use(form)
+            with mock.patch.object(outfits, "_solid", hung):
+                state = {}
+
+                def start(wears, gated=False):
+                    h = mock.Mock(gated=gated, state=state)
+                    h.avatar.outfit.name = wears
+                    f = Form(h, {})
+
+                    def put_on(name, save=True):
+                        h.avatar.outfit.name = name
+                        f.wears(name)
+                    h.set_outfit = put_on
+                    return f, lambda: h.avatar.outfit.name
+                f, wears = start(day)
+                f.wears(day)
+                f.by_the_clock(22)
+                self.assertEqual(wears(), day)
+                f.by_the_clock(23)
+                self.assertEqual(wears(), night, form)
+                f.host.set_outfit(other)      # what you choose in the night stays
+                f.by_the_clock(2)
+                self.assertEqual(wears(), other)
+                f.host.set_outfit(night)
+                f.by_the_clock(7)
+                self.assertEqual(wears(), other)   # the last thing that was not for the night
+                f, wears = start(other, gated=True)   # started again in the middle of the next night
+                f.by_the_clock(1)
+                self.assertEqual(wears(), other)
+                f.host.gated = False
+                f.by_the_clock(1)
+                self.assertEqual(wears(), night)
+
+
+class AskedToChangeTest(unittest.TestCase):
+    """What she writes when you ask her to put something on, letter by letter as it comes from the model."""
+
+    def tearDown(self):
+        motions.use("live2d")
+
+    def test_long_names_and_clothes_without_the_word_before_them(self):
+        from brain import ReplyParser, strip_tags
+        hung = {n: dict(hint="日常", id=n, sleeps=False) for n in ("Spindle Waltz 连衣裙", "LOVE-CORE 女仆装", "睡裙")}
+        motions.use("3d")
+        with mock.patch.object(outfits, "_solid", hung):
+            for tag, want in (*((f"换装:{n}", n) for n in hung), ("换装：LOVE-CORE 女仆装", "LOVE-CORE 女仆装"), ("睡裙", "睡裙"), ("换上睡裙", "睡裙")):
+                p, events = ReplyParser(), []
+                for c in f"[开心][{tag}]好呀，这就换给主人看。":
+                    events += p.feed(c)
+                events += p.finish()
+                acts = [a for e in events if e[0] == "sentence" for a in e[3]]
+                self.assertEqual(acts, [f"换装:{want}"], tag)
+                self.assertEqual("".join(e[1] for e in events if e[0] == "text"), "好呀，这就换给主人看。", tag)
+                self.assertEqual(strip_tags(f"[{tag}]好"), "好", tag)
+            self.assertEqual(motions.resolve_tag("挥手"), ("action", "挥手"))
+            self.assertEqual(motions.resolve_tag("开心"), ("expression", "开心"))
+
+
 class HomeCupboardTest(unittest.TestCase):
     """home/her_wardrobe.js: she dresses from the cupboard of the model she is."""
 

@@ -649,7 +649,6 @@ class Atri(QObject):
             QTimer.singleShot(1500, lambda: self._on_status("\n".join(broken)))
 
         self.next_idle_anim = time.time() + random.uniform(8, 15)
-        self.pajama_state = None
         self.last_touch_reply = 0.0
         self.was_shaken = False
         self.touch_times = {}  # kind -> recent times you did it (how often decides her reaction)
@@ -1440,11 +1439,7 @@ class Atri(QObject):
             self._celebrate_if_due()  # e.g. she is still running when the day begins
         hour = time.localtime(now).tm_hour
         if config["auto_pajamas"]:
-            night = hour >= 23 or hour < 7
-            if self.pajama_state is not None and night != self.pajama_state:
-                # Only at the 23:00 / 07:00 boundaries, so a manual choice is kept otherwise.
-                self.set_outfit(outfits.for_night() if night else self.form.day())
-            self.pajama_state = night
+            self.form.by_the_clock(hour)
         if not config["idle_animations"] or not self.avatar.isVisible():
             return
         if self._busy() or self.avatar.anim.busy(now) or now < self.next_idle_anim:

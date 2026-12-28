@@ -100,8 +100,13 @@ PLANNER_RULES = """你是工具调度员，只负责判断：回答主人最后�
 闲聊、撒娇、情感交流、问亚托莉自己的事、或者凭常识就能回答时，不调用工具，只回复“不需要”。"""
 
 # Any short bracketed tag: known ones drive the avatar, unknown CJK ones are hidden.
-TAG_RE = re.compile(r"\[([^\[\]\n]{1,8})\]")
+TAG_RE = re.compile(r"\[([^\[\]\n]{1,8}|换(?:装|衣服)[:：][^\[\]\n]{1,40})\]")
 MAX_TAG_LEN = 14
+
+
+def tag_room(pending):
+    """How long what begins with "[" may get and still be a tag: some clothes have long names."""
+    return 45 if re.match(r"\[换(装|衣服)[:：]", pending) else MAX_TAG_LEN
 
 # Characters that end a spoken sentence. Commas only split very long sentences.
 SENTENCE_END = set("。！？!?…~～\n")
@@ -284,13 +289,13 @@ class ReplyParser:
                 continue
             j = self.pending.find("]")
             if j < 0:
-                if len(self.pending) <= MAX_TAG_LEN + 1 and "\n" not in self.pending:
+                if len(self.pending) <= tag_room(self.pending) + 1 and "\n" not in self.pending:
                     break  # wait for the rest of a possible tag
                 self._emit_text("[", events)
                 self.pending = self.pending[1:]
                 continue
             tag = self.pending[1:j]
-            resolved = resolve_tag(tag) if j <= MAX_TAG_LEN + 1 else None
+            resolved = resolve_tag(tag) if j <= tag_room(self.pending) + 1 else None
             if resolved:
                 self._add_tag(*resolved, events)
             elif j <= 7 and re.fullmatch(r"[一-鿿]{1,6}", tag):

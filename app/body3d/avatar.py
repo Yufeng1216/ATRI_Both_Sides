@@ -99,7 +99,7 @@ class Solid:
     # ----- a picture -----
     def paint(self, onto, w, h):
         t = time.time()
-        dt = 0.0 if self.last is None else min(0.1, t - self.last)
+        dt = 0.0 if self.last is None else max(0.0, min(0.1, t - self.last))  # (the clock may be set back)
         self.last = t
         if self.got is not None:
             self._put_on()

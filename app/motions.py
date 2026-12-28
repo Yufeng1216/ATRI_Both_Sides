@@ -319,6 +319,11 @@ def resolve_tag(tag):
         return "expression", tag
     if can(tag):
         return "action", can(tag)
+    import outfits
+    worn = re.fullmatch(r"(?:换上|穿上|换成|换|穿)(.{2,})", tag)
+    name = tag if tag in outfits.hangs() else outfits.named(worn[1]) if worn else ""  # clothes without the word before them
+    if name:
+        return "action", OUTFIT_TAG_PREFIX + name
     near = nearest(tag)
     return ("action", near) if near else None
 
