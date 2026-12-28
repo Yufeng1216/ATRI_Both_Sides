@@ -26,7 +26,7 @@ This is the first thing I have ever made. It is not as polished as it should be,
 | The desktop | [PyQt5](https://www.riverbankcomputing.com/software/pyqt/) (GPL v3) · [live2d-py](https://github.com/Arkueid/live2d-py) (MIT; the Live2D Cubism SDK in it is under Live2D's own terms) |
 | Speaking and listening | [Genie-TTS](https://github.com/High-Logic/Genie-TTS), [GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS) (MIT) · [SenseVoice](https://github.com/FunAudioLLM/SenseVoice) (its own model license) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) (Apache 2.0) |
 | A mind on your own computer | [Ollama](https://github.com/ollama/ollama) (MIT) |
-| Music, lettering, residents | [FreePD](https://github.com/0lhi/FreePD) (CC0) · [Xiaolai](https://github.com/lxgw/kose-font) (SIL OFL 1.1) · VRoid's sample models (CC0; AvatarSample A and B under their own terms) · Chiffon's model by こまど / komado (BOOTH, not in this repository) |
+| Music, lettering, residents | [FreePD](https://github.com/0lhi/FreePD) (CC0) · [Xiaolai](https://github.com/lxgw/kose-font) (SIL OFL 1.1) · VRoid's sample models (CC0; AvatarSample A and B under their own terms) · Chiffon's and Eku's models by こまど / komado and sep-neko-ya ([where to get them](#models)) |
 | AI that helped write the code | Claude Opus 5.6 · Codex Astra 6.3 |
 
 **Disclaimer**: an unofficial, non-commercial fan work by one person. It is not affiliated with, authorized or endorsed by the makers of *ATRI -My Dear Moments-*. ATRI, and the characters, places and names from other works that appear here, belong to their respective owners; the license of the code does not cover them. If something here is yours and should not be, please [open an issue](https://github.com/Yufeng1216/ATRI_Both_Sides/issues) and I will change it or take it down. Provided as is, without warranty of any kind. Item by item: [ASSETS](ASSETS.md).
@@ -66,6 +66,17 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or an API key, see Setup
 ```
 
 [What it needs, step by step](docs/SETUP.md) · [Privacy](docs/SETUP.md#privacy) · [Architecture](docs/ARCHITECTURE.md)
+
+## Models
+
+| Who | Model | In this repository |
+|---|---|---|
+| ATRI | Live2D, fan-made | yes |
+| Six residents | VRoid's sample models | yes |
+| Chiffon | [シフォン -Chiffon-](https://booth.pm/ja/items/5354471) by こまど / komado | no, sold on BOOTH |
+| Eku | [エク - Eku](https://booth.pm/ja/items/7328764) by sep-neko-ya | no, sold on BOOTH |
+
+The two sisters may not be passed on, so they are only linked here. Without them they simply do not live there, and everything else works. [More](docs/SETUP.md#5-optional)
 
 ## License
 

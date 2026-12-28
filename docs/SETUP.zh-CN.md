@@ -63,6 +63,7 @@ venv\Scripts\python app\convert_voice.py GPT.ckpt SoVITS.pth onnx_model/my-voice
 - **Home**：装好 Node.js 和 Java，运行一次 `./setup_home.bat`，它会下载 Minecraft 官方服务器，并请你同意 Minecraft 的 EULA。之后右键 → 进入 Home。
 - **会自己拿主意的居民**：需要登录好的 `agy`（Google Helium），或者 DeepSeek 的 API key。没有的话，他们只按日程过日子，不能聊天。
 - **居民的声音**：从 [GPT-SoVITS](https://huggingface.co/lj1995/GPT-SoVITS) 下载 `s1v3.ckpt` 和 `v2Pro/s2Gv2ProPlus.pth`，运行一次 `venv\Scripts\python app\resident_gsv.py s1v3.ckpt s2Gv2ProPlus.pth`（同样要先装 `torch`）。想省事就把 [Kokoro](https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_1.tar.bz2) 解压到 `models/voices/`，声音会平淡一些。都没有就只显示气泡。
+- **雪纺和库库**：模型要自己买，不随项目提供：[シフォン -Chiffon-](https://booth.pm/ja/items/5354471)、[エク - Eku](https://booth.pm/ja/items/7328764)。`home/pack_chiffon.js` 会把整理好的衣柜做成居民；整理衣柜这一步还没放进项目，所以买来的原包不能直接用。请遵守作者的规约。
 - **手机通话**：需要 [Cloudflare](https://www.cloudflare.com/) 账号、一个接入 Cloudflare 的域名，并装好 cloudflared。建隧道的步骤写在 `config.yaml` 的 `phone_` 几项上面。
 
 其他能调的都在 `config.yaml` 里，每一项旁边有说明，也可以直接看[样例](../config.example.yaml)。

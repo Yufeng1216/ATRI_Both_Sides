@@ -28,7 +28,7 @@
 | 桌面 | [PyQt5](https://www.riverbankcomputing.com/software/pyqt/)（GPL v3） · [live2d-py](https://github.com/Arkueid/live2d-py)（MIT；内含的 Live2D Cubism SDK 按 Live2D 自己的条款） |
 | 说话和听话 | [Genie-TTS](https://github.com/High-Logic/Genie-TTS)、[GPT-SoVITS](https://github.com/RVC-Boss/GPT-SoVITS)（MIT） · [SenseVoice](https://github.com/FunAudioLLM/SenseVoice)（自有模型许可） · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)、[Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS)（Apache 2.0） |
 | 本地大脑 | [Ollama](https://github.com/ollama/ollama)（MIT） |
-| 音乐、字体、居民 | [FreePD](https://github.com/0lhi/FreePD)（CC0） · [小赖字体](https://github.com/lxgw/kose-font)（SIL OFL 1.1） · VRoid 官方示例模型（CC0，AvatarSample A、B 用其自有条款） · 雪纺的模型出自 こまど / komado（BOOTH，不在本仓库） |
+| 音乐、字体、居民 | [FreePD](https://github.com/0lhi/FreePD)（CC0） · [小赖字体](https://github.com/lxgw/kose-font)（SIL OFL 1.1） · VRoid 官方示例模型（CC0，AvatarSample A、B 用其自有条款） · 雪纺和库库的模型出自 こまど / komado 和 sep-neko-ya（[下载链接](#模型)） |
 | 一起写代码的 AI | Claude Opus 5.6 · Codex Astra 6.3 |
 
 **免责声明**：这是非官方、非商业的个人同人作品，与《ATRI -My Dear Moments-》的权利方无关，也没有得到他们的授权或认可。亚托莉以及出现在这里的其他作品的角色、地名和名称，版权都归各自的权利人；仓库里的代码许可不包括它们。如果你是权利人，觉得哪里不合适，请[提一个 issue](https://github.com/Yufeng1216/ATRI_Both_Sides/issues)，我会尽快修改或撤下。项目按现状提供，不作任何担保。逐项归属见 [ASSETS](ASSETS.md)。
@@ -68,6 +68,17 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者用 API key，见安装说
 ```
 
 [需要准备什么、详细步骤](docs/SETUP.zh-CN.md) · [隐私](docs/SETUP.zh-CN.md#隐私) · [代码结构](docs/ARCHITECTURE.zh-CN.md)
+
+## 模型
+
+| 角色 | 模型 | 在仓库里吗 |
+|---|---|---|
+| ATRI | 同人制作的 Live2D | 在 |
+| 六位居民 | VRoid 官方示例模型 | 在 |
+| 雪纺 | [シフォン -Chiffon-](https://booth.pm/ja/items/5354471)，作者 こまど / komado | 不在，BOOTH 上购买 |
+| 库库 | [エク - Eku](https://booth.pm/ja/items/7328764)，作者 sep-neko-ya | 不在，BOOTH 上购买 |
+
+这两姐妹的模型不能转发，所以只放链接。没有装她们的模型，她们就不会出现，其他一切照常。[详细说明](docs/SETUP.zh-CN.md#5-可选)
 
 ## 许可
 
