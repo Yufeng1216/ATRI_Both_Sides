@@ -147,7 +147,7 @@ const Worlds = (() => {
   // who: where people are, the one looked at first. soon: where the whale is taking somebody, in: how
   // many seconds are left for it.
   W.tick = (t, dt, night, here, who, camera, renderer) => {
-    const r = Whale.ride; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...Bullet.wants(PEOPLE()), ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
+    const r = Whale.ride && (Whale.ride.you || Whale.ride.her) ? Whale.ride : null; const want = [...new Set([...(r && r.to === 'tokyo' ? [r.to] : []), here, ...who, ...Bullet.wants(PEOPLE()), ...(r ? [r.to] : [])])].filter((key) => Planet.LIST.some((o) => o.key === key))
     for (const key of want) if (!there[key] && (key !== 'tokyo' || ((!window.Built || Built.known) && (here !== key || W.feet())))) { open(key); break }
     for (const key in there) { const w = there[key]; w.idle = want.includes(key) || (Apart.pair(key) && Apart.pair(here)) ? 0 : w.idle + dt; if (w.idle > PATIENCE) close(key) } // Tokyo and Kyoto are kept, both of them, for whoever goes to and fro by train
     const next = want.find((key) => there[key] && !there[key].done) // one after the other

@@ -16,6 +16,7 @@ import time
 from PyQt5.QtCore import QObject, pyqtSignal
 
 from happenings import Happenings
+import home_plan
 import resident_choice
 import resident_sight
 from home_eyes import left_out
@@ -56,8 +57,9 @@ DECIDING = (
     "你在替一个人决定：接下来是照自己的日程过，还是临时去做点别的。按这个人的性格、心情、天气、时间、记得的事和刚发生的事来想，像真人那样有理由地偶尔改变主意；照日程过也很正常，但人会走神，会被眼前的东西吸引，会忽然想起一件事，也会想偷个懒：有一点点理由就可以换一换。"
     "【身体和心里】是真实的：累了会想歇，饿了会想吃，绷了一阵子，到休息的日子就想去做能让自己松快的事，每个人松快的方式不一样。【刚才看见、听见的】常常会勾起一个念头或一段记忆，从那里长出来的决定最自然。"
     "下雨未必还想去户外，爱热闹的人看见烟花会多留一会儿，约好的事会放在心上，刚做过的事不会马上再做。附来的图片是这个人此刻眼前看到的画面。\n"
+    "心里闷、绷着，或者就是想换个地方，可以坐大肥鱼巴士去别的小星球散散心，【散心的去处】写着这个人爱去哪里、为什么；鱼背上最多坐两个人，可以叫上一位【可以同行】的熟人，也可以自己去。不用常去，刚去过就不去。\n"
     "只能从给出的清单里选，清单是现在真实能做的事，格式是“编号 做什么”。也可以去找清单里写着的熟人。\n"
-    '只输出 JSON：{"place": 编号或 null（null 就是照日程）, "find": "要去找的人的名字，不找就空字符串", "minutes": 在那里待几分钟（3 到 40）, "run": 是否跑着去, "why": "一句第一人称的理由，二十字以内", "mood": "此刻心情，六个字以内", '
+    '只输出 JSON：{"place": 编号或 null（null 就是照日程）, "find": "要去找的人的名字，不找就空字符串", "with": "一起坐大肥鱼的那位熟人的名字，不叫人就空字符串", "minutes": 在那里待几分钟（3 到 40）, "run": 是否跑着去, "why": "一句第一人称的理由，二十字以内", "mood": "此刻心情，六个字以内", '
     '"acts": [到了以后会有的 2 到 4 个小动作，' + resident_choice.ACT + '，要像这个人此刻的样子], "mutter": "到了那里小声嘀咕的一句话，十五字以内，具体、像真人，没有就空字符串"}')
 NOTICING = (
     "有个人走到下面这个人旁边，站着没说话，已经好几秒了。按这个人的性格、心情、手上的事和两人的关系，写出此刻自然的反应。\n"
@@ -277,6 +279,14 @@ class Residents(QObject):
         some = [ns[turn % len(ns)] for ns in wards.values()]
         return sorted({*free[:12], *liked, *some, *(n for n in msg.get("fits") or [] if n in all_there)})
 
+    def getaway(self, who, msg):
+        """Where they like to go when they want a change, in their own words (`getaway`), and who could come along."""
+        own = self.who[who].get("getaway") or {}
+        if not own or not any("坐大肥鱼" in does for _, does in self.places.get(msg.get("city"), {}).values()):
+            return ""
+        mates = "、".join(self.name(i) for i in msg.get("mates") or [] if i in self.who)
+        return "\n【散心的去处】" + "；".join(f"{home_plan.NAMES.get(k, k)}：{why}" for k, why in own.items()) + (f"\n【可以同行】{mates}" if mates else "")
+
     def _decide(self, msg):
         who, m = msg["id"], self.mind[msg["id"]]
         all_there = self.places.get(msg.get("city") or self.who[who]["home"]["city"], {})
@@ -287,13 +297,14 @@ class Residents(QObject):
         user = (f"{self.person(who)}\n\n{self.now(msg, self.beside(who, msg))}\n刚才：{msg.get('why')}。\n日程现在这一段：{msg.get('plan')}。下一段：{msg.get('next')}。\n"
                 f"今天做过：{m.today() or '刚出门'}。" + (f"\n想起的事：{'；'.join(m.line(x) for x in minded)}。" if minded else "")
                 + "".join(f"\n约好了{d['text']}（{time.strftime('%m月%d日 %H:%M', time.localtime(d['due']))}），到时候会去。" for d in dates)
-                + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + resident_choice.cupboard(msg))
+                + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + self.getaway(who, msg) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + resident_choice.cupboard(msg))
         pictures, more = self.eyes(who)
         a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING + (resident_choice.WEAR if msg.get("closet") else ""), user + more, pictures))
         resident_will.learn(m, a)
         resident_sight.keep(m, a.get("seen"))
         place, find = a.get("place"), str(a.get("find") or "").strip()
         return {"id": who, "kind": "decide", "n": msg.get("n"), "place": place if isinstance(place, int) and not isinstance(place, bool) else None,
+                "with": next((i for i in msg.get("mates") or [] if i in self.who and self.name(i) == str(a.get("with") or "").strip()), None),
                 "find": resident_will.YOU if find == HIM and resident_will.in_sight(msg, m) else next((i for i in known if find and self.name(i) == find), None),
                 "minutes": a.get("minutes") if isinstance(a.get("minutes"), (int, float)) else 10, "run": a.get("run") is True, "why": str(a.get("why") or ""), "mood": str(a.get("mood") or ""),
                 "acts": resident_choice.acts(a.get("acts")), "wear": resident_choice.chosen(msg, a.get("wear")), "mutter": self.spoken(a.get("mutter"))}
@@ -463,7 +474,7 @@ class Residents(QObject):
     def find(self, city, words):
         """The number of a place somebody spoke of, or None when the town has nothing like it."""
         pairs = {words[i:i + 2] for i in range(len(words) - 1)}
-        best = max(((sum(p in f"{ward}的{does}" for p in pairs) / max(1, len(pairs)), -len(does), n) for n, (ward, does) in self.places.get(city, {}).items() if not does.startswith("坐新干线")), default=(0, 0, None))
+        best = max(((sum(p in f"{ward}的{does}" for p in pairs) / max(1, len(pairs)), -len(does), n) for n, (ward, does) in self.places.get(city, {}).items() if not does.startswith(("坐新干线", "坐大肥鱼"))), default=(0, 0, None))
         return best[2] if best[0] >= 0.4 else None
 
     def _dates(self, who):

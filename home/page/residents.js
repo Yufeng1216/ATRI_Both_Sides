@@ -65,17 +65,20 @@ const Residents = (() => {
   const at = (p, now) => {
     const s = p.s; if (s.kind === 'walk') { const q = Stroll.at(s.leg, now); return { x: q.x, y: q.y, z: q.z, yaw: q.yaw, pace: q.there ? 0 : s.leg.pace } }
     if (s.line === 'bullet') { const q = Shinkansen.sits(now, s.train, s.car, s.seat); return { ...q.pos, yaw: q.yaw, pace: 0, pose: `sit+cab0+shin${Shinkansen.code(s.train, s.car, s.seat)}`, world: q.world } }
+    if (s.line === 'whale') { const q = Whale.rider(s.seat, s.of); return q && { ...q, yaw: 0, pace: 0, pose: 'sit', sky: true } } // null: it is not in the air here
     if (s.kind === 'ride') { const q = Train.sits(now, s.train, s.car, s.seat); return { ...q.pos, yaw: q.yaw, pace: 0, pose: 'sit' } }
     const on = !s.secs || ((now - s.t0) / 1000) % (s.secs + 7) < s.secs // what takes a moment is done now and then, with a pause
     return { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pace: 0, pose: on ? s.pose : '', item: on ? s.item : '' }
   }
-  // for the map (globe.js): who is out on this planet, where, and what they are at. Nobody who is at home: where they live is theirs to tell, as their names are
+  // for the map (globe.js): everybody on this planet, wherever they are, at home too (the user wants to find them at any time), and what they are at
+  const told = (p) => { const s = p.s; const o = Planet.get(s.star); return `${s.line === 'whale' ? '天上' : o ? o.name : ''} · ${s.doing || ''}` }
   R.about = (o, now = Date.now()) => Object.values(R.all).flatMap((p) => {
-    const s = p.s; if (!s || s.kind === 'in' || (s.kind === 'at' && s.feel && s.feel.home) || /sleep/.test(s.pose || '')) return []; const q = at(p, now); if (!q || q.world || !(q.x < 5000) || Planet.of(q.x) !== o) return []
-    return [{ id: p.id, name: s.named ? s.name : '', x: q.x, z: q.z, does: p.waits || performance.now() < p.says || R.talk === p.id ? 'talks' : s.kind === 'ride' ? 'rides' : q.pace ? 'walks' : 'stays' }]
+    const s = p.s; if (!s) return []; const q = s.kind === 'in' ? s.door : at(p, now); if (!q || q.world || q.sky || !(q.x < 5000) || Planet.of(q.x) !== o) return []
+    return [{ id: p.id, name: s.named ? s.name : '', told: told(p), x: q.x, z: q.z, does: p.waits || performance.now() < p.says || R.talk === p.id ? 'talks' : s.kind === 'ride' ? 'rides' : q.pace ? 'walks' : 'stays' }]
   })
+  R.crew = () => Object.values(R.all).filter((p) => p.s).map((p) => ({ id: p.id, name: p.s.named ? p.s.name : '', told: told(p) })) // all of them, on whatever planet
   // for her_eyes.js: from where, and which way, one of them looks now; null while at home
-  R.eyes = (id) => { const p = R.all[id]; if (!p || p.s.kind === 'in' || /sleep/.test(p.s.pose || '')) return null; const q = at(p, Date.now()); return { lives: true, placed: true, pos: new THREE.Vector3(q.x, q.y, q.z), yaw: q.yaw || 0, pose: q.pose || '', size: 1, group: p.who ? p.who.group : {} } }
+  R.eyes = (id) => { const p = R.all[id]; if (!p || p.s.kind === 'in' || /sleep/.test(p.s.pose || '')) return null; const q = at(p, Date.now()); if (!q || q.sky) return null; return { lives: true, placed: true, pos: new THREE.Vector3(q.x, q.y, q.z), yaw: q.yaw || 0, pose: q.pose || '', size: 1, group: p.who ? p.who.group : {} } }
   // These pictures go to a model on the net: whose maker has not said that this is allowed (`needs`: a bought body) is not in them. → puts them back
   R.unseen = () => { const l = Object.values(R.all).filter((p) => p.who && p.s.private && p.who.group.visible).map((p) => p.who.group); for (const g of l) g.visible = false; return () => { for (const g of l) g.visible = true } }
   // … and who that is, with where they stand, to be said in words instead
@@ -92,24 +95,24 @@ const Residents = (() => {
   const R0 = 62; const sight = (camera, o) => { const v = spot.set(...o.space); const high = camera ? Math.max(0, camera.position.distanceTo(v) - o.r - 1) : 0; return Math.min(46, 13.5 + R0 * Math.acos(R0 / (R0 + high))) }
   const body = (p, yaw) => { p.who = new Person(); p.who.size = 0.72; const w = p.who; p.here = ResidentBody.wear(w, p.model, p.s.outfit); if (stage) stage.add(w.group); w.yaw = yaw } // (size: how their steps go with their pace)
   // One of them takes a picture far away from you: whoever is near them there has a body for as long as that takes. → when all of them are there
-  let stage = null; let guest = null; R.call = (id, pos) => { if (!stage) return Promise.resolve(); const o = Planet.of(pos.x); guest = { id, pos, until: performance.now() + 4000 }; const all = []; for (const p of Object.values(R.all)) { if (p.id === id || p.s.kind === 'in') continue; const q = at(p, Date.now()); if (q.world || Planet.of(q.x) !== o || Walk.apart(o, pos, q) > 14) continue; if (!p.who) body(p, q.yaw || 0); if (p.here && p.here.then) all.push(p.here) } return Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, 2500))]).catch(() => {}) }
+  let stage = null; let guest = null; R.call = (id, pos) => { if (!stage) return Promise.resolve(); const o = Planet.of(pos.x); guest = { id, pos, until: performance.now() + 4000 }; const all = []; for (const p of Object.values(R.all)) { if (p.id === id || p.s.kind === 'in') continue; const q = at(p, Date.now()); if (!q || q.sky || q.world || Planet.of(q.x) !== o || Walk.apart(o, pos, q) > 14) continue; if (!p.who) body(p, q.yaw || 0); if (p.here && p.here.then) all.push(p.here) } return Promise.race([Promise.all(all), new Promise((resolve) => setTimeout(resolve, 2500))]).catch(() => {}) }
   R.tick = (scene, t, dt, here, viewer, you, camera) => {
     const d = new Date(); const hour = d.getHours() + d.getMinutes() / 60
     stage = scene; const now = Date.now(); const clock = performance.now(); const o = Planet.get(here); const SEE = sight(camera, o); const DONE = SEE + 6; if (guest && clock > guest.until) guest = null
     for (const p of Object.values(R.all)) {
-      const q = p.s.kind === 'in' ? null : at(p, now); let far = q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
-      if (guest && guest.id !== p.id && q && !q.world && Planet.of(q.x) === Planet.of(guest.pos.x) && Walk.apart(Planet.of(q.x), guest.pos, q) < 14) far = Math.min(far, SEE - 1)
+      const q = p.s.kind === 'in' ? null : at(p, now); let far = q && q.sky ? camera ? spot.set(q.x - Planet.SKY, q.y, q.z).distanceTo(camera.position) * 0.35 : Infinity : q && q.world ? bullet(q, p, viewer, camera) : q && viewer && viewer.pos.x < 5000 && Planet.of(q.x).key === here ? Walk.apart(o, viewer.pos, q) : Infinity
+      if (guest && guest.id !== p.id && q && !q.world && !q.sky && Planet.of(q.x) === Planet.of(guest.pos.x) && Walk.apart(Planet.of(q.x), guest.pos, q) < 14) far = Math.min(far, SEE - 1)
       if (far > DONE) { leave(p); p.b.style.opacity = 0; continue }
       if (!p.who) { if (far > SEE) continue; body(p, q.yaw || 0) }
       if (ResidentVoice.who === p.id) { ResidentVoice.tick(far, p.who && p.who.placed ? p.who.pos : null); if (ResidentVoice.speaks(p.id)) { p.says = Math.max(p.says || 0, clock + 150); if (p.until !== Infinity) p.until = Math.max(p.until || 0, clock + 1200) } else if (p.says > clock + 200) p.says = clock }
       const w = p.who; w.group.visible = far < SEE && !(camera && inside(camera, q)); if (!w.group.visible) continue
       // sitting down and getting up: over there within half a second
       const k = Math.min(1, (clock - p.since) / 450); if (k < 1 && p.was && w.placed && p.s.kind !== 'ride' && w.pos.distanceTo(spot.set(q.x, q.y, q.z)) < 3) w.pos.lerp(spot, 1 - Math.exp(-dt * 9)); else w.pos.set(q.x, q.y, q.z)
-      if (!q.world && w.riding) w.riding = null; w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ResidentAlive.item(w)); w.pitch = 0
+      if (q.sky) w.riding = { pos: w.pos.clone(), turn: q.turn }; else if (!q.world && w.riding) w.riding = null; w.to.copy(w.pos); w.placed = true; w.pace = q.pace; w.pose = q.pose || ''; w.hold(q.item || ResidentAlive.item(w)); w.pitch = 0
       const eye = you && (R.talk === p.id || (R.beside && R.beside.id === p.id) || clock < (p.nod || 0) || clock < (p.look || 0)); const real = window.VrEyes && VrEyes.place; const to = eye ? Walk.toward(o, q, real || you.pos) : 0; const off = eye ? Math.atan2(Math.sin(to - w.yaw), Math.cos(to - w.yaw)) : 0
       if (R.talk === p.id && !/sit|floor/.test(w.pose)) { w.toYaw = to; w.pose = clock < p.says ? 'talk' : ''; w.hold('') } else { if (q.yaw !== null) w.toYaw = q.yaw; if (clock < p.says && !w.pose && !q.pace) w.pose = 'talk' }
       if (clock < (p.nod || 0) && p.waves && !w.pose && !q.pace) w.pose = 'wave'
-      const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
+      const by = !eye && you && Planet.of(you.pos.x).key === here && Math.abs(you.pos.y - q.y) < 2 && !q.world && !q.sky ? Walk.apart(o, you.pos, q) : Infinity; const turn = by < 6 ? Walk.toward(o, q, you.pos) - w.yaw : 0
       // how they are just now (manner.js), and what goes with the words they are saying
       const f = p.s.feel || {}; const close = Math.min(1, (p.s.stage || 0) / 3); const shy = Math.max(0, 1 - (f.social === undefined ? 0.5 : f.social)) * (1 - 0.6 * close); const mood = Manner.mood(p.s.mood); const night = hour < 6 || hour > 19 ? 1 : 0
       const how = { ...mood, ...f, close, shy: Math.min(1, shy + (mood.shy || 0)), friend: close > 0.5 ? close : 0, near: by < 5 || eye ? 1 : 0, out: f.home ? 0 : 1, home: f.home ? 1 : 0, night, cold: !f.home && /snow|rain/.test(Weather.at(Date.now()).kind) ? 1 : 0 }; w.tired = f.tired || 0; w.resting = mood.sad ? 'sad' : mood.cross ? 'sulk' : mood.shy ? 'shy' : mood.glad ? 'glad' : ''

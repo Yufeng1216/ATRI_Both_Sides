@@ -64,7 +64,7 @@ body.onRide = (o) => guest.taken(o)
 const touch = new Touch(body, guest, view, say)
 const guide = new Guide(view, guest)
 const residents = new Residents(view, guest, say, met(body, view, hush))
-body.residents = residents
+body.residents = residents; residents.bus = bus
 new HerSenses(body, guest, residents, say).start()
 guest.close = () => touch.hint(); guest.onTouch = (kind) => { if (touch.start(kind)) residents.saw(kind) }; body.hugs = () => touch.start('hug', true)
 const apart = () => { const a = body.place(); const b = guest.pos; return !a || !b || Planet.of(a.x) !== Planet.of(b.x) ? Infinity : Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) } // how far she is from you
@@ -174,7 +174,7 @@ process.on('unhandledRejection', (e) => process.stderr.write(`[home] ${e && e.st
     server.proc.on('exit', () => { if (!quitting) { say({ event: 'failed', why: 'server ended' }); quit(1) } })
     await body.join(); view.ready = true
     setHour(now.getHours() + now.getMinutes() / 60)
-    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: [...new Set(residents.all.map((p) => p.key))].map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
+    say({ event: 'ready', can: ACTIVITIES, where: WHERE }); say({ event: 'residents', places: Planet.LIST.map((o) => o.key).map((key) => ({ key, list: places(key).map(({ id, ward, does }) => [id, ward, does]) })), who: residents.all.map((p) => p.who) }); residents.start(); if (process.env.CITY_AHEAD !== '0') setTimeout(() => city.ahead(() => !view.pages.size || Date.now() - view.paged > 60000), 4000).unref()
   } catch (e) { say({ event: 'failed', why: e.message }); quit(1) }
 })()
 

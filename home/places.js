@@ -32,7 +32,7 @@ function places (key) {
     } else if (u.seat) { const s = { x: o.mid[0] + u.seat.x, z: o.mid[1] + u.seat.z }; add(u.does, s.x, s.z, { ...more, y: u.seat.y, seat: true, yaw: Walk.toward(o, s, { x: s.x + u.seat.to[0], z: s.z + u.seat.to[1] }) }, u) }
     else add(u.does, goal.x, goal.z, more, u)
   }
-  for (const q of require('./residents_rail').places(key)) list.push({ id: list.length + 1, city: key, ward: '', adult: false, ...q })
+  for (const q of [...require('./residents_rail').places(key), ...require('./residents_whale').places(key)]) list.push({ id: list.length + 1, city: key, ward: '', adult: false, ...q })
   return (made[key] = list)
 }
 module.exports = { places }

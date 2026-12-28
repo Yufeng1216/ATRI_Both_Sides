@@ -57,13 +57,15 @@ const Whale = (() => {
   // The world sets its riders down at the other end as soon as it has left the ground: so by then it has to be in the air here
   // as well, however slow this window is just then. gone: so far off that the planet it came from is only a shape.
   W.start = (d) => { const a = berth(d.from); const b = berth(d.to); W.ride = { a, b, you: d.you, her: d.her, t: 0, from: d.from, to: d.to, since: performance.now(), gone: false, far: Math.min(Planet.get(d.from).r * 2.4 + 40, a.at.distanceTo(b.at) * 0.45) } }
+  // where one of the residents sits on it (residents_whale.js), one of so many; null while it is not in the air
+  W.rider = (i, of) => { if (!W.ride || !W.flies) return null; const p = new THREE.Vector3(0, 1.02, of < 2 ? -0.1 : i ? 0.6 : -0.45).applyMatrix4(g.matrixWorld); return { x: p.x, y: p.y, z: p.z, turn: g.quaternion } }
   const smooth = (k) => k * k * (3 - 2 * k); const gentle = (k) => k * k * k * (k * (6 * k - 15) + 10) // on the long way to Tokyo: just as slow at either end
   // Moves it and whoever sits on it. Returns true while they are in the air.
   W.tick = (scene, t, dt, her, you) => {
     if (!g) build(scene)
     const r = W.ride; if (!r) { g.visible = false; for (const m of parts.trail) m.visible = false; return false }
     const real = (performance.now() - r.since) / 1000; r.t = r.t < COME && real >= COME ? COME : r.t + dt + Math.max(0, Math.min(real - r.t - dt, dt * 0.3)); g.visible = true; const { a, b } = r; let flying = false
-    if (r.to === 'tokyo' && !Worlds.ready(r.to)) {
+    if (r.to === 'tokyo' && (r.you || r.her) && !Worlds.ready(r.to)) {
       const hold = COME + FLY * 0.84
       if (r.t > hold) {
         const now = performance.now()
@@ -80,7 +82,7 @@ const Whale = (() => {
       place(p, nose, up.normalize()); if (!r.gone) r.gone = p.distanceTo(a.at) > r.far
     } else if (r.t < COME + FLY + GO) { const k = Math.pow((r.t - COME - FLY) / GO, 2); place(b.at.clone().addScaledVector(b.up, k * 26).addScaledVector(b.ahead, k * 34), b.ahead.clone().addScaledVector(b.up, k * 0.8), b.up) } else { W.ride = null; return false }
     const beat = Math.sin(t * 2.2); parts.fin1.rotation.z = beat * 0.35; parts['fin-1'].rotation.z = -beat * 0.35; parts.tail.rotation.x = Math.sin(t * 2.2 - 0.8) * 0.28
-    g.updateMatrixWorld(true)
+    g.updateMatrixWorld(true); W.flies = flying
     if (flying) {
       for (const [who, on, z] of [[her, r.her, r.you ? -0.45 : -0.1], [you, r.you, r.her ? 0.6 : -0.1]]) if (on) who.riding = { pos: new THREE.Vector3(0, 1.02, z).applyMatrix4(g.matrixWorld), turn: g.quaternion }
       const m = parts.trail.find((q) => q.life <= 0); if (m) { m.life = 1; m.position.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.4, 3.6).applyMatrix4(g.matrixWorld); m.v.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5) }

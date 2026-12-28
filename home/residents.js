@@ -25,6 +25,7 @@ const Wardrobe = require('./residents_wardrobe')
 const Closet = require('./residents_closet')
 const Motions = require('./page/motions')
 const Rail = require('./residents_rail')
+const Fish = require('./residents_whale')
 const Kyoto = require('./kyoto_words')
 const Alive = require('./page/resident_alive')
 const { Notice } = require('./residents_notice')
@@ -68,8 +69,8 @@ class Residents {
   get (id) { return this.all.find((p) => p.id === id) }
   _block (p, h = Clock.real()) { const today = [0, 6].includes(new Date().getDay()) ? 'weekend' : 'weekday'; const all = p.day.filter((b) => !b.on || b.on === today); return all.filter((b) => b.from <= h).pop() || all[all.length - 1] }
   // The next thing in that part of the day: one after the other, those that are open now
-  _due (p) { const b = this._block(p); if (!b.go.length) return { block: b, place: p.bed }; const h = Clock.real(); const over = Rail.visit(this, p, h, places); if (over) return { block: b, place: over }; const w = this.feel.next(p, b, h); if (w) return { block: b, ...w }; for (let i = 0; i < b.go.length; i++) { const q = b.go[(p.turn + i) % b.go.length]; if (!this._open(q, h, p)) continue; p.turn += i + 1; return { block: b, place: q } } return { block: b } }
-  _open (q, h, p) { return Home.mine(p, q) && (!q.bed || !this._block(p).go.length) && (!q.adult || p.who.age >= 20) && q.spots.some((s) => (!s.when || s.when(h)) && !this.on(s, p)) }
+  _due (p) { const b = this._block(p); if (!b.go.length) return { block: b, place: p.bed }; const h = Clock.real(); const over = Rail.visit(this, p, h, places) || Fish.visit(this, p, h, places); if (over) return { block: b, place: over }; if (Fish.LIST.includes(p.key)) return { block: b, place: null, back: true }; const w = this.feel.next(p, b, h); if (w) return { block: b, ...w }; for (let i = 0; i < b.go.length; i++) { const q = b.go[(p.turn + i) % b.go.length]; if (!this._open(q, h, p)) continue; p.turn += i + 1; return { block: b, place: q } } return { block: b } }
+  _open (q, h, p) { return Home.mine(p, q) && (!q.fish || (Fish.may(p, this.get(p.mate) || Fish.mates(this, p).find((m) => m.who.age >= 18)) && h > 7 && h < 21)) && (!q.bed || !this._block(p).go.length) && (!q.adult || p.who.age >= 20) && q.spots.some((s) => (!s.when || s.when(h)) && !this.on(s, p)) }
   // whether somebody has that seat (or that very spot) already
   on (s, but = null) {
     const x = s.x === undefined ? s.at[0] : s.x; const z = s.z === undefined ? s.at[2] : s.z; const is = (q) => q && Math.hypot(q.x - x, q.z - z) < 0.55; const her = this.her.place()
@@ -77,7 +78,7 @@ class Residents {
   }
 
   // ----- what the window is told -----
-  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, model: p.who.model, private: false, outfit: p.outfit, name: this.called(p), named: !!p.bond.named, stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : [], habits: p.who.habits || [], mood: p.mood || '', feel: this._body(p), ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
+  _shown (p) { const { leg, ...rest } = p.state; return { id: p.id, star: p.key, doing: this.told(p), ...(rest.kind === 'in' ? { door: { x: p.door.x, z: p.door.z } } : {}), model: p.who.model, private: false, outfit: p.outfit, name: this.called(p), named: !!p.bond.named, stage: p.bond.stage, acts: p.acts && p.acts.length ? p.acts : [], habits: p.who.habits || [], mood: p.mood || '', feel: this._body(p), ...rest, ...(leg ? { leg: { key: leg.key, out: leg.out, t0: leg.t0, pace: leg.pace } } : {}), now: Date.now() } }
   _body (p) { const f = p.feel || {}; const r = (x) => Math.round((x || 0) * 20) / 20; return { tired: r(f.tired), bored: r(f.bored), strain: r(f.strain), lonely: r(f.lonely), social: this.feel.temper(p).social, home: !!(p.place && p.place.home) } } // for page/manner.js
   _to (p, state) { p.state = state; this.view.tell('resident', this._shown(p)) }
   called (p) { return p.bond.named ? p.who.name : p.who.looks } // a stranger has no name yet
@@ -85,7 +86,7 @@ class Residents {
   // ----- where they are, now -----
   where (p, now = Date.now()) {
     const s = p.state; if (s.kind === 'walk') { const q = Stroll.at(s.leg, now); p.at = { x: q.x, y: q.y, z: q.z, yaw: q.yaw === null ? p.at.yaw : q.yaw } }
-    if (s.kind === 'ride') { if (s.line === 'bullet') { const { key, ...at } = Rail.sits(now, s); p.key = key; p.at = at } else { const q = Train.sits(now, s.train, s.car, s.seat); p.at = { ...q.pos, yaw: q.yaw } } }
+    if (s.kind === 'ride') { if (s.line === 'bullet') { const { key, ...at } = Rail.sits(now, s); p.key = key; p.at = at } else if (s.line !== 'whale') { const q = Train.sits(now, s.train, s.car, s.seat); p.at = { ...q.pos, yaw: q.yaw } } }
     return p.at
   }
 
@@ -129,12 +130,12 @@ class Residents {
     p.extra = null; if (!big && now - p.asked < (this._here(p) ? this.set.think_every_minutes : this.set.think_every_minutes_alone) * 60000) { this._next(p); return }
     p.asked = now; p.wait = now + 45000; p.ask = (p.ask || 0) + 1; const h = Clock.real(); const b = this._block(p); const i = p.day.indexOf(b); const later = p.day[(i + 1) % p.day.length]
     const o = Planet.get(p.key); const at = this.where(p); const free = places(p.key).filter((q) => this._open(q, h, p)).map((q) => [Math.min(...q.spots.map((s) => Walk.apart(o, at, s))), q.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
-    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: this.feel.fits(p).map((q) => q.id), ...this._closet(p) })
+    this.tell({ event: 'resident_ask', kind: 'decide', id: p.id, n: p.ask, why, ...this._now(p), doing: this.doing(p), open: free, plan: b.name + (b.go.length ? `（${b.go.map((q) => q.does).join('；')}）` : ''), next: `${later.at} ${later.name}`, others: this._others(p), fits: [...this.feel.fits(p), ...Fish.suits(p, places)].map((q) => q.id), mates: Fish.mates(this, p).map((q) => q.id), ...this._closet(p) })
   }
   moves (p, text) { return Motions.find(text, Alive.names, Motions.clips(p.who.model)) } // what they said they do → what their body can (page/motions.js)
   // At home, before the open cupboard: all there is, and what they have worn of late
   _closet (p) { const home = p.state.kind === 'in' || (p.place && p.place.home && Home.inside(p.at)); const all = home ? Closet.shown(p.who) : []; return all.length > 1 ? { closet: all, wore: (p.wore || []).slice(), wearing: p.outfit } : {} }
-  _now (p) { return { city: p.key, ward: this.ward(p), weather: p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told() + (Season.festOf(new Date()) ? `，街上挂着${Season.FEST[Season.festOf(new Date())]}的装饰` : ''), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, since: this._since(p), deeds: this.guest.deeds ? this.guest.deeds.seen(this.guest, this.where(p)) : '', near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
+  _now (p) { return { city: p.key, ward: this.ward(p), weather: Fish.LIST.includes(p.key) ? '小星球上天气总是很好' : p.key === 'kyoto' ? Kyoto.season(p.at.x, p.at.z) : Weather.told() + (Season.festOf(new Date()) ? `，街上挂着${Season.FEST[Season.festOf(new Date())]}的装饰` : ''), wears: Wardrobe.words(p.who, p.outfit), feel: this.feel.words(p), sensed: this.senses.words(p), fireworks: shows(Clock.real()), turned: !!Clock.shift, since: this._since(p), deeds: this.guest.deeds ? this.guest.deeds.seen(this.guest, this.where(p)) : '', near: this._near(p), guest: this._here(p) && !!Home.inside(this.guest.pos) && Home.inside(this.guest.pos) === p.id && Home.together(this.guest.pos, this.where(p)), her: this._near(p).includes(HER) } }
   _since (p, now = Date.now()) { const m = p.state.kind === 'at' && p.since ? Math.round((now - p.since) / 60000) : 0; return m > 9 ? `你在这里已经${m < 55 ? Math.round(m / 5) * 5 + '分钟' : Math.round(m / 30) / 2 + '个小时'}了` : '' } // they feel time go by
   _near (p) { const o = Planet.get(p.key); const at = this.where(p); const her = this.her.place(); const by = (q, far) => q && Planet.of(q.x) === o && Walk.apart(o, at, q) < far && Home.together(at, q); return [...this.all.filter((q) => q !== p && Home.about(q) && by(this.where(q), 6)).map((q) => q.id), ...(by(her, 6) ? [HER] : [])] }
   _others (p) { // whom one could go and see now
@@ -145,15 +146,20 @@ class Residents {
   decided (c) { // { id, n, place: number or null, minutes, why, mood, run }
     const p = this.get(c.id); if (!p || c.n !== p.ask || !p.wait) return; p.wait = 0; p.why = String(c.why || '').slice(0, 80); p.mood = String(c.mood || '').slice(0, 20); p.acts = (Array.isArray(c.acts) ? c.acts : []).map((a) => this.moves(p, a)).filter((a) => a && a[0] !== '|').slice(0, 4); p.mutter = String(c.mutter || '').slice(0, 40)
     if (c.wear && Closet.list(p.who).some((o) => o.id === c.wear)) p.picked = { id: c.wear, at: Date.now() }
-    const q = places(p.key).find((q) => q.id === c.place); if (q && this._open(q, Clock.real(), p)) { const minutes = Math.max(3, Math.min(40, Number(c.minutes) || 10)); p.extra = { place: q, until: Date.now() + minutes * 60000 + 6e5, stay: minutes, run: !!c.run } } // (as long again to get there)
+    const q = places(p.key).find((q) => q.id === c.place); if (q && this._open(q, Clock.real(), p)) { const minutes = Math.max(3, Math.min(40, Number(c.minutes) || 10)); p.extra = { place: q, until: Date.now() + minutes * 60000 + 6e5, stay: minutes, run: !!c.run }; if (q.fish) this._along(p, q, c.with) } // (as long again to get there)
     if (c.find && this._others(p).some((q) => q.id === c.find)) p.extra = { place: this._person_at(p, c.find), until: Date.now() + 1.2e6, stay: 0, run: false }
     if (this.talking && this.talking.p === p) return; if (this.will.stays(p, p.extra)) this._to(p, p.state); else this._next(p)
+  }
+  // on the whale there is room for two: the one who was asked along comes, if they are free
+  _along (p, q, id) {
+    const all = Fish.mates(this, p); const m = all.find((m) => m.id === id) || (Fish.may(p) ? null : all.find((m) => m.who.age >= 18)); p.mate = m ? m.id : ''; if (!m) { if (!Fish.may(p)) p.extra = null; return }
+    m.mate = p.id; m.extra = { place: q, until: Date.now() + 1.2e6, stay: 10, run: false }; m.why = `和${p.who.name}一起去散散心`; this._next(m)
   }
   _person_at (p, id) { if (id === YOU) return this.will.place(); const at = id === HER ? this.her.place() : this.where(this.get(id)); return { who: id, does: '找' + (id === HER ? '亚托莉' : this.get(id).who.name), spots: [{ x: at.x, z: at.z, by: 1.4 }] } } // to see somebody
   _next (p) {
     this.leave(p)
     if (p.extra && !p.extra.begun) { p.extra.begun = true; this.go(p, p.extra.place, p.extra.stay, p.extra.run); return }
-    p.extra = null; const { block, place, why } = this._due(p); if (why) p.why = why; if (!place) { if (block.go.length) { p.until = Date.now() + 60000; return } this.go(p, null, 0, false); return }
+    p.extra = null; const { block, place, why, back } = this._due(p); if (place && place.fish) this._along(p, place, (Fish.mates(this, p)[Math.floor(Math.random() * 2)] || {}).id); if (why) p.why = why; if (!place) { if (block.go.length && !back) { p.until = Date.now() + 60000; return } this.go(p, null, 0, false); return }
     this.go(p, place, block.stay || 5, !!block.run)
   }
 
@@ -167,7 +173,7 @@ class Residents {
   there (p, now) { return p.state.kind === 'walk' && Stroll.at(p.state.leg, now).there }
   async go (p, place, stay, run) {
     if (Home.inside(p.at) && !(place && place.home)) this._dress(p, place) // before going out
-    const over = Rail.far(p, place); if (over) { await Rail.go(this, p, place, stay, run, over); return }
+    const sky = Fish.far(p, place); if (sky) { await Fish.go(this, p, place, stay, run, sky); return } const over = Rail.far(p, place); if (over) { await Rail.go(this, p, place, stay, run, over); return }
     const spot = place ? this._spot(p, place) : { ...p.door, home: true }; const o = Planet.get(p.key); if (spot.by && Walk.apart(o, p.at, spot) < spot.by + 0.6) { this._found(p, place); return } const trip = p.trip = { place, spot, stay, run, step: 'plan' }; p.goal = { spot }
     if (p.state.kind === 'in') { p.at = { ...p.door, y: this._high(p.who.home.city, p.door), yaw: p.at.yaw }; if (!place) { p.trip = p.goal = null; return } }
     if (Walk.apart(o, p.at, spot) < 0.6) { this._arrive(p); return }
@@ -186,7 +192,7 @@ class Residents {
   }
 
   async _travel (p, now) {
-    const t = p.trip; const s = p.state; if (t.over) { Rail.live(this, p, now); return }
+    const t = p.trip; const s = p.state; if (t.over) { (t.fish ? Fish : Rail).live(this, p, now); return }
     if (t.step === 'walk') {
       if (!Stroll.at(s.leg, now).there) return
       if (t.train) { t.step = 'platform'; const r = Train.rails(t.train.on); p.at.yaw = Walk.toward(Planet.get(p.key), p.at, r); this._stand(p); return }
@@ -223,9 +229,11 @@ class Residents {
 
   // ----- in words -----
   unseen (list) { return (Array.isArray(list) ? list : []).slice(0, 4).map(([id, far, side]) => { const p = this.get(id); return p && [this.called(p), Number(far) || 1, { left: '左边', right: '右边' }[side] || '前面', this.doing(p)] }).filter(Boolean) } // who is there but not in a picture (page/her_eyes.js)
-  ward (p) { const at = this.where(p); if (p.key !== 'tokyo') return Kyoto.near(at.x, at.z); return TokyoMap.WARDS[TokyoMap.ward(Walk.way(Planet.get(p.key), at.x, at.z))].name }
+  ward (p) { const at = this.where(p); if (Fish.LIST.includes(p.key)) return Planet.get(p.key).name; if (p.key !== 'tokyo') return Kyoto.near(at.x, at.z); return TokyoMap.WARDS[TokyoMap.ward(Walk.way(Planet.get(p.key), at.x, at.z))].name }
+  // the same for the map, short, and without the names you have not been told
+  told (p) { let s = this.doing(p).replace(/^.*?的家的/, '在家，').replace(/^(正)?在(?!家)/, ''); for (const q of this.all) if (!q.bond.named) s = s.split(q.who.name).join('熟人'); return s }
   doing (p) {
-    const s = p.state; const t = p.trip; if (t && t.over) return Rail.doing(p); const to = t ? (t.place ? `去${t.place.does.replace(/^(正)?(坐)?在/, '')}` : '回家') : ''
+    const s = p.state; const t = p.trip; if (t && t.over) return (t.fish ? Fish : Rail).doing(p); const to = t ? (t.place ? `去${t.place.does.replace(/^(正)?(坐)?在/, '')}` : '回家') : ''
     if (s.kind === 'in') return '在家'; if (s.kind === 'ride') return `坐在电车上，${to}的路上`; if (t && t.step === 'platform') return `在站台等电车，准备${to}`
     if (t) return `${t.run ? '跑着步' : '走在路上'}，${to}`; return p.place ? p.place.does : '歇着'
   }
@@ -248,7 +256,7 @@ class Residents {
     if (!p || this.talking || !g.pos || g.planet().key !== p.key || !Home.about(p) || (p.state.kind === 'ride' ? !this._aboard(p) : Walk.apart(g.planet(), g.pos, this.where(p)) > LEFT)) { if (!this.talking) { this.by = null; this.view.tell('resident_talk', null) } return }
     this.talk(p)
   }
-  _aboard (p) { const g = this.guest; const s = p.state; return s.line === 'bullet' ? g.inCab === S && s.train === Math.floor(g.cabin / 36) && s.car === 1 : g.inCab === Train && s.train === g.cabin && s.car === 0 } // in one car with you
+  _aboard (p) { const g = this.guest; const s = p.state; return s.line === 'whale' ? false : s.line === 'bullet' ? g.inCab === S && s.train === Math.floor(g.cabin / 36) && s.car === 1 : g.inCab === Train && s.train === g.cabin && s.car === 0 } // in one car with you
   talk (p) {
     if (this.meets.has(p.id)) this.meets.stop()
     this.talking = { p, since: Date.now() }; this.hold(p, this.guest.pos)

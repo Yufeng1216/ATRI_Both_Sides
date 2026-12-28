@@ -44,9 +44,19 @@ const Globe = (() => {
   const faces = {}; let after = null // of the residents, by their id; after: the one being looked for
   const face = (id) => { const e = add(`<b>${ResidentFaces.of(id)}${ResidentFaces.head(id)}<u class="dots small"><i></i><i></i><i></i></u></b><span></span>`, 'folk'); return { e, who: id, name: '', edge: false } }
   const people = (o) => {
-    const out = window.Residents && Residents.about && /tokyo|kyoto/.test(o.key) ? Residents.about(o) : []; for (const id in faces) if (!out.some((p) => p.id === id)) { faces[id].e.style.display = 'none'; faces[id].e.at = null }
+    const out = window.Residents && Residents.about ? Residents.about(o) : []; for (const id in faces) if (!out.some((p) => p.id === id)) { faces[id].e.style.display = 'none'; faces[id].e.at = null }
     return out.map((p) => { const m = faces[p.id] = faces[p.id] || face(p.id); m.e.style.display = ''; m.e.className = m.e.className.replace(/ ?(talks|rides|walks|stays)/g, '') + ' ' + p.does; if (m.name !== p.name) { m.name = p.name; m.e.lastElementChild.textContent = p.name; m.e.long = 0 } m.at = p; m.v = Walk.way(o, p.x, p.z); return m })
   }
+  // beside the large map: all of them, on whatever planet, and what they are at. A click leads to whoever is on this one
+  const crew = add('', 'crew'); const rows = {}; crew.addEventListener('pointerdown', (e) => e.stopPropagation()); crew.addEventListener('pointerup', (e) => e.stopPropagation())
+  const list = () => {
+    for (const p of window.Residents && Residents.crew ? Residents.crew() : []) {
+      const r = rows[p.id] || (rows[p.id] = (() => { const e = document.createElement('button'); e.innerHTML = `${ResidentFaces.head(p.id)}<b></b><em></em>`; crew.append(e); e.onclick = () => { const m = faces[p.id]; if (m && m.e.style.display !== 'none') lead(m) }; return { e } })())
+      const s = (p.name || '还不认识') + p.told; if (r.s !== s) { r.s = s; r.e.children[1].textContent = p.name || '还不认识'; r.e.children[2].textContent = p.told }
+      r.e.classList.toggle('far', !faces[p.id] || faces[p.id].e.style.display === 'none')
+    }
+  }
+  const lead = (m) => { const [x, z] = Walk.flat(now.o, m.v); after = { who: m.who, x, z, t: performance.now() }; Guide.pick({ name: m.name, x, z, v: m.v }); G.open(false) }
   const small = (e) => !big && /whale|her|you|folk/.test(e.className) // without a name there
   const named = (e) => (e.long = e.long || [...e.textContent].reduce((n, c) => n + (c > '\u2e80' ? 14 : 8.5), 0)) // how wide its name is
   // edge: from round the back it waits, paler, at the rim, so that one knows which way to go; the others are not seen from there. quiet: only a dot in the small one.
@@ -107,7 +117,12 @@ const Globe = (() => {
     const you = see(Walk.way(o, x, z)); pin(box.querySelector('.you'), you, true); her.style.display = at ? '' : 'none'; if (at) pin(her, see(Walk.way(o, at.x, at.z)), true)
     const to = Guide.goal; goal.style.display = to ? '' : 'none'; if (to) { const l = goal.lastElementChild; const t = to.long === undefined ? to.name : `${to.name} ${to.long}米`.trim(); if (l.textContent !== t) { l.textContent = t; goal.long = 0 } pin(goal, see(Walk.way(o, to.x, to.z)), true) }
     for (const m of marks) if (m.from) { const c = m.from === Car ? Car.mark() : m.from === Tabby ? Tabby.at(Date.now()) : Train.near(Date.now(), x - o.mid[0], z - o.mid[1]); m.v = Walk.way(o, o.mid[0] + c.x, o.mid[1] + c.z) }
-    const folk = people(o); for (const m of folk) pin(m.e, see(m.v), false) // people first: names of places give way to them
+    const folk = people(o); if (big && !(turn++ % 15)) list(); const stood = [];
+    for (const m of folk) { // people first: names of places give way to them; those of one house stand side by side
+      const at = see(m.v); const wide = big ? 40 : 15; const l = Math.hypot(at[0], at[1]) || 1; if (at[2] < 0 || l * zoom > 1) { at[0] /= l * zoom; at[1] /= l * zoom; at[2] = -1 } let x = at[0]
+      for (let n = 0; n < 8 && stood.some((q) => Math.abs(q[0] - x) * R * zoom < wide - 1 && Math.abs(q[1] - at[1]) * R * zoom < wide - 1); n++) x += wide / R / zoom
+      pin(m.e, at, true); if (x !== at[0]) m.e.style.transform += ` translate(${((x - at[0]) * R * zoom / (big ? 1.35 : 1)).toFixed(1)}px, 0)`; stood.push([x, at[1]])
+    }
     for (const m of marks) pin(m.e, see(m.v), m.edge, m.quiet && !big)
     if (after) { const p = folk.find((q) => q.who === after.who); const late = performance.now(); if (!Guide.goal && late - after.t > 3000) after = null; else if (p && late - after.t > 4000 && Math.hypot(p.at.x - after.x, p.at.z - after.z) > 9) { after = { who: after.who, x: p.at.x, z: p.at.z, t: late }; Guide.pick({ name: p.name, x: p.at.x, z: p.at.z, v: p.v }) } }
     const t = performance.now(); if (t - drawn < (big ? 30 : 90)) return; drawn = t

@@ -6,6 +6,7 @@ const Clock = require('./world_clock')
 const Walk = require('./page/walk')
 const Planet = require('./page/planet')
 const { places } = require('./places')
+const Fish = require('./residents_whale')
 
 const KINDS = { // what a place is good for, by what one does there
   eat: /吃|喝|饭|便当|拉面|荞麦|寿司|咖啡|拿铁|焙茶|抹茶|蛋糕|面包|可丽饼|芭菲|关东煮|冰淇淋|栗子|点心/,
@@ -60,13 +61,14 @@ class Feel {
   // the places that would do them good now, the best first
   fits (p, most = 8) {
     const { all } = this; const h = Clock.real(); const o = Planet.get(p.key); const at = all.where(p); const w = this.wants(p)
-    return places(p.key).filter((q) => !q.bed && !q.home && !/新干线/.test(q.does) && all._open(q, h, p)).map((q) => [this.pull(p, q, w) - 0.004 * Math.min(...q.spots.map((s) => Walk.apart(o, at, s))) + 0.5 * Math.random(), q]).sort((a, b) => b[0] - a[0]).slice(0, most).map((x) => x[1])
+    return places(p.key).filter((q) => !q.bed && !q.home && !q.travel && all._open(q, h, p)).map((q) => [this.pull(p, q, w) - 0.004 * Math.min(...q.spots.map((s) => Walk.apart(o, at, s))) + 0.5 * Math.random(), q]).sort((a, b) => b[0] - a[0]).slice(0, most).map((x) => x[1])
   }
   // In free hours: what they feel like, instead of the next thing on the list; null: as the day has it
   next (p, b, h = Clock.real()) {
     if (!p.feel || b.run || !b.go.length || h < 7 || h > 21.5 || p.key !== p.who.home.city || b.go.every((q) => q.home)) return null
     const f = p.feel; const works = b.work && !this.off(p); if (works || (/饭|早餐|午休|约好/.test(b.name) && !b.work)) return null
     if (!b.work && Math.random() > 0.25 + 0.55 * Math.max(f.strain, f.bored, f.loud, f.tired * 0.8)) return null
+    const away = Math.max(f.strain, f.bored) > 0.6 && Math.random() < 0.3 && !p.did.some((d) => /大肥鱼/.test(d)) && Fish.suits(p, places).filter((q) => this.all._open(q, h, p)); if (away && away.length) { const place = away[Math.floor(Math.random() * away.length)]; return { place, why: p.who.getaway[place.travel] } }
     const place = this.fits(p, 1)[0]; if (!place) return null; const w = this.wants(p); const k = Feel.kinds(place).sort((a, b) => w[b] - w[a])[0]; const worn = Math.max(f.strain, f.tired) > 0.55
     return { place, why: k ? WHY[k][worn ? 0 : 1] : '忽然想去那里看看' }
   }
