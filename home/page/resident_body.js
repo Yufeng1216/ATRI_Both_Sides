@@ -127,7 +127,7 @@ window.ResidentBody = (() => {
         const key = JSON.stringify(now, (_, v) => (typeof v === 'number' ? Math.round(v * 50) / 50 : v)); if (key === mood) return; mood = key
         for (const { p, g } of meshes) { if (!p.still) continue; const a = g.attributes.position; a.array.set(p.still); for (const look in now) { const much = now[look] * SIZE; if (much <= 0 || !p.moods[look]) continue; const [at, by] = p.moods[look]; for (let i = 0; i < at.length; i++) for (let c = 0; c < 3; c++) a.array[at[i] * 3 + c] += by[i * 3 + c] * much } a.needsUpdate = true }
       }
-      who.sway = window.ResidentSway(who, all, file, SIZE); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.girth = ResidentAlive.girth(bone, meshes); who.frame = frame(bone, meshes, file.cloth); who.here = true; ResidentMoves.on(who, name); Shapes.carry(who.group)
+      who.sway = window.ResidentSway(who, all, file, SIZE, WHOLE.has(name.split('.')[0])); who.cloth = cloth; who.bones = bone; who.meshes = meshes; who.girth = ResidentAlive.girth(bone, meshes); who.frame = frame(bone, meshes, file.cloth); who.here = true; ResidentMoves.on(who, name); Shapes.carry(who.group)
     }).catch((err) => {
       if (closed) return
       console.warn('resident', keys, String(err))

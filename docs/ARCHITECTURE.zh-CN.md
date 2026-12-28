@@ -326,7 +326,7 @@ flowchart LR
 ### 改了星球以后
 
 1. `cd home`，`npm run far`：重算障碍、地面和视线，约三分钟；只改了一颗可以 `node far.js tokyo`。店铺和人站在哪、京都有多高也一起算好写进 `page/laid.js`（由 `laid.js` 写），网页和程序每次启动就不用再算。
-   东京本身由 `city.js` 预先建好，存在 `data/home/built`（城约 330 MB，每个季节或节日最多 280 MB）；`city_store.js` 用处理器的空闲时间补上缺的，交给 `page/built.js` 直接送进显卡，站在门口看得见的先送。相关文件一改，它会自己重建。换季节、换节日（`page/redress.js`）只在原地换第二份文件。
+   东京本身由 `city.js` 预先建好，存在 `data/home/built`（城约 330 MB，每个季节或节日最多 280 MB）；`city_store.js` 用处理器的空闲时间补上缺的，交给 `page/built.js` 直接送进显卡，站在门口看得见的先送。相关文件一改，它会自己重建。换季节、换节日（`page/redress.js`）只在原地换第二份文件：先换你站的地方看得见的，再补远处。窗口里出了错，`data/home/home.log` 里会有一行 `[page]`。
 2. `npm run check`：检查每颗星球都能走遍、每个地方都到得了。
 3. `node overlap.js tokyo`：找出互相插在一起的东西。
 4. `node rehearse.js`：让她把会做的事都走一遍，看有没有哪里不是走过去的。
