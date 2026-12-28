@@ -132,8 +132,8 @@ const MOVES = {
 }
 // Eku is grown up: she walks and greets like it
 if (EKU) Object.assign(MOVES, {
-  stand: [157, 31, 80, 42], sit: [37], dance: [49, 50, 51, 59, 60, 61, 62], walk: [158, 87, 86, 14, 167], walkglad: [84, 85, 164, 162], walksad: [5, 166], walkshy: [94, 13], walkplay: [12, 13, 3, 11], run: [145, 146, 89, 90], runfast: [149, 150], lead: [141, 142, 23],
-  挥手: [135, 136, 137, 138, 139, 140, 161], 鞠躬: [129, 130, 131, 132, 19, 74, 117], 背着手: [42], 拍手: [99, 100, 101, 102], 转圈: [107], 捧脸: [116], 拉衣角: [110], 招手: [144, 25], 指一下: [141, 24], 看手机: [159, 34]
+  stand: [157, 31, 80, 42], sit: [37], dance: [49, 50, 51, 59, 60, 61, 62], walk: [158, 87, 86, 14, 167, 2], walkglad: [84, 85, 164, 162], walksad: [5, 166], walkshy: [94, 13], walkplay: [12, 13, 3, 11], run: [145, 146, 147, 148, 89, 90], runfast: [149, 150, 151, 88], lead: [141, 142, 143, 23],
+  挥手: [135, 136, 137, 138, 139, 140, 161], 双手挥: [27, 96, 97, 98], 鞠躬: [129, 130, 131, 132, 19, 74, 117], 背着手: [42, 73], 拍手: [99, 100, 101, 102, 103, 104, 105, 106], 转圈: [107, 108], 捧脸: [116, 109], 拉衣角: [110, 111], 招手: [144, 25], 指一下: [141, 143, 24], 看手机: [159, 34]
 })
 function moves () {
   const d = {}; if (EKU) d.clips = JSON.parse(fs.readFileSync(path.join(CLOSET, 'pack', 'manifest.json'), 'utf8')).motions.map((m) => JSON.parse(fs.readFileSync(path.join(CLOSET, 'pack', m.file), 'utf8'))); else require('vm').runInNewContext(fs.readFileSync(path.join(CLOSET, 'closet_data', 'motions.js'), 'utf8'), { G: (k, v) => { d[k] = v } })
