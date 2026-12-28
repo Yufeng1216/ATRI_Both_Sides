@@ -57,6 +57,17 @@ class PlanTest(test_home.HomeTest):
         self.assertEqual(self.home.step[0], "give")
         self.assertTrue(self.home.step[2]["asked"])
 
+    def test_the_way_the_chat_calls_it(self):  # through tools.py, as the model sends it
+        from tools import Tools
+        t = Tools({})
+        t.add(self.tools["schema"], self.tools["run"])
+        self.home._think = lambda step=None: self.home._on_planned(self.home.stay, step)
+        steps = [{"do": "take", "what": "汽水"}, {"do": "give", "what": "主人"}]
+        self.assertIn("动身", t.run("at_home", {"steps": steps})[0])
+        self.assertEqual((self.home.step[0], [w for w, _, _ in self.home.plan]), ("take", ["give"]))
+        self.assertIn("已经动身", t.run("at_home", {"steps": steps})[0])  # once more for the same: she goes on
+        self.assertEqual(self.home.step[0], "take")
+
     def test_what_fails_ends_the_plan(self):
         self.ask()
         self.done(what="take", ok=False, text="这里没有汽水")

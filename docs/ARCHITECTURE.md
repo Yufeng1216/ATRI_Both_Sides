@@ -13,7 +13,7 @@ There are two halves, with one ATRI, one conversation and one memory between the
 
 1. Typed words go straight on; spoken ones are turned into text on this computer by SenseVoice.
 2. `brain.py` puts together her persona, what she remembers, the latest conversation and your words, and hands them to the chosen model: local Ollama, a cloud API, or a subscription's command line.
-3. The model may call tools, such as the weather, a look at the screen or opening a program, and goes on with what they bring.
+3. The model may call tools, such as the weather, a look at the screen or opening a program, and goes on with what they bring. A call that the model writes as plain text is taken for a call as well, never shown or read aloud (`spoken_calls.py`).
 4. The reply is cut into sentences while it is written: Genie-TTS speaks them one by one, and the tags in them become expressions and gestures.
 5. The exchange is saved to the history; every few turns what is worth keeping goes into her long-term memory.
 

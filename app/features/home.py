@@ -108,6 +108,7 @@ class Home(Behavior):
         self.felt = ("", 0.0)     # how she felt when it was last told to the model, and when
         self.step = None          # (what, thought, more) to do next
         self.plan = []            # ... and what comes after it
+        self.told_to = ("", 0.0)  # the last plan her tool was given, and when
         self.around, self.holds = [], ""  # what there is to use where she stands, what she has in her hand (home/acts.js)
         self.did, self.recent = [], []
         self.planet = "home"      # which planet she is on
@@ -493,7 +494,12 @@ class Home(Behavior):
         plan, lost = home_plan.steps(steps or what)
         if not plan:
             return f"没听懂要做什么（{'、'.join(lost)}）。{home_plan.VERBS}"
-        self.asked.emit(json.dumps([[w, t, more] for w, t, more in plan], ensure_ascii=False))
+        said = json.dumps([[w, t, more] for w, t, more in plan], ensure_ascii=False)
+        since = time.time() - self.told_to[1]
+        if said == self.told_to[0] and (since < 2 or since < 30 and (self.doing or self.thinking or self.step)):  # she calls once more for what she is at already
+            return "你已经动身在做这件事了，不用再调用。用一两句话自然地回应主人。"
+        self.told_to = (said, time.time())
+        self.asked.emit(said)
         note = f"（这几步没听懂，没有做：{'、'.join(lost)}）" if lost else ""
         if len(plan) > 1:
             note += f"（接下来依次：{'，'.join(home_plan.told(w, more) for w, _, more in plan)}）"

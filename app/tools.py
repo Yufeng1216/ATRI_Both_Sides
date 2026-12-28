@@ -263,7 +263,8 @@ class Tools:
                 address = screen.web_address(url) if not screen.find_app(self.apps, name_)[0] else ""
                 return result, ([(name_ or address, address)] if address and "已经" in result else [])
             if name in self.more:
-                got = self.more[name](str(next(iter(args.values()), "")))
+                first = next(iter(args.values()), "")
+                got = self.more[name](first if isinstance(first, (list, dict)) else str(first))  # (a list of steps goes through as it is)
                 return (got[0], [], got[1]) if isinstance(got, tuple) else (got, [])
             return f"没有叫 {name} 的工具。", []
         except Exception as e:  # noqa: BLE001 - report any failure back to the model

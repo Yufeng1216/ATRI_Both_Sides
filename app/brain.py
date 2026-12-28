@@ -21,6 +21,7 @@ from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: 
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
 import reply_length
+import spoken_calls
 import vision
 
 MAX_TOOL_ROUNDS = 3   # tool calls per reply before she must answer
@@ -555,7 +556,8 @@ class ChatEngine:
         resp.raise_for_status()
         data = resp.json()
         message = data["choices"][0]["message"] if self._cloud() else data.get("message", {})
-        return message.get("content") or "", _normal_tool_calls(message.get("tool_calls"))
+        text = message.get("content") or ""
+        return spoken_calls.words(text), _normal_tool_calls(message.get("tool_calls") or spoken_calls.calls_in(text))
 
     @staticmethod
     def _read_persona(path):
@@ -602,7 +604,9 @@ class ChatEngine:
         try:
             with open(self.history_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            return [m for m in data if m.get("role") in ("user", "assistant")]
+            data = [m for m in data if m.get("role") in ("user", "assistant")]
+            data = [{**m, "content": spoken_calls.words(m["content"])} if m["role"] == "assistant" else m for m in data]
+            return [m for m in data if m["content"]]  # an answer that was nothing but a call in writing: gone
         except (OSError, ValueError):
             return []
 
@@ -908,7 +912,7 @@ class ChatEngine:
                         on_event("error", f"{name}返回 {resp.status_code}: {_error_text(resp)}")
                         return content, [], False
                     pieces = _cloud_pieces(resp) if self._cloud() else _ollama_pieces(resp)
-                    for piece, calls in pieces:
+                    for piece, calls in spoken_calls.pieces(pieces):
                         if not is_current():
                             break
                         tool_calls += calls
@@ -1038,7 +1042,7 @@ class ChatEngine:
             payload = self._payload(messages, tools=rounds < MAX_TOOL_ROUNDS)
             content, tool_calls, ok = self._stream(payload, parser, is_current, on_event, retries)
             raw += content
-            if not ok or not tool_calls or not is_current():
+            if not ok or not tool_calls or rounds >= MAX_TOOL_ROUNDS or not is_current():
                 break
             # Speak whatever she said before the tool call while it runs.
             for ev in parser.finish():
