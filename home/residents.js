@@ -97,11 +97,11 @@ class Residents {
   ask (p, kind, text, more) { this._ask(p, kind, text, more) }
   _here (p) { const g = this.guest; return !!g.pos && g.planet().key === p.key && !(g.inCab && g.pos.y > 72) } // whether you are on their planet
 
-  // They change at home, or where nobody of you sees it; never before your eyes
-  _dress (p, place, first) {
+  // They change whenever the dress changes
+  _dress (p, place) {
     const now = new Date(); const want = Wardrobe.pick(p.who, { hour: Clock.real(), month: now.getMonth() + 1, date: `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`, weather: Weather.at(Date.now()).kind, place: place ? { does: place.does, home: !!place.home, bed: place.bed } : { home: true }, block: p.block })
     const own = p.picked && now - p.picked.at < 10 * 3600000 && Closet.list(p.who).find((o) => o.id === p.picked.id); const bed = !!(place && place.bed); const wears = own && Closet.sleeps(own) === bed ? own.id : want // what they chose themselves holds for the day; to bed one goes in what is for bed
-    if (wears === p.outfit) return; const g = this.guest; const seen = this._here(p) && Walk.apart(Planet.get(p.key), g.pos, p.at) < (Home.inside(p.at) && !Home.together(p.at, g.pos) ? 4 : 25); if (first || !seen) { p.outfit = wears; p.wore = [...(p.wore || []).filter((id) => id !== wears), wears].slice(-6) }
+    if (wears === p.outfit) return; p.outfit = wears; p.wore = [...(p.wore || []).filter((id) => id !== wears), wears].slice(-6)
   }
 
   _place (p) { // where the hour has them
