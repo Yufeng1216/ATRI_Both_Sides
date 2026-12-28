@@ -114,7 +114,7 @@ class PlaceTest(unittest.TestCase):
                 if (path.some((v) => v.length !== 2 || !v.every(Number.isFinite))) wrong.push('bad way')
                 return { x, z, y: lift.y }
               }
-              if (!!lift !== ['victoria', 'chiffon'].includes(id)) wrong.push(id + ' lift')
+              if (!!lift !== ['victoria', 'chiffon', 'eku'].includes(id)) wrong.push(id + ' lift')
               if (lift) {
                 const S = require('./page/storeys'); const L = require('./levels')
                 if (lift.secs !== S.SECS || L.of({ ...lift.top, y: lift.y }) !== Homes.UP[id][2] || L.hers(Homes.UP[id][2])) wrong.push('storey')
@@ -142,7 +142,7 @@ class PlaceTest(unittest.TestCase):
               out.push([h.holds(h.inside.x, h.inside.z), h.holds(h.step.x, h.step.z), Homes.at(h.bed.x, h.bed.z) === id, h.bed.own, mine.length === h.spots.length, mine.filter((q) => q.bed).length, mine.filter((q) => !q.own).length >= 2, mine.filter((q) => q.own).length >= 4, door]) }
             say([wrong, out])""")
         self.assertEqual(d[0], [])
-        self.assertEqual(d[1], [[True, False, True, True, True, 1, True, True, doors] for doors in
+        self.assertEqual(d[1], [[True, False, True, True, True, 2 if doors == ["chiffon"] else 1, True, True, doors] for doors in
                                 [["shibu", "shibu.room"], ["vivi", "vivi.room"], ["victoria"], ["maya"], ["chiffon"]]])
 
     def test_their_own_words_and_cupboard(self):  # what they say they do finds a motion; what they choose to wear they wear, but not to bed
@@ -265,7 +265,7 @@ class PlaceTest(unittest.TestCase):
             say([wrong, out])""")
         self.assertEqual(d[0], [])
         self.assertEqual(d[1][0][0] + d[1][1][0], 23)
-        self.assertEqual([q[0] for q in d[1][2:]], [8, 15, 14, 10])
+        self.assertEqual([q[0] for q in d[1][2:]], [8, 15, 18, 10])
         for _, inside, off in d[1]:
             self.assertTrue(inside)
             self.assertLess(off, 0.4)
