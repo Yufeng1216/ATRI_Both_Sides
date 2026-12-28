@@ -63,3 +63,7 @@ home/page/residents/chiffon*
 home/page/residents/eku*
 home/residents/voices/chiffon.*
 home/residents/voices/eku.*
+
+# ATRI's own 3D body, made from a bought one: not ours to pass on (home/pack_chiffon.js --atri makes these)
+/Atri_3D/
+home/page/residents/atri*
