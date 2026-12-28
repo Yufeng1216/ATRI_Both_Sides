@@ -201,12 +201,27 @@ class WaitTest(unittest.TestCase):
         self.assertIn("http://localhost:${location.port}/choice.html", self.page("vr_choice.js"))  # another site than 127.0.0.1: a process of its own
         self.assertIn("VrChoice.hold()", html)
 
+    def test_nobody_waits_for_a_picture_in_vain(self):  # the loop of the game asks anew before anybody else does
+        html = self.page("index.html")
+        script = html[html.index("  { const raf = window.requestAnimationFrame.bind(window)"):].split("</script>")[0]
+        code = """let queue = []; let t = 0; global.reportError = () => {}; const real = setTimeout; const late = []; global.setTimeout = (f, ms) => late.push([t + ms, f])
+            global.window = { requestAnimationFrame: (f) => queue.push(f) }; const out = {}
+            for (const least of [13, 30, 46]) { global.Drowse = { least }; queue = []; late.length = 0; (0, eval)(SCRIPT); const ask = window.requestAnimationFrame; let loops = 0; let at = null
+              const frame = () => { t += 1000 / 60; for (const q of late.splice(0)) if (q[0] <= t) q[1](); else late.push(q); const now = queue; queue = []; for (const f of now) f(t) }
+              const loop = () => { ask(loop); loops++; if (loops === 5) throw new Error('one bad picture') }; ask(loop); for (let i = 0; i < 30; i++) frame(); const from = loops; ask(() => { at = loops - from }); for (let i = 0; i < 60; i++) frame()
+              out[least] = [at, loops > 15]; window.requestAnimationFrame = (f) => queue.push(f) }
+            say(out)""".replace("SCRIPT", json.dumps(script))
+        out = subprocess.run(["node", "-e", "const say = (o) => console.log(JSON.stringify(o));" + code], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")
+        for at, goes_on in json.loads(out.stdout).values():
+            self.assertLessEqual(at if at is not None else 99, 1)
+            self.assertTrue(goes_on)
+
     def test_waiting_is_grey_with_three_dots(self):
         html = self.page("index.html")
         self.assertIn('<div id="cover"><div class="dots"><i></i><i></i><i></i></div></div>', html)
         for cover in (html[html.index("  #cover {"):].split("}")[0], html[html.index("  html, body {"):].split("}")[0]):
             self.assertIn("background: var(--wait)", cover)
-        self.assertIn("el.style.background = 'var(--wait)'", self.page("redress.js"))
+        self.assertNotIn("--wait", self.page("redress.js"))  # another festival covers nothing: the old picture melts into the new one
         self.assertIn("wait.css", html)
         self.assertIn("wait.css", self.page("choice.html"))
 

@@ -61,8 +61,14 @@
 <script src="drowse.js"></script>
 <script>
   // The world is quiet: 30 pictures a second are plenty, and leave the graphics card alone; fewer still while nobody touches anything (drowse.js).
-  { const raf = window.requestAnimationFrame.bind(window); let last = 0
-    window.requestAnimationFrame = (f) => raf(function step (t) { if (window.VrChoice && VrChoice.hold()) return setTimeout(() => raf(step), 30); const left = Drowse.least - (t - last); if (left > 24) return setTimeout(() => raf(step), left - 14); if (left > 0) return raf(step); last = t; f(t) }) }
+  // Whoever asked for the next picture gets it, all of them together: let in one by one, the loop of the game was always first in the row and
+  // whatever else waited for a picture waited for good (the grey over another festival was never lifted).
+  { const raf = window.requestAnimationFrame.bind(window); let last = 0; let asked = []; let due = false
+    const step = (t) => {
+      if (window.VrChoice && VrChoice.hold()) return setTimeout(() => raf(step), 30); const left = Drowse.least - (t - last); if (left > 24) return setTimeout(() => raf(step), left - 14); if (left > 0) return raf(step)
+      last = t; due = false; const all = asked; asked = []; for (const f of all) try { f(t) } catch (e) { reportError(e) }
+    }
+    window.requestAnimationFrame = (f) => { asked.push(f); if (!due) { due = true; raf(step) } } }
 </script>
 </head>
 <body>

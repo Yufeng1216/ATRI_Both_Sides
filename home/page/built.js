@@ -56,15 +56,16 @@ const Built = (() => {
   }
   // The first job of a scene that comes ready made, and its last (stories.js). near: what can be seen from anywhere up to ROUND blocks from where one stands
   const ROUND = 4
+  B.close = (s) => { const p = Worlds.feet(); if (!p || Planet.of(p.x) !== s.o) return () => false; const v = s.way(p.x - s.mid[0], p.z - s.mid[1]); const own = Math.acos(s.o.r / (s.o.r + 4)) + ROUND / s.o.r; const w = new THREE.Vector3(); return (lies) => w.set(lies[0], lies[1], lies[2]).angleTo(v) < lies[3] + own }
   B.first = function * (s) {
-    const o = s.o
     B.fetch(); let got = null; Promise.all([files.base, files.look]).then((all) => { got = all }); while (!got) yield 'wait'
     s.hung = files.of; files.base = files.look = files.of = null; if (!got[0] || !got[1]) { B.ready = false; location.reload(); while (true) yield 'wait' }
     s.files = [[got[0], null], [got[1], s.dress.mark]]; s.built = new Set(got[0].own)
-    const p = s.order && Worlds.feet(); if (!p) return; const v = s.way(p.x - s.mid[0], p.z - s.mid[1]); const own = Math.acos(o.r / (o.r + 4)) + ROUND / o.r; const w = new THREE.Vector3(); yield * run(s, s.files, (lies) => w.set(lies[0], lies[1], lies[2]).angleTo(v) < lies[3] + own); s.order.close = true // the rest, and whoever walks and drives about, comes while one is let in
+    if (!s.order || !Worlds.feet()) return; yield * run(s, s.files, B.close(s)); s.order.close = true // the rest, and whoever walks and drives about, comes while one is let in
   }
   B.rest = function * (s) { while (s.order && !s.order.there) yield 'wait'; yield * run(s, s.files, () => true); s.files = null }
-  B.look = async (s, look, mark) => { const f = await load(look, true); if (!f) return false; s.later(() => run(s, [[f, mark]], () => true)); return true } // another one (redress.js)
+  // another one (redress.js), in two parts: what is close by, and the rest. near(): → which is which, asked once it is there
+  B.look = async ([first, rest], look, mark, near) => { const f = await load(look, true); if (!f) return false; const list = [[f, mark]]; const close = near(); first.later(() => run(first, list, close)); rest.later(() => run(rest, list, () => true)); return true }
   return B
 })()
 window.Built = Built
