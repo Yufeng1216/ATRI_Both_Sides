@@ -1,7 +1,7 @@
 const http = require('http'); const fs = require('fs'); const path = require('path'); const os = require('os'); const { spawn } = require('child_process')
 const CLOSET = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'Chiffon')); const OUT = path.join(__dirname, 'page', 'residents')
 const ONLY = process.argv[3] && process.argv[3] !== '--labels' ? process.argv[3].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
-const EXTRA = ['osiris_light', 'sexy_camisole', 'latex_sailor_suit', 'simple_tape', 'mini_shirts_bikini', 'scallop_swimsuit', 'swimsuit_tryon'].map((id) => ({ id: id + '_body2', wear: [id], color: {}, base: 'body2' })) // added to the pack, body texture body2 (baseTex)
+const EXTRA = ['nightgown', 'sleep_vest', 'sailor_uniform', 'simple_outfit', 'short_shirt', 'jacket', 'coat'].map((id) => ({ id: id + '_body2', wear: [id], color: {}, base: 'body2' })) // added to the pack, body texture body2 (baseTex)
 const SETS = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', 'chiffon.json'), 'utf8')).wardrobe.concat(EXTRA).filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
 const LABELS = process.argv.includes('--labels') // only measure them anew
 const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp' }

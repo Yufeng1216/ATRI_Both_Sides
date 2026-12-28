@@ -334,45 +334,45 @@
    ]
   },
   {
-   "id": "osiris_light_body2",
+   "id": "nightgown_body2",
    "wear": [
-    "osiris_light"
+    "nightgown"
    ]
   },
   {
-   "id": "sexy_camisole_body2",
+   "id": "sleep_vest_body2",
    "wear": [
-    "sexy_camisole"
+    "sleep_vest"
    ]
   },
   {
-   "id": "latex_sailor_suit_body2",
+   "id": "sailor_uniform_body2",
    "wear": [
-    "latex_sailor_suit"
+    "sailor_uniform"
    ]
   },
   {
-   "id": "simple_tape_body2",
+   "id": "simple_outfit_body2",
    "wear": [
-    "simple_tape"
+    "simple_outfit"
    ]
   },
   {
-   "id": "mini_shirts_bikini_body2",
+   "id": "short_shirt_body2",
    "wear": [
-    "mini_shirts_bikini"
+    "short_shirt"
    ]
   },
   {
-   "id": "scallop_swimsuit_body2",
+   "id": "jacket_body2",
    "wear": [
-    "scallop_swimsuit"
+    "jacket"
    ]
   },
   {
-   "id": "swimsuit_tryon_body2",
+   "id": "coat_body2",
    "wear": [
-    "swimsuit_tryon"
+    "coat"
    ]
   }
  ],
