@@ -1,6 +1,6 @@
 """ATRI's 3D body on the desktop, in place of the Live2D one when that is chosen (gui.py: 样子).
 
-pack.py  reads the files made for Home (home/page/residents/atri.*, by home/pack_chiffon.js --atri)
+pack.py  reads the files made for Home (home/page/her/)
 rig.py   her bones: recorded motions, small moves on top of them, hair and hems that lag behind
 acts.py  what she can do in this form, by the names of motions.py and more
 body.py  all of it together, frame by frame
