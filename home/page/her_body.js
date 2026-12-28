@@ -1,22 +1,21 @@
-// What ATRI looks like: her own model, made small by ../pack_chiffon.js --atri into residents/atri.<clothes>.bin and .webp. It stays on this
-// computer; where the files are missing, doll.js draws her as before. people.js, her_motion.js, gestures.js and embrace.js turn the same joints
+// What ATRI looks like: the model that ../her_models.js has found (her/<id>.<clothes>.bin and .webp; her/说明.md
+// says how to put in another), or one that doll.js draws (`drawn`). people.js, her_motion.js, gestures.js and embrace.js turn the same joints
 // as ever, only that these now lie where the model has its own, and at the end of every picture (settle) they are handed on to its bones.
 /* global THREE, Doll, DollHer, Embrace, Gestures, HerClothes, Manner, Person, ResidentAlive, ResidentBody, ResidentGait, ResidentSway, Shapes */
 'use strict'
 window.HerBody = (() => {
   const { max, min, sin, PI, abs, acos, cos } = Math; const soft = (a, b, x) => { const k = max(0, min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k) }
   const TALL = 1.17; const CROWN = 1.563 // as the doll was: how much larger than its patterns, and where the top of the head is in them (measure.js)
-  const SCALE = 1.261 // of the model's own size (read() has it 1.08 times as large already): barefoot she is as tall as the doll was, 1.4 m; shoes add to that
   const SEAT = 0.2 // how high a seat is over the spot one sits on (../seats.js)
-  const { FIRST, OLD, BACK } = HerClothes
-  const LOOKS = { happy: ['笑', '微笑'], shut: [], wow: ['惊讶'] }
+  const all = window.HER || []; let info = null // the models there are (../her_models.js); the one seen in this window
+  const LOOKS = { happy: ['笑', '微笑', 'glad'], shut: [], wow: ['惊讶'] }
   const q = new THREE.Quaternion(); const e = new THREE.Quaternion(); const NONE = new THREE.Quaternion(); const u = new THREE.Euler()
   const drop = {}; const lift = {}; for (const [n, k] of [['r', -1], ['l', 1]]) { drop[n] = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), k * PI / 2); lift[n] = drop[n].clone().conjugate() } // from arms held out, as the model comes, to arms hanging
   const SIDES = [['r', 'right'], ['l', 'left']]
 
   // ----- one set of clothes, with all of her in it -----
-  async function dress (name, faces) {
-    const file = await ResidentBody.read('atri.' + name); const looks = await faces; const scale = SCALE
+  async function dress (id, tall, name, faces) {
+    const file = await ResidentBody.read(`her/${id}.${name}`); const looks = await faces; const scale = CROWN / (tall ? tall * ResidentBody.SIZE : file.tall) // barefoot she is as tall as the doll was, 1.4 m; shoes add to that
     const bone = {}; const all = file.bones.map((b) => { const j = new THREE.Bone(); j.name = b.name; j.at = b.at; if (b.human) bone[b.human] = j; return j }); const top = new THREE.Group(); top.scale.setScalar(scale)
     file.bones.forEach(({ up, at }, i) => { const on = all[up]; all[i].position.set(...at.map((v, k) => v - (on ? on.at[k] : 0))); (on || top).add(all[i]) })
     for (const [side, k] of [['right', -1], ['left', 1]]) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const [part, much] of [['Proximal', 0.34], ['Intermediate', 0.42], ['Distal', 0.3]]) { const j = bone[side + f + part]; if (j) j.rotation.z = k * much } // a hand at rest
@@ -63,7 +62,7 @@ window.HerBody = (() => {
     const joint = (on) => { const j = new THREE.Group(); on.add(j); return j }; who.root.clear(); who.root.scale.setScalar(TALL); who.tall = TALL; who.hip = 0.789 * TALL
     who.body = joint(who.root); who.head = joint(who.body); for (const [n] of SIDES) { who[n + 'arm'] = joint(who.body); who[n + 'elbow'] = joint(who[n + 'arm']); who[n + 'leg'] = joint(who.root); who[n + 'knee'] = joint(who[n + 'leg']) }
     const items = [...who.hand.children]; who.hand = joint(who.relbow); who.hand.scale.setScalar(0.8); for (const c of items) who.hand.add(c)
-    const shade = Shapes.form((f) => f.shade(0.36)); who.group.add(shade); const faces = fetch('residents/atri.faces.bin').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() }).then(read).catch(() => null)
+    const shade = Shapes.form((f) => f.shade(0.36)); who.group.add(shade); const { id, tall, wardrobe } = info; const FIRST = wardrobe[0].id; const LIPS = ['v_aa', 'v_ih', 'v_ou', 'v_E', 'v_oh']; const faces = fetch(`her/${id}.faces.bin`).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer() }).then(read).catch(() => null)
     let on = null; let asked = ''; let last = null; let gone = false; let mood = '{}'; let laps = ''; let time = 0; const lids = {}; const looks = {}
 
     const put = (d) => { // these clothes, now
@@ -76,8 +75,8 @@ window.HerBody = (() => {
       d.rest = d.bone.hips.position.clone(); d.sway = ResidentSway(who, d.all, d.file, ResidentBody.SIZE, true); mood = laps = '{}'; who.bones = d.bone; who.here = true; Shapes.carry(who.group)
     }
     who.wear = (outfit) => { // what is asked for before the cupboard is known waits for it; of several asked for at once the last counts
-      who.outfit = outfit; if (!who.closet) return; const name = who.closet[outfit] ? outfit : OLD[outfit] || FIRST; if (name === asked) return; asked = name
-      last = dress(name, faces).then((d) => { if (asked === name && !gone) put(d); else d.close() }, (err) => { if (asked !== name) return; console.warn('her clothes', name, String(err)); asked = on ? on.name : ''; if (!on && name !== FIRST) who.wear(FIRST) })
+      who.outfit = outfit; if (!who.closet) return; const name = HerClothes.named(outfit, info, all) || FIRST; if (name === asked) return; asked = name
+      last = dress(id, tall, name, faces).then((d) => { if (asked === name && !gone) put(d); else d.close() }, (err) => { if (asked !== name) return; console.warn('her clothes', name, String(err)); asked = on ? on.name : ''; if (!on && name !== FIRST) who.wear(FIRST) })
     }
     const dressed = () => { const now = last; return now.then(() => (now === last ? on : dressed())) }
 
@@ -114,8 +113,8 @@ window.HerBody = (() => {
     // the face: looks come and go softly, the lids close by themselves, the lips go with the words
     const face = (t, pose) => {
       const glad = /patted|hugged/.test(pose); const asleep = /sleep/.test(pose); const shut = asleep || (!glad && /hug/.test(pose)) || (who.look === 'shut' && !who.talking); const want = {}; const has = (l) => on.meshes.some(({ p }) => p.moods[l])
-      const wish = shut ? '' : glad || who.look === 'happy' || /dance|wave|tea/.test(pose) ? 'happy' : LOOKS[who.look] ? who.look : ''; const look = wish && LOOKS[wish].find(has); if (look) want[look] = 1
-      if (who.talking) { const s = t * 7.3; const beat = sin(s) + sin(s * 0.61 + 1); const lip = ['v_aa', 'v_ih', 'v_ou', 'v_E', 'v_oh'][Math.floor(abs(sin(Math.floor(t * 6.5) * 12.9898) * 43758.5) % 1 * 5)]; if (beat > -0.5) want[has(lip) ? lip : 'talk'] = 0.75 } if (shut) want.shut = 1
+      const wish = shut ? '' : glad || who.look === 'happy' || /dance|wave|tea/.test(pose) ? 'happy' : LOOKS[who.look] ? who.look : ''; const look = wish && [...(info.looks || {})[wish] || [], ...LOOKS[wish], wish].find(has); if (look) want[look] = 1
+      if (who.talking) { const s = t * 7.3; const beat = sin(s) + sin(s * 0.61 + 1); const lip = LIPS[Math.floor(abs(sin(Math.floor(t * 6.5) * 12.9898) * 43758.5) % 1 * 5)]; if (beat > -0.5) want[has(lip) ? lip : 'talk'] = 0.75 } if (shut) want.shut = 1
       Manner.face(looks, want, min(0.1, max(0, t - (who.faced || t)))); who.faced = t; const close = max(looks.shut || 0, glad ? 0 : Manner.lids(lids, t, { talks: who.talking, tired: who.tired })); let talks = 0; for (const k in looks) if (/^v_|^talk$/.test(k)) talks = max(talks, looks[k])
       const now = { shut: close }; for (const k in looks) if (k !== 'shut' && looks[k] > 0) { const x = looks[k]; now[k] = x * x * (3 - 2 * x) * (/^v_|^talk$/.test(k) ? 1 : (1 - close) * (1 - 0.5 * talks)) }
       const key = JSON.stringify(now, (_, v) => (typeof v === 'number' ? Math.round(v * 50) / 50 : v)); if (key !== mood) { mood = key; for (const m of on.meshes) if (m.p.name === 'face') shape(m, now) }
@@ -123,16 +122,18 @@ window.HerBody = (() => {
     who.leave = () => { gone = true; if (on) on.close(); on = null }
     who.settle = () => { if (on) { hands(who, time); who.group.updateMatrixWorld(true); follow(time) } Person.prototype.settle.call(who) }
     const first = who.outfit || FIRST; who.outfit = ''
-    return fetch('residents/atri.closet.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json() }).then((c) => { who.closet = c; who.wear(who.outfit || first); return dressed() }).then((d) => { if (!d) throw new Error('no clothes') }).catch((err) => { // no model here: the doll
-      if (gone) return; console.warn('her body', String(err)); H.has = false; doll(who) })
+    who.closet = true; who.wear(first); return dressed().then((d) => { if (!d) throw new Error('no clothes') }).catch((err) => { // no model here: the doll
+      if (gone) return; console.warn('her body', String(err)); doll(who) })
   }
   function clear (who) { if (who.leave) who.leave(); for (const o of [...who.group.children]) if (o !== who.root) who.group.remove(o); for (const k of ['leave', 'settle', 'fit', 'crown', 'closet', 'girth', 'seat', 'here', 'bones', 'turns', 'shown']) delete who[k] }
-  function doll (who) { clear(who); const was = who.outfit; who.outfit = BACK[was] || was; Doll.wear(who, DollHer); const plain = who.wear; who.wear = (outfit) => { plain(BACK[outfit] || outfit); who.outfit = outfit }; who.outfit = was }
+  function doll (who) { clear(who); const own = (outfit) => HerClothes.named(outfit, { wardrobe: Object.keys(DollHer.dresses).map((i) => ({ id: i })) }, all) || outfit; const was = who.outfit; who.outfit = own(was); Doll.wear(who, DollHer); const plain = who.wear; who.wear = (outfit) => { plain(own(outfit)); who.outfit = outfit }; who.outfit = was }
 
-  // ----- the model or the doll: chosen in the book of settings (manual.js), kept in this window -----
-  let her = null; let kind = 'model'; try { if (localStorage.getItem('her') === 'doll') kind = 'doll' } catch {}
-  const H = { has: true, now: () => kind }
-  H.wear = (who) => { her = who; if (kind === 'doll') { doll(who); return Promise.resolve() } return model(who) }
-  H.pick = (k) => { if (k === kind) return; kind = k; try { localStorage.setItem('her', k) } catch {} if (her) { clear(her); H.wear(her) } }
+  // ----- which model: the first in her/which.json, or the one chosen for this window in the book of settings (manual.js) -----
+  let her = null
+  const H = { all: all.filter((m) => m.here || m.drawn), now: () => (info ? info.id : '') }
+  { let pick = ''; try { pick = localStorage.getItem('her') } catch {} info = H.all.find((m) => m.id === pick) || H.all[0] }
+  const put = (who) => (info && !info.drawn ? model(who) : Promise.resolve(doll(who)))
+  H.wear = (who) => { her = who; return put(who) }
+  H.pick = (id) => { if (!info || id === info.id) return; info = H.all.find((m) => m.id === id) || H.all[0]; try { localStorage.setItem('her', info.id) } catch {} if (her) { clear(her); put(her) } }
   return H
 })()

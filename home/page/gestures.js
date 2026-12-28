@@ -37,7 +37,7 @@ window.Gestures = (() => {
   }
   const BUSY = /sleep|swim|hug|patted|embrace|stroke|dance|sail|drive/ // then the body has other things to do; the face shows it all the same
   return {
-    names: Object.keys(G), long: (name) => G[name][0],
+    names: Object.keys(G), table: G, long: (name) => G[name][0],
     start (who, name) { if (G[name]) who.gesture = { name, at: performance.now() / 1000 } },
     apply (who, now = performance.now() / 1000) {
       if (who.body && !who.lively) who.body.rotation.set(0, 0, 0); who.look = ''; const g = who.gesture; if (!g) return; const [long, move, look] = G[g.name]; const t = now - g.at; if (t > long) { who.gesture = null; return }

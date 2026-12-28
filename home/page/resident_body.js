@@ -8,16 +8,17 @@ window.ResidentBody = (() => {
   const SIZE = 1.08 // of the models' own metres (measure.js)
   const KINDS = { pos: Uint16Array, nor: Int8Array, uv: Uint16Array, bone: Uint8Array, much: Uint8Array }
   const files = new Map(); const WHOLE = new Set(['chiffon', 'eku']) // whose clothes come each with all of her (../pack_chiffon.js)
-  const load = (name) => fetch(`residents/${name}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then(async (raw) => {
+  const at = (name) => (name.includes('/') ? name : 'residents/' + name) // hers are in a folder of their own (her_body.js)
+  const load = (name) => fetch(`${at(name)}.bin`).then((r) => { if (!r.ok) throw new Error(name); return r.arrayBuffer() }).then(async (raw) => {
     const long = new DataView(raw).getUint32(0, true); const head = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, long))); const from = 4 + long; const get = (Kind, [at, n]) => new Kind(raw, from + at, n); const k = head.span / 65535 * SIZE
-    const map = await new THREE.TextureLoader().loadAsync(`residents/${name}.webp`); map.encoding = THREE.sRGBEncoding; map.flipY = false; map.anisotropy = 8
+    const map = await new THREE.TextureLoader().loadAsync(`${at(name)}.webp`); map.encoding = THREE.sRGBEncoding; map.flipY = false; map.anisotropy = 8
     if (head.only === 'picture') return { map, parts: [] } // the model as it is, in other cloths (../dye_resident.py)
     const parts = head.parts.map((p) => {
       const g = new THREE.BufferGeometry(); const raw3 = get(KINDS.pos, p.pos); const pos = new Float32Array(raw3.length); for (let i = 0; i < pos.length; i++) pos[i] = raw3[i] * k + head.low[i % 3] * SIZE
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(get(KINDS.nor, p.nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(get(KINDS.uv, p.uv), 2, true))
       g.setAttribute('skinIndex', new THREE.BufferAttribute(get(head.keep || head.many ? Uint16Array : KINDS.bone, p.bone), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(get(KINDS.much, p.much), 4, true))
-      const Index = p.wide === 2 ? Uint16Array : Uint32Array; g.setIndex(new THREE.BufferAttribute(get(Index, p.tri), 1))
-      const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''; if (!name.includes('.') && !WHOLE.has(name)) ResidentSkin.on(m, name) // (her own skin is left as her maker painted it)
+      if (p.col) g.setAttribute('color', new THREE.BufferAttribute(get(Uint8Array, p.col), 3, true)); const Index = p.wide === 2 ? Uint16Array : Uint32Array; g.setIndex(new THREE.BufferAttribute(get(Index, p.tri), 1))
+      const m = new THREE.MeshPhongMaterial({ map, shininess: 0, alphaTest: 0.5, skinning: true, side: THREE.DoubleSide, vertexColors: !!p.col }); m.defines = { ...m.defines, DOLL: '', MILD: '' }; if (p.name === 'face') m.defines.FACE = ''; if (!name.includes('.') && !WHOLE.has(name)) ResidentSkin.on(m, name) // (her own skin is left as her maker painted it)
       const moods = Object.fromEntries(Object.entries(p.moods).map(([mood, [at, by]]) => [mood, [get(Index, at), get(Float32Array, by)]])); return { name: p.name, g, m, moods, still: Object.keys(moods).length ? pos.slice() : null }
     })
     if (head.keep) return { parts, keep: head.keep, cloth: head.cloth }

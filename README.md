@@ -70,6 +70,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # or an API key, see Setup
 | Who | Model | In this repository |
 |---|---|---|
 | ATRI | Live2D, fan-made | yes |
+| ATRI in 3D | a hand-made doll; [your own model can take its place](home/page/her/说明.md) | the doll |
 | Six residents | VRoid's sample models | yes |
 | Chiffon | [シフォン -Chiffon-](https://booth.pm/ja/items/5354471) by こまど / komado | no, sold on BOOTH |
 | Eku | [エク - Eku](https://booth.pm/ja/items/7328764) by sep-neko-ya | no, sold on BOOTH |

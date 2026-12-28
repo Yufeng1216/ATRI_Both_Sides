@@ -1,8 +1,11 @@
-// What she wears has two names: the doll's (doll_her.js) and the model's (her_closet.json). Which of one stands for which of the other,
-// for home/her_wardrobe.js and her_body.js alike.
+// Which model she is, and what her clothes are called with each. The models stand in her/ (her/说明.md; ../her_models.js). Every model has clothes of its own; so that
+// she can change from one to another, each says which of its own stands for which of the doll's (for_doll) and the other way round (as_doll).
+// For home/her_wardrobe.js and her_body.js alike.
 const HerClothes = {
-  FIRST: 'sailor',
-  OLD: { sundress: 'lemon_dress', yukata: 'frill_top', swimsuit: 'lemon_dress', pajamas: 'hand_me_down_pajamas', spring: 'lemon_cardigan', summer: 'frill_top', autumn: 'pinafore_dress', winter: 'pinafore_cardigan' },
-  BACK: { sailor_shoes: 'sailor', lemon_dress: 'sundress', lemon_cardigan: 'spring', frill_top: 'summer', pinafore_dress: 'autumn', pinafore_cardigan: 'winter', night_cozy: 'pajamas', hand_me_down_pajamas: 'pajamas' }
+  // the same thing in the cupboard of `to`, given its name in anybody's; '' when there is no such thing. all: every model there is
+  named (id, to, all) {
+    const has = (i) => to.wardrobe.some((o) => o.id === i); if (!id) return ''; if (has(id)) return id
+    for (const m of all) { const d = m.wardrobe.some((o) => o.id === id) && (m.as_doll || {})[id] || ((to.for_doll || {})[id] ? id : ''); if (d && has((to.for_doll || {})[d])) return to.for_doll[d]; if (d && has(d)) return d } return ''
+  }
 }
 if (typeof module !== 'undefined') module.exports = HerClothes; else window.HerClothes = HerClothes

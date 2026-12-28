@@ -64,6 +64,10 @@ home/page/residents/eku*
 home/residents/voices/chiffon.*
 home/residents/voices/eku.*
 
-# ATRI's own 3D body, made from a bought one: not ours to pass on (home/pack_chiffon.js --atri makes these)
+# ATRI's own 3D body, made from a bought one: not ours to pass on (home/pack_chiffon.js --atri makes these). Of what stands in for her only the doll is in here
 /Atri_3D/
 home/page/residents/atri*
+home/page/her/*.bin
+home/page/her/*.webp
+home/page/her/*.closet.json
+!home/page/her/doll.*

@@ -1,4 +1,4 @@
-"""Her two bodies on the desktop: Live2D and 3D (form.py, body3d/). What needs her model's files is left out where they are not there."""
+"""Her two bodies on the desktop: Live2D and 3D (form.py, body3d/). What is only true of the author's own model is left out where that is not there."""
 import json
 import math
 import os
@@ -47,7 +47,7 @@ class FormTest(unittest.TestCase):
                 self.assertTrue(set(actions) <= set(acts.ACTIONS), actions)
         for table in (acts.CLIPS, acts.ANGLES, acts.LOOKS, acts.SLOW, acts.INWARD, acts.HOPS, acts.STROLLS):
             self.assertTrue(set(table) <= set(acts.ACTIONS), set(table) - set(acts.ACTIONS))
-        self.assertEqual(set(acts.FACES), set(motions.EXPRESSIONS) - {"平静"})
+        self.assertTrue(set(acts.FACES) <= set(motions.EXPRESSIONS) - {"平静"})
 
     def test_small_moves_begin_and_end_with_her_standing(self):
         for name, (_, long, fn) in acts.ACTIONS.items():
@@ -182,34 +182,75 @@ class StrollTest(unittest.TestCase):
 
 
 class HomeCupboardTest(unittest.TestCase):
-    """home/her_wardrobe.js: with the files of her model she dresses from her own cupboard, without them from the doll's."""
+    """home/her_wardrobe.js: she dresses from the cupboard of the model she is."""
 
-    def ask(self, code, files):
-        fake = "" if files else "const fs = require('fs'); for (const k of ['existsSync', 'statSync', 'readFileSync']) { const real = fs[k]; fs[k] = (p, ...a) => { if (!/residents.atri\\./.test(String(p))) return real(p, ...a); if (k === 'existsSync') return false; throw new Error('not there') } };"
+    def ask(self, code, order):
+        fake = "const fs = require('fs'); const real = fs.readFileSync; fs.readFileSync = (p, ...a) => (/which.json$/.test(String(p)) ? %s : real(p, ...a));" % json.dumps(json.dumps(order))
         out = subprocess.run(["node", "-e", fake + "const W = require('./her_wardrobe');" + code], cwd=os.path.join(ROOT, "home"), capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
-    def test_without_the_files_it_is_the_doll(self):
-        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), W.named('sailor'), W.suits({})]))", False)
-        self.assertIn("winter", got[0])
-        self.assertEqual(got[1:3], ["pajamas", "sailor"])
-        self.assertTrue(got[3] in got[0] and all(got[0].values()), got)
+    def test_the_first_model_whose_files_are_here(self):
+        got = self.ask("console.log(JSON.stringify([W.who, W.all(), W.suits({ bed: true }), W.named('sailor'), W.suits({}), W.named('lemon_dress'), [1, 4, 7, 10].map((m) => W.suits({ now: new Date(2026, m - 1, 9, 14) }))]))", ["nobody", "doll", "atri"])
+        self.assertEqual(got[0], "doll")
+        self.assertIn("winter", got[1])
+        self.assertEqual(got[2:4], ["pajamas", "sailor"])
+        self.assertTrue(got[4] in got[1] and all(got[1].values()), got)
+        self.assertIn(got[5], ("sundress", ""))  # what she wore as another model still means something
+        self.assertFalse({"winter"} & set(got[6][1:3]) or {"summer"} & set(got[6][::3]), got[6])
 
-    @unittest.skipUnless(pack.there(), "her 3D model is not on this computer")
-    def test_with_them_it_is_her_own_and_the_old_names_still_mean_something(self):
-        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), Object.keys(W.DOLL).map(W.named)]))", True)
+    @unittest.skipUnless(any(m["id"] == "atri" for m in pack.models()), "the author's model is not on this computer")
+    def test_the_authors_own_and_the_old_names_still_mean_something(self):
+        doll = pack._read("doll.json")["wardrobe"]
+        got = self.ask("console.log(JSON.stringify([W.all(), W.suits({ bed: true }), %s.map(W.named)]))" % json.dumps([o["id"] for o in doll]), ["atri", "doll"])
         self.assertNotIn("nightgown", got[0])
         self.assertIn(got[1], got[0])
         self.assertTrue(all(n in got[0] for n in got[2]), got[2])
         self.assertEqual(got[2][0], "sailor")
-        told, moves, one = self.ask("const A = require('./acts'); console.log(JSON.stringify([W.told(), A.moves, [A.gesture('nod'), A.gesture('挥手'), A.gesture('托着下巴琢磨'), A.gesture('翻跟斗')]]))", True)
+        told, moves, one = self.ask("const A = require('./acts'); console.log(JSON.stringify([W.told(), A.moves, [A.gesture('nod'), A.gesture('挥手'), A.gesture('托着下巴琢磨'), A.gesture('翻跟斗')]]))", ["atri", "doll"])
         self.assertEqual(set(told), set(got[0]))
         self.assertTrue(all("适合" in v for v in told.values()) and "点头" in moves)
         self.assertEqual(one, ["nod", "wave", "think", ""])
 
 
-@unittest.skipUnless(pack.there(), "her 3D model is not on this computer")
+class SlotTest(unittest.TestCase):
+    """home/page/her: any of the models there can be her."""
+
+    def test_the_doll_is_always_there(self):
+        self.assertIn("doll", [m["id"] for m in pack.models()])
+
+    def test_every_model_stands_walks_and_does_what_its_list_says(self):
+        for m in pack.models():
+            code = """
+import json, os, sys
+sys.path.insert(0, "app")
+from body3d import pack
+pack._model = next(m for m in pack.models() if m["id"] == %r)
+pack.Dress._picture = staticmethod(lambda name: None)
+from body3d import acts
+from body3d.body import Body, Now
+moves, faces = pack.Moves(), pack.faces()
+for c in [c for l in (*acts.CLIPS.values(), acts.IDLE, acts.TALK, acts.WALK, acts.WALK_LATE, acts.RUN) for c in l]:
+    assert c in moves.clips, c
+assert acts.IDLE_ACTIONS and acts.NIGHT_IDLE_ACTIONS and all(h for n, (h, s, f) in acts.ACTIONS.items()), "a hint is missing"
+assert all(not v or v in acts.ACTIONS for v in acts.INSTEAD.values())
+for wears in pack.closet():
+    b, now = Body(moves, faces), Now()
+    b.wear(pack.Dress(wears))
+    assert all(set(l) <= set(b.look["face"].looks) for t in (acts.FACES, acts.LOOKS) for l in t.values()), wears
+    for _ in range(40):
+        b.tick(now, 1 / 20)
+    head = b.rig.P[b.dress.human["head"]][1]
+    assert 0.8 < head < 1.1 and abs(b._lowest()) < 0.05, (wears, head, b._lowest())
+    now.act = ("坐下", 1.0)
+    for _ in range(60):
+        b.tick(now, 1 / 20)
+    assert b.rig.P[b.dress.human["head"]][1] < 0.7 or "坐下" not in acts.CLIPS
+""" % m["id"]
+            out = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=90)
+            self.assertEqual(out.returncode, 0, m["id"] + out.stderr[-900:])
+
+
 class BodyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

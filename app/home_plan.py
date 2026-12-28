@@ -59,8 +59,8 @@ ON_YOUR_WORD = ("car", "getout")  # never by her own idea alone: when you ask, o
 THOUGHTS = ["今天的海风好舒服", "主人现在在忙什么呀", "好——开始吧", "萝卜子一个人也能过得很好哦"]
 
 HOME = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "home")
-with open(os.path.join(HOME, "her_wardrobe.js"), encoding="utf-8") as _f:  # the doll's cupboard is there and nowhere else; what hangs in it today her home tells (hangs)
-    OUTFITS = dict(re.findall(r"(\w+): '([^']+)'", re.search(r"const DOLL = \{(.*?)\}", _f.read(), re.S).group(1)))
+with open(os.path.join(HOME, "page", "her", "doll.json"), encoding="utf-8") as _f:  # until her home tells what hangs in her cupboard today (hangs)
+    OUTFITS = {o["id"]: o["name"] for o in json.load(_f)["wardrobe"]}
 with open(os.path.join(HOME, "npcs.json"), encoding="utf-8") as _f:
     NPCS = json.load(_f)
 for _k, _n in NPCS.items():

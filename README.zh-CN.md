@@ -72,6 +72,7 @@ ollama create ATRI -f ollama/ATRI.Modelfile   # 或者用 API key，见安装说
 | 角色 | 模型 | 在仓库里吗 |
 |---|---|---|
 | ATRI | 同人制作的 Live2D | 在 |
+| ATRI 的 3D 形象 | 手工小人；[可以换成你自己的模型](home/page/her/说明.md) | 小人在 |
 | 六位居民 | VRoid 官方示例模型 | 在 |
 | 雪纺 | [シフォン -Chiffon-](https://booth.pm/ja/items/5354471)，作者 こまど / komado | 不在，BOOTH 上购买 |
 | 库库 | [エク - Eku](https://booth.pm/ja/items/7328764)，作者 sep-neko-ya | 不在，BOOTH 上购买 |

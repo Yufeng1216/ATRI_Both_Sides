@@ -39,7 +39,7 @@ window.HerMotion = (() => {
     hum: [6, true, (h, t, k) => { add(h.body, 0, 0.05 * sin(t * 2.4) * k, 0.05 * sin(t * 2.4) * k); add(h.head, 0, 0, 0.1 * sin(t * 2.4 - 0.5) * k) }],
     lap: [5, true, (h, t, k) => { to(h.rarm, 0.62, 0, -0.3, k); to(h.larm, 0.62, 0, 0.3, k); add(h.head, -0.05 * k) }]
   }
-  M.small = Object.keys(SMALL)
+  M.small = Object.keys(SMALL); M.SMALL = SMALL
   M.idle = (who, dt, t) => {
     const i = who.idles || (who.idles = { next: t + 3 + 5 * Math.random(), last: '' }); const sits = /^(sit|floor)$/.test(who.pose); const free = (!who.pose || sits) && !who.riding && !who.item && who.speed < 0.04 && !who.gesture
     who.body.rotation.x += 0.012 * sin(t * 1.7); who.head.rotation.x -= 0.008 * sin(t * 1.7 - 0.4) // breath

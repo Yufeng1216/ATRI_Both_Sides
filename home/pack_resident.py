@@ -1,6 +1,7 @@
 """Makes a resident of Tokyo or Kyoto (page/residents.js) out of a VRM model:
 
-    python pack_resident.py some.vrm shino      ->  page/residents/shino.bin, page/residents/shino.webp
+    python pack_resident.py some.vrm shino           ->  page/residents/shino.bin, page/residents/shino.webp
+    python pack_resident.py some.vrm mine.day --her  ->  a model for ATRI: page/her/mine.day.bin and .webp, and mine.json to begin with (page/her/说明.md)
 
 A VRM is ninety pieces with twenty pictures of up to 4096 dots. Here it becomes two pieces (the face, which gets no shadow,
 and the rest) with one picture between them. The model itself stays as it was made: every point, every bone with its weights,
@@ -126,8 +127,9 @@ def thick(parts, a, b):  # how thick a leg is, near both ends of the stretch fro
     return [round(float(np.percentile(off[np.abs(t - k) < 0.06], 80)), 4) for k in (0.3, 0.92)]
 
 
-def pack(path, name, out, cloth_of=None, picture=None):
-    """cloth_of(material, picture) may give another picture for a part: then only the sheet is written, as `picture` (dye_resident.py)."""
+def pack(path, name, out, cloth_of=None, picture=None, net_for_skirt=True):
+    """cloth_of(material, picture) may give another picture for a part: then only the sheet is written, as `picture` (dye_resident.py).
+    net_for_skirt: hers stays on its own bones, for there is no such net on the desktop."""
     m = Model(path)
     human = {h["bone"]: h["node"] for h in m.vrm["humanoid"]["humanBones"]}
     named = {n: b for b, n in human.items()}
@@ -139,7 +141,7 @@ def pack(path, name, out, cloth_of=None, picture=None):
     at_bone = {n: i for i, n in enumerate(order)}
     assert len(order) < 256
     hip = m.place(human["rightUpperLeg"])[1]
-    skirted = any("Skirt" in x.get("name", "") and "Coat" not in x["name"] for x in m.g["nodes"])
+    skirted = net_for_skirt and any("Skirt" in x.get("name", "") and "Coat" not in x["name"] for x in m.g["nodes"])
 
     moods = {}
     for b in m.vrm["blendShapeMaster"]["blendShapeGroups"]:
@@ -287,7 +289,33 @@ def pack(path, name, out, cloth_of=None, picture=None):
         os.path.getsize(os.path.join(out, name + ".bin")) // 1024, os.path.getsize(os.path.join(out, name + ".webp")) // 1024))
 
 
+def describe(name, her):
+    """What app/body3d/ and Home have to know of a new model for her, unless it is written already: the clothes just packed, and for the rest
+    the doll's motions, which fit any body."""
+    who, _, wears = name.partition(".")
+    at = os.path.join(her, who + ".json")
+    if os.path.exists(at):
+        return
+    with open(os.path.join(her, name + ".bin"), "rb") as f:
+        tall = json.loads(f.read(struct.unpack("<I", f.read(4))[0]))["tall"]
+    with open(os.path.join(her, "doll.json"), encoding="utf-8") as f:
+        doll = json.load(f)
+    faces = {"happy": "glad"}  # the doll's looks → those of a VRM
+    as_here = lambda look: {faces.get(k, k): v for k, v in look.items()}  # noqa: E731
+    info = {"called": who, "tall": tall, "moves": "doll", "wardrobe": [{"id": wears, "name": wears, "when": ["日常"]}], "motions": doll["motions"],
+            "acts": {n: {**a, "look": as_here(a["look"])} if "look" in a else a for n, a in doll["acts"].items()},
+            "faces": {n: as_here(look) for n, look in doll["faces"].items()}, "closed": ["glad", "shut"]}
+    with open(at, "w", encoding="utf-8") as f:
+        json.dump(info, f, ensure_ascii=False, indent=1)
+    print("now put \"%s\" first in %s" % (who, os.path.join(her, "which.json")))
+
+
 if __name__ == "__main__":
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "residents")
+    hers = "--her" in sys.argv
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page", "her" if hers else "residents")
     os.makedirs(here, exist_ok=True)
-    pack(sys.argv[1], sys.argv[2], here)
+    if hers and "." not in sys.argv[2]:
+        sys.exit("a name and what is worn, as in mine.day")
+    pack(sys.argv[1], sys.argv[2], here, net_for_skirt=not hers)
+    if hers:
+        describe(sys.argv[2], here)

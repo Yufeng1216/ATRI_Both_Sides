@@ -186,4 +186,4 @@ class Person {
 
   settle () { const p = this.group.position; Shapes.move(this.group, p.x, p.y, p.z) } // onto the ball, once all has moved
 }
-window.Person = Person
+Person.POSES = POSES; window.Person = Person

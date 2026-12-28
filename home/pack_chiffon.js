@@ -2,10 +2,10 @@ const http = require('http'); const fs = require('fs'); const path = require('pa
 // The two sisters, and ATRI. node pack_chiffon.js [folder] [ids] [--labels|--moves] [--eku|--atri]: Chiffon out of her closet, Eku out of her pack
 // (Eku/pack), or ATRI out of her dressing room (Atri_3D, see pack_atri.js), the same way
 const EKU = process.argv.includes('--eku'); const ATRI = process.argv.includes('--atri'); const WHO = EKU ? 'eku' : ATRI ? 'atri' : 'chiffon'; const Studio = require('./pack_atri'); const DATA = ATRI ? 'atri_data' : 'closet_data'; const args = process.argv.slice(2).filter((a) => !a.startsWith('--'))
-const CLOSET = path.resolve(args[0] || path.join(__dirname, '..', '..', EKU ? 'Eku' : ATRI ? 'Atri_3D' : 'Chiffon')); const OUT = process.env.OUT || path.join(__dirname, 'page', 'residents')
+const CLOSET = path.resolve(args[0] || path.join(__dirname, '..', '..', EKU ? 'Eku' : ATRI ? 'Atri_3D' : 'Chiffon')); const OUT = process.env.OUT || path.join(__dirname, 'page', ATRI ? 'her' : 'residents')
 const ONLY = args[1] ? args[1].split(',') : null // (a few of them: ids with commas; else all, some ten minutes)
 const EXTRA = EKU || ATRI ? [] : ['nightgown', 'sleep_vest', 'sailor_uniform', 'simple_outfit', 'short_shirt', 'jacket', 'coat'].map((id) => ({ id: id + '_body2', wear: [id], color: {}, base: 'body2' })) // added to the pack, body texture body2 (baseTex)
-const SETS = Object.fromEntries((ATRI ? JSON.parse(fs.readFileSync(path.join(__dirname, 'her_closet.json'), 'utf8')) : JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', WHO + '.json'), 'utf8')).wardrobe).concat(EXTRA).filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
+const SETS = Object.fromEntries((ATRI ? JSON.parse(fs.readFileSync(path.join(__dirname, 'page', 'her', 'atri.json'), 'utf8')).wardrobe : JSON.parse(fs.readFileSync(path.join(__dirname, 'residents', WHO + '.json'), 'utf8')).wardrobe).concat(EXTRA).filter((w) => !ONLY || ONLY.includes(w.id)).map((w) => [w.id === 'original' ? '' : w.id, w])) // what is worn: closet_data/catalog.js
 const LABELS = process.argv.includes('--labels') // only measure them anew
 const PORT = +process.env.PORT || 25733; const TYPES = { '.js': 'text/javascript', '.webp': 'image/webp', '.json': 'application/json' }
 

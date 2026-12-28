@@ -13,6 +13,7 @@ const { of } = require('./page/planet')
 const NPCS = require('./npcs.json')
 
 const Doors = require('./page/doors')
+const Models = require('./her_models')
 
 class View {
   constructor (port, city = null) { // city: Tokyo ready made (city_store.js)
@@ -30,6 +31,7 @@ class View {
     app.post('/bye', (req, res) => { if (req.headers.host === `127.0.0.1:${port}` && (req.headers.origin || `http://127.0.0.1:${port}`) === `http://127.0.0.1:${port}`) this.onBye(); res.status(204).end() }) // page/revive.js
     app.get('/land.js', (req, res) => res.type('js').send(`window.LAND = ${JSON.stringify(maps())}`))
     for (const name of ['ground', 'sight']) { const file = path.join(__dirname, name + '.bin'); let since = 0; let all = null; app.get('/' + name, (req, res) => { const now = fs.statSync(file).mtimeMs; if (now !== since) { all = zlib.inflateSync(fs.readFileSync(file)); since = now } res.type('bin').set('Cache-Control', 'no-cache').send(all) }) } // page/walk.js, page/worlds.js
+    app.get('/her.js', (req, res) => res.type('js').send(`window.HER = ${JSON.stringify(Models.told())}`)) // page/her_body.js
     app.get('/npcs.js', (req, res) => res.type('js').send(`const NPCS = ${JSON.stringify(Object.fromEntries(Object.entries(NPCS).map(([key, { planet, at, yaw, up }]) => [key, { planet, at, yaw, up }])))}`))
     app.use(express.static(path.join(viewer, 'public'), { maxAge: '7d' }))
     this.http = http.createServer(app)

@@ -67,7 +67,7 @@ class Rig:
         for i in self.stiff:
             u = self.up[i]
             if u < 0:
-                W[i], P[i] = root @ turns.get(i, EYE), where
+                W[i], P[i] = root @ turns.get(i, EYE), where + root @ (self.at[i] - self.at[self.dress.human["hips"]])
                 continue
             t = turns.get(i)
             if t is None:

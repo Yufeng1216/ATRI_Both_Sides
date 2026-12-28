@@ -1,5 +1,5 @@
 """ATRI's outfits on the desktop: the four that come with the Live2D model, switched by its parameters; or, while she is there as her 3D
-model, those of her cupboard in Home (home/her_closet.json, body3d/pack.py)."""
+model, those in the list of that model (home/page/her/<id>.json, body3d/pack.py)."""
 import motions
 
 # The model draws each garment and the shoes from these parameters (0 = off, 30 = on).
@@ -26,7 +26,7 @@ _solid = {}  # {name: what it is}, read once
 
 
 def hangs():
-    """{name: {hint, ...}}: what she can put on as she is now. For the 3D form her_closet.json is the only list: `when` is what she is told
+    """{name: {hint, ...}}: what she can put on as she is now. For the 3D form the model's own file is the only list: `when` is what she is told
     about a piece, `also` are other names for it, and the first one that is not for the night is what she wears every day."""
     if motions.form() != "3d":
         return OUTFITS

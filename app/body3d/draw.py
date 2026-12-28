@@ -14,18 +14,18 @@ finally:
 
 HEAD = "#version 130\n"  # what the processor alone can draw as well (gui.py --cpu)
 VERTEX = HEAD + """
-in vec3 pos; in vec3 nor; in vec2 uv; in uvec4 bone; in vec4 much;
-uniform sampler2D bones; uniform mat4 look; uniform float line; uniform vec2 size; out vec2 at; out vec3 n;
+in vec3 pos; in vec3 nor; in vec2 uv; in uvec4 bone; in vec4 much; in vec3 col;
+uniform sampler2D bones; uniform mat4 look; uniform float line; uniform vec2 size; out vec2 at; out vec3 n; out vec3 dye;
 mat3x4 b(uint i) { int y = int(i); return mat3x4(texelFetch(bones, ivec2(0, y), 0), texelFetch(bones, ivec2(1, y), 0), texelFetch(bones, ivec2(2, y), 0)); }
 void main() {
   mat3x4 m = b(bone.x) * much.x + b(bone.y) * much.y + b(bone.z) * much.z + b(bone.w) * much.w; float all = max(much.x + much.y + much.z + much.w, .001);
-  vec3 p = vec4(pos, 1.) * m / all; n = normalize(vec4(nor, 0.) * m); at = uv; gl_Position = look * vec4(p, 1.);
+  vec3 p = vec4(pos, 1.) * m / all; n = normalize(vec4(nor, 0.) * m); at = uv; dye = col; gl_Position = look * vec4(p, 1.);
   if (line > 0.) { vec2 way = (look * vec4(n, 0.)).xy * size; float far = length(way); if (far > 1e-5) gl_Position.xy += way / far * 2. * line / size * gl_Position.w; gl_Position.z += .0006 * gl_Position.w; }
 }"""
 FRAGMENT = HEAD + """
-in vec2 at; in vec3 n; uniform sampler2D paint; uniform float line, face; out vec4 colour;
+in vec2 at; in vec3 n; in vec3 dye; uniform sampler2D paint; uniform float line, face; out vec4 colour;
 void main() {
-  vec4 k = texture(paint, at); if (k.a < .5) discard; if (line > 0.) { colour = vec4(k.rgb * k.rgb * .22 + vec3(.05, .035, .06), 1.); return; }
+  vec4 k = texture(paint, at); if (k.a < .5) discard; k.rgb *= dye; if (line > 0.) { colour = vec4(k.rgb * k.rgb * .22 + vec3(.05, .035, .06), 1.); return; }
   vec3 up = normalize(gl_FrontFacing ? n : -n); float tone = smoothstep(.0, .22, dot(up, normalize(vec3(-.42, .72, .56)))); tone = mix(.55 + .45 * (.3 + .7 * tone), 1., face);
   colour = vec4(k.rgb * mix(pow(k.rgb, vec3(.28, .5, .42)) * vec3(.93, .85, .9), vec3(1.), tone), 1.);
 }"""
@@ -43,7 +43,7 @@ def _program():
     p = gl.glCreateProgram()
     for s in made:
         gl.glAttachShader(p, s)
-    for i, name in enumerate(("pos", "nor", "uv", "bone", "much")):
+    for i, name in enumerate(("pos", "nor", "uv", "bone", "much", "col")):
         gl.glBindAttribLocation(p, i, name)
     gl.glLinkProgram(p)
     for s in made:
@@ -57,10 +57,10 @@ class Mesh:
     def __init__(self, part):
         self.name, self.count = part.name, len(part.tri)
         self.array = gl.glGenVertexArrays(1)
-        self.kept = [int(b) for b in gl.glGenBuffers(6)]
+        self.kept = [int(b) for b in gl.glGenBuffers(7)]
         gl.glBindVertexArray(self.array)
         put = [(part.pos, 3, gl.GL_FLOAT, False), (part.nor, 3, gl.GL_BYTE, True), (part.uv, 2, gl.GL_UNSIGNED_SHORT, True),
-               (part.bone, 4, gl.GL_UNSIGNED_SHORT, None), (part.much, 4, gl.GL_UNSIGNED_BYTE, True)]
+               (part.bone, 4, gl.GL_UNSIGNED_SHORT, None), (part.much, 4, gl.GL_UNSIGNED_BYTE, True), (part.col, 3, gl.GL_UNSIGNED_BYTE, True)]
         for i, (data, n, kind, norm) in enumerate(put):
             data = np.ascontiguousarray(data)
             gl.glBindBuffer(gl.GL_ARRAY_BUFFER, self.kept[i])
@@ -71,7 +71,7 @@ class Mesh:
                 gl.glVertexAttribIPointer(i, n, kind, wide, ctypes.c_void_p(0))
             else:
                 gl.glVertexAttribPointer(i, n, kind, norm, wide, ctypes.c_void_p(0))
-        gl.glBindBuffer(gl.GL_ELEMENT_ARRAY_BUFFER, self.kept[5])
+        gl.glBindBuffer(gl.GL_ELEMENT_ARRAY_BUFFER, self.kept[6])
         gl.glBufferData(gl.GL_ELEMENT_ARRAY_BUFFER, part.tri.nbytes, part.tri, gl.GL_STATIC_DRAW)
         gl.glBindVertexArray(0)
 
@@ -82,7 +82,7 @@ class Mesh:
 
     def close(self):
         gl.glDeleteVertexArrays(1, [self.array])
-        gl.glDeleteBuffers(6, self.kept)
+        gl.glDeleteBuffers(7, self.kept)
 
 
 class Painter:

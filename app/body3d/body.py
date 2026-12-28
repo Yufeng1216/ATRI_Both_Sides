@@ -262,7 +262,7 @@ class Body:
                 self.face[k] = x
         mouth = max([v for k, v in self.face.items() if k.startswith("v_")] or [0])
         shows = {k: v * (1 if k.startswith("v_") else (1 - shut) * (1 - 0.45 * min(1.0, mouth))) for k, v in self.face.items()}
-        shows["shut"] = shut * (0 if any(k in acts.CLOSED and v > 0.5 for k, v in self.face.items()) else 1)
+        shows["shut"] = max(self.face.get("shut", 0.0), 0 if any(k in acts.CLOSED and v > 0.5 for k, v in self.face.items()) else shut)
         self.want = {"face": shows, "lap": {f"lap{o}": soft(0.3, 1.35, self._bent(n)) for o, n in (("L", "left"), ("R", "right"))}}
 
     def _bent(self, side):
@@ -317,7 +317,7 @@ class Body:
             return "head" if y < head[1] - 0.115 * m else "face"
         if min(far("leftHand"), far("rightHand")) < 0.075:
             return "hand"
-        if min(far("leftFoot"), far("rightFoot"), far("leftToes"), far("rightToes")) < 0.07 or y > max(s["leftFoot"][1], s["rightFoot"][1]) - 0.03 * m:
+        if min(far(n) for n in ("leftFoot", "rightFoot", "leftToes", "rightToes") if n in s) < 0.07 or y > max(s["leftFoot"][1], s["rightFoot"][1]) - 0.03 * m:
             return "feet"
         hips = s["hips"]
         if hips[1] - 0.02 * m < y < hips[1] + 0.13 * m and abs(x - hips[0]) < 0.075 * m:
