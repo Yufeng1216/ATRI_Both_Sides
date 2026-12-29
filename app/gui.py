@@ -153,8 +153,7 @@ DEFAULTS = {
     "phone_host": "",
     "phone_tunnel_credentials": "",
     "phone_tunnel_token_file": "",
-    "avatar_width": 360,
-    "avatar_height": 480,
+    "avatar_tall": 388,  # how tall her window is as Live2D, until the wheel changes it; the 3D one follows (body3d/avatar.py: HIGH)
     "lip_sync_strength": 2.5,
     "tts_enabled": True,
     "greet_on_start": True,
@@ -222,7 +221,7 @@ config["mode"], _settings = modes.settings_of(config, _saved_mode or config.get(
 config.update(_settings)
 if PREVIEW_ONLY:
     config.update(tts_enabled=False, greet_on_start=False, idle_chat_enabled=False,
-                  idle_animations=False, avatar_width=760, avatar_height=1013)
+                  idle_animations=False, avatar_tall=1013)
 
 
 # 剪贴板助手: what each task asks her to do with the copied text.
@@ -272,6 +271,7 @@ class AtriWidget(QOpenGLWidget):
     menu_requested = pyqtSignal(QPoint)
     moved = pyqtSignal()
     arrived = pyqtSignal()             # her 3D body has been read and could be shown
+    SHAPE = 0.75                       # the width of the Live2D window as a share of its height
     broken = pyqtSignal(str)           # her 3D body cannot be shown (form.py puts her back)
 
     def __init__(self):
@@ -280,7 +280,7 @@ class AtriWidget(QOpenGLWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle(config["window_name"])
         self.setWindowIcon(QIcon(config["icon_image"]))
-        self.resize(int(config["avatar_width"]), int(config["avatar_height"]))
+        self.resize(round(int(config["avatar_tall"]) * self.SHAPE), int(config["avatar_tall"]))
 
         self.model = None
         self.wav = WavHandler()
@@ -327,11 +327,13 @@ class AtriWidget(QOpenGLWidget):
             self.veiled = False
             self._fit()
 
+    def _shape(self):
+        return self.solid.WIDE if self.solid is not None and not self.veiled else self.SHAPE
+
     def _fit(self):
         """A window of the right shape round the same feet."""
         solid, pg = self.solid, self.geometry()
-        high = float(config["avatar_height"])
-        shape = solid.WIDE if solid else float(config["avatar_width"]) / high
+        high, shape = float(config["avatar_tall"]), self._shape()
         grown = self._size[1] if self._size else pg.height() / high  # what the wheel has made of her
         if self._size and abs(pg.height() - self._size[0]) > 1:
             grown *= pg.height() / self._size[0]
@@ -542,8 +544,9 @@ class AtriWidget(QOpenGLWidget):
 
     def wheelEvent(self, e):
         factor = 1.08 if e.angleDelta().y() > 0 else 1 / 1.08
-        w = max(180, min(1000, int(self.width() * factor)))
-        h = int(w * self.height() / self.width())
+        shape = self._shape()  # not that of the window: rounded each time, it would drift
+        h = round(max(180, min(1000, self.height() * shape * factor)) / shape)
+        w = round(h * shape)
         bottom_center = QPoint(self.x() + self.width() // 2, self.y() + self.height())
         self.resize(w, h)
         self.move(bottom_center.x() - w // 2, bottom_center.y() - h)
