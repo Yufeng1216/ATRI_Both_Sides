@@ -10,6 +10,7 @@ from motions import Glide, arrives
 from . import acts
 from .arms import Arms
 from .rig import EYE, Rig, between, local, matrices, turn
+from .stance import Stance
 
 TALL = 1.60       # metres from the lower to the upper edge of her window: room for her arms over her head
 FEET = 0.13       # and under her soles: a foot or a hand put forward is seen lower than the others
@@ -51,7 +52,7 @@ class Body:
         for p in dress.parts:
             if p.name == "face" and self.faces and self.faces[0] == len(p.pos):
                 p.looks = {**p.looks, **self.faces[1]}
-        self.arms = Arms(dress, self.name)
+        self.arms, self.stance = Arms(dress, self.name), Stance(dress, self.name)
         self.look = {p.name: p for p in dress.parts if p.looks}
         self.shown, self.last = {}, None
 
@@ -78,8 +79,7 @@ class Body:
         self.at, self.k, self.was, self.was_high, self.speed = 0.0, 0.0, self.turns, self.high, self.going
         self.was_ahead, self.was_aside, self.long = self.now_ahead, self.now_aside, 0.25 if kind == "held" else max(slow, BLEND)
         if self.was is not None:
-            q, high = self.moves.pose(self.clip, 0.0)
-            q = local(q, self.moves.up)
+            q, high = self._pose(kind, 0.0)
             if kind != "held":
                 far = 2 * math.acos(min(1.0, float(np.abs((self.was * q).sum(1)).min())))
                 self.long = max(self.long, BLEND + (FAR_BLEND - BLEND) * soft(0.6, 2.6, far))
@@ -91,6 +91,15 @@ class Body:
         """How fast (m/s) she gets on with a motion, so that her soles do not slide."""
         return self.moves.clips[clip]["goes"] * self.hips
 
+    def _pose(self, kind, t, loop=True):
+        """The picture t seconds into her motion: how each bone is turned in its parent, how high her hips are."""
+        q, high = self.moves.pose(self.clip, t, loop)
+        q = local(q, self.moves.up)
+        if kind in ("walk", "run", "held") or kind.split("@")[0] in acts.SLOW:
+            return q, high
+        secs = self.moves.secs(self.clip)
+        return self.stance.together(self.clip, lambda: [local(self.moves.pose(self.clip, secs * i / 11, loop=False)[0], self.moves.up) for i in range(12)], q, high)
+
     def _motion(self, now, dt):
         kind, clips = self._which(now)
         had = self.turns, self.high
@@ -100,8 +109,7 @@ class Body:
         self.at += dt * go
         if self.at >= self.moves.secs(self.clip) and (kind in ("stand", "talk") or len(clips) > 1 and kind in ("walk", "run") and self.at > 5):
             self._start(kind, clips)
-        q, high = self.moves.pose(self.clip, self.at, loop=not kind.count("@") or self.clip in acts.ROUND)
-        q = local(q, self.moves.up)
+        q, high = self._pose(kind, self.at, loop=not kind.count("@") or self.clip in acts.ROUND)
         self.k = min(1.0, self.k + dt / self.long)
         k = soft(0, 1, self.k)
         self.level = None

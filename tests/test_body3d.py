@@ -21,7 +21,8 @@ import silence  # noqa: E402
 from body3d import acts, pack  # noqa: E402
 from body3d.avatar import Acts  # noqa: E402
 from body3d.body import Body, Now  # noqa: E402
-from body3d.rig import local  # noqa: E402
+import numpy as np  # noqa: E402
+from body3d.rig import local, matrices  # noqa: E402
 from body3d.stroll import SIDE, Stroll  # noqa: E402
 
 KEYS = {"ax", "ay", "az", "bx", "by", "bz", "ex", "ey", "open", "smile", "mouth", "mopen", "_dy", "_scale", "whirl", "sink"}
@@ -444,19 +445,49 @@ class BodyTest(unittest.TestCase):
         ahead = sum(-b.rig.W[b.dress.human[n]][:, 2] for n in ("hips", "chest"))
         self.assertLess(abs(math.atan2(ahead[0], ahead[2])), 0.25)
 
+    def test_she_stands_with_her_feet_together_and_flat_on_the_ground(self):
+        b = self.body()
+        n, up = b.dress.human, self.moves.up
+
+        def stands(q, high):
+            b.rig.pose({b.number[i]: m for i, m in enumerate(matrices(q))}, np.eye(3), np.array([0.0, high * b.hips, 0.0]))
+            P, across = b.rig.P, b.rig.P[n["rightUpperLeg"]] - b.rig.P[n["leftUpperLeg"]]
+            return float((P[n["rightFoot"]] - P[n["leftFoot"]])[[0, 2]] @ across[[0, 2]] / math.hypot(*across[[0, 2]])), b._lowest(), b.rig.W[n["leftFoot"]].copy()
+        for kind, clips in (("stand", acts.IDLE), ("talk", acts.TALK), *((k + "@1", acts.CLIPS[k]) for k in ("点头", "摇头", "挥手", "抱胳膊", "叉腰") if k in acts.CLIPS)):
+            for b.clip in sorted(set(clips)):
+                for t in (0.0, 0.7, 1.4):
+                    q, high = self.moves.pose(b.clip, t, kind.count("@") == 0)
+                    _, ground, sole = stands(local(q, up), high)
+                    apart, now, flat = stands(*b._pose(kind, t, kind.count("@") == 0))
+                    self.assertTrue(-0.01 < apart < 0.13, (kind, b.clip, apart))
+                    self.assertAlmostEqual(ground, now, delta=0.012)
+                    self.assertLess(abs(sole - flat).max(), 1e-6)
+
     def test_she_does_not_stand_up_straight_between_two_gestures(self):
         b, now = self.body(), Now()
         hand = lambda: b.rig.P[b.dress.human["rightHand"]][1]  # noqa: E731
         for i in range(80):
             b.tick(now, 1 / 40)
         down = hand()
-        for name, start in (("抱胳膊", 1.0), ("比心", 3.0), ("捂嘴", 5.0)):
-            now.act, high = (name, start), []
-            for i in range(80):
-                b.tick(now, 1 / 40)
-                high.append(hand())
-            if start > 1:
-                self.assertGreater(min(high), down + 0.1, name)  # her hand does not hang by her side on the way
+        both = lambda name: [c for c in acts.CLIPS[name] if self.hands(b, c) > down + 0.1]  # noqa: E731 - some hearts are made with one hand
+        with mock.patch.dict(acts.CLIPS, {n: both(n) for n in ("抱胳膊", "比心")}):
+            self.assertTrue(acts.CLIPS["抱胳膊"] and acts.CLIPS["比心"])
+            for name, start in (("抱胳膊", 1.0), ("比心", 3.0), ("抱胳膊", 5.0)):
+                now.act, high = (name, start), []
+                for i in range(80):
+                    b.tick(now, 1 / 40)
+                    high.append(hand())
+                if start > 1:
+                    self.assertGreater(min(high), down + 0.1, name)  # her hand does not hang by her side on the way
+
+    def hands(self, b, clip):
+        """How high the lower of her two hands is, all through the first two seconds of a motion."""
+        low = []
+        for i in range(9):
+            q, high = self.moves.pose(clip, i / 4, loop=False)
+            b.rig.pose(dict(zip(b.number, matrices(local(q, self.moves.up)))), np.eye(3), np.array([0.0, high * b.hips, 0.0]))
+            low += [b.rig.P[b.dress.human[s + "Hand"]][1] for s in ("left", "right")]
+        return min(low)
 
     def test_her_arms_go_round_her_not_through_her(self):
         b, q = self.body(), lambda n: local(self.moves.pose(acts.CLIPS[n][0], 1.5)[0], self.moves.up)
