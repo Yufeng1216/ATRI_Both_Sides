@@ -5,6 +5,7 @@ An action is a recorded motion of her model's (CLIPS), or a few small moves on t
 those of body.py: thigh, knee, foot, arm, wide, bend with L or R, sink), or both. Which motions there are, from where each is seen best, what
 her face does: all that is in the model's own list, home/page/her/<id>.json (its 说明.md says how). Nothing here knows which model it is."""
 import math
+import random
 
 from motions import ACTIONS as BEFORE, bump, env, osc
 from . import friends, pack
@@ -110,7 +111,8 @@ HINTS = {
     "比心": "用手比一颗心", "捧脸": "双手捧着脸，陶醉", "托腮": "托着脸歪头想", "背手": "把手背在身后，乖巧", "抱胳膊": "抱着胳膊，傲娇、等着", "叉腰": "叉着腰，神气", "加油": "握紧双拳给主人打气",
     "挠头": "不好意思地挠头", "捂嘴": "捂着嘴吃惊", "指路": "伸手指向一边，请看这边", "打电话": "把手放在耳边讲电话", "晚安": "合手说晚安", "坐下": "在地上坐一会儿", "蹲下": "蹲下来看",
     "吃东西": "拿着东西吃一口、喝一口", "走走": "在屏幕上走一走", "跑过来": "跑到主人的鼠标旁边", "坐上窗口": "跳到主人的窗口上沿，坐在那里", "跳下来": "从窗口上跳下来",
-    "和朋友跳舞": "好朋友（雪纺或库库）来一下，和你拉着手跳一小段舞就走", "朋友摸头": "好朋友来一下，摸摸你的头就走", "朋友击掌": "好朋友来一下，和你击个掌就走",
+    **{how.format(name): f"好朋友{name}来一下，" + what for name in friends.FRIENDS.values() for how, what in (
+        (friends.KINDS["dance"], "和你拉着手跳一小段舞就走"), (friends.KINDS["pat"], "摸摸你的头就走"), (friends.KINDS["clap"], "和你击个掌就走"))},
 }
 NOT_HERE = ("YES枕头", "NO枕头", "小鸟", "螃蟹")  # things of the Live2D picture
 
@@ -133,7 +135,7 @@ CLOSED = set(_M.get("closed", ()))                                  # looks whos
 STROLLS = {n: how for n, how in (("走走", "walk"), ("跑过来", "run"), ("坐上窗口", "seat"), ("跳下来", "down"))
            if _motions.get("walk") and (SEAT or how in ("walk", "run"))}  # these move her window (stroll.py)
 
-DUETS = {"和朋友跳舞": "dance", "朋友摸头": "pat", "朋友击掌": "clap"} if WALK[0] and friends.there() else {}   # somebody drops in for these (duet.py)
+DUETS = {how.format(name): (kind, who) for who, name in friends.there().items() for kind, how in friends.KINDS.items()} if WALK[0] else {}   # somebody drops in for these (duet.py)
 MOVED = {**STROLLS, **DUETS}    # she does these with all of herself, not with a motion
 
 
@@ -163,8 +165,17 @@ UP_THERE = [n for n in ("歪头", "点头", "晃腿", "东张西望", "托腮", 
 NEAR = {"YES枕头": ["点头"], "NO枕头": ["摇头"], "小鸟": ["抬头"], "螃蟹": ["蹲下", "低头"], "挥手": ["招手", "双手挥手", "摇摆"], "双手挥手": ["挥手", "蹦跳"], "招手": ["挥手", "凑近"], "拍手": ["蹦跳"],
         "跳舞": ["转圈"], "拍手小跳": ["拍手", "蹦跳"], "比心": ["心跳"], "捧脸": ["托腮", "心跳"], "托腮": ["捧脸", "歪头"], "背手": ["扭捏"], "抱胳膊": ["叉腰", "挺胸"], "叉腰": ["抱胳膊", "挺胸"],
         "加油": ["拍手", "蹦跳"], "挠头": ["扭捏"], "捂嘴": ["惊吓"], "指路": ["招手", "偷看"], "打电话": ["托腮", "歪头"], "晚安": ["闭眼"], "坐下": ["蹲下", "晃腿"], "蹲下": ["低头"], "吃东西": ["点头"],
-        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"], "和朋友跳舞": ["跳舞", "转圈"], "朋友摸头": ["害羞", "扭捏"], "朋友击掌": ["拍手", "蹦跳"]}
+        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"],
+        **{friends.KINDS[k].format(name): near for name in friends.FRIENDS.values() for k, near in (("dance", ["跳舞", "转圈"]), ("pat", ["扭捏"]), ("clap", ["拍手", "蹦跳"]))}}
 INSTEAD = {n: next((m for m in near if m in ACTIONS), "") for n, near in NEAR.items() if n not in ACTIONS}
+
+
+def visit(kind="", who=""):
+    """The action in which that friend comes for that; what is left open is anyone's guess. "" if nobody can."""
+    fits = [n for n, (k, w) in DUETS.items() if kind in ("", k)]
+    fits = [n for n in fits if DUETS[n][1] == who] or fits
+    return random.choices(fits, [{"dance": 3, "pat": 2, "clap": 1}[DUETS[n][0]] for n in fits])[0] if fits else ""
+
 
 # ----- like a young lady: of what she can do she takes the graceful rather than the rough -----
 GRACEFUL = ("背手", "托腮", "捧脸", "并腿", "扭捏", "歪头", "点头", "挥手", "招手", "鞠躬", "比心", "捂嘴", "偷看", "摇摆", "转圈")

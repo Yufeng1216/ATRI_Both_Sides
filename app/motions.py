@@ -242,7 +242,8 @@ FORMS = {"live2d": "Live2D 形象", "3d": "3D 模型"}
 _form = "live2d"
 _INSTEAD = {"挥手": "摇摆", "双手挥手": "蹦跳", "招手": "凑近", "拍手": "蹦跳", "转圈": "摇摆", "跳舞": "摇摆", "拍手小跳": "蹦跳", "比心": "心跳", "捧脸": "心跳", "托腮": "歪头", "背手": "扭捏",
             "抱胳膊": "挺胸", "叉腰": "挺胸", "加油": "蹦跳", "挠头": "扭捏", "捂嘴": "惊吓", "指路": "偷看", "打电话": "歪头", "晚安": "闭眼", "坐下": "晃腿", "蹲下": "低头", "吃东西": "点头",
-            "走走": "踏步", "跑过来": "踏步", "坐上窗口": "晃腿", "跳下来": "蹦跳", "和朋友跳舞": "摇摆", "朋友摸头": "扭捏", "朋友击掌": "蹦跳", "坐着": "晃腿", "靠栏杆": "摇摆", "起身": "挺胸", "起床": "伸懒腰", "拿东西": "凑近", "按按钮": "点头", "浇花": "点头"}
+            "走走": "踏步", "跑过来": "踏步", "坐上窗口": "晃腿", "跳下来": "蹦跳", "和雪纺跳舞": "摇摆", "雪纺摸头": "扭捏", "雪纺击掌": "蹦跳", "和库库跳舞": "摇摆", "库库摸头": "扭捏", "库库击掌": "蹦跳",
+            "坐着": "晃腿", "靠栏杆": "摇摆", "起身": "挺胸", "起床": "伸懒腰", "拿东西": "凑近", "按按钮": "点头", "浇花": "点头"}
 
 
 def use(form):
@@ -324,6 +325,11 @@ def resolve_tag(tag):
     name = tag if tag in outfits.hangs() else outfits.named(worn[1]) if worn else ""  # clothes without the word before them
     if name:
         return "action", OUTFIT_TAG_PREFIX + name
+    if _form == "3d":  # "叫雪纺来": a friend is to come, whatever words she has for it
+        from body3d import acts, friends
+        meant = friends.meant(tag)
+        if meant and acts.visit(*meant):
+            return "action", acts.visit(*meant)
     near = nearest(tag)
     return ("action", near) if near else None
 

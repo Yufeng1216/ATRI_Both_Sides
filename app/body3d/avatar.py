@@ -7,7 +7,7 @@ import numpy as np
 
 import motions
 import outfits
-from . import acts, duet, friends, pack
+from . import acts, duet, pack
 from .body import TALL, Body, Now
 from .stroll import Stroll
 
@@ -65,12 +65,14 @@ class Solid:
     HIGH = 1.237     # and higher than that one's, so that she herself is as tall in either form
     FEET_X = 0.5
 
-    def __init__(self, avatar, area, may, puff=None, asked=None, **more):
-        """more: areas, mouse, seen (stroll.py); puff: a puff of smoke for a friend who drops in (duet.py), asked(): the one you have just named"""
+    def __init__(self, avatar, area, may, puff=None, **more):
+        """more: areas, mouse, seen (stroll.py); puff: a puff of smoke for a friend who drops in (duet.py)"""
         self.avatar = avatar
         self.anim = Acts()
         self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, friend=self._friend, **more)
-        self.duet, self.puff, self.asked, self.met = None, puff or (lambda where, then: then()), asked or (lambda: ""), ("", "", 0.0)   # met: who was here last, for what, when
+        self.duet, self.puff = None, puff or (lambda where, then: then())
+        self.met = []        # who has been here: [(action, when)], the last few
+        self.called = 0.0    # when you called for one
         self.now, self.body, self.painter = Now(), None, None
         self.wanted, self.got, self.failed = "", None, ""
         self.lock, self.last, self.spot, self.push = threading.Lock(), None, None, [0.0, 0.0]
@@ -158,14 +160,22 @@ class Solid:
         """She calls one of her own accord; not at night."""
         if not acts.DUETS or self.duet is not None or time.localtime().tm_hour in (23, 0, 1, 2, 3, 4, 5, 6):
             return False
-        self.play(random.choices(list(acts.DUETS), [3, 2, 1])[0])
+        self.play(acts.visit())
         return True
 
+    def call(self, kind, who):
+        """You ask for a friend: she comes now, before anything else that is waiting. → the action, "" if nobody can"""
+        name = acts.visit(kind, who)
+        if name and not self.company:
+            self.anim.line = []
+            self.play(name)
+            self.met, self.called = [*self.met[-3:], (name, time.time())], time.time()
+        return name
+
     def _invite(self, name):
-        here = friends.there()
-        who = self.asked()
-        self.duet = duet.Duet(self, acts.DUETS[name], who if who in here else random.choice(list(here)), self.puff)
-        self.met = here[self.duet.who], name, time.time()
+        self.duet = duet.Duet(self, *acts.DUETS[name], self.puff)
+        if not self.met or self.met[-1][0] != name or time.time() - self.met[-1][1] > 60:
+            self.met = [*self.met[-3:], (name, time.time())]
 
     def _visit(self):
         """Beside the painting, as her window changes its size: more room while the two are in it."""
@@ -174,7 +184,7 @@ class Solid:
             return
         if d.failed:
             print("a friend could not come:", d.failed)
-            d.over, self.met = True, ("", "", 0.0)
+            d.over, self.met = True, self.met[:-1]
         if d.on and (a._dragged and a._press_global is not None or not a.isVisible()):
             d.cut() if a.isVisible() else d.gone()
         if d.over:
@@ -242,8 +252,8 @@ class Solid:
         return self.body.region(x, y, a.width(), a.height()) if self.body else "body"
 
     def play(self, name):
-        if self.company and name in acts.STROLLS:
-            return  # not while somebody is here
+        if self.company and name in acts.MOVED or name in acts.DUETS and time.time() - self.called < 40:
+            return  # not while somebody is here; and whom you have called is on her way already, whatever she writes about it
         if self.stroll.to is not None and name not in acts.STROLLS:
             self.stroll.stop()  # she stands still for it
         self.anim.play(name, time.time())

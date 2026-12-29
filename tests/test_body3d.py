@@ -597,6 +597,61 @@ class DuetTest(unittest.TestCase):
         puffs[1][1]()
         self.assertFalse(d.on)
 
+    def test_what_is_a_call_for_a_friend_and_what_only_talk_of_her(self):
+        for words, want in (("叫雪纺来", ("", "chiffon")), ("让库库过来陪你跳个舞", ("dance", "eku")), ("把chiffon叫出来", ("", "chiffon")), ("召唤eku", ("", "eku")), ("叫 Eku 来摸摸你的头", ("pat", "eku")),
+                            ("雪纺快来", ("", "chiffon")), ("你能叫雪纺来吗？", ("", "chiffon")), ("叫雪纺。", ("", "chiffon")), ("叫你的好朋友来玩", ("", "")), ("叫个朋友来陪你吧", ("", "")),
+                            ("想看你和雪纺跳舞", ("dance", "chiffon")), ("和库库击个掌", ("clap", "eku")), ("让裤裤出来一下", ("", "eku")), ("雪坊过来", ("", "chiffon")), ("你和雪纺跳支舞吧", ("dance", "chiffon"))):
+            self.assertEqual(friends.called(words), want, words)
+        for words in ("雪纺是什么料子", "刚才雪纺来了吗", "不要叫库库来", "刚刚来的是谁", "我叫朋友来家里吃饭", "为什么叫不出来雪纺", "你和雪纺跳过舞吗", "库库喜欢看书吗", "今天下雨", "叫我起床"):
+            self.assertIsNone(friends.called(words), words)
+
+    @unittest.skipUnless(acts.DUETS, "her friends are not here")
+    def test_however_she_writes_it_the_one_she_names_comes(self):
+        self.addCleanup(motions.use, "live2d")
+        motions.use("3d")
+        for tag, kind, who in (("叫雪纺来", None, "chiffon"), ("雪纺", None, "chiffon"), ("召唤库库", None, "eku"), ("和库库一起跳舞", "dance", "eku"), ("库库摸摸头", "pat", "eku"), ("和雪纺跳舞", "dance", "chiffon"), ("和朋友跳舞", "dance", None)):
+            for _ in range(8):
+                what, name = motions.resolve_tag(tag)
+                self.assertEqual(what, "action")
+                self.assertIn(kind, (None, acts.DUETS[name][0]), tag)
+                self.assertIn(who, (None, acts.DUETS[name][1]), tag)
+        self.assertEqual(motions.resolve_tag("跳舞"), ("action", "跳舞"))
+
+    @unittest.skipUnless(acts.DUETS, "her friends are not here")
+    def test_you_call_and_she_comes_and_atri_knows_who_it_is(self):
+        from body3d.avatar import Solid
+        from form import Form
+        signal = types.SimpleNamespace(connect=lambda f: None)
+        avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=None)
+        host = types.SimpleNamespace(avatar=avatar, home=types.SimpleNamespace(at_home=False))
+        form = Form(host, {})
+        form.heard("叫雪纺来")
+        self.assertIn("3D", form.context())             # she is Live2D: nobody can come, and she says so
+        solid = avatar.solid = Solid(avatar, lambda: StrollTest.ONE, lambda alone: True)
+        solid.body = object()
+        self.assertEqual((form.heard("今天好冷"), form.context()), (None, ""))
+        for words, who, name, other in (("叫雪纺来", "chiffon", "雪纺", "库库"), ("eku过来陪陪她", "eku", "库库", "雪纺"), ("叫你的好朋友来跳舞", None, None, None)):
+            solid.called, solid.duet = 0.0, None
+            form.heard(words)
+            waits = solid.anim.line[-1]
+            self.assertIn(who, (None, acts.DUETS[waits][1]))
+            told = form.context()
+            self.assertIn("来的是" + friends.FRIENDS[acts.DUETS[waits][1]], told)
+            if other:
+                self.assertNotIn(other, told)
+            solid.play("库库击掌" if waits != "库库击掌" else "雪纺击掌")      # what she writes on top of it brings nobody else
+            self.assertEqual(solid.anim.line, [waits])
+            with mock.patch.object(duet.Duet, "_read", lambda self: None):
+                solid._invite(waits)
+            self.assertEqual(solid.duet.who, acts.DUETS[waits][1])
+        self.assertEqual(len(solid.met), 3)
+        form.heard("刚才谁来了")
+        self.assertIn("雪纺来", form.context())
+        self.assertIn("棕色长发", form.context())
+        host.home.at_home = True
+        form.heard("叫雪纺来")
+        self.assertNotIn("这就到", form.context())
+
     def test_a_friend_is_one_of_the_things_she_does_by_herself(self):
         came = []
         stroll = Stroll(Window(700), lambda: StrollTest.ONE, lambda alone: True, seen=lambda: [], friend=lambda: came.append(1) or True)

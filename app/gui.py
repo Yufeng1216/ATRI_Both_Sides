@@ -657,7 +657,6 @@ class Atri(QObject):
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.home.visited.connect(self.phone.home_changed)
-        self.asked_for = ""  # your last words
         self.form = Form(self, config)  # Live2D or 3D (form.py); the menus ask it
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
@@ -1013,7 +1012,7 @@ class Atri(QObject):
             self.history.add_line(config["user_name"], display)
             # "（摸了摸你的头）", "（翻译剪贴板：…）": things ATRI writes herself, not words.
             if display and not display.startswith("（"):
-                self.asked_for = display
+                self.form.heard(display)
                 self._danmaku(display)
                 self.home.heard_you(display)
                 self._mood_changed(self.mood.on_user_text(display))

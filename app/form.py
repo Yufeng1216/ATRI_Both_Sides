@@ -13,6 +13,7 @@ from outfits import KEYS
 class Form:
     def __init__(self, host, config):
         self.host, self.config = host, config
+        self.told, self.told_at = "", 0.0   # what she has to know for this answer
         self.puffs = None   # the smoke a friend comes and goes in
         host.avatar.broken.connect(self._broken)
         host.avatar.arrived.connect(self._arrived)
@@ -52,7 +53,7 @@ class Form:
             self.puffs = self.puffs or SmokeCloud()
             from body3d.avatar import Solid
             from body3d.ledges import windows
-            solid = Solid(h.avatar, h._screen_area, self.may_walk, puff=self._puff, asked=self._named, areas=lambda: [s.availableGeometry() for s in h.app.screens()], mouse=self._mouse,
+            solid = Solid(h.avatar, h._screen_area, self.may_walk, puff=self._puff, areas=lambda: [s.availableGeometry() for s in h.app.screens()], mouse=self._mouse,
                           seen=lambda: windows() if h.avatar.devicePixelRatioF() == 1 else [])  # (Windows counts in points of the screen)
         h.avatar.wear_body(solid)
         if h.preview is not None:
@@ -118,20 +119,42 @@ class Form:
         else:
             then()
 
-    def _named(self):
-        """The friend you have just asked for by name, or ""."""
-        from body3d.friends import FRIENDS
-        said = self.host.asked_for if time.time() - self.host.last_activity < 120 else ""
-        return next((who for who, name in FRIENDS.items() if name in said), "")
+    def heard(self, words):
+        """What you say: if you call for a friend she comes, whatever ATRI answers; what she is told of it goes with that answer (context)."""
+        self.told, self.told_at = "", time.time()
+        from body3d import pack
+        if not pack.there():
+            return
+        from body3d import acts, friends
+        wish = friends.called(words)
+        h, solid = self.host, self.host.avatar.solid
+        if not wish or not friends.there() or h.home.at_home or not h.avatar.isVisible():
+            return
+        if solid is None or solid.body is None:
+            self.told = "主人想叫你的好朋友来桌面上，可是现在来不了：只有你是 3D 的样子时她们才来（右键 → 样子 → 3D）。如实告诉主人。"
+            return
+        here = solid.duet.who if solid.company else ""
+        name = "" if here else solid.call(*wish)
+        who = here or name and acts.DUETS[name][1]
+        if who:
+            self.told = f"主人叫你的好朋友来，{'她已经在这里了' if here else '她这就到'}：来的是{friends.FRIENDS[who]}（{friends.LOOKS[who]}），不是别人。已经安排好，这次不用再写叫朋友的动作标签。"
 
     def context(self):
-        """Who has just been here, so that she knows of it when you ask."""
+        """Who comes, or has just been here, so that she knows and calls her by the right name."""
+        if self.told and time.time() - self.told_at < 60:
+            return self.told
         solid = self.host.avatar.solid
-        if solid is None or not solid.met[0] or time.time() - solid.met[2] > 900:
+        lately = [(n, t) for n, t in solid.met if time.time() - t < 1800] if solid is not None else []
+        if not lately:
             return ""
-        who, what, _ = solid.met
-        did = {"和朋友跳舞": "和你拉着手跳了一小段舞", "朋友摸头": "摸了摸你的头", "朋友击掌": "和你击了个掌"}.get(what, "")
-        return f"{'现在' if solid.company else '刚才'}你的好朋友{who}来了一下，{did}{'' if solid.company else '，已经回去了'}。主人提起时才说，不用主动讲。"
+        from body3d import acts, friends
+        told = []
+        for i, (name, t) in enumerate(lately):
+            kind, who = acts.DUETS[name]
+            ago = round((time.time() - t) / 60)
+            when = "现在" if solid.company and i == len(lately) - 1 else f"{ago} 分钟前" if ago else "刚才"
+            told.append(f"{when}{friends.FRIENDS[who]}来{friends.DID[kind]}")
+        return f"来过桌面的好朋友：{'；'.join(told)}。{'；'.join(friends.LOOKS.values())}，别认错。主人提起时才说，不用主动讲。"
 
     def _mouse(self):
         from PyQt5.QtGui import QCursor
