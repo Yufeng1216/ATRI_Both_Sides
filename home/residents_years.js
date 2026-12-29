@@ -6,7 +6,7 @@
 // In every text: {age} is their own age, {age:eku} that of another; {school} and {school:chiffon} the class of a pupil (Japan: from April on),
 // {until:2027-10-01} how long it is till then: models are bad at reckoning with dates.
 'use strict'
-const MAY = ['about', 'lives', 'worry', 'wish'] // who they are (born, why, character, speech, likes) stays
+const MAY = ['about', 'lives', 'worry', 'wish', 'looks'] // who they are (born, why, character, speech, likes) stays
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
 const day = (t = new Date()) => [t.getFullYear(), t.getMonth() + 1, t.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 
@@ -17,7 +17,7 @@ function school (birth, today) {
   const n = (b < 4 ? a - 1 : a) - (m < 4 || (m === 4 && d < 2) ? y - 1 : y) - 12; return n < 1 ? '小学生' : n < 4 ? `初中${'一二三'[n - 1]}年级` : n < 7 ? `高中${'一二三'[n - 4]}年级` : '高中已经毕业'
 }
 
-function until (then, today) { const [a, b] = [then, today].map((s) => s.split('-').map(Number)); const n = (a[0] - b[0]) * 12 + a[1] - b[1] - (a[2] < b[2] ? 1 : 0); return n >= 24 ? `还有${n % 12 ? '两年多' : '两年'}`.replace('两', Math.floor(n / 12) === 2 ? '两' : ` ${Math.floor(n / 12)} `) : n > 12 ? '还有一年多' : n === 12 ? '还有一年' : n > 0 ? `还有 ${n} 个月` : then > today ? '没几天了' : '已经到了' }
+function until (then, today) { const [a, b] = [then, today].map((s) => s.split('-').map(Number)); const n = (a[0] - b[0]) * 12 + a[1] - b[1] - (a[2] < b[2] ? 1 : 0); const year = { 1: '明年，', 2: '后年，' }[a[0] - b[0]] || ''; return year + (n >= 24 ? `还有${n % 12 ? '两年多' : '两年'}`.replace('两', Math.floor(n / 12) === 2 ? '两' : ` ${Math.floor(n / 12)} `) : n > 12 ? '还有一年多' : n === 12 ? '还有一年' : n > 0 ? `还有 ${n} 个月` : then > today ? '没几天了' : '已经到了') }
 
 // The person on that day. births: { id: '2002-11-03' } of everybody, for the ages of others.
 function on (file, today = day(), births = {}) {

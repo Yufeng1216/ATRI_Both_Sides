@@ -49,23 +49,30 @@ class YearsTest(unittest.TestCase):
         self.assertEqual(node("say(['2027-05-30', '2027-05-31'].map((d) => on('eku', d).knows.chiffon.match(/\\d+/)[0]))"), ["13", "14"])
         self.assertEqual(node("say(['2027-02-28', '2028-02-29'].map((d) => Years.age('2004-02-29', d)))"), [22, 24])
 
+    def test_from_fifteen_on_she_may_ride_the_whale_alone(self):
+        self.assertEqual(node("""const Fish = require('./residents_whale'); const may = (d, mate) => Fish.may({ key: 'tokyo', who: on('chiffon', d) }, mate && { who: on(mate, d) })
+            say([may('2028-05-30'), may('2028-05-30', 'eku'), may('2028-05-31')])"""), [False, True, True])
+
     def test_school(self):
         self.assertEqual(node("say(['2026-12-29', '2027-03-31', '2027-04-01', '2029-04-01', '2032-04-01'].map((d) => Years.school('2013-05-31', d)))"),
                          ["初中一年级", "初中一年级", "初中二年级", "高中一年级", "高中已经毕业"])
         for who in ("chiffon", "shibu"):  # what is written and what is worked out say the same, till they leave school
             self.assertEqual(node(f"""const out = []; for (let y = 2026; y < 2033; y++) for (const d of ['-04-01', '-12-29']) {{ if (y + d < '2026-12') continue; const s = Years.school(births.{who}, y + d)
                 const a = on('{who}', y + d).about; if (!a.includes('毕业') && !a.startsWith(s) && !a.startsWith(s.replace('中', '').replace('年级', '学生'))) out.push([y + d, s, a.slice(0, 12)]) }} say(out)"""), [])
-        self.assertEqual(node("say(['a', 'chiffon', 'eku', 'maya', 'shibu', 'shino', 'victoria', 'vivi'].filter((i) => /学生|年级|上学|放学|写作业/.test(on(i, '2036-01-01').about + on(i, '2036-01-01').day.map((b) => b.name))))"), ["victoria"])  # her stay is not decided yet
+        self.assertEqual(node("say(['a', 'chiffon', 'eku', 'maya', 'shibu', 'shino', 'victoria', 'vivi'].filter((i) => /学生|年级|上学|放学|写作业/.test(on(i, '2036-01-01').about + on(i, '2036-01-01').day.map((b) => b.name))))"), [])
 
     def test_the_calendar(self):
-        self.assertNotIn("两年到期了", node("say(on('victoria', '2027-09-30').worry)"))
-        self.assertIn("两年到期了", node("say(on('victoria', '2027-10-01').worry)"))
+        self.assertIn("等爸爸的回信", node("say(on('victoria', '2027-09-30').worry)"))
+        self.assertIn("答应她留在东京", node("say(on('victoria', '2027-10-01').worry)"))
+        self.assertIn("留了下来", node("say(on('victoria', '2030-01-01').about)"))
+        self.assertIn("还是去东京念建筑", node("say(on('shino', '2028-03-01').worry)"))
+        self.assertIn("跟外婆学织腰带", node("say(on('shino', '2028-03-02').about)"))
         self.assertEqual(node("say(on('shino', '2028-03-02').day.filter((b) => /学|课|作业/.test(b.name)).map((b) => b.name))"), ["回家跟外婆学织布"])
         # who they are stays, whatever the day
         self.assertTrue(node("say(Object.keys(all).every((id) => ['born', 'why', 'character', 'speech', 'likes'].every((k) => on(id, '2040-01-01')[k] === all[id][k])))"))
 
     def test_how_long_it_is_still(self):
-        self.assertEqual(node("say(['2025-09-01', '2026-08-01', '2026-12-29', '2027-09-20', '2027-10-01'].map((d) => Years.until('2027-10-01', d)))"), ["还有两年多", "还有一年多", "还有 9 个月", "没几天了", "已经到了"])
+        self.assertEqual(node("say(['2025-09-01', '2026-08-01', '2026-12-29', '2027-09-20', '2027-10-01'].map((d) => Years.until('2027-10-01', d)))"), ["后年，还有两年多", "明年，还有一年多", "明年，还有 9 个月", "没几天了", "已经到了"])
         self.assertIn("还有 9 个月", node("say(on('victoria', '2026-12-29').worry)"))
 
     def test_nobody_hears_of_the_days_to_come(self):
