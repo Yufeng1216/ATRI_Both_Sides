@@ -292,7 +292,7 @@ class DayTest(unittest.TestCase):
         out = subprocess.run(["node", "-e", """
             require('./bake').load('ground.bin'); const fs = require('fs'); const { places } = require('./places'); const bad = []
             for (const f of fs.readdirSync('residents').filter((f) => f.endsWith('.json') && f !== 'settings.json')) {
-              const w = JSON.parse(fs.readFileSync('residents/' + f)); if (!w.needs) for (const k of ['bin', 'webp']) if (!fs.existsSync(`page/residents/${w.model}.${k}`)) bad.push([f, w.model])
+              const w = require('./residents_years').on(JSON.parse(fs.readFileSync('residents/' + f))); if (!w.needs) for (const k of ['bin', 'webp']) if (!fs.existsSync(`page/residents/${w.model}.${k}`)) bad.push([f, w.model])
               for (const b of w.day) for (const g of b.go || []) { const q = places(w.home.city).find((q) => q.does.includes(g)); if (!q || (q.adult && w.age < 20)) bad.push([f, g]) }
             }
             process.stdout.write(JSON.stringify(bad)); process.exit()"""], cwd=os.path.join(ROOT, "home"), capture_output=True, encoding="utf-8")

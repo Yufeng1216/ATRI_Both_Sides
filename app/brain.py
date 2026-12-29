@@ -16,10 +16,12 @@ from picture_notes import Note, with_note
 import safe_file
 from context_fold import Fold, told as folded
 from her_memory import HerMemory
+from memories import dated
 from last_session import LastSession
 from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
 from motions import prompt_section, resolve_tag
 from tools import TOOL_RULES, Tools
+import examples
 import reply_length
 import spoken_calls
 import vision
@@ -122,7 +124,7 @@ WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"]
 MEMORY_RULES = """你负责更新一份“关于主人这个人”的备忘录。读【主人最近说的话】，找出值得长期记住的**新信息或变化**。
 只记主人本人亲口说过、以后聊天用得上的事：名字和身份、在做的事和项目、喜好、作息和近况、计划，以及主人和亚托莉之间的约定。
 不要记亚托莉自己的事、寒暄、玩笑、一次性的小事；不要猜测或编造主人没说过的内容。【已有记忆】里已经有的不要再输出。
-日期要换算成具体的年月日：以【今天】的日期和星期为准仔细推算（比如“下周六”就是下一个星期六），算不准就照原话写。
+日期要换算成具体的年月日，年份一定要写；“在准备考试”“读大二”这类会过期的事，写上是哪年哪月的情况。以【今天】的日期和星期为准仔细推算（比如“下周六”就是下一个星期六），算不准就照原话写。
 输出格式：每条一行，写成“- 类别：内容”。类别只能用：名字、身份、生日、住在、家人朋友、在做、项目、计划、喜欢、讨厌、作息、私人偏好、约定、边界、近况、其他。（边界：主人不希望你做或提起的事。）
 只有主人明确说某条已有记忆不对或已经变了，才先输出“- 删除：”加上那条记忆一字不差的原文，再输出新的那条；不确定就不要删。
 同一件事只记一条（计划和约定不要重复记）。主人开玩笑、角色扮演、测试你时说的话不要记；他在小星球那个虚拟世界里去了哪、吃了什么、住在哪，也不是现实里的事，不要记；但他说起为什么搭了某个地方、想带亚托莉去哪里，是他的真心话，要记。
@@ -184,10 +186,10 @@ def ago_text(seconds):
 
 
 def when_text(t):
-    """'12月3日 晚上 22:10' (today: '今天 晚上 22:10')."""
+    """'2026年12月3日 晚上 22:10' (today: '今天 晚上 22:10')."""
     d = datetime.datetime.fromtimestamp(t)
     day = "今天" if d.date() == datetime.date.today() else (
-        "昨天" if d.date() == datetime.date.today() - datetime.timedelta(days=1) else f"{d.month}月{d.day}日")
+        "昨天" if d.date() == datetime.date.today() - datetime.timedelta(days=1) else f"{d.year}年{d.month}月{d.day}日")
     return f"{day} {_period(d.hour)} {d.hour:02d}:{d.minute:02d}"
 
 
@@ -753,6 +755,7 @@ class ChatEngine:
             ], stream=False, max_tokens=400, temperature=0.2)
             content, _ = self._complete(body, timeout=(5, 180))
             answer = re.sub(r"<think>.*?</think>", "", content, flags=re.S)
+            answer = "\n".join(x if "删除" in x[:6] else dated(x, self._ended(recent)) for x in answer.split("\n"))  # (what is to go is named as it stands there)
             new = self.merge_memory(self.memory, answer)
             old_count, new_count = len(parse_memory(self.memory)), len(parse_memory(new))
             if old_count >= 4 and new_count < old_count // 2:
@@ -863,7 +866,7 @@ class ChatEngine:
         extra = self.context_fn() if self.context_fn else ""
         if extra:
             info += "\n" + extra
-        return f"{self.persona}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}{memory}\n\n{info}"
+        return f"{examples.persona(self.persona)}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}{memory}\n\n{info}"
 
     def _messages(self, model_prompt, images=None):
         limit = int(self.config["history_max_messages"])

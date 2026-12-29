@@ -2,15 +2,19 @@
 home/residents/<id>.json: length, tired, happy, shy, upset, never, and a few sentences only they would say."""
 import re
 
+import examples
+
 WHEN = (("tired", re.compile("累|困|疲|乏")), ("upset", re.compile("难过|生气|烦|委屈|失落|担心|焦")), ("happy", re.compile("开心|高兴|兴奋|雀跃|期待|得意|满足")), ("shy", re.compile("害羞|不好意思|紧张|尴尬")))
 EVERY = 4
 
 
-def speech(w):
+def speech(w, talk=None):
+    """talk: the id of the conversation it is for; some of their `talks` stand there then, others the next time."""
     m = w.get("manner") or {}
     return "\n".join(filter(None, [
         f"说话方式：{w['speech']}", f"一次说多长：{m['length']}。" if m.get("length") else "", f"从来不这样说话：{m['never']}。" if m.get("never") else "",
-        "只有这个人会说的话（学语气，不照抄）：" + " / ".join(m["says"]) if m.get("says") else ""]))
+        "你平时这样答话（学语气和长短，不照抄内容）：\n" + "\n".join(f"他：{a}\n你：{b}" for a, b in examples.some(w["talks"], 3, f"{w.get('id')} {talk}"))
+        if talk and w.get("talks") else "只有这个人会说的话（学语气，不照抄）：" + " / ".join(m["says"]) if m.get("says") else ""]))
 
 
 def moment(w, feel="", mood=""):

@@ -34,6 +34,7 @@ const { Will, YOU } = require('./residents_will')
 const { Paths } = require('./residents_paths')
 const { Feel } = require('./residents_feel')
 const { Senses } = require('./residents_senses')
+const Years = require('./residents_years')
 
 const DIR = path.join(__dirname, 'residents'); const WALK = 1.9; const RUN = 3.6
 const NEAR = 2.6; const LEFT = 6 // blocks: to begin a talk, and to have walked away from it
@@ -45,8 +46,10 @@ class Residents {
   constructor (view, guest, tell, her = { place: () => null, free: () => false }) { // her: ATRI, as main.js lets her be met
     this.view = view; this.guest = guest; this.tell = tell; this.her = her; this.ways = new Ways(); this.all = []; this.talking = null; this.air = ''; this.fire = null
     this.set = { think_every_minutes: 12, think_every_minutes_alone: 40, ...(() => { try { return read('settings.json') } catch { return {} } })() }
-    for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'settings.json').sort()) {
-      try { const who = read(f); who.id = f.slice(0, -5); if (who.needs && !fs.existsSync(path.join(__dirname, who.needs))) continue; if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
+    this.files = {}; for (const f of fs.readdirSync(DIR).filter((f) => f.endsWith('.json') && f !== 'settings.json').sort()) try { this.files[f.slice(0, -5)] = { ...read(f), id: f.slice(0, -5) } } catch (e) { console.log('residents', f, String(e)) } // a slip in one file leaves the others in peace
+    this.today = Years.day(); const now = this._years()
+    for (const f of Object.keys(now)) {
+      try { const who = now[f]; if (who.needs && !fs.existsSync(path.join(__dirname, who.needs))) continue; if (Planet.get(who.home.city)) this.all.push(this._person(who)) } catch (e) { console.log('residents', f, String(e)) }
     }
     this.meets = new Meetings(this, her, view, tell); this.dates = new Dates(this, tell); this.notice = new Notice(this); this.will = new Will(this); this.paths = new Paths(this); this.feel = new Feel(this); this.senses = new Senses(this)
     view.residents = () => { this.by = undefined; return this.all.map((p) => this._shown(p)) }; guest.residents = this
@@ -57,6 +60,13 @@ class Residents {
   close () { clearInterval(this.timer); this.ways.close() }
 
   // ----- who -----
+  _years () { const births = Object.fromEntries(Object.entries(this.files).map(([id, w]) => [id, w.birth])); return Object.fromEntries(Object.entries(this.files).map(([id, w]) => [id, Years.on(w, this.today, births)])) }
+  _birthday () { // a new day: somebody may be a year older, or their calendar (residents_years.js) has something for it
+    const today = Years.day(); if (today === this.today) return
+    this.today = today; const now = this._years(); const old = JSON.stringify(this.all.map((p) => p.who))
+    for (const p of this.all) { const who = now[p.id]; for (const [i, b] of (who.day || []).entries()) { const was = p.who.day[i]; for (const q of p.day) if (q.at === was.at && q.on === was.on) q.name = b.name } Object.assign(p.who, who) }
+    if (JSON.stringify(this.all.map((p) => p.who)) !== old) this.tell({ event: 'residents_older', who: this.all.map((p) => p.who) })
+  }
   _person (who) {
     const key = who.home.city; const o = Planet.get(key); let door; const home = Home.of(who)
     if (home) door = home.step; else if (key === 'tokyo') { const i = TokyoMap.WARDS.findIndex((w) => w.name === who.home.ward); const houses = require('./page/tokyo_plan.json').all[i][0]; const [x, z, a = 0] = houses[(who.home.house || 0) % houses.length]; const p = Walk.on(o, TokyoMap.put(i, [x, z, a]), [0, 0, 2.9]); door = Walk.open(o, p) } else door = Walk.open(o, { x: o.mid[0] + who.home.at[0], z: o.mid[1] + who.home.at[1] })
@@ -92,7 +102,7 @@ class Residents {
   }
 
   // ----- each half second -----
-  tick () { this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now); this.paths.tick(now); this.senses.tick(now) }
+  tick () { this._birthday(); this._news(); const now = Date.now(); for (const p of this.all) this._live(p, now); Home.doors(this.all, [this.guest.pos, this.her.place()], (kind, d) => this.view.tell(kind, d)); this.meets.tick(now); this._talk(); this.notice.tick(now); this.will.tick(now); this.paths.tick(now); this.senses.tick(now) }
   about (p, at) { return Home.about(p) && Home.together(at, this.where(p)) }
   ask (p, kind, text, more) { this._ask(p, kind, text, more) }
   _here (p) { const g = this.guest; return !!g.pos && g.planet().key === p.key && !(g.inCab && g.pos.y > 72) } // whether you are on their planet

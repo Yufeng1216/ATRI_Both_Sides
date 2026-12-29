@@ -25,6 +25,7 @@ import resident_talks
 import resident_voice
 import resident_will
 import passing
+from memories import dated
 from resident_memory import HIM, STAGES, Mind
 from resident_model import FAILS, Model, object_in
 
@@ -139,6 +140,8 @@ class Residents(QObject):
         kind, who = msg.get("event"), msg.get("id")
         if kind == "residents":
             self._arrive(msg)
+        elif kind == "residents_older":
+            self._older(msg)
         elif kind == "resident_meet":
             self._work(self._meet, msg)
         elif kind == "resident_met_done":
@@ -182,6 +185,13 @@ class Residents(QObject):
             later = threading.Timer(EARLY, self.voices.warm, (first,))
             later.daemon = True
             later.start()
+
+    def _older(self, msg):
+        """A new day has made somebody older, or their calendar had something for it (home/residents_years.js)."""
+        for w in msg.get("who") or []:
+            if w["id"] in self.who:
+                self.who[w["id"]] = w
+                self.mind[w["id"]].grown(w)
 
     def _bonds(self):
         self.world.send("resident_bonds", all={i: m.bond() for i, m in self.mind.items()})
@@ -230,14 +240,14 @@ class Residents(QObject):
                 self.voices.say(answer["id"], answer["text"], voice)
 
     # ----- who one is -----
-    def person(self, who, whole=True):
+    def person(self, who, whole=True, talk=None):
         if who == HER:
             return HER_ABOUT
         w = self.who[who]
         lines = [f"名字：{w['name']}" + (f"（熟人叫{w['nick']}）" if w.get("nick") and w["nick"] != w["name"] else "") + f"，{w['age']} 岁。{w['about']}"]
         if whole:
             lines += [f"{label}：{w[key]}" for label, key in (("出生和家人", "born"), ("住处", "lives"), ("为什么会是这样的性格", "why"), ("心里惦记的", "worry"), ("想做到的", "wish")) if w.get(key)]
-        return "\n".join([*lines, f"性格：{w['character']}", f"喜好：{w['likes']}", resident_manner.speech(w)])
+        return "\n".join([*lines, f"性格：{w['character']}", f"喜好：{w['likes']}", resident_manner.speech(w, talk)])
 
     def toward(self, who):
         """What you are to this one in particular as you get to know each other (`toward` in their file, one line for each stage)."""
@@ -249,7 +259,7 @@ class Residents(QObject):
 
     @staticmethod
     def now(msg, near=""):
-        return (f"现在是{time.strftime('%m月%d日')}，星期{'一二三四五六日'[time.localtime().tm_wday]}，{time.strftime('%H:%M')}，{msg.get('weather') or '天气晴朗'}" + ("，两国的河边正在放烟花" if msg.get("fireworks") else "")
+        return (f"现在是{time.strftime('%Y年%m月%d日')}，星期{'一二三四五六日'[time.localtime().tm_wday]}，{time.strftime('%H:%M')}，{msg.get('weather') or '天气晴朗'}" + ("，两国的河边正在放烟花" if msg.get("fireworks") else "")
                 + (f"。你在{msg.get('ward')}，{msg.get('doing')}" if msg.get("doing") else f"。地点：{msg.get('ward')}") + (f"。你{msg['wears']}" if msg.get("wears") else "") + (f"。旁边有{near}" if near else "")
                 + (f"。【身体和心里】{msg['feel']}" if msg.get("feel") else "") + (f"。【刚才看见、听见的】{msg['sensed']}" if msg.get("sensed") else "") + (f"。你亲眼看到他{msg['deeds']}" if msg.get("deeds") else "")
                 + (f"。{msg['since']}" if msg.get("since") else "") + ("。（钟点以这个为准，天色看着不像也别在意）" if msg.get("turned") else "。"))
@@ -296,7 +306,7 @@ class Residents(QObject):
         dates = [d for d in m.all("约定") if d["due"]]
         user = (f"{self.person(who)}\n\n{self.now(msg, self.beside(who, msg))}\n刚才：{msg.get('why')}。\n日程现在这一段：{msg.get('plan')}。下一段：{msg.get('next')}。\n"
                 f"今天做过：{m.today() or '刚出门'}。" + (f"\n想起的事：{'；'.join(m.line(x) for x in minded)}。" if minded else "")
-                + "".join(f"\n约好了{d['text']}（{time.strftime('%m月%d日 %H:%M', time.localtime(d['due']))}），到时候会去。" for d in dates)
+                + "".join(f"\n约好了{d['text']}（{time.strftime('%Y年%m月%d日 %H:%M', time.localtime(d['due']))}），到时候会去。" for d in dates)
                 + (f"\n认识的人现在：{others}。" if others else "") + resident_will.in_sight(msg, m) + "\n" + resident_will.told(m) + "\n" + resident_sight.told(m) + self.getaway(who, msg) + "\n\n现在能做的：\n" + "；".join(f"{n} {all_there[n][1]}" for n in self.choice(who, msg)) + resident_choice.cupboard(msg))
         pictures, more = self.eyes(who)
         a = object_in(self.model.once("decide", DECIDING + resident_will.DECIDING + (resident_choice.WEAR if msg.get("closet") else ""), user + more, pictures))
@@ -339,7 +349,7 @@ class Residents(QObject):
             minded = m.comes_to_mind(f"{msg.get('weather')} {msg.get('ward')} {msg.get('doing')}", place=msg.get("ward") or "", weather=msg.get("weather") or "", limit=2)
             t["minded"] |= {x["id"] for x in minded}
             self.model.open(who, "\n\n".join(filter(None, [
-                "【你是谁】\n" + TALKING + resident_will.TALKING, self.person(who, whole=m.stage > 0),
+                "【你是谁】\n" + TALKING + resident_will.TALKING, self.person(who, whole=m.stage > 0, talk=t["id"]),
                 f"{self.now(msg, self.beside(who, msg))}" + ("这里是你自己家，是他进来了。" if msg.get("guest") else "") + (f"你来这里是因为：{msg['why']}" if msg.get("why") else f"这是你的日程：{msg.get('plan')}。") + (f"心情：{msg['mood']}。" if msg.get("mood") else "") + resident_manner.moment(self.who[who], msg.get("feel"), msg.get("mood")) + f"今天你{m.today() or '刚出门'}。",
                 f"你和他现在的关系：{STAGES[m.stage][1]}。{MANNER[m.stage]}{self.toward(who)}\n{m.about_you()}",
                 resident_will.told(m), resident_sight.told(m), "眼前让你想起：" + "；".join(m.line(x) for x in minded) if minded else "",
@@ -436,7 +446,7 @@ class Residents(QObject):
         """What stays of a talk; when the model does not answer it is kept for another time (resident_talks.py)."""
         m, words = self.mind[who], resident_talks.words(talk)
         try:
-            a = object_in(self.model.once("part", PARTING, f"{self.person(who)}\n\n之前的关系：{STAGES[m.stage][1]}。\n{m.about_you()}\n\n现在是{time.strftime('%m月%d日 %H:%M')}。这次的对话：\n{words}"))
+            a = object_in(self.model.once("part", PARTING, f"{self.person(who)}\n\n之前的关系：{STAGES[m.stage][1]}。\n{m.about_you()}\n\n现在是{time.strftime('%Y年%m月%d日 %H:%M', time.localtime(talk['at']))}。这次的对话：\n{words}"))
         except FAILS as e:
             print(f"[residents] part: {type(e).__name__}, kept for later")
             return None
@@ -565,13 +575,13 @@ class Residents(QObject):
                                    "weight": weight, "about": str(v.get("about") or "").strip()[:80], "heard": heard, "how": how, "what": what})
                 continue
             m = self.mind[me]
-            m.add("经历", view if name in view else f"（和{name}）{view}", event=msg["n"], people=name, place=ward, weather=s["msg"].get("weather") or "", feeling=str(v.get("feeling") or "")[:20], weight=max(weight, 2 if how in ("帮忙", "一起") else 1))
+            m.add("经历", dated(view if name in view else f"（和{name}）{view}"), event=msg["n"], people=name, place=ward, weather=s["msg"].get("weather") or "", feeling=str(v.get("feeling") or "")[:20], weight=max(weight, 2 if how in ("帮忙", "一起") else 1))
             if str(v.get("about") or "").strip():
-                m.knows(name, str(v["about"]).strip()[:80])
+                m.knows(name, dated(str(v["about"]).strip()[:80]))
             elif not m.all("认识", person=name) and not (self.who[me].get("knows") or {}).get(other):
                 m.knows(name, f"在{ward}认识了{name}")
             for x in heard:
-                m.add("经历", f"听{name}说：{x}", event=f"{msg['n']} heard {x[:20]}", people=name, source="听说", weight=2)
+                m.add("经历", dated(f"听{name}说：{x}"), event=f"{msg['n']} heard {x[:20]}", people=name, source="听说", weight=2)
 
     def _saw(self, msg):
         """Something happened before their eyes: only those who stood there know of it, and only what one could see."""

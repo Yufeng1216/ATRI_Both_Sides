@@ -14,7 +14,7 @@ LEVELS = [
     (25, "不安", "有点委屈和不安，会小心试探主人是不是不要她了"),
     (45, "亲近", "平常的样子：活泼、有主见，爱斗嘴也爱撒娇"),
     (70, "很喜欢", "很黏主人、常常撒娇，但该管主人的时候照样管、照样顶嘴"),
-    (90, "最喜欢", "满心都是主人，偶尔流露独占欲；甜归甜，嘴上还是不肯认输"),
+    (90, "最喜欢", "满心都是主人，想被一直记着；甜归甜，嘴上还是不肯认输"),
 ]
 MOOD_MINUTES = 25  # a mood fades back to normal after this long
 DAILY_GAIN_CAP = 15.0  # chatting alone cannot max her out in one day
@@ -201,7 +201,7 @@ def anniversary_list(items, first_met=None, today=None):
         parts.append(f"{int(a['date'][:2])}月{int(a['date'][3:])}日 {a['name']}（{when}）")
     if first_met:
         met = datetime.date.fromisoformat(first_met)
-        parts.append(f"{met.year}年{met.month}月{met.day}日 你第一次醒来、见到主人")
+        parts.append(f"{met.year}年{met.month}月{met.day}日 你第一次醒来、见到主人（到今天第 {(today - met).days + 1} 天）")
     return "；".join(parts)
 
 

@@ -8,7 +8,7 @@ import re
 import time
 
 import resident_talks
-from memories import Memories, ago, alike
+from memories import Memories, ago, alike, dated
 from memory_care import grounded
 
 HIM = "他"  # you, in `people`
@@ -27,6 +27,9 @@ class Mind(Memories):
     def __init__(self, path, person):
         super().__init__(path)
         self.talking = ""  # the id of the talk that is going on now (resident_talks.py)
+        self.grown(person)
+
+    def grown(self, person):
         self._past(person.get("past") or [])
 
     def _past(self, past):
@@ -95,9 +98,9 @@ class Mind(Memories):
                 return str(a.get(key) or "").strip()[:most]
             weight = a.get("weight") if isinstance(a.get("weight"), int) and not isinstance(a.get("weight"), bool) else 2
             if text("summary", 160):
-                self.add("经历", text("summary", 160), event=event, at=at, people=HIM, place=place, weather=weather, weight=max(2, weight), feeling=text("feeling", 20))
+                self.add("经历", dated(text("summary", 160), at), event=event, at=at, people=HIM, place=place, weather=weather, weight=max(2, weight), feeling=text("feeling", 20))
             if text("impression", 160):
-                self.note("impression", text("impression", 160))
+                self.note("impression", dated(text("impression", 160), at))
             if text("name", 20):
                 self.note("name", text("name", 20))
             if a.get("told_name") is True:
@@ -106,15 +109,15 @@ class Mind(Memories):
                 if isinstance(wrong, dict) and isinstance(wrong.get("id"), int) and str(wrong.get("now") or "").strip():
                     was = self.get(wrong["id"])
                     if was and HIM in was["people"].split(","):
-                        self.correct(wrong["id"], str(wrong["now"]).strip()[:80], event=None)
+                        self.correct(wrong["id"], dated(str(wrong["now"]).strip()[:80], at), event=None)
             for fact in a.get("facts") if isinstance(a.get("facts"), list) else []:
                 fact = str(fact).strip()[:80]
                 if fact:
-                    self.fact(fact, "听说" if fact.startswith("听他说别人") else "亲历" if said is None or grounded(fact, said) else "推测")
+                    self.fact(dated(fact, at), "听说" if fact.startswith("听他说别人") else "亲历" if said is None or grounded(fact, said) else "推测")
             for mine in a.get("mine") if isinstance(a.get("mine"), list) else []:
                 mine = str(mine).strip()[:80]
                 if mine and (own is None or grounded(mine, own)):
-                    self.add("认识", mine, people=MINE)
+                    self.add("认识", dated(mine, at), people=MINE)
             points = a.get("closer")
             self.closer(max(-3, min(5, points)) if isinstance(points, int) and not isinstance(points, bool) else 1)
             self.note("last", int(time.time()))
@@ -154,10 +157,10 @@ class Mind(Memories):
             f"你们说过 {n} 次话，上次是{ago(last)}。",
             f"他叫{self.note('name')}。" if self.note("name") else "你还不知道他叫什么。", "" if self.note("named") else "你还没有告诉过他自己的名字。",
             f"你对他的印象：{self.note('impression')}" if self.note("impression") else "",
-            "他说过的（前面是编号）：" + "；".join(f"[{m['id']}] {m['text']}" + ("（你猜的）" if m["source"] == "推测" else "") for m in facts) if facts else "",
+            "他说过的（前面是编号）：" + "；".join(f"[{m['id']}] {m['text']}（{time.strftime('%Y年%m月', time.localtime(m['at'] or m['made']))}{'，你猜的' if m['source'] == '推测' else ''}）" for m in facts) if facts else "",
             "你对他说过自己的事（要前后一致）：" + "；".join(m["text"] for m in mine) if mine else "", ear,
             "和他有关的经历：" + "；".join(self.line(m) for m in talks) if talks else "",
-            *[f"你们约好：{m['text']}（{time.strftime('%m月%d日 %H:%M', time.localtime(m['due']))}）" for m in dates]]))
+            *[f"你们约好：{m['text']}（{time.strftime('%Y年%m月%d日 %H:%M', time.localtime(m['due']))}）" for m in dates]]))
 
     def today(self, now=None):
         """What they have really done since they woke up, small things too."""
@@ -191,7 +194,7 @@ class Mind(Memories):
             mine = [m for m in self.all("经历") if time.strftime("%Y-%m-%d", time.localtime(m["at"])) == day]
             text = str(a.get("day") or "").strip()[:200]
             if text and mine:
-                self.add("经历", text, event=f"day {day}", at=mine[-1]["at"], weight=2, feeling=str(a.get("feeling") or "")[:20])
+                self.add("经历", dated(text, mine[-1]["at"]), event=f"day {day}", at=mine[-1]["at"], weight=2, feeling=str(a.get("feeling") or "")[:20])
                 self.mark([m["id"] for m in mine if m["weight"] == SMALL], "faint")
             self.merge(a.get("merge"))
             ids = {m["id"]: m for m in mine}

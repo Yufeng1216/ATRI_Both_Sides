@@ -14,7 +14,7 @@ import requests
 
 import safe_file
 
-from memories import Memories, alike
+from memories import Memories, alike, dated
 from memory_care import grounded
 from memory_text import format_memory, parse_memory
 
@@ -192,7 +192,7 @@ class HerMemory:
             what = str(one.get("what") or "").strip()[:160] if isinstance(one, dict) else ""
             if len(what) > 5 and (not dialogue or grounded(what, dialogue, 0.3)) and not any(alike(what, t) > 0.8 for t in near + gone):
                 weight = one.get("weight")
-                self.db.add("经历", what, people=ME, at=max(times), feeling=str(one.get("feeling") or "").strip()[:30],
+                self.db.add("经历", dated(what, max(times)), people=ME, at=max(times), feeling=str(one.get("feeling") or "").strip()[:30],
                             weight=weight if isinstance(weight, int) else 2, event=f"{key} {n}")
         self.db.note(key, 1)
         self._write()

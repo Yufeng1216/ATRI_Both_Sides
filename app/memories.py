@@ -46,13 +46,39 @@ def same(a, b):
     return a == b
 
 
+DAYS = {"大前天": -3, "前天": -2, "昨天": -1, "昨晚": -1, "今天": 0, "今晚": 0, "明天": 1, "明晚": 1, "后天": 2, "大后天": 3}
+YEARS = {"大前年": -3, "前年": -2, "去年": -1, "今年": 0, "明年": 1, "后年": 2}
+SAID = re.compile(r"(?:(大前天|(?<![以从之目])前天|昨天|昨晚|今天|今晚|(?<!聪)明天|明晚|大后天|(?<!先)后天|大前年|(?<![以从之])前年|(?<!过)去年|今年|明年|后年)"
+                  r"|(?<![上下])(上|这|下)个?(?:周|星期|礼拜)(?:([二三四五六日天末]|一(?![直起样边定些共]))|(?![\w]))|(?<![上下])(上|这|下)个月)(?:（\d{4}年[\d月日]*）)?")
+
+
+def dated(text, at=None):
+    """The same words as they still hold in years: 明年 -> 2027年, 下周五 -> 2027年1月8日, by the day they were said (at). Worked out
+    here and not by the model, which slips over dates."""
+    t = time.localtime(at or time.time())
+
+    def day(n):
+        return "{0}年{1}月{2}日".format(*time.localtime(time.mktime((t.tm_year, t.tm_mon, t.tm_mday + n, 12, 0, 0, 0, 0, -1))))
+
+    def one(m):
+        word, week, on, month = m.groups()
+        if week:
+            monday = {"上": -7, "这": 0, "下": 7}[week] - t.tm_wday
+            return day(monday) + "那一周" if not on else day(monday + 5) + "那个周末" if on == "末" else day(monday + "一二三四五六日".index(on.replace("天", "日")))
+        if month:
+            n = t.tm_year * 12 + t.tm_mon - 1 + {"上": -1, "这": 0, "下": 1}[month]
+            return f"{n // 12}年{n % 12 + 1}月"
+        return f"{t.tm_year + YEARS[word]}年" if word in YEARS else day(DAYS[word]) + ("晚上" if word.endswith("晚") else "")
+    return SAID.sub(one, text or "")
+
+
 def ago(then, now=None):
     """When that was, as one would say it: the longer ago, the vaguer."""
     now = now or time.time()
     days = round((time.mktime(time.localtime(now)[:3] + (12, 0, 0, 0, 0, -1)) - time.mktime(time.localtime(then)[:3] + (12, 0, 0, 0, 0, -1))) / DAY)
     if days <= 0:
         return "刚才" if now - then < 1800 else "今天"
-    return "昨天" if days == 1 else "前天" if days == 2 else f"{days} 天前" if days < 14 else f"{days // 7} 个星期前" if days < 60 else f"{days // 30} 个月前" if days < 365 else "一年多以前"
+    return "昨天" if days == 1 else "前天" if days == 2 else f"{days} 天前" if days < 14 else f"{days // 7} 个星期前" if days < 60 else f"{days // 30} 个月前" if days < 365 else "一年多以前" if days < 730 else f"{days // 365} 年前"
 
 
 class Memories:
@@ -194,7 +220,8 @@ class Memories:
     def line(m, now=None):
         """One memory as it is put before the model."""
         now = now or time.time()
-        when = m["times"] or (ago(m["at"], now) if m["at"] and m["kind"] == "经历" else "")
+        then = time.localtime(m["at"] or now)  # always with its year: next year the same day comes again
+        when = m["times"] or (f"{then.tm_year}年{then.tm_mon}月{then.tm_mday}日，{ago(m['at'], now)}" if m["at"] and m["kind"] == "经历" else "")
         if m["kind"] == "经历" and Memories.strength(m, now) < 0.25:
-            when = "以前有一次（细节记不清了）"
+            when = f"{then.tm_year}年{then.tm_mon}月有一次（细节记不清了）"
         return (f"{when}：" if when else "") + m["text"] + (f"（{m['feeling']}）" if m["feeling"] else "") + ("［听说的，不是亲眼所见］" if m["source"] == "听说" else "［你自己猜的，不一定对］" if m["source"] == "推测" else "")

@@ -341,9 +341,10 @@ def nearest(words):
     return best[0] if best[1] >= 2 else ""
 
 
+UNTOLD = ("病娇", "黑化")  # faces that are there but no longer hers: understood if they come, never offered
 # Ways to say it, for the prompt. Which of them she is shown depends on what she can do: a line with a tag that is in none of the lists is left out.
-EXAMPLES = ("[开心][蹦跳]主人回来啦！[撒娇]今天有没有想萝卜子呀~", "[吃醋][偷看]主人刚才在和谁聊天？[病娇]萝卜子……会一直看着主人的哦。", "[得意][挺胸]毕竟我是高性能的嘛！",
-            "[开心][挥手]主人早上好！[期待][转圈]看，今天这身好不好看？", "[微笑][走走]坐久了，我活动一下。")
+EXAMPLES = ("[惊讶][凑近]咦，窗外那是什么？[好奇]……像风筝。", "[吃醋][偷看]主人刚才在和谁聊天？[气鼓鼓]……那你也要陪我一次。", "[得意][挺胸]看吧，一次就成了！",
+            "[期待][转圈]新换的袖子有点长，看得出来吗？", "[微笑][走走]坐久了，我活动一下。")
 FITS = (("同意", ("点头",)), ("拒绝", ("摇头", "NO枕头")), ("困了", ("打哈欠",)))
 
 
@@ -352,7 +353,7 @@ def prompt_section():
     from outfits import for_night, hangs, is_for_night
     have = {n: a for n, a in actions().items() if n not in OUTFIT_ACTIONS}  # (those are understood, but clothes are told once, from the cupboard)
     named = lambda table: "；".join(n if h == n else f"{n}={h}" for n, h in table)  # each once, with what it means
-    exprs, acts = (named((n, h) for n, (h, _, _) in t.items()) for t in (EXPRESSIONS, have))
+    exprs, acts = (named((n, h) for n, (h, _, _) in t.items() if n not in UNTOLD) for t in (EXPRESSIONS, have))
     outfits, night = named((n, o["hint"]) for n, o in hangs().items()), for_night()
     body = "是你的 3D 身体：有手有脚，能转身，也会自己在屏幕上走动" if _form == "3d" else "是一个 Live2D 形象"
     fits = [(why, "或".join(f"[{n}]" for n in names if n in have)) for why, names in FITS]
@@ -361,7 +362,7 @@ def prompt_section():
     if _form == "3d":
         from body3d.acts import GRACEFUL, ROUGH
         nice, rough = ("、".join(n for n in names if n in have) for names in (GRACEFUL, ROUGH))
-        manner = f"\n5. 你的举止像文静的淑女：意思差不多时，优先选{nice}这类文雅的动作；{rough}这类大大咧咧的，只在情绪真的很强烈、或主人要你做时才用。"
+        manner = f"\n4. 你的举止像文静的淑女：意思差不多时，优先选{nice}这类文雅的动作；{rough}这类大大咧咧的，只在情绪真的很强烈、或主人要你做时才用。"
     examples = "\n".join(line for line in EXAMPLES if all(t in EXPRESSIONS or t in have for t in re.findall(r"\[([^\]]+)\]", line)))
     return f"""【表情与动作标签】
 你在屏幕上的样子（桌面形态）{body}，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
@@ -371,8 +372,7 @@ def prompt_section():
 规则：
 1. 每次回复的最开头必须先写一个表情标签。
 2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合{f"（{fits}）" if fits else ""}。
-3. 表情和动作都从上面列出的里面选。动作里实在没有合适的，才用自己的话写身体怎么动（三到十个字），会找列表里最接近的来做。
-4. [病娇][黑化] 只在吃醋、被冷落、隐藏性格爆发时偶尔使用。{manner}
+3. 表情和动作都从上面列出的里面选。动作里实在没有合适的，才用自己的话写身体怎么动（三到十个字），会找列表里最接近的来做。{manner}
 例子：
 {examples}"""
 

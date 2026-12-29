@@ -36,7 +36,7 @@ def _same(a, b):
 
 def when_label(ts):
     t = datetime.datetime.fromtimestamp(ts)
-    return f"{t.month}月{t.day}日 {t.hour:02d}:{t.minute:02d}"
+    return f"{t.year}年{t.month}月{t.day}日 {t.hour:02d}:{t.minute:02d}"
 
 
 class Intentions:
