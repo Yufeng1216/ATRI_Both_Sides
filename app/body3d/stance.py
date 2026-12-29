@@ -1,56 +1,75 @@
-"""How she stands: with her feet together, like a young lady. Several of the recorded motions, plain standing among them, are done with the
-feet far apart; here each leg is brought in from the hip, all through the motion alike, and the sole stays as flat as it was."""
+"""How she stands: with her legs together, like a young lady. Several of the recorded motions, plain standing among them, are done with the
+feet far apart and the knees bent outward. Here thigh and shin are leant inward until the leg is one straight line seen from the front, all
+through the motion alike. They are not twisted: skirt and shirt hang on the thighs. The soles stay as flat as they were."""
 import math
 
 import numpy as np
 
-from .rig import matrices, times, turn
+from .rig import matrices, times
 
-APART = 0.10     # metres from ankle to ankle where a motion has them further apart
-LEAST = 0.05     # and never closer than this in any of its pictures
+APART = 0.09                # metres from ankle to ankle where a motion has them further apart
+LEAST = 0.05                # and never closer than this in any of its pictures
+TOES = math.radians(10)     # no foot looks further outward than this
 BACK = np.array([-1, -1, -1, 1])
+OUT = np.array([-1.0, 1.0])  # which way is outward (x) for the left and the right leg
+
+
+def _round(axis, angles):
+    """A turn round x, y or z for either leg."""
+    q = np.zeros((2, 4))
+    q[:, axis], q[:, 3] = np.sin(angles / 2), np.cos(angles / 2)
+    return q
 
 
 class Stance:
     def __init__(self, dress, name):
         """name: {bone: its row among the turns}"""
         at = {b: dress.at[i] for b, i in dress.human.items()}
-        self.tall, self.rows, self.long, self.known = at["hips"][1], [[], [], []], [], {}   # known: {clip: how far the left and the right leg are brought in (radians, round z)}
-        for side in ("left", "right"):
-            line = ["hips"] + [side + b for b in ("UpperLeg", "LowerLeg", "Foot")]
-            for rows, b in zip(self.rows, line[1:]):
-                rows.append(name[b])
-            self.long.append([at[b] - at[a] for a, b in zip(line, line[1:])])
-        self.bent = [name["hips"], *self.rows[0], *self.rows[1]]
+        self.tall, self.top, self.known = at["hips"][1], [name["hips"]], {}   # known: {clip: what is done to it}
+        line = ["hips"] + [[side + b for side in ("left", "right")] for b in ("UpperLeg", "LowerLeg", "Foot")]
+        self.rows = [[name[b] for b in both] for both in line[1:]]
+        self.hip = np.array([at[b] - at["hips"] for b in line[1]])
+        self.upper, self.lower = (np.array([at[b] - at[a] for a, b in zip(line[i], line[i + 1])])[:, :, None] for i in (1, 2))
 
-    def _legs(self, q):
-        """How her hips are turned, and from hip joint to ankle for either leg."""
-        hips, *thighs, left, right = matrices(q[self.bent])
-        return hips, [T @ (upper + K @ lower) for T, K, (_, upper, lower) in zip(thighs, (left, right), self.long)]
+    def _parts(self, thigh, shin):
+        """From hip joint to knee and from knee to ankle, for either leg, beside her hips."""
+        return (matrices(thigh) @ self.upper)[:, :, 0], (matrices(shin) @ self.lower)[:, :, 0]
 
-    def _angles(self, poses):
-        legs = np.array([self._legs(q)[1] for q in poses])      # picture, leg, xyz
-        gap = legs[:, 1, 0] - legs[:, 0, 0] + self.long[1][0][0] - self.long[0][0][0]
-        much = min(float(np.median(gap)) - APART, float(gap.min()) - LEAST)
-        if much <= 0.005:
+    def _plan(self, poses):
+        parts, ahead = [], []
+        for q in poses:
+            thigh, knee, foot = (q[r] for r in self.rows)
+            shin = times(thigh, knee)
+            parts.append(self._parts(thigh, shin))
+            ahead.append(-matrices(times(shin, foot))[:, :, 2])
+        parts, ahead = np.array(parts), np.array(ahead)      # picture, thigh or shin, leg, xyz; picture, leg, xyz
+        ankles = parts.sum(1)[:, :, 0]
+        gap = ankles[:, 1] - ankles[:, 0] + self.hip[1][0] - self.hip[0][0]
+        much = max(0.0, min(float(np.median(gap)) - APART, float(gap.min()) - LEAST))
+        x, down = np.median(parts[..., 0], 0), np.median(-parts[..., 1], 0)      # thigh or shin, leg
+        out = np.maximum(0.0, x.sum(0) * OUT) + 1e-3         # the leg that stands off more comes in more
+        goal = x.sum(0) - OUT * much * out / out.sum()
+        bow = np.maximum(0.0, (x[0] - x.sum(0) * down[0] / down.sum(0)) * OUT)   # how far the knee is outside the line: that much it comes in
+        knee = x[0] + (goal - x.sum(0)) * down[0] / down.sum(0) - OUT * bow
+        lean = [np.arctan2(to, d) - np.arctan2(was, d) for to, was, d in ((knee, x[0], down[0]), (goal - knee, x[1], down[1]))]
+        toes = np.median(np.arctan2(ahead[:, :, 0] * OUT, -ahead[:, :, 2]), 0)
+        toes = np.clip(toes - TOES, 0.0, 0.6) * OUT
+        if max(np.abs(a).max() for a in (*lean, toes)) < 0.01:
             return None
-        x, down = np.median(legs[:, :, 0], 0), np.median(-legs[:, :, 1], 0)
-        out = np.maximum(0.0, x * (-1, 1)) + 1e-3               # the leg that stands off more comes in more
-        left, right = (math.asin(min(0.5, much * a / b)) for a, b in zip(out / out.sum(), down))
-        by = np.array([[0.0, 0.0, math.sin(a / 2), math.cos(a / 2)] for a in (left, -right)])
-        return by, (turn(z=left), turn(z=-right))
+        return _round(2, lean[0]), _round(2, lean[1]), _round(1, toes)
 
     def together(self, clip, poses, q, high):
-        """q, high: a picture of the clip (turns in the parent, height of her hips); poses(): some pictures of all of it. → the same, feet together"""
+        """q, high: a picture of the clip (turns in the parent, height of her hips); poses(): some pictures of all of it. → the same, legs together"""
         if clip not in self.known:
-            self.known[clip] = self._angles(poses())
+            self.known[clip] = self._plan(poses())
         if self.known[clip] is None:
             return q, high
-        by, turns = self.known[clip]
-        thigh, knee, foot = self.rows
-        new, shin = q.copy(), times(q[thigh], q[knee])
-        new[thigh] = times(by, q[thigh])
-        new[foot] = times(times(shin * BACK, times(by * BACK, shin)), q[foot])
-        hips, legs = self._legs(q)
-        low = [min((hips[1] @ (hip + R @ leg)) for leg, R, (hip, *_) in zip(legs, Rs, self.long)) for Rs in ((np.eye(3),) * 2, turns)]
-        return new, high + (low[0] - low[1]) / self.tall
+        lean_thigh, lean_shin, toes = self.known[clip]
+        a, b, c = self.rows
+        thigh, shin = q[a], times(q[a], q[b])
+        thigh_, shin_ = times(lean_thigh, thigh), times(lean_shin, shin)
+        new = q.copy()
+        new[a], new[b], new[c] = thigh_, times(thigh_ * BACK, shin_), times(shin_ * BACK, times(toes, times(shin, q[c])))
+        up = matrices(q[self.top])[0][1]                     # beside her hips
+        low = [((self.hip + sum(self._parts(*leg))) @ up).min() for leg in ((thigh, shin), (thigh_, shin_))]
+        return new, high + float(low[0] - low[1]) / self.tall

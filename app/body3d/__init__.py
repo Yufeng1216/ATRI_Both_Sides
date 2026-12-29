@@ -3,7 +3,7 @@
 pack.py  reads the files made for Home (home/page/her/)
 rig.py   her bones: recorded motions, small moves on top of them, hair and hems that lag behind
 acts.py  what she can do in this form, by the names of motions.py and more
-stance.py  her feet together where a recorded motion has them far apart
+stance.py  her legs together and straight where a recorded motion has them apart
 body.py  all of it together, frame by frame
 draw.py  the picture (OpenGL, comic colours and an ink line)
 stroll.py  walking about on the screen

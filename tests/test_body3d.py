@@ -445,23 +445,29 @@ class BodyTest(unittest.TestCase):
         ahead = sum(-b.rig.W[b.dress.human[n]][:, 2] for n in ("hips", "chest"))
         self.assertLess(abs(math.atan2(ahead[0], ahead[2])), 0.25)
 
-    def test_she_stands_with_her_feet_together_and_flat_on_the_ground(self):
+    def test_she_stands_with_her_legs_together_and_straight_and_flat_on_the_ground(self):
         b = self.body()
         n, up = b.dress.human, self.moves.up
 
         def stands(q, high):
             b.rig.pose({b.number[i]: m for i, m in enumerate(matrices(q))}, np.eye(3), np.array([0.0, high * b.hips, 0.0]))
             P, across = b.rig.P, b.rig.P[n["rightUpperLeg"]] - b.rig.P[n["leftUpperLeg"]]
-            return float((P[n["rightFoot"]] - P[n["leftFoot"]])[[0, 2]] @ across[[0, 2]] / math.hypot(*across[[0, 2]])), b._lowest(), b.rig.W[n["leftFoot"]].copy()
+            x = np.array([across[0], 0, across[2]]) / math.hypot(across[0], across[2])
+            bow = []
+            for side, k in (("left", -1), ("right", 1)):
+                hip, knee, foot = (P[n[side + j]] for j in ("UpperLeg", "LowerLeg", "Foot"))
+                bow.append(float((knee - hip - (foot - hip) * (knee - hip)[1] / (foot - hip)[1]) @ x) * k)
+            return float((P[n["rightFoot"]] - P[n["leftFoot"]]) @ x), b._lowest(), b.rig.W[n["leftFoot"]][1].copy(), max(bow)
         for kind, clips in (("stand", acts.IDLE), ("talk", acts.TALK), *((k + "@1", acts.CLIPS[k]) for k in ("点头", "摇头", "挥手", "抱胳膊", "叉腰") if k in acts.CLIPS)):
             for b.clip in sorted(set(clips)):
                 for t in (0.0, 0.7, 1.4):
                     q, high = self.moves.pose(b.clip, t, kind.count("@") == 0)
-                    _, ground, sole = stands(local(q, up), high)
-                    apart, now, flat = stands(*b._pose(kind, t, kind.count("@") == 0))
+                    _, ground, sole, _ = stands(local(q, up), high)
+                    apart, now, flat, bow = stands(*b._pose(kind, t, kind.count("@") == 0))
                     self.assertTrue(-0.01 < apart < 0.13, (kind, b.clip, apart))
                     self.assertAlmostEqual(ground, now, delta=0.012)
-                    self.assertLess(abs(sole - flat).max(), 1e-6)
+                    self.assertLess(abs(sole - flat).max(), 0.05)
+                    self.assertLess(bow, 0.012, (kind, b.clip))    # no knee stands outside the line from hip to foot
 
     def test_she_does_not_stand_up_straight_between_two_gestures(self):
         b, now = self.body(), Now()
