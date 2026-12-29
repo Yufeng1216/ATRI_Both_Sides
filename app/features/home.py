@@ -46,6 +46,7 @@ STUCK = 300         # s after which an outing is given up
 SIZE = (960, 660)
 TALKING = 120       # s after the last word of either of you during which she starts nothing new and says nothing to herself (home/hush.js)
 TOUCH = 40          # s between two answers in words to being patted or hugged
+TOUCHED = {"pat": "撒娇", "hug": "撒娇", "asleep": "困倦"}  # in what tone she says the small words of home/touch.js
 FEELS = 1800        # s after which how she feels is mentioned again though it has not changed
 TOOL = "at_home"
 TO_HOME = re.compile(r"星球|小岛|(你|亚托莉|萝卜子)的?家|回家看|鲸鱼|大肥鱼|\bhome\b|minecraft|我的世界", re.IGNORECASE)
@@ -650,6 +651,7 @@ class Home(Behavior):
         elif kind == "ready":
             self.hour_at, self.planet, self.ride, self.you.sky = 0.0, "home", "", None
             home_plan.hangs(msg.get("wears"), msg.get("moves"))
+            self.host.voice.keep_ready([(word, TOUCHED.get(how, "")) for how, words in (msg.get("words") or {}).items() for word in words])
             self.world.send("have", outfit=self.life.outfit, picture=self.life.picture, letters=self.life.letters)
             self._settings()
         elif kind == "done" and self.at_home:
@@ -717,6 +719,9 @@ class Home(Behavior):
             self.you.weather = msg.get("told", "")
         elif kind == "touch" and self.at_home:
             self._touched(msg["kind"], bool(msg.get("asleep")))
+        elif kind == "touch_word" and self.at_home:  # what she lets out while you hold her: seen and heard together
+            if self.host.murmur(msg["text"], TOUCHED.get(msg.get("kind"), "")):
+                self.world.send("word", text=msg["text"])
         elif kind == "sensed":
             self.sensed, self.feel, self.pulls = str(msg.get("text") or "")[:200], str(msg.get("feel") or "")[:80], msg.get("pulls") or {}
         elif kind == "stirred" and self.at_home:  # a lot has caught her eye while she stood about

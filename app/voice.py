@@ -17,10 +17,7 @@ from brain import has_speakable, strip_tags
 
 AUDIO_DIR = os.path.join(tempfile.gettempdir(), "atri_tts")
 CACHE_DIR = os.path.join("data", "voice_cache")
-
-# Short lines played the moment she starts a web search, so there is no dead air.
-# Synthesised once in the background and cached.
-FILLERS = ["等一下哦，萝卜子去查查~", "让我看看哦~", "唔，我找找看……", "稍等一下下，马上就好~"]
+MURMUR = "tts_murmur_"  # how the clips of murmur() are called (subtitles.py)
 
 # Tone per expression. GPT-SoVITS copies the mood of its single reference clip, so every
 # sentence used to sound equally calm. Two things vary it now:
@@ -455,8 +452,8 @@ class Voice:
         return self.enabled and bool(cleaned) and os.path.isfile(self._line_path(cleaned, expression))
 
     def keep_ready(self, lines):
-        """Synthesise these (text, expression) lines into the cache while she is idle."""
-        self.lines = list(lines)
+        """Synthesise these (text, expression) lines as well into the cache while she is idle."""
+        self.lines = self.lines + [line for line in lines if line not in self.lines]
 
     def _use_reference(self, expression):
         """Switch to the reference clip for this expression's mood, if one is configured.
@@ -564,18 +561,13 @@ class Voice:
         ratio = clip_seconds(path) / expected_seconds(text)
         return max(0.0, ratio - 2.2) + max(0.0, 0.45 - ratio) * 3, ""
 
-    def _filler_path(self, i):
-        return os.path.join(CACHE_DIR, f"filler_{self.cache_tag}_{i}.wav")
-
-    def filler(self, gen_id):
-        """Play a cached 'let me look that up' line right away. Returns True if one played."""
-        if not (self.enabled and self.ready):
+    def murmur(self, gen_id, text, expression):
+        """A small fixed word beside the replies, from the cache: patted, she says it at once or not at all (keep_ready makes
+        it while she is idle). A file name of its own: it is not the reply her subtitles wait for."""
+        if not self.has_line(text, expression):
             return False
-        ready = [p for p in (self._filler_path(i) for i in range(len(FILLERS))) if os.path.isfile(p)]
-        if not ready:
-            return False
-        path = os.path.join(AUDIO_DIR, f"tts_filler_{int(time.time() * 1000)}.wav")
-        shutil.copyfile(random.choice(ready), path)  # playback deletes its file when done
+        path = os.path.join(AUDIO_DIR, f"{MURMUR}{int(time.time() * 1000)}.wav")
+        shutil.copyfile(self._line_path(clean_for_tts(text), expression), path)  # playback deletes its file when done
         self.on_audio(gen_id, path, "", [])
         return True
 
@@ -610,26 +602,6 @@ class Voice:
             except Exception:  # noqa: BLE001 - cached lines are optional
                 traceback.print_exc()
             finally:
-                _remove(tmp)
-            return True
-        return False
-
-    def _make_missing_filler(self):
-        """Synthesise one missing filler clip. Called only when nothing else is queued."""
-        for i, text in enumerate(FILLERS):
-            path = self._filler_path(i)
-            if os.path.isfile(path):
-                continue
-            os.makedirs(CACHE_DIR, exist_ok=True)
-            tmp = path + ".tmp.wav"
-            try:
-                self._use_reference("")
-                self._client.stop_event.clear()
-                self._genie.tts(self.config["character_name"], text,
-                                play=False, split_sentence=False, save_path=tmp)
-                os.replace(tmp, path)
-            except Exception:  # noqa: BLE001 - fillers are optional
-                traceback.print_exc()
                 _remove(tmp)
             return True
         return False
@@ -681,7 +653,7 @@ class Voice:
                 gen_id, text, expression, actions, keep = self.queue.get(timeout=2.0)
             except queue.Empty:
                 if self.enabled and self.ready:
-                    self._make_missing_line() or self._make_missing_filler()
+                    self._make_missing_line()
                 continue
             if gen_id < self.current_gen:
                 continue

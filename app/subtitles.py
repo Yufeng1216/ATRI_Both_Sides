@@ -2,6 +2,8 @@
 no voice, and after a while in any case, so that a voice that fails never swallows them."""
 from PyQt5.QtCore import QObject, QTimer
 
+from voice import MURMUR
+
 PATIENCE = 8000  # ms
 
 
@@ -28,7 +30,7 @@ class Subtitles(QObject):
             self.timer.start(PATIENCE)
 
     def began(self, path):
-        if "tts_filler" not in path:  # "let me look that up" is not the reply
+        if MURMUR not in path:  # a word while she is patted is not the reply
             self.release()
 
     def release(self):

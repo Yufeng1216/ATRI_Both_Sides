@@ -156,7 +156,7 @@ flowchart LR
     US["uses.js<br/>small things of a few seconds: snacks, capsules, claw machine..."] --> LI
     SE --> GU
     US --> GU
-    GU --> TO["touch.js, page/embrace.js<br/>pat her head (Q), hug her (F), sitting or lying too; she comes for a hug too"]
+    GU --> TO["touch.js, page/embrace.js<br/>pat her head (Q), hug her (F), sitting or lying too; she comes for a hug too<br/>the small words then: the desktop says them in her voice (voice.murmur) as they are shown"]
     BD --> TO
     GU --> DO["page/doors.js<br/>the doors of both homes; a shut one is really in the way"]
     BD --> DO

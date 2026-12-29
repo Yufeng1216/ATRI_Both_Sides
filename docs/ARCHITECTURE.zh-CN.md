@@ -156,7 +156,7 @@ flowchart LR
     US["uses.js<br/>几秒钟的小互动：买吃的、扭蛋、抓娃娃……"] --> LI
     SE --> GU
     US --> GU
-    GU --> TO["touch.js、page/embrace.js<br/>摸头（Q）、拥抱（F），坐着躺着也可以，她也会主动来抱"]
+    GU --> TO["touch.js、page/embrace.js<br/>摸头（Q）、拥抱（F），坐着躺着也可以，她也会主动来抱<br/>那时脱口而出的话：桌面端用她的声音说（voice.murmur），文字同时出现"]
     BD --> TO
     GU --> DO["page/doors.js<br/>两个家的门，关着就真的挡路"]
     BD --> DO

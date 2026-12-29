@@ -518,5 +518,31 @@ class SelfCheckTest(unittest.TestCase):
         self.assertEqual(selfcheck.problems(), [])
 
 
+class MurmurTest(unittest.TestCase):
+    """voice.py: a small fixed word comes from the cache at once, beside the reply, and is not taken for it."""
+
+    def test_from_the_cache_or_not_at_all(self):
+        import tempfile
+        import voice
+        from subtitles import Subtitles
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(voice, "CACHE_DIR", d), mock.patch.object(voice, "AUDIO_DIR", d):
+            v = voice.Voice.__new__(voice.Voice)
+            v.enabled, v.ready, v.cache_tag, v.lines, heard = True, True, "t", [("问题", "期待")], []
+            v.on_audio = lambda *a: heard.append(a)
+            v.keep_ready([("抓到你啦", "撒娇"), ("问题", "期待")])
+            self.assertEqual(v.lines, [("问题", "期待"), ("抓到你啦", "撒娇")])
+            self.assertFalse(v.murmur(3, "抓到你啦", "撒娇"))
+            open(v._line_path("抓到你啦", "撒娇"), "wb").close()
+            self.assertTrue(v.murmur(3, "抓到你啦", "撒娇"))
+            self.assertFalse(v.murmur(3, "（睡着了，嘴角弯了一下）", "困倦"))   # nothing to be heard there
+            self.assertEqual([(a[0], a[2], a[3]) for a in heard], [(3, "", [])])
+            held, shown = Subtitles(v), []
+            held.put(lambda: shown.append(1))
+            held.began(heard[0][1])
+            self.assertEqual(shown, [])
+            held.began("tts_1.wav")
+            self.assertEqual(shown, [1])
+
+
 if __name__ == "__main__":
     unittest.main()

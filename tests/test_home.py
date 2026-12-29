@@ -152,7 +152,7 @@ class HomeTest(unittest.TestCase):
             visible=lambda: self.shown[0], busy=lambda: False, typing=lambda: False, on_call=lambda: False,
             on_phone=lambda: False, hush=lambda: None, system_line=lambda t: None, on_status=lambda t: None,
             toggle_avatar=lambda: self.shown.__setitem__(0, not self.shown[0]),
-            send=lambda *a, **k: self.sent.append(a))
+            send=lambda *a, **k: self.sent.append(a), voice=mock.Mock())
         self.home = Home(h, {"home_after_minutes": 45})
         self.addCleanup(self.home.stop)
         self.world = self.home.world = mock.Mock(ready=False, running=False, url="", where=WHERE, can=CAN)
@@ -403,6 +403,19 @@ class HomeTest(unittest.TestCase):
         self.home._on_world({"event": "touch", "kind": "pat", "asleep": True})
         self.assertEqual(len(self.sent), 1)  # she sleeps on
         self.assertIn("睡着了", self.lived[-1])
+
+    def test_what_she_lets_out_while_you_hold_her_is_heard_too(self):
+        self.home.at_home, said, speaking = True, [], [False]
+        self.host.murmur = lambda text, tone: not speaking[0] and (said.append((text, tone)) or True)
+        self.home._on_world({"event": "touch_word", "kind": "pat", "text": "诶嘿嘿……"})
+        self.assertEqual(said, [("诶嘿嘿……", "撒娇")])
+        self.world.send.assert_called_once_with("word", text="诶嘿嘿……")
+        speaking[0] = True   # in the middle of saying something else: neither seen nor heard
+        self.home._on_world({"event": "touch_word", "kind": "hug", "text": "抓到你啦"})
+        self.world.send.assert_called_once()
+        keeps = self.host.voice = mock.Mock()
+        self.home._on_world({"event": "ready", "words": {"pat": ["诶嘿嘿……"], "asleep": ["嗯……唔……"]}})
+        keeps.keep_ready.assert_called_once_with([("诶嘿嘿……", "撒娇"), ("嗯……唔……", "困倦")])
 
     def test_asked_to_ride(self):
         self.home.go(visit=True)

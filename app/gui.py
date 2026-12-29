@@ -561,7 +561,6 @@ class Atri(QObject):
         self.gen_id = 0
         self.generating = False
         self.reply_text = ""
-        self.filler_played = False
         self.unvoiced = False  # this turn is only written (home.aside)
         self.trace = Trace()  # how long she takes to answer on a call (data/latency_log.txt)
         self.last_activity = time.time()
@@ -983,7 +982,6 @@ class Atri(QObject):
         self.unvoiced = not from_user and self.home.aside() and not self.call.active
         self.generating = True
         self.reply_text = ""
-        self.filler_played = False
         if from_user:
             self.floor.user_spoke()
             self.history.add_line(config["user_name"], display)
@@ -1045,8 +1043,6 @@ class Atri(QObject):
             if not self.playback.busy():
                 self.avatar.set_expression("思考", hold=20.0, flourish=False)
                 self.avatar.play("东张西望")
-            if not self.reply_text.strip() and not self.filler_played:
-                self.filler_played = self.voice.filler(self.gen_id)
             status = f"（{args[1]}）"
             self.history.add_line("系统", args[1])
             shown = "" if self.subtitles.show else self.reply_text.strip()
@@ -1106,6 +1102,14 @@ class Atri(QObject):
     # ----- what behaviours (features/) may use -----
     def busy(self):
         return self._busy()
+
+    def murmur(self, text, expression):
+        """A small fixed word of hers, aloud. False: she is in the middle of saying something else, so leave it."""
+        if self.playback.busy():
+            return False
+        if not self.home.aside():
+            self.voice.murmur(self.gen_id, text, expression)
+        return True
 
     def visible(self):
         return self.avatar.isVisible()

@@ -7,8 +7,8 @@ const Walk = require('./page/walk')
 const FAR = 1.6 // as far as you reach
 const SECS = { pat: 3.4, hug: 4.2 }
 const WORDS = {
-  pat: ['诶嘿嘿……', '唔……再摸一下嘛', '头、头发会乱掉的啦', '嗯……暖暖的', '哼哼，萝卜子很乖吧'],
-  hug: ['哇……抱住了', '嗯……好暖和', '再抱一小会儿', '嘿嘿，主人', '抓到你啦'],
+  pat: ['嘿嘿，好舒服', '唔……再摸一下嘛', '头、头发会乱掉的啦', '嗯……暖暖的', '哼哼，萝卜子很乖吧'],
+  hug: ['哇……抱住了', '嗯……好暖和', '再抱一小会儿', '最喜欢主人了', '抓到你啦'],
   asleep: ['嗯……唔……', '（睡着了，嘴角弯了一下）', '……主人……（说梦话）']
 }
 
@@ -40,7 +40,7 @@ class Touch {
     guest.sit({ at: [you.x, you.y, you.z], yaw: guest.face, pose: kind === 'hug' ? 'embrace' : 'stroke', does: kind === 'hug' ? '抱着你' : '摸你的头', until })
     if (body.seated || c === 'asleep') this._bend(o, heart, you, until, c === 'asleep' ? 0.42 : kind === 'pat' ? 0.55 : Math.abs(Math.atan2(Math.sin(Walk.toward(o, her, you) - body.at.yaw), Math.cos(Walk.toward(o, her, you) - body.at.yaw))) < 0.9 ? 0.44 : 0.32)
     const list = WORDS[c === 'asleep' ? c : kind].filter((w) => w !== this.last); this.last = list[Math.floor(Math.random() * list.length)]
-    if (hers || Math.random() < 0.5) setTimeout(() => this.view.tell('say', this.last), 500) // often her face and arms say it all
+    if (hers || Math.random() < 0.5) setTimeout(() => this.told({ event: 'touch_word', kind: c === 'asleep' ? c : kind, text: this.last }), 500) // often her face and arms say it all; the desktop has her voice and says when it is seen (features/home.py)
     if (!hers) this.told({ event: 'touch', kind, asleep: c === 'asleep' })
     return true
   }
@@ -64,4 +64,4 @@ class Touch {
   }
 }
 
-module.exports = { Touch }
+module.exports = { Touch, WORDS }
