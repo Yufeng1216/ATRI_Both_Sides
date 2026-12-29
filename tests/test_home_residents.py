@@ -177,7 +177,7 @@ class MindTest(unittest.TestCase):
         self.r.heard({"event": "resident_ask", "kind": "open", "id": "vivi", "ward": "银座", "doing": "看花", "near": ["maya"]})
         self.assertIn("第一次和你说话的陌生人", self.asked[0])
         self.assertIn("紫色长发的女孩", self.asked[0])  # she does not know her
-        self.assertNotRegex(self.asked[0], "ATRI|亚托莉|星球|虚拟的世界")
+        self.assertNotRegex(self.asked[0], "ATRI|亚托莉|搭出来|虚拟的世界")  # the planets are everyday to them; that somebody built them is not
         self.assertNotIn("垃圾桶", self.asked[0])
         self.answer = "慢走呀。"
         self.r.heard({"event": "resident_ask", "kind": "talk", "id": "vivi", "text": "我先走了", "ward": "银座"})

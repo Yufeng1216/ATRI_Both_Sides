@@ -1340,8 +1340,8 @@ class Atri(QObject):
         what = "、".join(names)
         self.avatar.set_expression("开心", hold=10.0, flourish=False)
         self.avatar.play("蹦跳")
-        self.send("", f"（系统提示：今天是{what}！请你以亚托莉的身份，满怀心意、热热闹闹地为主人庆祝，"
-                      "说出你为这一天准备的话。不要提到“系统提示”。）",
+        self.send("", f"（今天是{what}！满怀心意、热热闹闹地为主人庆祝，"
+                      "说出你为这一天准备的话。）",
                   record_as=f"（今天是{what}，萝卜子来庆祝）", from_user=False)
         return True
 
@@ -1361,8 +1361,8 @@ class Atri(QObject):
         if kind == "翻译":
             chinese = sum(1 for c in text if "\u4e00" <= c <= "\u9fff")
             task = task.format(target="英文" if chinese > len(text) * 0.3 else "中文")
-        prompt = (f"（系统提示：主人复制了下面这段文字，想让萝卜子帮忙{kind}。请{task}。"
-                  "先用一句话以亚托莉的口吻回应，然后认真完成；不要用 Markdown，不要提到“系统提示”。）\n"
+        prompt = (f"（主人复制了下面这段文字，想让萝卜子帮忙{kind}。请{task}。"
+                  "先用一句话以亚托莉的口吻回应，然后认真完成；不要用 Markdown。）\n"
                   f"「{clipped}」")
         short = text.replace("\n", " ")
         self.send(f"（{kind}剪贴板：{short[:40]}{'…' if len(short) > 40 else ''}）", prompt,
@@ -1467,8 +1467,8 @@ class Atri(QObject):
             return
         thought = self.thoughts.take_due()
         also = f"另外，你心里一直记着：{thought['text']}，现在正好可以说起。" if thought else ""
-        self.send("", "（系统提示：主人刚刚把你叫了出来。请结合现在的时间，用一两句话和主人打招呼。"
-                      f"{also}不要提到“系统提示”。）",
+        self.send("", "（主人刚刚把你叫了出来。结合现在的时间，用一两句话和主人打招呼。"
+                      f"{also}）",
                   record_as="（主人把你叫了出来）", from_user=False)
 
     QUIT_WAIT = 30.0  # seconds to wait for the memory update before quitting anyway

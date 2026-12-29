@@ -91,5 +91,5 @@ class CameraGlance(Behavior):
         images = [seen["image"]] if seen.get("image") else None
         shot = "这一眼的画面附在后面，以画面为准，" if images else ""
         self.host.floor.speak(f"（你刚刚偷偷用摄像头看了主人一眼，粗略判断：{what}。{shot}{ask}"
-                              "可以承认是偷看的，但不要说“检测”“系统提示”这类词。）",
+                              "可以承认是偷看的，但不要说“检测”这类词。）",
                               record_as=f"（萝卜子偷偷看了主人一眼：{what}）", kind="camera", images=images)

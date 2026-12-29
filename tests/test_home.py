@@ -60,7 +60,7 @@ class PlanTest(unittest.TestCase):
     def test_the_model_decides(self):
         self.assertEqual(self.decide('好的 {"do": "rose", "say": "去看看她"}'), ("rose", "去看看她", {}))
         self.assertIn("B-612", self.asked[0][1])
-        self.assertIn("主人在电脑里给你做了一个家", self.asked[0][0])
+        self.assertIn("主人在电脑里给你搭了一个小世界", self.asked[0][0])
 
     def test_she_may_go_her_own_way_while_you_are_there(self):
         you = home_company.Company()

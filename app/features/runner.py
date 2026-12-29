@@ -336,7 +336,7 @@ class RunnerPlay(Behavior):
         why = "主人让你玩给他看，你" if self.requested else "你无聊，自己"
         self.host.floor.speak(
             f"（{why}在旁边玩了几局跑酷小游戏（沙滩上跑、跳过螃蟹和箱子、躲海鸥）。{about}。"
-            "用一两句话跟主人说说：可以得意、懊恼、找借口，或者邀请主人来比一比。不要提到“系统提示”。）",
+            "用一两句话跟主人说说：可以得意、懊恼、找借口，或者邀请主人来比一比。）",
             record_as=f"（萝卜子自己玩了几局跑酷，最好 {best} 分）")
 
     # ----- you play -----
@@ -356,7 +356,7 @@ class RunnerPlay(Behavior):
         if score > hers and record and time.time() - self.last_brag > 120 and not self.host.busy():
             self.last_brag = time.time()
             self.host.send("", f"（主人在跑酷小游戏里拿了 {score} 分，超过了你的最高纪录 {hers} 分！"
-                               "用一两句话反应：不服气、嘴硬或者偷偷佩服都可以。不要提到“系统提示”。）",
+                               "用一两句话反应：不服气、嘴硬或者偷偷佩服都可以。）",
                            record_as=f"（主人跑酷拿了 {score} 分，超过了萝卜子的 {hers} 分）", from_user=False)
         elif score < hers // 3:
             avatar.set_expression("坏笑", hold=4.0, flourish=False)

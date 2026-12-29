@@ -334,7 +334,7 @@ class Home(Behavior):
         self.host.system_line(f"她从 Home 回来了（待了 {minutes} 分钟）" + (f"：{self.told}" if self.told else ""))
         if tell and self.told and not with_you and not self.host.busy() and not self.host.on_phone():  # (you saw it yourself)
             self.host.send("", f"（你一个人在自己的家——主人给你做的那几颗小星球——待了 {minutes} 分钟，主人刚把你叫回来。你在那里：{self.told}。"
-                               "用一两句话跟主人说说，挑最想说的一件讲，只说真的做过的事；写了信的话告诉他信在鲸鱼信箱里；可以得意、撒娇、抱怨他太久没理你。不要提到“系统提示”。）",
+                               "用一两句话跟主人说说，挑最想说的一件讲，只说真的做过的事；写了信的话告诉他信在鲸鱼信箱里；可以得意、撒娇、抱怨他太久没理你。）",
                            record_as=f"（主人把你从家里叫了回来；你在家里：{self.told}）", from_user=False)
 
     @guarded
@@ -635,7 +635,7 @@ class Home(Behavior):
         near = self.planet == "tokyo"
         self.doing, self.thinking, self.step, self.wished = None, False, ("greet", "", {}) if near else None, near
         if not self.host.busy() and not self.host.on_call():
-            self.host.send("", "（主人进来了：他在他给你做的虚拟世界里，刚落在东京那间小公寓的门口，向日葵庄101。" + ("你也在东京，正要跑过去。" if near else f"你自己在{home_plan.NAMES.get(self.planet, '')}，不在他身边；他叫你你才过去，或者他来找你。") + ("这是你第一次来到这里，一切都是新的：说说你看到它的心情。" if not self.life.seen else "跟他打个招呼：可以撒娇，或者约他一起做点什么。") + "说一两句话。）",
+            self.host.send("", "（主人进来了：他到了他给你搭的小世界，刚落在东京那间小公寓的门口，向日葵庄101。" + ("你也在东京，正要跑过去。" if near else f"你自己在{home_plan.NAMES.get(self.planet, '')}，不在他身边；他叫你你才过去，或者他来找你。") + ("这是你第一次来到这里，一切都是新的：说说你看到它的心情。" if not self.life.seen else "跟他打个招呼：可以撒娇，或者约他一起做点什么。") + "说一两句话。）",
                            record_as="（主人来到了你们的小星球世界）", from_user=False)
 
     @guarded

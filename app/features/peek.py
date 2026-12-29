@@ -18,7 +18,7 @@ from screen import WindowTracker
 
 from .base import Behavior, guarded
 
-RULE = "不要提到“系统提示”和“窗口标题”这几个字。）"
+RULE = "当作你自己凑过去看见的，别照着念窗口标题。）"
 
 
 class Peek(Behavior):
@@ -74,15 +74,15 @@ class Peek(Behavior):
         state = self.host.state
         if 1 <= hour < 5 and state.get("late_nag") != time.strftime("%Y-%m-%d"):
             state["late_nag"] = time.strftime("%Y-%m-%d")
-            prompt = (f"（系统提示：已经凌晨 {hour} 点了，主人还在{label}。"
+            prompt = (f"（已经凌晨 {hour} 点了，主人还在{label}。"
                       "请又担心又有点生气地催主人快去睡觉。" + RULE)
         elif minutes >= 120 and now - self.said.get(label + "#long", 0) > 2 * 3600:
             self.said[label + "#long"] = now
-            prompt = (f"（系统提示：主人已经连续{label} {minutes} 分钟了。"
+            prompt = (f"（主人已经连续{label} {minutes} 分钟了。"
                       "请关心地提醒主人休息一下、喝口水、活动活动。" + RULE)
         elif 3 <= minutes and now - self.said.get(label, 0) > 60 * 60 and random.random() < 0.5:
             self.said[label] = now
-            prompt = (f"（系统提示：主人现在正在{label}（窗口标题：{title}）。请你像在旁边偷看一样，"
+            prompt = (f"（主人现在正在{label}（窗口标题：{title}）。请你像在旁边偷看一样，"
                       "用一两句话自然地搭个话、好奇地问问或者小小吐槽，别打扰太久。" + RULE)
             # Peek at what is in the window, so the remark is about it and not just the title.
             self.last_talk = now
@@ -139,10 +139,10 @@ class Peek(Behavior):
         images = [seen["image"]] if seen.get("image") else None
         content = seen["text"] or ("（读不出文字，看截图）" if images else "（读不出文字）")
         shot = "窗口截图也附上了，以截图为准。" if images else ""
-        prompt = (f"（系统提示：主人按了快捷键，让萝卜子看看他现在的屏幕。他正在用「{seen['title']}」"
+        prompt = (f"（主人按了快捷键，让萝卜子看看他现在的屏幕。他正在用「{seen['title']}」"
                   f"（{seen['exe']}）。下面是窗口里的文字（{seen['how']}得到的，可能有识别错误）。{shot}"
                   "请先说一句你看到了什么，再给出有用的点评或帮助：是代码就看看有没有问题，是报错就解释原因和改法，"
-                  "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown，不要提到“系统提示”。）"
+                  "是文章网页就简单总结，是聊天或视频就自然地聊两句。简短，不要用 Markdown。）"
                   + f"\n「{content}」")
         self.host.send(f"（看屏幕：{seen['title'][:30]}）", prompt,
                        record_as=f"（主人让你看了他的屏幕：「{seen['title']}」）", images=images)

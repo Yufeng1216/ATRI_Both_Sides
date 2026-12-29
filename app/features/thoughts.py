@@ -51,5 +51,5 @@ class Thoughts(Behavior):
         self.list.done(item)
         self.host.floor.speak(
             f"（你心里一直记着一件事：{item['text']}。现在到时候了，主动跟主人说起来或者问问他，"
-            "用你自己的话，一两句就好。不要提到“系统提示”“记着的事”这类词。）",
+            "用你自己的话，一两句就好，像忽然想起来那样。）",
             record_as=f"（萝卜子想起了一件心事：{item['text']}）", kind="thought")
