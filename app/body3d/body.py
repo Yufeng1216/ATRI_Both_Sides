@@ -9,6 +9,7 @@ import numpy as np
 from motions import Glide, arrives
 from . import acts
 from .arms import Arms
+from .reach import reach
 from .rig import EYE, Rig, between, local, matrices, turn
 from .stance import Stance
 
@@ -31,8 +32,8 @@ class Now:
     """What is going on: small = {semantic key: how much} (motions.py), act = (name, when it began) or None, look = which face,
     gaze = where she looks (x to the right, y up, -1..1), lips = {viseme: how much}, talks, late, pace (m/s), way (0 to the front, + to the right),
     inward (+1: the middle of the screen is to her window's right), held (carried by the mouse), push = how fast she is carried (m/s to the right, up),
-    seat: she sits on the edge of a window, side: what she is busy with is to her window's right (1) or left (-1)."""
-    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward, seat, side = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1, False, 0
+    seat: she sits on the edge of a window, side: what she is busy with is to her window's right (1) or left (-1), still: she just stands (duet.py)."""
+    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward, seat, side, still = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1, False, 0, False
 
 
 class Body:
@@ -46,6 +47,9 @@ class Body:
         self.face, self.shown, self.blink, self.next_blink = {}, {}, 9.0, 2.0
         self.t, self.whirl, self.off, self.aside, self.eyes_to_you = 0.0, 0.0, {}, 0.0, 0.0
         self.last = None
+        # for two in one picture (duet.py): where she stands (metres to the right, towards you), how large she is, how high the picture is,
+        # what her hands reach for: {side: (spot, how much, where the fingers point, where the palm looks, how flat the hand is)}
+        self.spot, self.size, self.tall, self.hands = (0.0, 0.0), 1.0, TALL, {}
 
     def wear(self, dress):
         self.dress, self.rig = dress, Rig(dress)
@@ -70,7 +74,7 @@ class Body:
             return f"{now.act[0]}@{now.act[1]:.2f}", acts.CLIPS[now.act[0]]
         if now.seat:
             return "seat", acts.SEAT
-        if now.act:  # small moves are laid on top of plain standing
+        if now.act or now.still:  # small moves are laid on top of plain standing
             return "stand", [acts.STAND]
         if now.talks:
             return "talk", acts.TALK
@@ -116,7 +120,7 @@ class Body:
     def _motion(self, now, dt):
         kind, clips = self._which(now)
         had, sat, self.sits = (self.turns, self.high), self.sits, bool(now.seat and not now.held)
-        if kind != self.kind or sat != self.sits or (now.act and kind == "stand" and self.clip not in clips):
+        if kind != self.kind or sat != self.sits or ((now.act or now.still) and kind == "stand" and self.clip not in clips):
             self._start(kind, clips)
         go = max(0.6, min(1.9, now.pace / max(0.2, self.pace(self.clip)))) if kind in ("walk", "run") else 0.35 if kind == "held" else 1.0
         self.at += dt * go
@@ -250,6 +254,10 @@ class Body:
             where = neck + turn(z=-self.leans) @ (where - neck)
         rig = self.rig
         rig.pose(M, spin, where)
+        if self.hands:
+            for side, how in self.hands.items():
+                M.update(reach(rig, side, *how))
+            rig.pose(M, spin, where)
         if self.last is None:
             rig.settle()
         turned = spin @ self.last.T if self.last is not None else EYE
@@ -344,14 +352,14 @@ class Body:
     # ----- the onlooker -----
     def look_at(self, w, h):
         """From metres to the picture."""
-        half = TALL * w / h / 2
+        half = self.tall * w / h / 2
         near, far = 1.0, 12.0
-        l, r, b, t = -half / FAR * near, half / FAR * near, (-FEET - EYES) / FAR * near, (TALL - FEET - EYES) / FAR * near
+        l, r, b, t = -half / FAR * near, half / FAR * near, (-FEET - EYES) / FAR * near, (self.tall - FEET - EYES) / FAR * near
         lens = np.array([[2 * near / (r - l), 0, (r + l) / (r - l), 0], [0, 2 * near / (t - b), (t + b) / (t - b), 0],
                          [0, 0, -(far + near) / (far - near), -2 * far * near / (far - near)], [0, 0, -1, 0]])
         place = np.eye(4)
-        place[:3, 3] = 0, -EYES, -FAR
-        g = self.grow
+        place[:3, 3] = self.spot[0], -EYES, self.spot[1] - FAR
+        g = self.grow * self.size
         return lens @ place @ np.diag([g, g, g, 1.0])
 
     grow = 1.0
@@ -366,7 +374,7 @@ class Body:
 
     def region(self, x, y, w, h):
         """What of her is at this spot of her window (gui.py: body_region has the names)."""
-        s, m = self.spots(w, h), h / TALL
+        s, m = self.spots(w, h), h / self.tall
         far = lambda n: math.hypot(s[n][0] - x, s[n][1] - y) / m  # noqa: E731
         head = s["head"]
         if y < head[1] + 0.02 * m and abs(x - head[0]) < 0.2 * m:

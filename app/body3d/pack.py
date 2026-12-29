@@ -10,6 +10,7 @@ FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 PICTURE = 2048  # points of her picture on a side: she is some hundred pixels tall here (4096 in Home)
 HEIGHT = 1.1477  # metres from her soles to the top of her head in here: whoever is taller or smaller in their files is brought to it
 _model = None
+_tall = {}
 
 
 def path(name):
@@ -56,14 +57,23 @@ def closet():
     return {o["id"]: o for o in model()["wardrobe"]} if there() else {}
 
 
-def _open(what, whose=""):
-    with open(path(f"{whose or model()['id']}.{what}.bin"), "rb") as f:
+def _open(what, whose="", who=""):
+    """who: somebody else, out of the folder of those who live in Home (friends.py)"""
+    with open(_theirs(who, what, "bin") if who else path(f"{whose or model()['id']}.{what}.bin"), "rb") as f:
         raw = f.read()
     n = struct.unpack_from("<I", raw)[0]
     return json.loads(raw[4:4 + n]), raw, 4 + n
 
 
-def _grown():
+def _theirs(who, what, end):
+    return os.path.join(os.path.dirname(FOLDER), "residents", f"{who}.{what}.{end}" if what else f"{who}.{end}")
+
+
+def _grown(who=""):
+    if who:  # everybody is as tall as she in here; how tall beside her, draw.py is told
+        if who not in _tall:
+            _tall[who] = _open("", who=who)[0]["tall"]
+        return HEIGHT / _tall[who]
     k = HEIGHT / model().get("tall", HEIGHT)
     return 1.0 if abs(k - 1) < 0.02 else k
 
@@ -75,10 +85,10 @@ class Part:
 class Dress:
     """All of her in one set of clothes."""
 
-    def __init__(self, name):
-        head, raw, at = _open(name)
+    def __init__(self, name, who=""):
+        head, raw, at = _open(name, who=who)
         get = lambda kind, where: np.frombuffer(raw, kind, where[1], at + where[0])  # noqa: E731
-        k = _grown()
+        k = _grown(who)
         self.name, self.tall = name, head["tall"] * k
         self.bones = [b[0] for b in head["bones"]]
         self.up = [b[1] for b in head["bones"]]
@@ -99,24 +109,24 @@ class Dress:
             part.tri = get(wide, p["tri"]).astype(np.uint32)
             part.looks = {n: (get(wide, a).astype(np.int64), get(np.float32, b).reshape(-1, 3) * np.float32(k)) for n, (a, b) in p["moods"].items()}
             self.parts.append(part)
-        self.picture = self._picture(name)
+        self.picture = self._picture(_theirs(who, name, "webp")) if who else self._picture(path(f"{model()['id']}.{name}.webp"))
 
     @staticmethod
-    def _picture(name):
+    def _picture(file):
         from PIL import Image
-        with Image.open(path(f"{model()['id']}.{name}.webp")) as im:
+        with Image.open(file) as im:
             im = im.convert("RGBA")
             if im.width > PICTURE:
                 im = im.resize((PICTURE, PICTURE), Image.BOX)
             return np.asarray(im).copy()
 
 
-def faces():
+def faces(who=""):
     """(points, {look: (which points, how far)}) for the face of whatever she wears; None: the looks that are in the clothes are all."""
-    if not os.path.isfile(path(model()["id"] + ".faces.bin")):
+    if not who and not os.path.isfile(path(model()["id"] + ".faces.bin")):
         return None
-    head, raw, at = _open("faces")
-    k = np.float32(_grown())
+    head, raw, at = _open("faces", who=who)
+    k = np.float32(_grown(who))
     return head["points"], {n: (np.frombuffer(raw, np.uint16, a[1], at + a[0]).astype(np.int64),
                                 np.frombuffer(raw, np.float32, b[1], at + b[0]).reshape(-1, 3) * k) for n, (a, b) in head["looks"].items()}
 

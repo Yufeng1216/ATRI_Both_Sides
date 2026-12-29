@@ -261,7 +261,7 @@ class Home(Behavior):
         self.ride = ""
         self.host.engine.lived("主人和你一起去了你的小星球" if visit else "回自己的小星球待着")
         self._offer()
-        avatar = self.host.avatar.geometry()
+        avatar = self.host.avatar.place()
         if self.icon is None:
             self.icon = HomeIcon(self.config.get("home_icon", "assets/icons/1.jpg"),
                                  [("进入世界", self.visit), ("退出", self.shut)])

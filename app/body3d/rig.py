@@ -52,12 +52,13 @@ class Rig:
         self.up, self.at = dress.up, dress.at
         self.off = np.array([dress.at[i] - (dress.at[u] if u >= 0 else 0) for i, u in enumerate(dress.up)])
         self.W, self.P = np.repeat(EYE[None], n, 0), dress.at.copy()
-        self.rest = {}  # a hand at rest
+        self.rest, self.curls = {}, {"right": {}, "left": {}}  # a hand at rest
         for side, k in (("right", -1), ("left", 1)):
             for finger in ("Index", "Middle", "Ring", "Little"):
                 for part, much in (("Proximal", 0.34), ("Intermediate", 0.42), ("Distal", 0.3)):
                     if side + finger + part in dress.human:
                         self.rest[dress.human[side + finger + part]] = turn(z=k * much)
+                        self.curls[side][dress.human[side + finger + part]] = k * much
         self._chains()
 
     # ----- the body -----

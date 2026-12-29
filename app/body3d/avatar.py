@@ -7,8 +7,8 @@ import numpy as np
 
 import motions
 import outfits
-from . import acts, pack
-from .body import Body, Now
+from . import acts, duet, friends, pack
+from .body import TALL, Body, Now
 from .stroll import Stroll
 
 SHAPES = ((450, "v_ou"), (800, "v_oh"), (1500, "v_aa"), (2300, "v_e"), (3600, "v_ih"), (1e9, "v_ss"))  # how bright a sound is (Hz) → how the lips stand
@@ -65,11 +65,12 @@ class Solid:
     HIGH = 1.237     # and higher than that one's, so that she herself is as tall in either form
     FEET_X = 0.5
 
-    def __init__(self, avatar, area, may, **more):
-        """more: areas, mouse (stroll.py)"""
+    def __init__(self, avatar, area, may, puff=None, asked=None, **more):
+        """more: areas, mouse, seen (stroll.py); puff: a puff of smoke for a friend who drops in (duet.py), asked(): the one you have just named"""
         self.avatar = avatar
         self.anim = Acts()
-        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, **more)
+        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, friend=self._friend, **more)
+        self.duet, self.puff, self.asked, self.met = None, puff or (lambda where, then: then()), asked or (lambda: ""), ("", "", 0.0)   # met: who was here last, for what, when
         self.now, self.body, self.painter = Now(), None, None
         self.wanted, self.got, self.failed = "", None, ""
         self.lock, self.last, self.spot, self.push = threading.Lock(), None, None, [0.0, 0.0]
@@ -116,9 +117,12 @@ class Solid:
             s.side = 0
         if s.seat and not s.on and not now.held and self.anim.line and self.anim.line[0] in acts.GROUND:
             s.go("down")  # and does it there
-        begins = self.anim.step(t, self.body.up) if not (s.on or now.held) else ""
+        with_friend = self.duet is not None and self.duet.on
+        begins = self.anim.step(t, self.body.up) if not (s.on or now.held or with_friend) else ""
         if begins in acts.STROLLS:
             self.stroll.go(acts.STROLLS[begins])
+        elif begins in acts.DUETS and self.duet is None:
+            self._invite(begins)
         now.small, dy, scale = self.anim.frame(t)
         now.small = s.small({**now.small, "_dy": dy, "_scale": scale})
         now.act = self.anim.actions[-1] if self.anim.actions else None
@@ -129,14 +133,57 @@ class Solid:
         now.gaze = self._gaze(t) if not self.stroll.on else (0.0, 0.0)
         now.inward = 1 if self.avatar.geometry().center().x() < self.stroll.area().center().x() else -1
         now.lips = self._lips()
+        now.still, self.body.spot, self.body.hands = False, (0.0, 0.0), {}
+        if with_friend:
+            self.duet.step(now, dt)
         self._pushed(dt, h)
         self.body.tick(now, dt)
-        for name, points in self.body.shapes():
-            for m in self.painter.meshes:
-                if m.name == name:
-                    m.shape(points)
-        self.painter.draw(self.body.rig.skin(), self.body.look_at(w, h), w, h, onto, line=max(0.7, h / 520))
+        self.painter.clothes.shape(self.body.shapes())
+        them = [(self.painter.clothes, self.body.rig.skin(), self.body.look_at(w, h))]
+        if self.duet is not None:
+            them += self.duet.picture(w, h)
+            if self.duet.over and self.body.tall == TALL:  # her window is her own again
+                self.duet.close()
+                self.duet = None
+        self.painter.draw(them, w, h, onto, line=max(0.7, h / 520 * TALL / self.body.tall))
         return True
+
+    # ----- a friend drops in for a moment (duet.py) -----
+    @property
+    def company(self):
+        """Whether somebody is here or on her way."""
+        return self.duet is not None and not self.duet.over
+
+    def _friend(self):
+        """She calls one of her own accord; not at night."""
+        if not acts.DUETS or self.duet is not None or time.localtime().tm_hour in (23, 0, 1, 2, 3, 4, 5, 6):
+            return False
+        self.play(random.choices(list(acts.DUETS), [3, 2, 1])[0])
+        return True
+
+    def _invite(self, name):
+        here = friends.there()
+        who = self.asked()
+        self.duet = duet.Duet(self, acts.DUETS[name], who if who in here else random.choice(list(here)), self.puff)
+        self.met = here[self.duet.who], name, time.time()
+
+    def _visit(self):
+        """Beside the painting, as her window changes its size: more room while the two are in it."""
+        d, a = self.duet, self.avatar
+        if d is None:
+            return
+        if d.failed:
+            print("a friend could not come:", d.failed)
+            d.over, self.met = True, ("", "", 0.0)
+        if d.on and (a._dragged and a._press_global is not None or not a.isVisible()):
+            d.cut() if a.isVisible() else d.gone()
+        if d.over:
+            a.room()
+            self.body.tall, self.spot = TALL, None
+        elif d.t is None and d.body is not None and not self.stroll.on and a._press_global is None and a.isVisible():
+            a.room(duet.WIDE, duet.HIGH)
+            self.body.tall, self.spot = duet.HIGH, None    # (she is not carried, only her window is another)
+            d.begin(1 if a.place().center().x() < self.stroll.area().center().x() else -1)
 
     def _put_on(self):
         from .draw import Painter
@@ -186,12 +233,17 @@ class Solid:
     # ----- for the window -----
     def tick(self, now, dt):
         self.stroll.tick(now, dt)
+        self._visit()
 
     def region_at(self, x, y):
         a = self.avatar
+        if self.duet is not None and self.duet.seen and abs(x - self.duet.body.spots(a.width(), a.height())["hips"][0]) < abs(x - self.body.spots(a.width(), a.height())["hips"][0]):
+            return "friend"
         return self.body.region(x, y, a.width(), a.height()) if self.body else "body"
 
     def play(self, name):
+        if self.company and name in acts.STROLLS:
+            return  # not while somebody is here
         if self.stroll.to is not None and name not in acts.STROLLS:
             self.stroll.stop()  # she stands still for it
         self.anim.play(name, time.time())
@@ -203,6 +255,9 @@ class Solid:
     def close(self):
         """With the window's GL context current."""
         self.wanted, self.got = "", None
+        if self.duet:
+            self.duet.close()
+            self.duet = None
         if self.painter:
             self.painter.close()
         self.painter = self.body = None

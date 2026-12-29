@@ -7,7 +7,7 @@ her face does: all that is in the model's own list, home/page/her/<id>.json (its
 import math
 
 from motions import ACTIONS as BEFORE, bump, env, osc
-from . import pack
+from . import friends, pack
 
 HOPS = {"蹦跳", "跳起来", "惊吓"}  # these say how high in metres
 NOTHING = lambda t, d: {}  # noqa: E731
@@ -110,6 +110,7 @@ HINTS = {
     "比心": "用手比一颗心", "捧脸": "双手捧着脸，陶醉", "托腮": "托着脸歪头想", "背手": "把手背在身后，乖巧", "抱胳膊": "抱着胳膊，傲娇、等着", "叉腰": "叉着腰，神气", "加油": "握紧双拳给主人打气",
     "挠头": "不好意思地挠头", "捂嘴": "捂着嘴吃惊", "指路": "伸手指向一边，请看这边", "打电话": "把手放在耳边讲电话", "晚安": "合手说晚安", "坐下": "在地上坐一会儿", "蹲下": "蹲下来看",
     "吃东西": "拿着东西吃一口、喝一口", "走走": "在屏幕上走一走", "跑过来": "跑到主人的鼠标旁边", "坐上窗口": "跳到主人的窗口上沿，坐在那里", "跳下来": "从窗口上跳下来",
+    "和朋友跳舞": "好朋友（雪纺或库库）来一下，和你拉着手跳一小段舞就走", "朋友摸头": "好朋友来一下，摸摸你的头就走", "朋友击掌": "好朋友来一下，和你击个掌就走",
 }
 NOT_HERE = ("YES枕头", "NO枕头", "小鸟", "螃蟹")  # things of the Live2D picture
 
@@ -132,18 +133,21 @@ CLOSED = set(_M.get("closed", ()))                                  # looks whos
 STROLLS = {n: how for n, how in (("走走", "walk"), ("跑过来", "run"), ("坐上窗口", "seat"), ("跳下来", "down"))
            if _motions.get("walk") and (SEAT or how in ("walk", "run"))}  # these move her window (stroll.py)
 
+DUETS = {"和朋友跳舞": "dance", "朋友摸头": "pat", "朋友击掌": "clap"} if WALK[0] and friends.there() else {}   # somebody drops in for these (duet.py)
+MOVED = {**STROLLS, **DUETS}    # she does these with all of herself, not with a motion
+
 
 def _table():
     """{name: (hint, seconds, fn(t, d) → small moves)}: those of before, and what this model can do beyond."""
     out = {}
     for n in [*BEFORE, *(n for n in HINTS if n not in BEFORE), *(n for n in _acts if n not in BEFORE and n not in HINTS)]:
         mine = _acts.get(n, {})
-        hint, secs, fn = BEFORE.get(n) or (HINTS.get(n, n), 0.6 if n in STROLLS else 3.0, NOTHING if n in STROLLS else None)
+        hint, secs, fn = BEFORE.get(n) or (HINTS.get(n, n), 0.6 if n in MOVED else 3.0, NOTHING if n in MOVED else None)
         if n in OWN:
             secs, fn = OWN[n]
         elif n in CLIPS:
             fn = NOTHING
-        elif n not in BEFORE and n not in STROLLS:
+        elif n not in BEFORE and n not in MOVED:
             continue  # she has no motion for it
         if n not in NOT_HERE:
             out[n] = mine.get("hint") or hint, mine.get("secs", secs), fn
@@ -151,15 +155,15 @@ def _table():
 
 
 ACTIONS = _table()
-ON_HER_FEET = set(OWN) | set(STROLLS)  # these are done standing: from the ground she gets up first
+ON_HER_FEET = set(OWN) | set(MOVED)  # these are done standing: from the ground she gets up first
 # and for these she comes down from the edge of a window; everything else she does up there with her arms and her head
-GROUND = set(SLOW) | {"蹦跳", "跳起来", "转圈", "跳舞", "拍手小跳", "踏步", "单脚站", "踮脚", "踢腿", "跺脚", "鞠躬", "并腿", "后退", "靠栏杆", "起身", "起床", "浇花"}
+GROUND = set(SLOW) | set(DUETS) | {"蹦跳", "跳起来", "转圈", "跳舞", "拍手小跳", "踏步", "单脚站", "踮脚", "踢腿", "跺脚", "鞠躬", "并腿", "后退", "靠栏杆", "起身", "起床", "浇花"}
 UP_THERE = [n for n in ("歪头", "点头", "晃腿", "东张西望", "托腮", "抬头", "挥手", "呆毛摇") if n in ACTIONS]   # what she does by herself in place of those
 # for what she has not got: the nearest of what she has
 NEAR = {"YES枕头": ["点头"], "NO枕头": ["摇头"], "小鸟": ["抬头"], "螃蟹": ["蹲下", "低头"], "挥手": ["招手", "双手挥手", "摇摆"], "双手挥手": ["挥手", "蹦跳"], "招手": ["挥手", "凑近"], "拍手": ["蹦跳"],
         "跳舞": ["转圈"], "拍手小跳": ["拍手", "蹦跳"], "比心": ["心跳"], "捧脸": ["托腮", "心跳"], "托腮": ["捧脸", "歪头"], "背手": ["扭捏"], "抱胳膊": ["叉腰", "挺胸"], "叉腰": ["抱胳膊", "挺胸"],
         "加油": ["拍手", "蹦跳"], "挠头": ["扭捏"], "捂嘴": ["惊吓"], "指路": ["招手", "偷看"], "打电话": ["托腮", "歪头"], "晚安": ["闭眼"], "坐下": ["蹲下", "晃腿"], "蹲下": ["低头"], "吃东西": ["点头"],
-        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"]}
+        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"], "和朋友跳舞": ["跳舞", "转圈"], "朋友摸头": ["害羞", "扭捏"], "朋友击掌": ["拍手", "蹦跳"]}
 INSTEAD = {n: next((m for m in near if m in ACTIONS), "") for n, near in NEAR.items() if n not in ACTIONS}
 
 # ----- like a young lady: of what she can do she takes the graceful rather than the rough -----

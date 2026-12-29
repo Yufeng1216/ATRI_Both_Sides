@@ -13,6 +13,7 @@ from outfits import KEYS
 class Form:
     def __init__(self, host, config):
         self.host, self.config = host, config
+        self.puffs = None   # the smoke a friend comes and goes in
         host.avatar.broken.connect(self._broken)
         host.avatar.arrived.connect(self._arrived)
 
@@ -43,12 +44,15 @@ class Form:
             night = outfits.is_for_night(h.avatar.outfit.name)
         motions.use(which)
         if h.avatar.solid is not None:
+            h.avatar.room()
             h.avatar.solid.stroll.leave()
         solid = None
         if which == "3d":
+            from smoke import SmokeCloud
+            self.puffs = self.puffs or SmokeCloud()
             from body3d.avatar import Solid
             from body3d.ledges import windows
-            solid = Solid(h.avatar, h._screen_area, self.may_walk, areas=lambda: [s.availableGeometry() for s in h.app.screens()], mouse=self._mouse,
+            solid = Solid(h.avatar, h._screen_area, self.may_walk, puff=self._puff, asked=self._named, areas=lambda: [s.availableGeometry() for s in h.app.screens()], mouse=self._mouse,
                           seen=lambda: windows() if h.avatar.devicePixelRatioF() == 1 else [])  # (Windows counts in points of the screen)
         h.avatar.wear_body(solid)
         if h.preview is not None:
@@ -102,6 +106,33 @@ class Form:
         if not on and self.host.avatar.solid is not None:
             self.host.avatar.solid.stroll.stop()
 
+    # ----- a friend who drops in (body3d/duet.py) -----
+    def _puff(self, where, then):
+        from PyQt5.QtCore import QRect
+
+        def rect():
+            x, low, w, h = where()
+            return QRect(round(x - w / 2), round(low - h), round(w), round(h))
+        if self.config.get("outfit_smoke", True) and self.host.avatar.isVisible():
+            self.puffs.play(rect, then)
+        else:
+            then()
+
+    def _named(self):
+        """The friend you have just asked for by name, or ""."""
+        from body3d.friends import FRIENDS
+        said = self.host.asked_for if time.time() - self.host.last_activity < 120 else ""
+        return next((who for who, name in FRIENDS.items() if name in said), "")
+
+    def context(self):
+        """Who has just been here, so that she knows of it when you ask."""
+        solid = self.host.avatar.solid
+        if solid is None or not solid.met[0] or time.time() - solid.met[2] > 900:
+            return ""
+        who, what, _ = solid.met
+        did = {"和朋友跳舞": "和你拉着手跳了一小段舞", "朋友摸头": "摸了摸你的头", "朋友击掌": "和你击了个掌"}.get(what, "")
+        return f"{'现在' if solid.company else '刚才'}你的好朋友{who}来了一下，{did}{'' if solid.company else '，已经回去了'}。主人提起时才说，不用主动讲。"
+
     def _mouse(self):
         from PyQt5.QtGui import QCursor
         p = QCursor.pos()
@@ -114,7 +145,7 @@ class Form:
             return False
         if not alone:
             return True
-        return not (h.gated or not self.strolls() or not self.config["idle_animations"] or h.busy() or h.on_call() or h.on_phone() or h.runner.playing()
+        return not (h.gated or not self.strolls() or a.solid is not None and a.solid.company or not self.config["idle_animations"] or h.busy() or h.on_call() or h.on_phone() or h.runner.playing()
                     or h.input_bar.isVisible() or h.ears.listening or a.underMouse() or a.anim.busy(time.time()) or h.preview is not None and h.preview.isVisible())
 
     def _broken(self, why):

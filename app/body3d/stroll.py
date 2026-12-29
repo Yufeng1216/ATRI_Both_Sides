@@ -16,13 +16,14 @@ SITS = (60, 180)         # seconds she stays up there
 ROOM = 0.62              # metres over an edge: as much as she needs to sit on it
 WIDE = 0.34              # and half as much of it as she needs to either side
 CROUCH, FALL = 0.22, 6.0   # seconds before she is off the ground; metres a second, each second
-OUTINGS = {"walk": 4, "seat": 4, "mouse": 2, "poke": 1.5}   # how readily she does which
+OUTINGS = {"walk": 4, "seat": 4, "mouse": 2, "poke": 1.5, "friend": 2}   # how readily she does which
 
 
 class Stroll:
-    def __init__(self, avatar, area, may, areas=None, mouse=None, seen=ledges.windows, where=ledges.where):
-        """area(): the screen she is on; may(alone): whether she may set out by herself; or, once on her way, go on. areas(): all screens; mouse(): (x, y)"""
+    def __init__(self, avatar, area, may, areas=None, mouse=None, seen=ledges.windows, where=ledges.where, friend=None):
+        """area(): the screen she is on; may(alone): whether she may set out by herself; or, once on her way, go on. areas(): all screens; mouse(): (x, y); friend(): one drops in, if there is one"""
         self.avatar, self.area, self.may, self.areas, self.mouse, self.seen, self.where = avatar, area, may, areas or (lambda: [area()]), mouse or (lambda: None), seen, where
+        self.friend = friend or (lambda: False)
         self.next, self.home, self.to = None, None, None    # home: (middle of her window, lower edge)
         self.pace, self.way, self.x, self.k, self.speed = 0.0, 0.0, 0.0, 0.0, WALK
         self.then = []       # what comes after this walk: functions
@@ -98,11 +99,13 @@ class Stroll:
             self._place(x, self._floor(x))
 
     def go(self, what="walk"):
-        """Sets out: walk, run (to the mouse), mouse, seat, poke, down; False where there is nothing of the kind."""
+        """Sets out: walk, run (to the mouse), mouse, seat, poke, down, friend; False where there is nothing of the kind."""
         if self.home is None:
             self.home = self._spot()
         if what == "down":
             return self._down()
+        if what == "friend":
+            return self.friend()
         way = {"walk": self._somewhere, "run": self._to_mouse, "mouse": self._to_mouse, "seat": self._to_seat, "poke": self._to_poke}[what](what == "run")
         if not way:
             return False

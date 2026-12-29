@@ -85,22 +85,11 @@ class Mesh:
         gl.glDeleteBuffers(7, self.kept)
 
 
-class Painter:
-    SAMPLES = 4
-    TWICE = 2  # painted so many times as large and made small again: thin lines, hair and the edges of what is cut out of her picture stay smooth
+class Clothes:
+    """Somebody in her clothes, on the card."""
 
-    def __init__(self):
-        self.program = _program()
-        if b"llvmpipe" in (gl.glGetString(gl.GL_RENDERER) or b"").lower():
-            self.TWICE = 1  # the processor alone (gui.py --cpu) has enough to do
-        self.at = {n: gl.glGetUniformLocation(self.program, n) for n in ("bones", "look", "line", "size", "paint", "face")}
-        self.bones, self.paint, self.meshes, self.sheet, self.dress = int(gl.glGenTextures(1)), 0, [], None, None
-
-    def wear(self, dress):
-        """These clothes from now on (pack.Dress)."""
-        self._undress()
-        self.dress, self.meshes = dress, [Mesh(p) for p in dress.parts]
-        self.paint = int(gl.glGenTextures(1))
+    def __init__(self, dress):
+        self.meshes, self.bones, self.paint = [Mesh(p) for p in dress.parts], int(gl.glGenTextures(1)), int(gl.glGenTextures(1))
         gl.glBindTexture(gl.GL_TEXTURE_2D, self.paint)
         gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 1)
         h, w = dress.picture.shape[:2]
@@ -112,13 +101,47 @@ class Painter:
         gl.glBindTexture(gl.GL_TEXTURE_2D, 0)
         dress.picture = None  # it lies on the card now
 
-    def _undress(self):
+    def shape(self, shapes):
+        """shapes: what of her has changed (body.py: shapes)"""
+        for name, points in shapes:
+            for m in self.meshes:
+                if m.name == name:
+                    m.shape(points)
+
+    def pose(self, skin):
+        """skin: Rig.skin()"""
+        gl.glActiveTexture(gl.GL_TEXTURE1)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self.bones)
+        gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 4)
+        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA32F, 3, len(skin), 0, gl.GL_RGBA, gl.GL_FLOAT, np.ascontiguousarray(skin))
+        for f in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
+            gl.glTexParameteri(gl.GL_TEXTURE_2D, f, gl.GL_NEAREST)
+        gl.glActiveTexture(gl.GL_TEXTURE0)
+        gl.glBindTexture(gl.GL_TEXTURE_2D, self.paint)
+
+    def close(self):
         for m in self.meshes:
             m.close()
+        gl.glDeleteTextures([self.bones, self.paint])
         self.meshes = []
-        if self.paint:
-            gl.glDeleteTextures([self.paint])
-            self.paint = 0
+
+
+class Painter:
+    SAMPLES = 4
+    TWICE = 2  # painted so many times as large and made small again: thin lines, hair and the edges of what is cut out of her picture stay smooth
+
+    def __init__(self):
+        self.program = _program()
+        if b"llvmpipe" in (gl.glGetString(gl.GL_RENDERER) or b"").lower():
+            self.TWICE = 1  # the processor alone (gui.py --cpu) has enough to do
+        self.at = {n: gl.glGetUniformLocation(self.program, n) for n in ("bones", "look", "line", "size", "paint", "face")}
+        self.clothes, self.sheet = None, None
+
+    def wear(self, dress):
+        """These clothes from now on (pack.Dress)."""
+        if self.clothes:
+            self.clothes.close()
+        self.clothes = Clothes(dress)
 
     def _sheets(self, w, h):
         if self.sheet and self.sheet[0] == (w, h):
@@ -146,8 +169,8 @@ class Painter:
             gl.glDeleteRenderbuffers(3, self.sheet[2])
             self.sheet = None
 
-    def draw(self, skin, look, w, h, onto, line=1.0):
-        """skin: Rig.skin(); look: 4x4, from metres to the picture; w, h: pixels; onto: the frame it belongs in."""
+    def draw(self, them, w, h, onto, line=1.0):
+        """them: [(Clothes, Rig.skin(), look)] of all who are to be seen, look: 4x4, from metres to the picture; w, h: pixels; onto: the frame it belongs in."""
         small, (w, h), line = (w, h), (w * self.TWICE, h * self.TWICE), line * self.TWICE
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, self._sheets(w, h))
         gl.glViewport(0, 0, w, h)
@@ -157,29 +180,24 @@ class Painter:
         gl.glEnable(gl.GL_DEPTH_TEST)
         gl.glDepthMask(True)
         gl.glUseProgram(self.program)
-        gl.glActiveTexture(gl.GL_TEXTURE1)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.bones)
-        gl.glPixelStorei(gl.GL_UNPACK_ALIGNMENT, 4)
-        gl.glTexImage2D(gl.GL_TEXTURE_2D, 0, gl.GL_RGBA32F, 3, len(skin), 0, gl.GL_RGBA, gl.GL_FLOAT, np.ascontiguousarray(skin))
-        for f in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTexParameteri(gl.GL_TEXTURE_2D, f, gl.GL_NEAREST)
-        gl.glActiveTexture(gl.GL_TEXTURE0)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, self.paint)
         gl.glUniform1i(self.at["bones"], 1)
         gl.glUniform1i(self.at["paint"], 0)
-        gl.glUniformMatrix4fv(self.at["look"], 1, True, look.astype(np.float32))
         gl.glUniform2f(self.at["size"], w, h)
-        for inked in (False, True):
-            gl.glUniform1f(self.at["line"], line if inked else 0.0)
-            if inked:
-                gl.glEnable(gl.GL_CULL_FACE)
-                gl.glCullFace(gl.GL_FRONT)
-            for m in self.meshes:
-                if inked and m.name == "face":
-                    continue
-                gl.glUniform1f(self.at["face"], 1.0 if m.name == "face" else 0.0)
-                gl.glBindVertexArray(m.array)
-                gl.glDrawElements(gl.GL_TRIANGLES, m.count, gl.GL_UNSIGNED_INT, None)
+        for clothes, skin, look in them:
+            clothes.pose(skin)
+            gl.glUniformMatrix4fv(self.at["look"], 1, True, look.astype(np.float32))
+            for inked in (False, True):
+                gl.glUniform1f(self.at["line"], line if inked else 0.0)
+                if inked:
+                    gl.glEnable(gl.GL_CULL_FACE)
+                    gl.glCullFace(gl.GL_FRONT)
+                for m in clothes.meshes:
+                    if inked and m.name == "face":
+                        continue
+                    gl.glUniform1f(self.at["face"], 1.0 if m.name == "face" else 0.0)
+                    gl.glBindVertexArray(m.array)
+                    gl.glDrawElements(gl.GL_TRIANGLES, m.count, gl.GL_UNSIGNED_INT, None)
+            gl.glDisable(gl.GL_CULL_FACE)
         gl.glBindVertexArray(0)
         gl.glDisable(gl.GL_CULL_FACE)
         gl.glDisable(gl.GL_DEPTH_TEST)
@@ -197,7 +215,7 @@ class Painter:
         gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, onto)
 
     def close(self):
-        self._undress()
+        if self.clothes:
+            self.clothes.close()
         self._tear()
-        gl.glDeleteTextures([self.bones])
         gl.glDeleteProgram(self.program)

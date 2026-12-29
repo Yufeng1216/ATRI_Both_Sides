@@ -84,7 +84,7 @@ import yaml
 import live2d.v3 as live2d
 from live2d.v3 import StandardParams
 from live2d.utils.lipsync import WavHandler
-from PyQt5.QtCore import Qt, QTimer, QPoint, QObject, pyqtSignal
+from PyQt5.QtCore import Qt, QTimer, QPoint, QRect, QObject, pyqtSignal
 from PyQt5.QtGui import QCursor, QIcon, QSurfaceFormat
 from PyQt5.QtWidgets import (
     QApplication, QInputDialog, QLabel, QOpenGLWidget,
@@ -292,6 +292,7 @@ class AtriWidget(QOpenGLWidget):
         self.veiled = False  # the 3D body is still being read: Live2D is seen meanwhile
         self._gone, self._last_frame = [], None  # bodies to be cleared away with the GL context at hand
         self.feet_x = FEET_CENTER_X
+        self._plain = None  # how wide and high her window is by itself, while there is room for two in it
         self._size = None  # (height given by _fit, how much larger than in the settings)
         self.setMouseTracking(True)
         self._rub_dir = 0
@@ -343,6 +344,25 @@ class AtriWidget(QOpenGLWidget):
         self._size = h, grown
         self.moved.emit()
         self.update()
+
+    def place(self):
+        """Where she is on the screen: her window, without the room for a friend (body3d/duet.py)."""
+        g = self.geometry()
+        if self._plain:
+            w, h = self._plain
+            return QRect(g.x() + (g.width() - w) // 2, g.y() + g.height() - h, w, h)
+        return g
+
+    def room(self, wide=None, high=None):
+        """Room for two round her, so many metres wide and high, or (without) her own window again. She herself neither moves nor changes her size."""
+        g = self.place()
+        self._plain = None
+        if wide:
+            from body3d.body import TALL
+            self._plain = g.width(), g.height()
+            w, h = g.width() + 2 * round((wide / TALL * g.height() - g.width()) / 2), round(high / TALL * g.height())
+            g = QRect(g.x() - (w - g.width()) // 2, g.y() + g.height() - h, w, h)
+        self.setGeometry(g)
 
     def _frame(self):
         now = time.time()
@@ -543,6 +563,8 @@ class AtriWidget(QOpenGLWidget):
         self.menu_requested.emit(e.globalPos())
 
     def wheelEvent(self, e):
+        if self._plain:
+            return  # not while there are two in it
         factor = 1.08 if e.angleDelta().y() > 0 else 1 / 1.08
         shape = self._shape()  # not that of the window: rounded each time, it would drift
         h = round(max(180, min(1000, self.height() * shape * factor)) / shape)
@@ -635,6 +657,7 @@ class Atri(QObject):
         self.modes = modes.Modes(self, config)  # 换模型 (modes.py): menu, phone page, or she herself
         self.phone = PhoneCall(self, config)  # 手机通话 (phone_call.py)
         self.home.visited.connect(self.phone.home_changed)
+        self.asked_for = ""  # your last words
         self.form = Form(self, config)  # Live2D or 3D (form.py); the menus ask it
         self.menus = Menus(self, config, CLIP_TASKS)  # right-click and tray menus (menus.py)
 
@@ -840,7 +863,7 @@ class Atri(QObject):
         if self.gated:
             return
         if not self.history.isVisible():
-            area, pg = self._screen_area(), self.avatar.geometry()
+            area, pg = self._screen_area(), self.avatar.place()
             frame = self.history.frameGeometry()  # includes the title bar
             x = pg.left() - frame.width() - 6
             if x < area.left():
@@ -852,7 +875,7 @@ class Atri(QObject):
         self.history.log.verticalScrollBar().setValue(self.history.log.verticalScrollBar().maximum())
 
     def _screen_area(self):
-        screen = self.app.screenAt(self.avatar.geometry().center()) or self.app.primaryScreen()
+        screen = self.app.screenAt(self.avatar.place().center()) or self.app.primaryScreen()
         return screen.availableGeometry()
 
     def _reposition(self):
@@ -863,7 +886,7 @@ class Atri(QObject):
 
     def place_input(self):
         """Centre the bar under her feet; if that is off screen, overlap her feet instead."""
-        area, pg = self._screen_area(), self.avatar.geometry()
+        area, pg = self._screen_area(), self.avatar.place()
         if self.call.active:  # on a call the phone pill sits alone, centred under her feet
             w = VoiceIsland.WIDTHS["call"]
             cx = pg.left() + int(pg.width() * self.avatar.feet_x)
@@ -886,7 +909,7 @@ class Atri(QObject):
             self.island.place(x - 6, iy, anchor_left=False)
 
     def _place_bubble(self):
-        area, pg = self._screen_area(), self.avatar.geometry()
+        area, pg = self._screen_area(), self.avatar.place()
         bx = pg.center().x() - self.bubble.width() // 2
         by = pg.top() + int(pg.height() * 0.05) - self.bubble.height()
         bx = min(max(bx, area.left()), area.right() - self.bubble.width())
@@ -990,6 +1013,7 @@ class Atri(QObject):
             self.history.add_line(config["user_name"], display)
             # "（摸了摸你的头）", "（翻译剪贴板：…）": things ATRI writes herself, not words.
             if display and not display.startswith("（"):
+                self.asked_for = display
                 self._danmaku(display)
                 self.home.heard_you(display)
                 self._mood_changed(self.mood.on_user_text(display))
@@ -1216,7 +1240,7 @@ class Atri(QObject):
                                f"不要重复你之前说过的句子。{silence.MAY}）")
 
     def _on_poke(self, region):
-        if self.gated:
+        if self.gated or region == "friend":
             return  # no reactions before the start-up question is answered
         self._touch(region, reply_cooldown=4)
 
@@ -1232,7 +1256,7 @@ class Atri(QObject):
         days = anniversary_prompt(self.state.get("anniversaries", []), self.state.get("first_met"))
         if days:
             parts.append(days)
-        parts += [self.phone.context(), self.modes.context()]
+        parts += [self.phone.context(), self.modes.context(), self.form.context()]
         parts += [b.context() for b in self.behaviors]
         parts = [x for x in parts if x]
         return "\n".join(parts)
@@ -1248,7 +1272,7 @@ class Atri(QObject):
         """Show affection and mood beside her head without touching her speech bubble."""
         text = self.mood.status_line()
         self.history.add_line("系统", text.replace("\n", "；"))
-        pg = self.avatar.geometry()
+        pg = self.avatar.place()
         self._float(text, QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.top() + int(pg.height() * 0.32)),
                     rise=60, seconds=4.5, size=13, end_scale=0.9)
 
@@ -1274,7 +1298,7 @@ class Atri(QObject):
     def _note(self, text):
         """A short status line: in the bubble when she is quiet, floating when she talks."""
         if self._busy():
-            pg = self.avatar.geometry()
+            pg = self.avatar.place()
             self._float(text, QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.top() + int(pg.height() * 0.35)),
                         rise=50, seconds=3.0, size=13, end_scale=0.9)
         else:
@@ -1289,7 +1313,7 @@ class Atri(QObject):
             g = self.input_bar.geometry()
             center = QPoint(g.center().x(), g.top() - 18)
         else:
-            pg = self.avatar.geometry()
+            pg = self.avatar.place()
             center = QPoint(pg.left() + int(pg.width() * self.avatar.feet_x), pg.bottom() - 30)
         short = text if len(text) <= 30 else text[:29] + "…"
         self._float(short, center, rise=170, seconds=2.8, size=14)
@@ -1298,7 +1322,7 @@ class Atri(QObject):
         """♥ +2 / ♥ -1 near her chest when affection moves noticeably."""
         if abs(delta) < 1.5:
             return
-        pg = self.avatar.geometry()
+        pg = self.avatar.place()
         center = QPoint(pg.left() + int(pg.width() * (self.avatar.feet_x + 0.12)), pg.top() + int(pg.height() * 0.38))
         color = (255, 120, 150) if delta > 0 else (170, 170, 185)
         self._float(f"♥ {delta:+.0f}", center, rise=70, seconds=1.8, size=16, color=color, pill=False, end_scale=0.8)
@@ -1389,7 +1413,7 @@ class Atri(QObject):
     def set_outfit(self, name, save=True, animate=True):
         name = outfits.named(name) or outfits.everyday()  # e.g. an outfit saved in state.json that no longer exists
         if animate and config.get("outfit_smoke", True) and self.avatar.isVisible() and name != self.avatar.outfit.name:
-            self.smoke.play(self.avatar.geometry, lambda: self.avatar.outfit.set_outfit(name))  # changes behind the smoke
+            self.smoke.play(self.avatar.place, lambda: self.avatar.outfit.set_outfit(name))  # changes behind the smoke
         else:
             self.avatar.outfit.set_outfit(name)
         self.form.wears(name)

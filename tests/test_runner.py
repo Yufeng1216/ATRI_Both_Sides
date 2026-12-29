@@ -52,7 +52,7 @@ class FakeAvatar:
         from PyQt5.QtCore import QRect
         self.faces, self.actions, self.rect = [], [], QRect(800, 300, 300, 400)
 
-    def geometry(self):
+    def place(self):
         return self.rect
 
     def set_expression(self, name, **_):

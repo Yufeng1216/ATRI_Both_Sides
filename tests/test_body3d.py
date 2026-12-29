@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import types
 import unittest
 from unittest import mock
@@ -18,7 +19,7 @@ import motions  # noqa: E402
 import outfits  # noqa: E402
 import reactions  # noqa: E402
 import silence  # noqa: E402
-from body3d import acts, ledges, pack  # noqa: E402
+from body3d import acts, duet, friends, ledges, pack  # noqa: E402
 from body3d.avatar import Acts  # noqa: E402
 from body3d.body import FEET, SEAT, Body, Now  # noqa: E402
 import numpy as np  # noqa: E402
@@ -509,6 +510,99 @@ for wears in pack.closet():
 """ % m["id"]
             out = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=90)
             self.assertEqual(out.returncode, 0, m["id"] + out.stderr[-900:])
+
+
+class DuetTest(unittest.TestCase):
+    """A friend drops in for a moment (body3d/duet.py)."""
+
+    def test_nobody_leaps_and_both_hands_are_where_they_meet(self):
+        for kind in duet.LONG:
+            for size in friends.SIZE.values():
+                for side in (1, -1):
+                    was = None
+                    for i in range(int(duet.ends(kind) * 60)):
+                        now = duet.script(kind, i / 60, side, size)
+                        if was:
+                            for a, b in zip(was, now):
+                                self.assertLess(math.hypot(a.x - b.x, a.z - b.z), 0.03, (kind, i / 60))
+                                self.assertLess(abs(math.remainder(a.way - b.way, 2 * math.pi)), 1.2, (kind, i / 60))    # (she turns there by and by: body.py)
+                                self.assertTrue(all(abs(a.hands[o][1] - b.hands[o][1]) < 0.05 for o in set(a.hands) & set(b.hands)))
+                        was = now
+                    self.assertEqual((now[0].x, now[0].z), (0.0, 0.0))    # she stands where she stood
+                    self.assertAlmostEqual(now[0].way, 0.0, 2)
+        she, friend = duet.script("dance", duet.COMES + duet.WALKS + 4, 1, 1.07)
+        for hers, theirs in (("left", "right"), ("right", "left")):
+            self.assertLess(math.dist(she.hands[hers][0], friend.hands[theirs][0]), 0.13)
+
+    @unittest.skipUnless(friends.there() and pack.there(), "the models are not here")
+    def test_a_hand_goes_where_it_is_told(self):
+        for who in friends.there():
+            with mock.patch.object(pack.Dress, "_picture", staticmethod(lambda name: None)):
+                dress = pack.Dress(friends.wears(who), who)
+            b, now = Body(pack.Moves(), friends.faces(who)), Now()
+            b.wear(dress)
+            now.still = True
+            self.assertLessEqual({k for f in ("开心", "温柔", "大笑", "期待") for k in acts.FACES[f]} - set(b.look["face"].looks), {"星星眼1"})
+            spot = (0.12, 0.72, 0.22)
+            b.hands = {"left": (spot, 1.0, (0.0, 0.0, 1.0), (0.0, -1.0, 0.0), 0.0)}
+            for _ in range(40):
+                b.tick(now, 1 / 30)
+            hand = dress.human["leftHand"]
+            self.assertLess(math.dist(b.rig.P[hand], spot), 0.01)
+            turned = b.rig.W[hand]
+            self.assertAlmostEqual(abs(np.linalg.det(turned)), 1.0, 4)
+
+    def test_what_a_friend_wears_goes_with_the_season(self):
+        for who in friends.there():
+            with open(os.path.join(friends.FOLDER, who + ".closet.json"), encoding="utf-8") as f:
+                closet = json.load(f)
+            for month in range(1, 13):
+                for day in (3, 12, 21, 27):
+                    at = time.struct_time((2027, month, day, 12, 0, 0, 0, month * 30 + day, 0))
+                    o = closet[friends.wears(who, at) or "original"]
+                    self.assertNotIn(o["group"], ("睡衣居家", "运动"))
+                    if month in (12, 1, 2) and not (month == 12 and day == 21):
+                        self.assertGreater(o["sleeve"], 0.3, (who, month, o["name"]))
+                    self.assertEqual(friends.wears(who, at), friends.wears(who, at))
+
+    def visit(self, **more):
+        said = []
+        solid = types.SimpleNamespace(avatar=types.SimpleNamespace(x=lambda: 100, y=lambda: 200, width=lambda: 800, height=lambda: 600), kept=(None,),
+                                      body=types.SimpleNamespace(rig=types.SimpleNamespace(P={0: (0, 0.98, 0)}), dress=types.SimpleNamespace(human={"head": 0})))
+        with mock.patch.object(duet.Duet, "_read", lambda self: None):
+            d = duet.Duet(solid, "pat", "eku", lambda where, then: said.append((where(), then)))
+        d.body = types.SimpleNamespace(tick=lambda now, dt: None, facing=0.0)
+        d.begin(1)
+        return d, said
+
+    def test_she_comes_and_goes_in_a_puff_of_smoke(self):
+        d, puffs = self.visit()
+        now, seen = Now(), 0
+        for i in range(int(duet.ends("pat") * 30) + 1):
+            now.small = {}
+            d.step(now, 1 / 30)
+            seen += d.seen
+        self.assertEqual(len(puffs), 2)
+        self.assertGreater(seen, 200)
+        self.assertGreater(puffs[0][0][0], 500)    # to the right of the middle of the window
+        puffs[1][1]()
+        self.assertTrue(d.over and not d.seen and not d.on)
+
+    def test_taken_up_by_the_mouse_the_friend_is_gone(self):
+        d, puffs = self.visit()
+        d.step(Now(), 1 / 30)
+        d.cut()
+        d.cut()
+        self.assertEqual(len(puffs), 2)
+        puffs[1][1]()
+        self.assertFalse(d.on)
+
+    def test_a_friend_is_one_of_the_things_she_does_by_herself(self):
+        came = []
+        stroll = Stroll(Window(700), lambda: StrollTest.ONE, lambda alone: True, seen=lambda: [], friend=lambda: came.append(1) or True)
+        self.assertTrue(stroll.go("friend"))
+        self.assertEqual((came, stroll.on), ([1], False))
+        self.assertFalse(Stroll(Window(700), lambda: StrollTest.ONE, lambda alone: True, seen=lambda: []).go("friend"))
 
 
 class BodyTest(unittest.TestCase):

@@ -275,7 +275,7 @@ class RunnerPlay(Behavior):
 
     def _place(self):
         """Beside her, at about her waist, on whichever side has room."""
-        pg = self.host.avatar.geometry()
+        pg = self.host.avatar.place()
         screen = QApplication.screenAt(pg.center()) or QApplication.primaryScreen()
         area = screen.availableGeometry()
         x = pg.left() - WIDTH + int(pg.width() * 0.25)

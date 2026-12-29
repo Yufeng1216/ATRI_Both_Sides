@@ -147,7 +147,7 @@ class HomeTest(unittest.TestCase):
                                  asks_tools=[], ask=None, persona="P", lived=self.lived.append)
         h = self.host = SimpleNamespace(
             engine=engine, floor=SimpleNamespace(last=0.0), last_activity=time.time(), state={}, gated=False,
-            avatar=SimpleNamespace(geometry=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
+            avatar=SimpleNamespace(place=lambda: QRect(500, 300, 200, 300)), save_state=lambda: None,
             ears=SimpleNamespace(listening=False), input_bar=SimpleNamespace(isVisible=lambda: False),
             visible=lambda: self.shown[0], busy=lambda: False, typing=lambda: False, on_call=lambda: False,
             on_phone=lambda: False, hush=lambda: None, system_line=lambda t: None, on_status=lambda t: None,
