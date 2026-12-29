@@ -331,22 +331,29 @@ class AtriWidget(QOpenGLWidget):
     def _shape(self):
         return self.solid.WIDE if self.solid is not None and not self.veiled else self.SHAPE
 
-    def _fit(self):
-        """A window of the right shape round the same feet."""
+    def _fitting(self):
+        """A window of the right shape for the body she has, or is about to show, round the same feet; and how much the wheel has made of her."""
         solid, pg = self.solid, self.geometry()
-        high, shape = float(config["avatar_tall"]), self._shape()
+        high, shape = float(config["avatar_tall"]), solid.WIDE if solid else self.SHAPE
         grown = self._size[1] if self._size else pg.height() / high  # what the wheel has made of her
         if self._size and abs(pg.height() - self._size[0]) > 1:
             grown *= pg.height() / self._size[0]
         h = round(high * grown * (solid.HIGH if solid else 1.0))
         w, feet = round(h * shape), pg.left() + pg.width() * (FEET_CENTER_X if solid else 0.5)
-        self.setGeometry(round(feet - w * self.feet_x), pg.bottom() + 1 - h, w, h)
-        self._size = h, grown
+        return QRect(round(feet - w * self.feet_x), pg.bottom() + 1 - h, w, h), grown
+
+    def _fit(self):
+        place, grown = self._fitting()
+        self.setGeometry(place)
+        self._size = place.height(), grown
         self.moved.emit()
         self.update()
 
-    def place(self):
-        """Where she is on the screen: her window, without the room for a friend (body3d/duet.py)."""
+    def place(self, coming=False):
+        """Where she is on the screen: her window, without the room for a friend (body3d/duet.py). coming: where her 3D body will
+        be that still waits to be shown, so that the smoke lies there from the start and does not shift as her window becomes larger."""
+        if coming and self.veiled:
+            return self._fitting()[0]
         g = self.geometry()
         if self._plain:
             w, h = self._plain

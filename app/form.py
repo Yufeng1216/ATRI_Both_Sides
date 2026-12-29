@@ -71,7 +71,7 @@ class Form:
         """She has been read: out of a puff of smoke, as when she changes clothes."""
         a = self.host.avatar
         if self.config.get("outfit_smoke", True) and a.isVisible():
-            self.host.smoke.play(a.geometry, a.unveil)
+            self.host.smoke.play(lambda: a.place(coming=True), a.unveil)
         else:
             a.unveil()
 

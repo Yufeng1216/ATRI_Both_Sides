@@ -19,6 +19,7 @@ import motions  # noqa: E402
 import outfits  # noqa: E402
 import reactions  # noqa: E402
 import silence  # noqa: E402
+from PyQt5.QtCore import QRect  # noqa: E402
 from body3d import acts, duet, friends, ledges, pack  # noqa: E402
 from body3d.avatar import Acts  # noqa: E402
 from body3d.body import FEET, SEAT, Body, Now  # noqa: E402
@@ -361,6 +362,22 @@ class StrollTest(unittest.TestCase):
             self.assertTrue(s.outing())
 
 
+class SmokeTest(unittest.TestCase):
+    def test_the_cloud_she_comes_in_as_3d_lies_where_her_window_will_be(self):
+        import moved
+        self.app = moved.application(sys.argv)
+        import gui
+        w = types.SimpleNamespace(solid=types.SimpleNamespace(WIDE=0.88, HIGH=1.237), SHAPE=0.75, feet_x=0.5, veiled=True, _size=None, _plain=None, now=QRect(900, 600, 291, 388),
+                                  moved=types.SimpleNamespace(emit=lambda: None), update=lambda: None)
+        w.geometry, w.setGeometry = lambda: w.now, lambda g: setattr(w, "now", g)
+        w._fitting, w._fit = lambda: gui.AtriWidget._fitting(w), lambda: gui.AtriWidget._fit(w)
+        place = lambda: gui.AtriWidget.place(w, coming=True)  # noqa: E731
+        before = place()
+        self.assertGreater(before.height(), 388)
+        gui.AtriWidget.unveil(w)
+        self.assertEqual((place(), w.now), (before, before))
+
+
 class GateTest(unittest.TestCase):
     def test_the_start_up_question_is_asked_by_live2d(self):
         from form import Form
@@ -567,10 +584,10 @@ class DuetTest(unittest.TestCase):
 
     def visit(self, **more):
         said = []
-        solid = types.SimpleNamespace(avatar=types.SimpleNamespace(x=lambda: 100, y=lambda: 200, width=lambda: 800, height=lambda: 600), kept=(None,),
+        solid = types.SimpleNamespace(avatar=types.SimpleNamespace(place=lambda: QRect(300, 200, 400, 500)), kept=(None,),
                                       body=types.SimpleNamespace(rig=types.SimpleNamespace(P={0: (0, 0.98, 0)}), dress=types.SimpleNamespace(human={"head": 0})))
         with mock.patch.object(duet.Duet, "_read", lambda self: None):
-            d = duet.Duet(solid, "pat", "eku", lambda where, then: said.append((where(), then)))
+            d = duet.Duet(solid, "pat", "eku", lambda where, then: said.append((where(), then, where)))
         d.body = types.SimpleNamespace(tick=lambda now, dt: None, facing=0.0)
         d.begin(1)
         return d, said
@@ -585,6 +602,7 @@ class DuetTest(unittest.TestCase):
         self.assertEqual(len(puffs), 2)
         self.assertGreater(seen, 200)
         self.assertGreater(puffs[0][0][0], 500)    # to the right of the middle of the window
+        self.assertEqual(puffs[0][0], puffs[0][2]())    # and the smoke stays where she came, whatever way she has gone since
         puffs[1][1]()
         self.assertTrue(d.over and not d.seen and not d.on)
 

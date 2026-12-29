@@ -7,7 +7,7 @@ import math
 import threading
 
 from . import friends, pack
-from .body import FEET, Body, Now, soft
+from .body import FEET, TALL, Body, Now, soft
 
 WIDE, HIGH = 2.8, 1.95          # her window meanwhile (metres)
 PALM = 0.055                    # from the wrist to the middle of the palm
@@ -136,23 +136,27 @@ class Duet:
     def on(self):
         return self.t is not None and not self.over
 
-    def _where(self):
-        """The friend, on the screen."""
-        a = self.solid.avatar
-        m = a.height() / HIGH
-        return a.x() + a.width() / 2 + self.one.x * m, a.y() + a.height() - FEET * m, 0.55 * self.size * m, 1.2 * self.size * m
+    def _smoke(self, then):
+        """A puff where the friend is now. It stays there: neither her next step nor the window that becomes smaller takes it along, only ATRI herself."""
+        x = self.one.x
+
+        def where():
+            g = self.solid.avatar.place()
+            m = g.height() / TALL
+            return g.x() + g.width() / 2 + x * m, g.y() + g.height() - FEET * m, 0.55 * self.size * m, 1.2 * self.size * m
+        self.puff(where, then)
 
     def begin(self, side):
         """She is read, and there is room for two in the window: in with her."""
         self.t, self.side, self.one = 0.0, side, script(self.kind, 0.0, side, self.size)[1]
         self.body.facing = self.one.way
-        self.puff(self._where, lambda: None)
+        self._smoke(lambda: None)
 
     def cut(self):
         """Something else is going on: off she goes, with a puff."""
         if self.on and not self.leaving:
             self.leaving = True
-            self.puff(self._where, self.gone)
+            self._smoke(self.gone)
 
     def gone(self):
         self.seen, self.over = False, True
