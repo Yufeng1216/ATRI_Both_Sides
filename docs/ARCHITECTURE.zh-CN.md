@@ -6,8 +6,8 @@
 
 项目分两半，共用同一个 ATRI、同一份聊天记录和记忆：
 
-- **表 · 桌面**：一个 Python 程序（`app/`），用 PyQt5 和 Live2D 把她画在桌面上。
-- **里 · Home**：一个 3D 世界（`home/`），由 Node.js、一个只在本机的 Minecraft 服务器和一个 Edge 窗口组成。你或她进去时才启动。
+- **桌面**：一个 Python 程序（`app/`），用 PyQt5 和 Live2D 把她画在桌面上。
+- **Home**：一个 3D 世界（`home/`），由 Node.js、一个只在本机的 Minecraft 服务器和一个 Edge 窗口组成。你或她进去时才启动。
 
 **你说一句话，会发生什么**
 
@@ -29,7 +29,7 @@
 | 位置 | 内容 |
 |---|---|
 | `app/` | 桌面程序。`gui.py` 是入口，`features/` 是她主动做的事 |
-| `home/` | 里世界。`*.js` 是世界里的规则，`page/` 是窗口里的画面，`residents/` 是居民 |
+| `home/` | Home 这个 3D 世界。`*.js` 是世界里的规则，`page/` 是窗口里的画面，`residents/` 是居民 |
 | `personas/` | 她的人设，改完重启就生效 |
 | `ollama/` | 本地模型的配方 |
 | `assets/` | Live2D 模型和图标 |
