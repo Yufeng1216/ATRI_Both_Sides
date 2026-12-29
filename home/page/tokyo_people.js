@@ -5,8 +5,8 @@
 'use strict'
 const Folk = (() => {
   const { sin, cos } = Math
-  const TALL = 1.32 // grown-ups are taller than you (measure.js)
-  // name: [the picture's width, height, how many blocks tall, times TALL]
+  const TALL = 1.08 // blocks to a metre, as for the residents and the passers-by (measure.js)
+  // name: [the picture's width, height, how many metres tall]
   const WHO = {
     detective: [179, 522, 1.14], foxboy: [268, 777, 1.6], pirate: [349, 844, 1.72], moon: [381, 793, 1.62], fighter: [340, 901, 1.86], slayer: [284, 773, 1.66], singer: [355, 757, 1.6], knight: [408, 788, 1.64], sorcerer: [305, 849, 1.86], pilot: [188, 756, 1.56],
     hokusai: [276, 723, 1.6], nobunaga: [347, 776, 1.78], soseki: [215, 736, 1.68], murasaki: [400, 708, 1.6], musashi: [320, 778, 1.8], basho: [273, 715, 1.6], sumo: [300, 757, 1.84], miko: [232, 704, 1.58], kimono: [339, 788, 1.72], happi: [316, 751, 1.72],
@@ -36,7 +36,7 @@ const Folk = (() => {
   const eye = new THREE.Vector3(); const back = new THREE.Matrix4()
   // One card at (x, z) of the mover's own; it is turned on its foot, never tipped.
   F.card = (root, who, x, z) => {
-    const [w, h, size] = WHO[who]; const tall = size * TALL; const m = new THREE.Mesh(new THREE.PlaneGeometry(tall * w / h, tall), paper(who)); m.geometry.translate(0, tall / 2 - 0.02, 0); m.position.set(x, 0.03, z); root.add(m); root.add(Shapes.form((f) => f.shade(size < 1.12 && w > 240 ? 0.55 : 0.38, x, z, 0.24))); return m
+    const [w, h, size] = WHO[who]; const tall = size * TALL; const m = new THREE.Mesh(new THREE.PlaneGeometry(tall * w / h, tall), paper(who)); m.geometry.translate(0, tall / 2 - 0.02, 0); m.position.set(x, 0.03, z); root.add(m); root.add(Shapes.form((f) => f.shade(size < 1.12 && w > 240 ? 0.45 : 0.31, x, z, 0.24))); return m
   }
   // They breathe and sway a little. i: so that they do not do it together
   F.face = (root, cards, i = 0) => {
