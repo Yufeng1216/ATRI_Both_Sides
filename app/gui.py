@@ -1448,7 +1448,8 @@ class Atri(QObject):
             return
         if self._busy() or self.avatar.anim.busy(now) or now < self.next_idle_anim:
             return
-        self.avatar.play(pick_idle_action(hour))
+        action = pick_idle_action(hour)
+        self.avatar.play(self.avatar.solid.idle(action) if self.avatar.solid is not None else action)
         self.next_idle_anim = now + random.uniform(10, 25)
 
     def show_preview(self):

@@ -109,7 +109,7 @@ HINTS = {
     "挥手": "打招呼、说再见", "双手挥手": "很高兴地两只手一起挥", "招手": "叫主人过来", "拍手": "鼓掌、开心", "转圈": "转一圈，给主人看衣服", "跳舞": "跳一小段舞", "拍手小跳": "高兴得边拍手边跳",
     "比心": "用手比一颗心", "捧脸": "双手捧着脸，陶醉", "托腮": "托着脸歪头想", "背手": "把手背在身后，乖巧", "抱胳膊": "抱着胳膊，傲娇、等着", "叉腰": "叉着腰，神气", "加油": "握紧双拳给主人打气",
     "挠头": "不好意思地挠头", "捂嘴": "捂着嘴吃惊", "指路": "伸手指向一边，请看这边", "打电话": "把手放在耳边讲电话", "晚安": "合手说晚安", "坐下": "在地上坐一会儿", "蹲下": "蹲下来看",
-    "吃东西": "拿着东西吃一口、喝一口", "走走": "在屏幕上走一走", "跑过来": "在屏幕上小跑一段",
+    "吃东西": "拿着东西吃一口、喝一口", "走走": "在屏幕上走一走", "跑过来": "跑到主人的鼠标旁边", "坐上窗口": "跳到主人的窗口上沿，坐在那里", "跳下来": "从窗口上跳下来",
 }
 NOT_HERE = ("YES枕头", "NO枕头", "小鸟", "螃蟹")  # things of the Live2D picture
 
@@ -120,6 +120,7 @@ STAND = _motions.get("stand", [""])[0]
 IDLE, TALK = _motions.get("idle") or [STAND], _motions.get("talk") or [STAND]
 WALK = _motions.get("walk") or [STAND]
 WALK_LATE, RUN = _motions.get("walk_late") or WALK, _motions.get("run") or WALK
+SEAT = _motions.get("seat") or []   # sitting as on a chair, her legs hanging: on the edge of a window (stroll.py)
 CLIPS = {n: a["clips"] for n, a in _acts.items() if a.get("clips")}
 ROUND = {c for a in _acts.values() if a.get("again") for c in a["clips"]}  # short ones that may go round again
 ANGLES = {n: a["angle"] for n, a in _acts.items() if "angle" in a}  # degrees she stands off from the front of the screen (+: to the right)
@@ -128,7 +129,8 @@ INWARD = {n for n, a in _acts.items() if a.get("inward")}           # to whichev
 LOOKS = {n: a["look"] for n, a in _acts.items() if a.get("look")}   # what it does to her face
 FACES = _M.get("faces", {})                                         # expression (motions.py) → {look in her files: how much}
 CLOSED = set(_M.get("closed", ()))                                  # looks whose eyes are shut already
-STROLLS = {n: run for n, run in (("走走", False), ("跑过来", True)) if _motions.get("walk")}  # these move her window (stroll.py); value: whether she runs
+STROLLS = {n: how for n, how in (("走走", "walk"), ("跑过来", "run"), ("坐上窗口", "seat"), ("跳下来", "down"))
+           if _motions.get("walk") and (SEAT or how in ("walk", "run"))}  # these move her window (stroll.py)
 
 
 def _table():
@@ -150,11 +152,14 @@ def _table():
 
 ACTIONS = _table()
 ON_HER_FEET = set(OWN) | set(STROLLS)  # these are done standing: from the ground she gets up first
+# and for these she comes down from the edge of a window; everything else she does up there with her arms and her head
+GROUND = set(SLOW) | {"蹦跳", "跳起来", "转圈", "跳舞", "拍手小跳", "踏步", "单脚站", "踮脚", "踢腿", "跺脚", "鞠躬", "并腿", "后退", "靠栏杆", "起身", "起床", "浇花"}
+UP_THERE = [n for n in ("歪头", "点头", "晃腿", "东张西望", "托腮", "抬头", "挥手", "呆毛摇") if n in ACTIONS]   # what she does by herself in place of those
 # for what she has not got: the nearest of what she has
 NEAR = {"YES枕头": ["点头"], "NO枕头": ["摇头"], "小鸟": ["抬头"], "螃蟹": ["蹲下", "低头"], "挥手": ["招手", "双手挥手", "摇摆"], "双手挥手": ["挥手", "蹦跳"], "招手": ["挥手", "凑近"], "拍手": ["蹦跳"],
         "跳舞": ["转圈"], "拍手小跳": ["拍手", "蹦跳"], "比心": ["心跳"], "捧脸": ["托腮", "心跳"], "托腮": ["捧脸", "歪头"], "背手": ["扭捏"], "抱胳膊": ["叉腰", "挺胸"], "叉腰": ["抱胳膊", "挺胸"],
         "加油": ["拍手", "蹦跳"], "挠头": ["扭捏"], "捂嘴": ["惊吓"], "指路": ["招手", "偷看"], "打电话": ["托腮", "歪头"], "晚安": ["闭眼"], "坐下": ["蹲下", "晃腿"], "蹲下": ["低头"], "吃东西": ["点头"],
-        "走走": ["踏步"], "跑过来": ["踏步"]}
+        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"]}
 INSTEAD = {n: next((m for m in near if m in ACTIONS), "") for n, near in NEAR.items() if n not in ACTIONS}
 
 # ----- like a young lady: of what she can do she takes the graceful rather than the rough -----

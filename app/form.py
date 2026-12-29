@@ -42,10 +42,14 @@ class Form:
         if night is None:
             night = outfits.is_for_night(h.avatar.outfit.name)
         motions.use(which)
+        if h.avatar.solid is not None:
+            h.avatar.solid.stroll.leave()
         solid = None
         if which == "3d":
             from body3d.avatar import Solid
-            solid = Solid(h.avatar, h._screen_area, self.may_walk)
+            from body3d.ledges import windows
+            solid = Solid(h.avatar, h._screen_area, self.may_walk, areas=lambda: [s.availableGeometry() for s in h.app.screens()], mouse=self._mouse,
+                          seen=lambda: windows() if h.avatar.devicePixelRatioF() == 1 else [])  # (Windows counts in points of the screen)
         h.avatar.wear_body(solid)
         if h.preview is not None:
             h.preview.close()
@@ -97,6 +101,11 @@ class Form:
         self.host.save_state()
         if not on and self.host.avatar.solid is not None:
             self.host.avatar.solid.stroll.stop()
+
+    def _mouse(self):
+        from PyQt5.QtGui import QCursor
+        p = QCursor.pos()
+        return p.x(), p.y()
 
     def may_walk(self, alone):
         """alone: she sets out of her own accord, so only when nothing at all is going on; else whether she may go on."""

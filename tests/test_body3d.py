@@ -18,9 +18,9 @@ import motions  # noqa: E402
 import outfits  # noqa: E402
 import reactions  # noqa: E402
 import silence  # noqa: E402
-from body3d import acts, pack  # noqa: E402
+from body3d import acts, ledges, pack  # noqa: E402
 from body3d.avatar import Acts  # noqa: E402
-from body3d.body import Body, Now  # noqa: E402
+from body3d.body import FEET, SEAT, Body, Now  # noqa: E402
 import numpy as np  # noqa: E402
 from body3d.rig import local, matrices  # noqa: E402
 from body3d.stroll import SIDE, Stroll  # noqa: E402
@@ -208,46 +208,156 @@ class FlatTest(unittest.TestCase):
 
 
 class Window:
-    def __init__(self, x):
-        self.at, self.moved = x, types.SimpleNamespace(emit=lambda: None)
+    """Her window: 440 by 500, so that a metre is 312 points; her soles are 41 over its lower edge."""
+    _press_global, _dragged = None, False
 
-    x, y = lambda s: s.at, lambda s: 500
-    width, height = lambda s: 500, lambda s: 550
+    def __init__(self, x, y=892):
+        self.at, self.up, self.moved = x, y, types.SimpleNamespace(emit=lambda: None)
+
+    x, y = lambda s: s.at, lambda s: s.up
+    width, height = lambda s: 440, lambda s: 500
 
     def move(self, x, y):
-        self.at = x
+        self.at, self.up = x, y
+
+
+def screen(left, top, right, bottom):
+    return types.SimpleNamespace(left=lambda: left, top=lambda: top, right=lambda: right - 1, bottom=lambda: bottom - 1)
 
 
 class StrollTest(unittest.TestCase):
+    ONE, TWO = screen(0, 0, 2560, 1392), screen(2560, 0, 5120, 1528)
+
+    def one(self, x=700, y=892, seen=(), mouse=None, screens=None, may=lambda alone: True):
+        """(her window, her way about, what is on the screen: change it as you like)"""
+        w, there, screens = Window(x, y), dict(seen), screens or [self.ONE]
+        s = Stroll(w, lambda: next(r for r in screens if r.left() <= w.at + 220 <= r.right() + 1), may, lambda: screens, lambda: mouse, lambda: list(there.items()), there.get)
+        s.next = 1e9
+        return w, s, there
+
+    def run_(self, s, secs, until=lambda: False):
+        """→ where her window was at each moment"""
+        out = []
+        for i in range(int(secs * 60)):
+            s.tick(i / 60, 1 / 60)
+            out.append((s.avatar.at, s.avatar.up))
+            if until():
+                break
+        return out
+
     def test_she_goes_sideways_within_the_screen_and_turns_back(self):
-        area = types.SimpleNamespace(left=lambda: 0, right=lambda: 1920)
-        for start in (0, 700, 1420):
-            for run in (False, True):
-                w = Window(start)
-                s = Stroll(w, lambda: area, lambda alone: True)
-                s.next = 1e9
-                self.assertTrue(s.go(run))
-                right, steps = s.to > start, []
-                for i in range(60 * 30):
-                    s.tick(i / 60, 1 / 60)
-                    if not s.on:
-                        break
-                    self.assertEqual(s.way, SIDE if right else -SIDE)
-                    steps.append(w.at)
-                self.assertFalse(s.on)
-                self.assertEqual((s.pace, s.way), (0.0, 0.0))
-                self.assertTrue(-126 <= min(steps) and max(steps) <= 1920 - 500 + 126)
-                self.assertLess(max(abs(b - a) for a, b in zip(steps, steps[1:])), 14)  # no leap
-                self.assertGreater(abs(w.at - start), 200)
+        for start in (0, 700, 2100):
+            w, s, _ = self.one(start)
+            self.assertTrue(s.go())
+            right = s.to > start + 220
+            while s.on:
+                before = w.at
+                s.tick(0, 1 / 60)
+                self.assertEqual(s.way, (SIDE if right else -SIDE) if s.on else 0.0)
+                self.assertLess(abs(w.at - before), 14)  # no leap
+                self.assertTrue(-111 <= w.at <= 2560 - 440 + 111 and w.up == 892)
+            self.assertEqual((s.pace, s.way), (0.0, 0.0))
+            self.assertGreater(abs(w.at - start), 200)
 
     def test_she_stops_when_something_comes_up_and_keeps_still_on_a_small_screen(self):
         go = [True]
-        s = Stroll(Window(300), lambda: types.SimpleNamespace(left=lambda: 0, right=lambda: 1920), lambda alone: go[0])
+        w, s, _ = self.one(may=lambda alone: go[0])
         s.go()
         go[0] = False
         s.tick(0, 0.02)
         self.assertFalse(s.on)
-        self.assertFalse(Stroll(Window(0), lambda: types.SimpleNamespace(left=lambda: 0, right=lambda: 500), lambda alone: True).go())
+        self.assertFalse(self.one(0, screens=[screen(0, 0, 440, 1392)])[1].go())
+
+    def test_on_to_the_next_screen_and_back_over_the_step_between_them(self):
+        w, s, _ = self.one(2000, screens=[self.ONE, self.TWO])
+        s.home = 2220, 1392
+        s._walk(3500)
+        self.run_(s, 60, lambda: not s.on)
+        self.assertEqual((round(w.at, -1), w.up), (3280, 892))
+        w, s, _ = self.one(3000, 1028, screens=[self.ONE, self.TWO])   # where that one is lower
+        s.home = 3220, 1528
+        s._walk(1500)
+        way = self.run_(s, 60, lambda: not s.on)
+        self.assertEqual((round(w.at, -1), w.up), (1280, 892))
+        self.assertTrue(all(y <= 892 for x, y in way if x + 220 < 2400))
+
+    def test_she_sits_on_a_window_goes_along_with_it_and_comes_down_when_it_is_gone(self):
+        w, s, there = self.one(700, seen={7: (400, 400, 1600, 1200)})
+        self.assertTrue(s.go("seat"))
+        self.run_(s, 40, lambda: bool(s.seat))
+        sits = w.up + 500 - (SEAT + FEET) * s.metre
+        self.assertAlmostEqual(sits, 400, delta=1)
+        self.assertTrue(400 <= w.at + 220 <= 1600)
+        at = w.at, w.up
+        for i in range(10):
+            there[7] = tuple(v + d * (i + 1) for v, d in zip((400, 400, 1600, 1200), (9, 5, 9, 5)))
+            s.tick(0, 1 / 60)
+        self.assertEqual((w.at - at[0], w.up - at[1]), (90, 50))
+        there[8] = (0, 0, 2560, 1392)       # another one is opened over it
+        there_ = [(8, there[8]), (7, there[7])]
+        s.seen = lambda: there_
+        self.run_(s, 5, lambda: not s.seat and not s.on)
+        self.assertEqual((s.seat, w.up), (None, 892))
+        s.seen = lambda: [(7, there[7])]
+        s.go("seat")
+        self.run_(s, 40, lambda: bool(s.seat))
+        there.pop(7)                         # closed
+        fell = self.run_(s, 5, lambda: not s.seat and not s.on)
+        self.assertEqual((w.up, s.wants), (892, "惊吓"))
+        self.assertGreater(len(fell), 15)    # she falls, she is not simply there
+
+    def test_set_down_on_an_edge_she_sits_there_and_elsewhere_she_stays_where_you_put_her(self):
+        w, s, _ = self.one(700, 100, seen={7: (400, 480, 1600, 1200)})
+        s.put()
+        self.assertEqual(s.seat[0], 7)
+        self.run_(s, 400)
+        self.assertEqual(s.seat[0], 7)       # not by herself: you put her there
+        w.move(700, 700)
+        s.put()
+        self.assertEqual((s.seat, s.home, w.up), (None, (920, 1200), 700))
+        w.move(700, 100)
+        s.put()
+        s.leave()
+        self.assertEqual((s.seat, w.up), (None, 700))
+
+    def test_to_the_mouse_and_to_the_side_of_a_window(self):
+        for at, does in (((1800, 1340), "蹲下"), ((1800, 1150), "按按钮"), ((1800, 700), "抬头"), ((1800, 100), "指路")):
+            w, s, _ = self.one(700, mouse=at)
+            self.assertTrue(s.go("mouse"))
+            self.run_(s, 30, lambda: not s.on)
+            self.assertEqual((s.wants, s.side), (does, 1))
+            self.assertAlmostEqual(1800 - w.at - 220, 0.42 * s.metre, delta=6)
+        self.assertFalse(self.one(1450, mouse=(1800, 900))[1].go("mouse"))    # she is there already
+        w, s, _ = self.one(700, seen={7: (1500, 300, 2300, 1300)})
+        self.assertTrue(s.go("poke"))
+        self.run_(s, 30, lambda: not s.on)
+        self.assertEqual((s.wants, s.side), ("按按钮", 1))
+        self.assertAlmostEqual(1500 - w.at - 220, 0.36 * s.metre, delta=6)
+
+    def test_caught_in_the_air_and_let_go_without_a_drag(self):
+        w, s, _ = self.one(700, seen={7: (400, 400, 1600, 1200)})
+        s.go("seat")
+        self.run_(s, 40, lambda: s.air and s.air[4] > 0.4)
+        w._press_global, w._dragged = (0, 0), True
+        self.run_(s, 1)
+        self.assertEqual((s.on, w.up < 892), (False, True))
+        w._press_global, w._dragged = None, False
+        self.run_(s, 4)
+        self.assertEqual((s.on, w.up), (False, 892))
+
+    def test_what_there_is_to_sit_on(self):
+        seen = [(1, (100, 300, 500, 900)), (2, (300, 200, 900, 800)), (3, (0, 210, 1000, 1000))]
+        self.assertEqual(ledges.tops(seen), [(1, 300, 100, 500), (2, 200, 300, 900), (3, 210, 0, 300), (3, 210, 900, 1000)])
+        self.assertEqual(ledges.sides(seen, 700), [(100, 1), (500, -1), (900, -1), (0, 1), (1000, -1)])
+        self.assertTrue(ledges.is_one("Chrome_WidgetWin_1", 0x280100, 1400, 900))
+        for no in (("Progman", 0x200080, 5120, 1600), ("Shell_TrayWnd", 0x88, 2560, 48), ("CEF-OSC-WIDGET", 0x8080080, 2559, 1440), ("HwndWrapper", 0x80008, 645, 567), ("Tiny", 0x100, 100, 40)):
+            self.assertFalse(ledges.is_one(*no), no)
+
+    def test_nothing_to_sit_on_or_to_poke_and_she_walks_instead(self):
+        for _ in range(20):
+            w, s, _ = self.one()
+            self.assertFalse(s.go("seat") or s.go("poke") or s.go("down"))
+            self.assertTrue(s.outing())
 
 
 class GateTest(unittest.TestCase):
@@ -421,6 +531,25 @@ class BodyTest(unittest.TestCase):
         for c in [c for l in (*acts.CLIPS.values(), acts.IDLE, acts.TALK, acts.WALK, acts.WALK_LATE, acts.RUN) for c in l]:
             self.assertIn(c, self.moves.clips)
         self.assertIn("nightgown", pack.closet())
+
+    def test_up_on_a_window_her_legs_hang_whatever_her_arms_do(self):
+        b, now = self.body(), Now()
+        n = b.dress.human
+        now.seat = True
+        for i in range(40 * 9):
+            t = i / 40
+            now.act, now.small = (("挥手", 3.0), {}) if 3 <= t < 6 else (None, {})
+            b.tick(now, 1 / 40)
+            if t > 1.5:
+                self.assertAlmostEqual(b.rig.P[n["hips"]][1], 0.43, delta=0.04)
+                for side in ("left", "right"):
+                    hip, knee, foot = (b.rig.P[n[side + k]] for k in ("UpperLeg", "LowerLeg", "Foot"))
+                    self.assertLess(abs(knee[1] - hip[1]), 0.12)            # thighs level
+                    self.assertGreater(knee[1] - foot[1], 0.2)              # shins down
+                self.assertLess(np.linalg.norm(b.rig.P[n["leftLowerLeg"]] - b.rig.P[n["rightLowerLeg"]]), 0.1)    # her knees together
+                self.assertGreater(abs(b.facing), 0.3)                      # and not straight to the front
+            if t == 4.5:
+                self.assertTrue(b.kind.startswith("挥手"))
 
     def test_from_one_action_to_the_next_without_a_leap_and_back_to_the_front(self):
         b, a, now = self.body(), Acts(), Now()

@@ -1,4 +1,5 @@
 """The 3D body in her window (gui.py: AtriWidget). Reads the files beside the window's own work, then paints a picture whenever it is asked."""
+import random
 import threading
 import time
 
@@ -64,10 +65,11 @@ class Solid:
     HIGH = 1.237     # and higher than that one's, so that she herself is as tall in either form
     FEET_X = 0.5
 
-    def __init__(self, avatar, area, may):
+    def __init__(self, avatar, area, may, **more):
+        """more: areas, mouse (stroll.py)"""
         self.avatar = avatar
         self.anim = Acts()
-        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may)
+        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, **more)
         self.now, self.body, self.painter = Now(), None, None
         self.wanted, self.got, self.failed = "", None, ""
         self.lock, self.last, self.spot, self.push = threading.Lock(), None, None, [0.0, 0.0]
@@ -106,15 +108,24 @@ class Solid:
         if self.body is None:
             return False
         now = self.now
-        begins = self.anim.step(t, self.body.up) if not (self.stroll.on or now.held) else ""
+        s = self.stroll
+        if s.wants and not s.on:
+            self.anim.play(s.wants, t)
+            s.wants = ""
+        elif s.side and not s.on and not self.anim.busy(t):
+            s.side = 0
+        if s.seat and not s.on and not now.held and self.anim.line and self.anim.line[0] in acts.GROUND:
+            s.go("down")  # and does it there
+        begins = self.anim.step(t, self.body.up) if not (s.on or now.held) else ""
         if begins in acts.STROLLS:
             self.stroll.go(acts.STROLLS[begins])
         now.small, dy, scale = self.anim.frame(t)
-        now.small = {**now.small, "_dy": dy, "_scale": scale}
+        now.small = s.small({**now.small, "_dy": dy, "_scale": scale})
         now.act = self.anim.actions[-1] if self.anim.actions else None
         now.look, now.late = self.anim.expr_name, time.localtime(t).tm_hour in (23, 0, 1, 2, 3, 4, 5)
         now.pace, now.way = self.stroll.pace, self.stroll.way
         now.held = bool(self.avatar._dragged and self.avatar._press_global is not None)
+        now.seat, now.side = s.sitting, s.side
         now.gaze = self._gaze(t) if not self.stroll.on else (0.0, 0.0)
         now.inward = 1 if self.avatar.geometry().center().x() < self.stroll.area().center().x() else -1
         now.lips = self._lips()
@@ -181,9 +192,13 @@ class Solid:
         return self.body.region(x, y, a.width(), a.height()) if self.body else "body"
 
     def play(self, name):
-        if self.stroll.on and name not in acts.STROLLS:
+        if self.stroll.to is not None and name not in acts.STROLLS:
             self.stroll.stop()  # she stands still for it
         self.anim.play(name, time.time())
+
+    def idle(self, name):
+        """What she does for no reason: up on a window nothing she would have to come down for."""
+        return random.choice(acts.UP_THERE) if self.stroll.seat and name in acts.GROUND else name
 
     def close(self):
         """With the window's GL context current."""

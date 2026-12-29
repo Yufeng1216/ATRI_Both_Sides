@@ -725,6 +725,10 @@
     "hand_me_down_pajamas": "pajamas"
   },
   "motions": {
+    "seat": [
+      "37",
+      "38"
+    ],
     "stand": [
       "31"
     ],

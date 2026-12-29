@@ -13,8 +13,10 @@ from .rig import EYE, Rig, between, local, matrices, turn
 from .stance import Stance
 
 TALL = 1.60       # metres from the lower to the upper edge of her window: room for her arms over her head
+SEAT = 0.35       # what she sits on is so high over her soles, her legs hanging
 FEET = 0.13       # and under her soles: a foot or a hand put forward is seen lower than the others
 EYES, FAR = 1.02, 5.0   # the onlooker: as high as her face, so many metres off
+ASIDE = 38        # degrees she is turned from the front when she sits on the edge of a window
 BLEND, FAR_BLEND = 0.45, 0.75   # seconds from one motion to the next: where little has to move, and where an arm has half a turn to go
 RUN_OUT = 0.2     # seconds in which the movement she is torn out of comes to rest
 DEG = math.pi / 180
@@ -28,8 +30,9 @@ def soft(a, b, x):
 class Now:
     """What is going on: small = {semantic key: how much} (motions.py), act = (name, when it began) or None, look = which face,
     gaze = where she looks (x to the right, y up, -1..1), lips = {viseme: how much}, talks, late, pace (m/s), way (0 to the front, + to the right),
-    inward (+1: the middle of the screen is to her window's right), held (carried by the mouse), push = how fast she is carried (m/s to the right, up)."""
-    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1
+    inward (+1: the middle of the screen is to her window's right), held (carried by the mouse), push = how fast she is carried (m/s to the right, up),
+    seat: she sits on the edge of a window, side: what she is busy with is to her window's right (1) or left (-1)."""
+    small, act, look, gaze, lips, talks, late, pace, way, held, push, inward, seat, side = {}, None, "平静", (0.0, 0.0), {}, False, False, 0.0, 0.0, False, (0.0, 0.0), 1, False, 0
 
 
 class Body:
@@ -52,6 +55,7 @@ class Body:
         for p in dress.parts:
             if p.name == "face" and self.faces and self.faces[0] == len(p.pos):
                 p.looks = {**p.looks, **self.faces[1]}
+        self.lower = [i for b, i in self.name.items() if b == "hips" or b.endswith(("Leg", "Foot", "Toes"))]
         self.arms, self.stance = Arms(dress, self.name), Stance(dress, self.name)
         self.look = {p.name: p for p in dress.parts if p.looks}
         self.shown, self.last = {}, None
@@ -64,6 +68,8 @@ class Body:
             return ("run", acts.RUN) if now.pace > 1.3 else ("walk", acts.WALK_LATE if now.late else acts.WALK)
         if now.act and acts.CLIPS.get(now.act[0]):
             return f"{now.act[0]}@{now.act[1]:.2f}", acts.CLIPS[now.act[0]]
+        if now.seat:
+            return "seat", acts.SEAT
         if now.act:  # small moves are laid on top of plain standing
             return "stand", [acts.STAND]
         if now.talks:
@@ -95,6 +101,13 @@ class Body:
         """The picture t seconds into her motion: how each bone is turned in its parent, how high her hips are."""
         q, high = self.moves.pose(self.clip, t, loop)
         q = local(q, self.moves.up)
+        if kind == "seat":
+            return self.stance.seated(q), high
+        if self.sits:  # up there her legs go on hanging, whatever her arms do
+            sat, high = self.moves.pose(acts.SEAT[0], t)
+            q = q.copy()
+            q[self.lower] = self.stance.seated(local(sat, self.moves.up))[self.lower]
+            return q, high
         if kind in ("walk", "run", "held") or kind.split("@")[0] in acts.SLOW:
             return q, high
         secs = self.moves.secs(self.clip)
@@ -102,12 +115,12 @@ class Body:
 
     def _motion(self, now, dt):
         kind, clips = self._which(now)
-        had = self.turns, self.high
-        if kind != self.kind or (now.act and kind == "stand" and self.clip not in clips):
+        had, sat, self.sits = (self.turns, self.high), self.sits, bool(now.seat and not now.held)
+        if kind != self.kind or sat != self.sits or (now.act and kind == "stand" and self.clip not in clips):
             self._start(kind, clips)
         go = max(0.6, min(1.9, now.pace / max(0.2, self.pace(self.clip)))) if kind in ("walk", "run") else 0.35 if kind == "held" else 1.0
         self.at += dt * go
-        if self.at >= self.moves.secs(self.clip) and (kind in ("stand", "talk") or len(clips) > 1 and kind in ("walk", "run") and self.at > 5):
+        if self.at >= self.moves.secs(self.clip) and (kind in ("stand", "talk", "seat") or len(clips) > 1 and kind in ("walk", "run") and self.at > 5):
             self._start(kind, clips)
         q, high = self._pose(kind, self.at, loop=not kind.count("@") or self.clip in acts.ROUND)
         self.k = min(1.0, self.k + dt / self.long)
@@ -127,7 +140,7 @@ class Body:
         if had[0] is not None and dt > 0:
             self.going = (np.where((had[0] * q).sum(1, keepdims=True) < 0, -q, q) - had[0]) / dt, (high - had[1]) / dt
 
-    was, level, act_was, glide = None, None, None, None
+    was, level, act_was, glide, sits = None, None, None, None, False
     was_high, long, low, rises = 1.0, BLEND, 0.0, False
     was_ahead = was_aside = now_ahead = now_aside = 0.0
     going = speed = 0.0, 0.0
@@ -153,6 +166,8 @@ class Body:
     def ahead(self, clip):
         """How far her hips and chest stand off from the front in each picture of a motion (radians, to be taken off again), without the
         quick to and fro that belongs to it. A motion in which she turns right round keeps its turn: only where it starts from is taken off."""
+        if self.sits:
+            clip = acts.SEAT[0]
         if clip not in self.off:
             n, two = self.moves.clips[clip]["k"], [self.name["hips"], self.name["chest"]]
             all_ = []
@@ -175,9 +190,14 @@ class Body:
     def _turn(self, now, dt):
         """She turns to the front (or to where she goes) like someone turning: gets going, slows down, and never at a jump."""
         name, aside = now.act[0] if now.act else "", 0.0
+        if self.sits:  # not straight to the front: like a young lady
+            aside = ASIDE * DEG * now.inward
         if name and now.pace <= 0.05 and not now.held:
-            aside = acts.ANGLES.get(name, 0) * DEG * (now.inward if name in acts.INWARD else 1)
-        if now.act or now.pace > 0.05 or now.held:
+            if now.side:
+                aside = 75 * DEG * now.side
+            elif name in acts.ANGLES:
+                aside = acts.ANGLES[name] * DEG * (now.inward if name in acts.INWARD else 1)
+        if now.act or now.pace > 0.05 or now.held or self.sits:
             self.aside = aside
         elif self.kind != "stand" or self.k >= 0.8:  # nothing comes after: she is up again first, then back to the front
             self.aside = 0.0
@@ -242,9 +262,10 @@ class Body:
         """What motions.py says in its few words, on top of the motion."""
         s, n, h = now.small, self.dress.human, self.held
         get = lambda k: s.get(k, 0.0)  # noqa: E731
-        body = 1.0 if self.kind in ("stand", "talk") else 0.35  # a recorded motion has its own way of moving
-        yaw = get("ax") * 1.3 * DEG + self.gaze[0] * (0.5 - 0.3 * (self.kind not in ("stand", "talk"))) - self.eyes_to_you
-        pitch = get("ay") * 1.2 * DEG + self.gaze[1] * 0.3 + (0.13 if self.kind in ("stand", "talk", "held") else 0.06)  # to the one before the screen, not to the ground
+        calm = self.kind in ("stand", "talk", "seat")
+        body = 1.0 if calm else 0.35  # a recorded motion has its own way of moving
+        yaw = get("ax") * 1.3 * DEG + self.gaze[0] * (0.5 - 0.3 * (not calm)) - self.eyes_to_you
+        pitch = get("ay") * 1.2 * DEG + self.gaze[1] * 0.3 + (0.13 if calm or self.kind == "held" else 0.06)  # to the one before the screen, not to the ground
         roll = -get("az") * 1.2 * DEG
         M[n["neck"]] = M[n["neck"]] @ turn(pitch * 0.35, yaw * 0.35, roll * 0.4)
         M[n["head"]] = M[n["head"]] @ turn(pitch * 0.65, yaw * 0.65, roll * 0.6)
@@ -255,6 +276,8 @@ class Body:
         for side, k, one in (("left", 1, "L"), ("right", -1, "R")):  # k: which way is outward for a turn round z
             swing = h * math.sin(self.t * 5.2 + (0 if k > 0 else math.pi)) * 0.2
             thigh, knee, out = get("thigh" + one) + swing + 0.22 * h, get("knee" + one) + h * (0.55 - swing), get("out" + one)
+            if self.sits:  # they swing a little, now more, now less
+                knee += 0.22 * math.sin(self.t * 2.4 + (0 if k > 0 else 2.6)) * (0.55 + 0.45 * math.sin(self.t * 0.31))
             if thigh or knee or out:
                 M[n[side + "UpperLeg"]] = turn(thigh, 0, -k * out) @ M[n[side + "UpperLeg"]]
                 M[n[side + "LowerLeg"]] = turn(-knee) @ M[n[side + "LowerLeg"]]
