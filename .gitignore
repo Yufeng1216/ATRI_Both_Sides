@@ -71,3 +71,5 @@ home/page/her/*.bin
 home/page/her/*.webp
 home/page/her/*.closet.json
 !home/page/her/doll.*
+# The introduction video and all it was made from: gigabytes, kept on this computer and in the backup
+/Intro/
