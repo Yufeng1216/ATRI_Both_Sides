@@ -108,7 +108,7 @@ from features import Browse, CameraGlance, Floor, Home, IdleTalk, Peek, RunnerPl
 from ears import Ears
 from heartbeat import Heartbeat
 from companion import Mood, anniversaries_today, anniversary_prompt, parse_anniversaries
-from motions import OUTFIT_TAG_PREFIX, Animator, pick_idle_action
+from motions import OUTFIT_TAG_PREFIX, Animator
 import motions
 import outfits
 from outfits import OutfitRenderer
@@ -1526,9 +1526,9 @@ class Atri(QObject):
             return
         if self._busy() or self.avatar.anim.busy(now) or now < self.next_idle_anim:
             return
-        action = pick_idle_action(hour)
-        self.avatar.play(self.avatar.solid.idle(action) if self.avatar.solid is not None else action)
-        self.next_idle_anim = now + random.uniform(10, 25)
+        action, pause = self.form.life.small(hour)  # which, and how often: as she has made up her mind
+        self.avatar.play(action)
+        self.next_idle_anim = now + pause
 
     def show_preview(self):
         if self.preview is None or self.preview.form != motions.form():

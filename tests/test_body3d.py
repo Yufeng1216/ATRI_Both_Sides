@@ -707,7 +707,7 @@ def desk(solid, **state):
     signal, no = types.SimpleNamespace(connect=lambda f: None), lambda *a: False
     avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=solid, expect=lambda: None, _press_global=None, underMouse=no, anim=types.SimpleNamespace(busy=no))
     host = types.SimpleNamespace(avatar=avatar, home=types.SimpleNamespace(at_home=False), state=state, save_state=lambda: None, gated=False, typing=no, busy=no, on_call=no, on_phone=no, preview=None,
-                                 runner=types.SimpleNamespace(playing=no), input_bar=types.SimpleNamespace(isVisible=no), ears=types.SimpleNamespace(listening=False), situation=lambda: "心情很好",
+                                 runner=types.SimpleNamespace(playing=no), input_bar=types.SimpleNamespace(isVisible=no), ears=types.SimpleNamespace(listening=False), situation=lambda: "心情很好", engine_ready=True,
                                  last_activity=time.time() - 600, engine=types.SimpleNamespace(persona="你是亚托莉", ask=None))
     form = Form(host, {"idle_animations": True})
     form.life.timer.stop()
@@ -721,8 +721,9 @@ class DeskLifeTest(unittest.TestCase):
         self.addCleanup(motions.use, "live2d")
         self.module, self.went, self.did, self.asked = desk_life, [], [], []
         stroll = types.SimpleNamespace(sitting=False, on=False, can=lambda how: how != "down", go=lambda how: how != "seat" and not self.went.append(how), stop=lambda: None)
-        solid = types.SimpleNamespace(body=object(), company=False, stroll=stroll, play=self.did.append, met=[])
+        solid = types.SimpleNamespace(body=object(), company=False, stroll=stroll, idle=lambda name: "晃腿" if stroll.sitting else name, met=[])
         self.form, self.host = desk(solid)
+        self.host.avatar.play = self.did.append
         self.life = self.form.life
         self.answer = "{}"
         self.host.engine.ask = lambda system, user, **_: self.asked.append((system, user)) or self.answer
@@ -756,14 +757,19 @@ class DeskLifeTest(unittest.TestCase):
         self.assertEqual(self.did, ["和雪纺跳舞"])
         self.assertTrue("想坐上窗口，没做成：现在没有能坐的窗口" in words and "和雪纺跳舞（想她了）" in words, words)
         self.assertEqual((len(self.asked), self.life.plan), (1, []))
+        self.life.plan, self.life.due = [("走走", 0, "")], now + 9e9
+        self.life.next = now - 2400         # what she thought an hour ago is no longer how she feels
+        with mock.patch.object(self.module.threading, "Thread", lambda target, daemon: types.SimpleNamespace(start=target)):
+            self.life.tick()
+        self.assertEqual(len(self.asked), 2)
 
     def test_nothing_is_asked_or_done_while_you_are_away_or_it_is_switched_off_or_no_answer_comes(self):
         with mock.patch.object(self.module, "away", lambda: 3600.0):
             self.think()
-        self.host.state["strolls"] = False
+        self.host.engine_ready = False       # her model is not there yet, or this is only the preview
         self.think()
+        self.host.engine_ready = True
         self.assertEqual(self.asked, [])
-        self.form.let_stroll(True)
         for self.answer in ("嗯……不知道", '{"steps": []}', '{"steps": "走走"}', '{"steps": [3]}'):
             self.think()
             self.assertEqual((self.life.plan, self.life.thinking), ([], False), self.answer)
@@ -778,6 +784,43 @@ class DeskLifeTest(unittest.TestCase):
         self.form.let_stroll(False)
         self.life.tick()
         self.assertEqual((self.life.plan, self.went), ([], []))
+
+    @unittest.skipUnless(acts.DUETS and "坐上窗口" in acts.STROLLS, "her model is not here")
+    def test_her_small_movements_are_those_she_has_chosen(self):
+        stroll = self.host.avatar.solid.stroll
+        self.assertIn(self.life.small(15)[0], dict(acts.IDLE_ACTIONS))      # habits, until she has thought
+        self.answer = '{"feel": "有点困", "small": ["打哈欠", "[托腮]", "抖腿", "走走", "和雪纺跳舞", "托腮", "背手", "转圈"], "every": 40, "steps": []}'
+        self.think()
+        offered = self.asked[0][1].split("【小动作】")[1].split("。")[0].split("、")
+        self.assertFalse({"抖腿", "踢腿", "晃腿", "蹲下", "走走", "和雪纺跳舞", "换睡衣"} & set(offered))     # like a young lady, and in her place
+        self.assertTrue({"托腮", "背手", "歪头", "打哈欠"} <= set(offered))
+        got = [self.life.small(15) for _ in range(200)]
+        self.assertEqual({n for n, _ in got}, {"打哈欠", "托腮", "背手", "转圈"})
+        self.assertTrue(all(a[0] != b[0] for a, b in zip(got, got[1:])) and all(28 <= p <= 56 for _, p in got))
+        self.assertIn("有点困", self.life.words())
+        stroll.sitting = True
+        self.assertEqual({self.life.small(15)[0] for _ in range(60)} & acts.GROUND, set())
+        self.life.few = ["转圈"]
+        self.assertEqual(self.life.small(15)[0], "晃腿")
+        self.answer = "唔"
+        self.think()
+        self.assertEqual((self.life.few, self.life.feel), (["转圈"], "有点困"))      # no answer: as she was
+
+    def test_without_leave_to_walk_and_as_live2d_she_only_keeps_her_place(self):
+        self.answer = '{"feel": "开心", "small": ["摇摆", "歪头"], "every": 1, "steps": [{"do": "走走"}, {"do": "和雪纺跳舞"}, {"do": "伸懒腰"}]}'
+        for solid, form in ((self.host.avatar.solid, "3d"), (None, "live2d")):
+            motions.use(form)
+            self.host.avatar.solid, self.host.state["strolls"], self.life.few, self.life.plan = solid, form != "3d", [], []
+            self.did.clear()
+            self.think()
+            self.assertNotIn("去哪里", self.asked[-1][1])
+            self.assertNotIn("雪纺", self.asked[-1][1])
+            for _ in range(3):
+                self.life.tick()
+            self.assertEqual((self.went, self.did[-1], self.life.few), ([], "伸懒腰", ["摇摆", "歪头"]), form)
+            self.assertFalse(set(self.did) & set(acts.MOVED))
+            self.assertGreaterEqual(self.life.small(15)[1], 5)
+            self.assertIn("开心", self.life.words())
 
 
 class BodyTest(unittest.TestCase):

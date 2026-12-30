@@ -174,9 +174,14 @@ class Form:
         h, a = self.host, self.host.avatar
         if not a.isVisible() or a._press_global is not None or h.typing() or h.home.at_home:
             return False
-        if not alone:
-            return True
-        return not (h.gated or not self.strolls() or a.solid is not None and a.solid.company or not self.config["idle_animations"] or h.busy() or h.on_call() or h.on_phone() or h.runner.playing()
+        return not alone or self.strolls() and self.at_leisure()
+
+    def at_leisure(self):
+        """Nothing at all is going on: time for things of her own (desk_life.py)."""
+        h, a = self.host, self.host.avatar
+        if not a.isVisible() or a._press_global is not None or h.typing() or h.home.at_home:
+            return False
+        return not (h.gated or a.solid is not None and a.solid.company or not self.config["idle_animations"] or h.busy() or h.on_call() or h.on_phone() or h.runner.playing()
                     or h.input_bar.isVisible() or h.ears.listening or a.underMouse() or a.anim.busy(time.time()) or h.preview is not None and h.preview.isVisible())
 
     def _broken(self, why):
