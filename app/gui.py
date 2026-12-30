@@ -114,6 +114,7 @@ import outfits
 from outfits import OutfitRenderer
 import reactions
 from smoke import SmokeCloud
+from stand_in import StandIn
 from status import Status
 from subtitles import Subtitles
 import taskbar
@@ -293,6 +294,7 @@ class AtriWidget(QOpenGLWidget):
         self._gone, self._last_frame = [], None  # bodies to be cleared away with the GL context at hand
         self.feet_x = FEET_CENTER_X
         self._plain = None  # how wide and high her window is by itself, while there is room for two in it
+        self.blank, self.stand_in = False, None  # her window is empty for the moment it changes its size (stand_in.py)
         self._size = None  # (height given by _fit, how much larger than in the settings)
         self.setMouseTracking(True)
         self._rub_dir = 0
@@ -362,6 +364,10 @@ class AtriWidget(QOpenGLWidget):
 
     def room(self, wide=None, high=None):
         """Room for two round her, so many metres wide and high, or (without) her own window again. She herself neither moves nor changes her size."""
+        if not wide and not self._plain:
+            if self.stand_in:
+                self.stand_in.hide()
+            return
         g = self.place()
         self._plain = None
         if wide:
@@ -369,7 +375,22 @@ class AtriWidget(QOpenGLWidget):
             self._plain = g.width(), g.height()
             w, h = g.width() + 2 * round((wide / TALL * g.height() - g.width()) / 2), round(high / TALL * g.height())
             g = QRect(g.x() - (w - g.width()) // 2, g.y() + g.height() - h, w, h)
-        self.setGeometry(g)
+
+        def change():
+            self.setGeometry(g)
+            if self.solid is not None:
+                self.solid.roomy(high if wide else None)
+        if self.isVisible() and self.stand_in:
+            self.stand_in.change(self, change)
+        else:
+            change()
+        if not wide and self.stand_in:
+            self.stand_in.hide()
+
+    def expect(self):
+        """There will be need of more room in a moment."""
+        self.stand_in = self.stand_in or StandIn()
+        self.stand_in.ready(self)
 
     def _frame(self):
         now = time.time()
@@ -418,6 +439,9 @@ class AtriWidget(QOpenGLWidget):
     def paintGL(self):
         while self._gone:
             self._gone.pop().close()
+        if self.blank:
+            self._clear()
+            return
         if self.solid is not None and not self.veiled:
             self._paint_solid()
             return
@@ -446,6 +470,13 @@ class AtriWidget(QOpenGLWidget):
         self.flat[1].apply_params(self.model)
         self.flat[1].paint(self, self.model, lambda: live2d.clearBuffer(0.0, 0.0, 0.0, 0.0))
 
+    @staticmethod
+    def _clear():
+        """An empty picture. (Not with live2d's own function: that one needs Live2D to have been read.)"""
+        from OpenGL import GL
+        GL.glClearColor(0.0, 0.0, 0.0, 0.0)
+        GL.glClear(GL.GL_COLOR_BUFFER_BIT)
+
     def _paint_solid(self):
         self.model = None  # Live2D's pictures need not lie on the card meanwhile
         ratio = self.devicePixelRatioF()
@@ -456,7 +487,7 @@ class AtriWidget(QOpenGLWidget):
             traceback.print_exc()
             shown, trouble = False, f"{type(e).__name__}: {e}"
         if not shown:
-            live2d.clearBuffer(0.0, 0.0, 0.0, 0.0)
+            self._clear()
         if trouble:
             self.solid.failed = ""
             self.broken.emit(trouble)

@@ -28,6 +28,7 @@ FACES = {"eku": {"微笑1": "微笑 1", "微笑2": "微笑 2", "好耶": "超开
 DAILY, WINTER = ("日常", "裙子礼服"), "冬天和节日"
 FESTIVE = ("圣诞", "Noël", "诺艾尔", "Bellivelle")
 NEVER = ("evilfall_armor", "pvz_zombie", "z9_anniversary_gift", "warm_8pm")
+_wore = {}    # {id: what she had on the last time}
 
 
 def there():
@@ -55,7 +56,7 @@ def meant(tag):
 
 
 def wears(who, day=None):
-    """What she has on today: something decent for the season, the same all day."""
+    """What she has on this time: any of the decent things for the season, but not what she wore the last time."""
     day = day or time.localtime()
     try:
         with open(os.path.join(FOLDER, who + ".closet.json"), encoding="utf-8") as f:
@@ -71,7 +72,8 @@ def wears(who, day=None):
         if (o["group"] in DAILY or o["group"] == WINTER) and o["leg"] >= 0.14 and i not in NEVER and (season and not festive or xmas and festive) \
                 and (i == "original" or os.path.isfile(os.path.join(FOLDER, f"{who}.{i}.bin"))):
             fits.append(i)
-    pick = random.Random(f"{who}{day.tm_year}{day.tm_yday}").choice(sorted(fits) or ["original"])
+    pick = random.choice([i for i in fits if i != _wore.get(who)] or fits or ["original"])
+    _wore[who] = pick
     return "" if pick == "original" else pick
 
 

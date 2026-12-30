@@ -378,6 +378,24 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual((place(), w.now), (before, before))
 
 
+class StandInTest(unittest.TestCase):
+    def test_her_window_is_empty_while_it_changes_and_a_picture_of_her_stands_there(self):
+        import moved
+        self.app = moved.application(sys.argv)
+        from PyQt5.QtGui import QImage
+        import stand_in
+        picture = QImage(40, 50, QImage.Format_ARGB32_Premultiplied)
+        picture.fill(0xffff0000)
+        seen, s = [], stand_in.StandIn()
+        her = types.SimpleNamespace(blank=False, geometry=lambda: QRect(10, 20, 40, 50), winId=lambda: 0, grabFramebuffer=lambda: picture, repaint=lambda: seen.append((her.blank, s.picture is picture)))
+        with mock.patch.object(stand_in, "shown", lambda: None):
+            s.ready(her)
+            s.change(her, lambda: seen.append("changes"))
+        self.assertEqual(seen[:3], [(True, True), "changes", (False, True)])
+        self.assertEqual((her.blank, s.picture, s.geometry()), (False, None, QRect(10, 20, 40, 50)))
+        s.hide()
+
+
 class GateTest(unittest.TestCase):
     def test_the_start_up_question_is_asked_by_live2d(self):
         from form import Form
@@ -580,7 +598,10 @@ class DuetTest(unittest.TestCase):
                     self.assertNotIn(o["group"], ("睡衣居家", "运动"))
                     if month in (12, 1, 2) and not (month == 12 and day == 21):
                         self.assertGreater(o["sleeve"], 0.3, (who, month, o["name"]))
-                    self.assertEqual(friends.wears(who, at), friends.wears(who, at))
+            at = time.struct_time((2027, 12, 29, 12, 0, 0, 0, 363, 0))
+            worn = [friends.wears(who, at) for _ in range(30)]
+            self.assertTrue(all(a != b for a, b in zip(worn, worn[1:])), worn)    # another one each time
+            self.assertGreater(len(set(worn)), 3)
 
     def visit(self, **more):
         said = []
@@ -640,7 +661,7 @@ class DuetTest(unittest.TestCase):
         from body3d.avatar import Solid
         from form import Form
         signal = types.SimpleNamespace(connect=lambda f: None)
-        avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=None)
+        avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=None, expect=lambda: None)
         host = types.SimpleNamespace(avatar=avatar, home=types.SimpleNamespace(at_home=False))
         form = Form(host, {})
         form.heard("叫雪纺来")

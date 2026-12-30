@@ -174,8 +174,15 @@ class Solid:
 
     def _invite(self, name):
         self.duet = duet.Duet(self, *acts.DUETS[name], self.puff)
+        self.avatar.expect()
         if not self.met or self.met[-1][0] != name or time.time() - self.met[-1][1] > 60:
             self.met = [*self.met[-3:], (name, time.time())]
+
+    def roomy(self, high):
+        """Her window has been given another size: so many metres high, or as always. (She is not carried: nothing to swing her hair.)"""
+        self.spot = None
+        if self.body is not None:
+            self.body.tall = high or TALL
 
     def _visit(self):
         """Beside the painting, as her window changes its size: more room while the two are in it."""
@@ -189,10 +196,8 @@ class Solid:
             d.cut() if a.isVisible() else d.gone()
         if d.over:
             a.room()
-            self.body.tall, self.spot = TALL, None
         elif d.t is None and d.body is not None and not self.stroll.on and a._press_global is None and a.isVisible():
             a.room(duet.WIDE, duet.HIGH)
-            self.body.tall, self.spot = duet.HIGH, None    # (she is not carried, only her window is another)
             d.begin(1 if a.place().center().x() < self.stroll.area().center().x() else -1)
 
     def _put_on(self):
