@@ -105,6 +105,9 @@ class DeskLife(QObject):
 
     def tick(self):
         solid, now = self.host.avatar.solid, time.time()
+        if self.host.home.at_home:  # there she lives by home_plan.py; back here she thinks anew
+            self.plan, self.feel, self.next = [], "", max(self.next, now + SOON)
+            return
         if solid is not None and solid.body is None or not self.form.at_leisure():
             return
         if self.plan and now < self.next + STALE - LEAST:
@@ -166,7 +169,7 @@ class DeskLife(QObject):
 
     def _planned(self, mind):
         self.thinking = False
-        if not mind:
+        if not mind or self.host.home.at_home:
             return
         if mind["small"]:
             self.few, self.every = mind["small"], mind["every"]

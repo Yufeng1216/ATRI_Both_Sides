@@ -152,7 +152,7 @@ class Form:
     def context(self):
         """Who comes, or has just been here, so that she knows and calls her by the right name."""
         solid = self.host.avatar.solid
-        lately = [(n, t) for n, t in solid.met if time.time() - t < 1800] if solid is not None else []
+        lately = [(n, t) for n, t in solid.met if time.time() - t < 1800] if solid is not None and not self.host.home.at_home else []
         if not lately:
             return ""
         from body3d import acts, friends

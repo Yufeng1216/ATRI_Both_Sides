@@ -724,7 +724,7 @@ class Atri(QObject):
         if "anniversaries" not in self.state:
             self.state["anniversaries"] = list(config.get("anniversaries") or [])
         self._save_state()
-        self.engine.context_fn = self._context_text
+        self.engine.context_fn, self.engine.away_fn = self._context_text, self.away
         if self.engine.tools:
             self.engine.tools.window_fn = lambda: self.peek.tracker.hwnd
             self.engine.tools.camera_fn = self.camera.glancer.glance  # in the tool's thread
@@ -1154,7 +1154,8 @@ class Atri(QObject):
     def _animate(self, expression, actions):
         flourish = None
         if self.home.at_home:
-            self.home.gesture(expression, actions)
+            self.home.gesture(expression, [a for a in actions if not motions.desk_only(a)])
+            return  # her body on the desktop has no part in it: nothing waits there until she is back
         if expression:
             # A flourish (e.g. 害羞 -> 扭捏) only plays when the model gave no action itself.
             flourish = self.avatar.set_expression(expression, hold=14.0, flourish=not actions)

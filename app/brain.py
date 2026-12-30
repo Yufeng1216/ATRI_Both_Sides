@@ -505,6 +505,7 @@ class ChatEngine:
             self.tools.hands = Hands(config, self.see)
         self.cli = CliMode(config, lambda: self.tools.schemas if self.tools else [],
                            lambda: bool(cloud_api_key(self.config)))
+        self.away_fn = lambda: False  # gui sets it: whether she is in Home
         self.context_fn = None  # gui sets it: mood, anniversaries, what the user is doing
         # Called with (the conversation as text, how many turns were yours) after a stretch
         # of talk and on 退出, in a worker thread: behaviours that learn from it (心事).
@@ -866,7 +867,7 @@ class ChatEngine:
         extra = self.context_fn() if self.context_fn else ""
         if extra:
             info += "\n" + extra
-        return f"{examples.persona(self.persona)}\n\n{STYLE_RULES}{tools}\n\n{prompt_section()}{memory}\n\n{info}"
+        return f"{examples.persona(self.persona)}\n\n{STYLE_RULES}{tools}\n\n{prompt_section(self.away_fn())}{memory}\n\n{info}"
 
     def _messages(self, model_prompt, images=None):
         limit = int(self.config["history_max_messages"])

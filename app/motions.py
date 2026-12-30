@@ -354,14 +354,28 @@ EXAMPLES = ("[惊讶][凑近]咦，窗外那是什么？[好奇]……像风筝�
 FITS = (("同意", ("点头",)), ("拒绝", ("摇头", "NO枕头")), ("困了", ("打哈欠",)))
 
 
-def prompt_section():
-    """What she can show and wear, told from the lists of the body she has now: whatever is added to them is in here by itself."""
+def desk_only(name):
+    """Whether that belongs to the desktop alone: her clothes there, going about on the screen, a friend who drops in. In Home none of it counts."""
+    if name in OUTFIT_ACTIONS or name.startswith(OUTFIT_TAG_PREFIX):
+        return True
+    if _form != "3d":
+        return False
+    from body3d.acts import MOVED
+    return name in MOVED
+
+
+def prompt_section(away=False):
+    """What she can show and wear, told from the lists of the body she has now: whatever is added to them is in here by itself.
+    away: she is in Home, where she walks and dresses with her tool (features/home.py)."""
     from outfits import for_night, hangs, is_for_night
-    have = {n: a for n, a in actions().items() if n not in OUTFIT_ACTIONS}  # (those are understood, but clothes are told once, from the cupboard)
+    have = {n: a for n, a in actions().items() if n not in OUTFIT_ACTIONS and not (away and desk_only(n))}  # (clothes are told once, from the cupboard)
     named = lambda table: "；".join(n if h == n else f"{n}={h}" for n, h in table)  # each once, with what it means
     exprs, acts = (named((n, h) for n, (h, _, _) in t.items() if n not in UNTOLD) for t in (EXPRESSIONS, have))
     outfits, night = named((n, o["hint"]) for n, o in hangs().items()), for_night()
     body = "是你的 3D 身体：有手有脚，能转身，能在屏幕上走动、坐到窗口上沿" if _form == "3d" else "是一个 Live2D 形象"
+    looks = "你在小世界里用自己的身体说话，用方括号标签" if away else f"你在屏幕上的样子（桌面形态）{body}，用方括号标签"
+    bed = f"（比如要睡觉了：[换装:{night}]）" if is_for_night(night) else ""
+    clothes = "走路、坐车、拿东西、换衣服不写标签，用工具去做。" if away else f"换衣服：写 [换装:衣服名]。衣柜里现在有（名字=什么时候穿）：{outfits}。只从这里面选，只在主人让你换、或者场景很合适时才换{bed}。"
     fits = [(why, "或".join(f"[{n}]" for n in names if n in have)) for why, names in FITS]
     fits = "，".join(f"{why}→{tags}" for why, tags in fits if tags)
     manner = ""
@@ -371,10 +385,10 @@ def prompt_section():
         manner = f"\n4. 你的举止像文静的淑女：意思差不多时，优先选{nice}这类文雅的动作；{rough}这类大大咧咧的，只在情绪真的很强烈、或主人要你做时才用。"
     examples = "\n".join(line for line in EXAMPLES if all(t in EXPRESSIONS or t in have for t in re.findall(r"\[([^\]]+)\]", line)))
     return f"""【表情与动作标签】
-你在屏幕上的样子（桌面形态）{body}，用方括号标签控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
+{looks}控制。标签不会被显示或念出来。下面是“名字=意思”，用的时候写成 [名字]。
 表情（会一直保持，直到换另一个）：{exprs}
 动作（做一次就结束）：{acts}
-换衣服：写 [换装:衣服名]。衣柜里现在有（名字=什么时候穿）：{outfits}。只从这里面选，只在主人让你换、或者场景很合适时才换{f"（比如要睡觉了：[换装:{night}]）" if is_for_night(night) else ""}。
+{clothes}
 规则：
 1. 每次回复的最开头必须先写一个表情标签。
 2. 情绪变化时，在那句话前面换一个表情标签。每句话前最多 1 个动作标签，整段回复动作一般 1~3 个，要和说的话配合{f"（{fits}）" if fits else ""}。

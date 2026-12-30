@@ -806,6 +806,29 @@ class DeskLifeTest(unittest.TestCase):
         self.think()
         self.assertEqual((self.life.few, self.life.feel), (["转圈"], "有点困"))      # no answer: as she was
 
+    def test_home_and_the_desktop_do_not_meddle_with_each_other(self):
+        import gui
+        shown, faces = [], []
+        her = types.SimpleNamespace(home=types.SimpleNamespace(at_home=True, gesture=lambda face, acts: shown.append(acts)), avatar=self.host.avatar, set_outfit=self.did.append)
+        her.avatar.set_expression = lambda *a, **k: faces.append(a)
+        gui.Atri._animate(her, "微笑", ["坐上窗口", "和雪纺跳舞", "换装:水手服", "换睡衣", "点头"])
+        self.assertEqual((shown, self.did, faces), ([["点头"]] if acts.DUETS else shown, [], []))     # in Home: a nod, and nothing on the desktop
+        for form in ("3d", "live2d"):
+            motions.use(form)
+            here, there = motions.prompt_section(), motions.prompt_section(away=True)
+            self.assertTrue("换装:" in here and "点头" in here and "点头" in there)
+            self.assertFalse([w for w in ("换装:", "桌面形态", *acts.MOVED) if re.search(rf"(?<![\u4e00-\u9fff]){w}=|{w}:|\[{w}\]|桌面形态", there) and w in there], form)
+        motions.use("3d")
+        solid, self.host.home.at_home = self.host.avatar.solid, True
+        solid.met = [("库库击掌", time.time())] if acts.DUETS else []
+        self.life.plan, self.life.feel = [("走走", 0, "")], "想散步"
+        self.think()
+        self.assertEqual((self.asked, self.went, self.life.plan, self.life.feel, self.form.context()), ([], [], [], "", ""))
+        self.life._planned({"steps": [("走走", 0, "")], "small": ["点头"], "every": 9, "feel": "闷"})     # an answer that comes when she has left
+        self.assertEqual((self.life.plan, self.life.few), ([], []))
+        self.host.home.at_home = False
+        self.assertGreater(self.life.next, time.time() + 60)
+
     def test_without_leave_to_walk_and_as_live2d_she_only_keeps_her_place(self):
         self.answer = '{"feel": "开心", "small": ["摇摆", "歪头"], "every": 1, "steps": [{"do": "走走"}, {"do": "和雪纺跳舞"}, {"do": "伸懒腰"}]}'
         for solid, form in ((self.host.avatar.solid, "3d"), (None, "live2d")):
