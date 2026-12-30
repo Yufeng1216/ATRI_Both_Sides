@@ -161,7 +161,7 @@ class Home(Behavior):
                     + f"主人叫你去做什么、或你们说好一起做什么时，用工具 {TOOL} 真的去做，别只是嘴上说。" + (f"你手里拿着{self.holds}。" if self.holds else "") + (f"你身边有：{'；'.join(self.around[:6])}。" if self.around else "")
                     + home_truth.RULE + self.truth.now()
                     + f"眼前是什么样你可以自己看：想看、或他问你看到什么时，用工具 {home_eyes.TOOL}。"
-                    + "你不在主人的桌面上：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
+                    + "你不在主人的桌面上（桌面形态、鼠标碰你、看他的窗口，都是在桌面时的事）：看不到他的屏幕和摄像头，也不能替他开程序、操作电脑或玩桌面小游戏。他要你做这些，就说等回到桌面再做。")
         if self.told and time.time() - self.back_at < 1800:
             return f"{home_plan.STORY}。你刚从那里回来，在那个虚拟世界里：{self.told}。"
         if self.enabled and not self.missing_now:

@@ -497,6 +497,8 @@ class AtriWidget(QOpenGLWidget):
         return self.anim.set_expression(name, time.time(), hold, flourish)
 
     def play(self, *names):
+        if not self.isVisible():
+            return  # hidden, or she is in Home: nothing waits here until she is back
         for name in names:
             name = motions.can(name)  # what this body does for it
             if self.solid is not None and name:

@@ -20,7 +20,7 @@ from memories import dated
 from last_session import LastSession
 from memory_text import MEMORY_CATEGORIES, format_memory, parse_memory  # noqa: F401 - others take them from here
 from motions import prompt_section, resolve_tag
-from tools import TOOL_RULES, Tools
+from tools import TOOL_RULES, Tools, rules_for
 import examples
 import reply_length
 import spoken_calls
@@ -856,7 +856,7 @@ class ChatEngine:
         # What never changes comes first and what changes every minute comes last, so
         # Ollama can reuse the cached prompt up to the 【当前信息】 part.
         memory = f"\n\n【你记得的关于主人的事】\n{self.memory}" if self.memory else ""
-        tools = f"\n\n{TOOL_RULES}" if self.tools else ""
+        tools = f"\n\n{rules_for(TOOL_RULES, self.tools.off())}" if self.tools else ""
         info = f"【当前信息】\n现在是 {now_text()}。\n主人的名字是{self.config['user_name']}。"
         if self.last_talk:
             gap = time.time() - self.last_talk
@@ -951,7 +951,7 @@ class ChatEngine:
             recent = self.history[-6:]
         context = [{"role": m["role"], "content": strip_tags(m["content"])} for m in recent]
         home = self.tools.home_city or "未知"
-        system = f"{PLANNER_RULES}\n现在是 {now_text()}。主人常住的城市：{home}。"
+        system = f"{rules_for(PLANNER_RULES, self.tools.off())}\n现在是 {now_text()}。主人常住的城市：{home}。"
         body = self._body([{"role": "system", "content": system}] + context
                           + [{"role": "user", "content": model_prompt}],
                           stream=False, tools=True, max_tokens=360, temperature=0.1)

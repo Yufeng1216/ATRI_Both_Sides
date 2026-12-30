@@ -818,6 +818,17 @@ class DeskLifeTest(unittest.TestCase):
             here, there = motions.prompt_section(), motions.prompt_section(away=True)
             self.assertTrue("换装:" in here and "点头" in here and "点头" in there)
             self.assertFalse([w for w in ("换装:", "桌面形态", *acts.MOVED) if re.search(rf"(?<![\u4e00-\u9fff]){w}=|{w}:|\[{w}\]|桌面形态", there) and w in there], form)
+        import at_desk
+        import brain
+        import tools
+        for text in (tools.TOOL_RULES, brain.PLANNER_RULES):
+            self.assertEqual(tools.rules_for(text, ("look_around",)), text)
+            there = tools.rules_for(text, at_desk.TOOLS)
+            self.assertFalse([w for w in (*at_desk.TOOLS, "屏幕", "摄像头") if w in there])
+            self.assertGreater(len(there), 100)
+        hidden = types.SimpleNamespace(isVisible=lambda: False, solid=types.SimpleNamespace(play=self.did.append))
+        gui.AtriWidget.play(hidden, "凑近")
+        self.assertEqual(self.did, [])
         motions.use("3d")
         solid, self.host.home.at_home = self.host.avatar.solid, True
         solid.met = [("库库击掌", time.time())] if acts.DUETS else []
