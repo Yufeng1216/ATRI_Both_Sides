@@ -111,6 +111,7 @@ HINTS = {
     "比心": "用手比一颗心", "捧脸": "双手捧着脸，陶醉", "托腮": "托着脸歪头想", "背手": "把手背在身后，乖巧", "抱胳膊": "抱着胳膊，傲娇、等着", "叉腰": "叉着腰，神气", "加油": "握紧双拳给主人打气",
     "挠头": "不好意思地挠头", "捂嘴": "捂着嘴吃惊", "指路": "伸手指向一边，请看这边", "打电话": "把手放在耳边讲电话", "晚安": "合手说晚安", "坐下": "在地上坐一会儿", "蹲下": "蹲下来看",
     "吃东西": "拿着东西吃一口、喝一口", "走走": "在屏幕上走一走", "跑过来": "跑到主人的鼠标旁边", "坐上窗口": "跳到主人的窗口上沿，坐在那里", "跳下来": "从窗口上跳下来",
+    "去左边": "走到屏幕左边", "去右边": "走到屏幕右边", "去另一块屏幕": "走到旁边那块屏幕上", "回原处": "回到主人上次放你的地方", "看看鼠标": "走到主人的鼠标旁边看看它", "戳戳窗口": "走到窗口侧边戳一戳",
     **{how.format(name): f"好朋友{name}来一下，" + what for name in friends.FRIENDS.values() for how, what in (
         (friends.KINDS["dance"], "和你拉着手跳一小段舞就走"), (friends.KINDS["pat"], "摸摸你的头就走"), (friends.KINDS["clap"], "和你击个掌就走"))},
 }
@@ -132,8 +133,9 @@ INWARD = {n for n, a in _acts.items() if a.get("inward")}           # to whichev
 LOOKS = {n: a["look"] for n, a in _acts.items() if a.get("look")}   # what it does to her face
 FACES = _M.get("faces", {})                                         # expression (motions.py) → {look in her files: how much}
 CLOSED = set(_M.get("closed", ()))                                  # looks whose eyes are shut already
-STROLLS = {n: how for n, how in (("走走", "walk"), ("跑过来", "run"), ("坐上窗口", "seat"), ("跳下来", "down"))
-           if _motions.get("walk") and (SEAT or how in ("walk", "run"))}  # these move her window (stroll.py)
+STROLLS = {n: how for n, how in (("走走", "walk"), ("跑过来", "run"), ("坐上窗口", "seat"), ("跳下来", "down"), ("去左边", "left"), ("去右边", "right"),
+                                    ("去另一块屏幕", "other"), ("回原处", "back"), ("看看鼠标", "mouse"), ("戳戳窗口", "poke"))
+           if _motions.get("walk") and (SEAT or how not in ("seat", "down"))}  # these move her window (stroll.py)
 
 DUETS = {how.format(name): (kind, who) for who, name in friends.there().items() for kind, how in friends.KINDS.items()} if WALK[0] else {}   # somebody drops in for these (duet.py)
 MOVED = {**STROLLS, **DUETS}    # she does these with all of herself, not with a motion
@@ -165,7 +167,7 @@ UP_THERE = [n for n in ("歪头", "点头", "晃腿", "东张西望", "托腮", 
 NEAR = {"YES枕头": ["点头"], "NO枕头": ["摇头"], "小鸟": ["抬头"], "螃蟹": ["蹲下", "低头"], "挥手": ["招手", "双手挥手", "摇摆"], "双手挥手": ["挥手", "蹦跳"], "招手": ["挥手", "凑近"], "拍手": ["蹦跳"],
         "跳舞": ["转圈"], "拍手小跳": ["拍手", "蹦跳"], "比心": ["心跳"], "捧脸": ["托腮", "心跳"], "托腮": ["捧脸", "歪头"], "背手": ["扭捏"], "抱胳膊": ["叉腰", "挺胸"], "叉腰": ["抱胳膊", "挺胸"],
         "加油": ["拍手", "蹦跳"], "挠头": ["扭捏"], "捂嘴": ["惊吓"], "指路": ["招手", "偷看"], "打电话": ["托腮", "歪头"], "晚安": ["闭眼"], "坐下": ["蹲下", "晃腿"], "蹲下": ["低头"], "吃东西": ["点头"],
-        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"],
+        "走走": ["踏步"], "跑过来": ["踏步"], "坐上窗口": ["坐下"], "跳下来": ["起身", "蹦跳"], **{n: ["踏步"] for n in ("去左边", "去右边", "去另一块屏幕", "回原处")}, "看看鼠标": ["偷看"], "戳戳窗口": ["踏步"],
         **{friends.KINDS[k].format(name): near for name in friends.FRIENDS.values() for k, near in (("dance", ["跳舞", "转圈"]), ("pat", ["扭捏"]), ("clap", ["拍手", "蹦跳"]))}}
 INSTEAD = {n: next((m for m in near if m in ACTIONS), "") for n, near in NEAR.items() if n not in ACTIONS}
 

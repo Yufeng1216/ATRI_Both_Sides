@@ -35,11 +35,11 @@ class Status(QObject):
         if h.on_phone():
             doing, you = "和主人打电话", "在外面，用手机和你通话，不在电脑前"
         else:
-            doing = "和主人语音聊天" if h.on_call() else "自己玩跑酷小游戏" if h.runner.playing() else "没有特别的事，在桌面上陪着主人"
+            doing = "和主人语音聊天" if h.on_call() else "自己玩跑酷小游戏" if h.runner.playing() else h.form.life.words() or "没有特别的事，在桌面上陪着主人"
             you = ""
         back = h.home.back_at
         return [("位置", "主人的电脑桌面上" + (f"（{clock(back)} 从小星球回来的，已经不在星球上了）" if back else "")),
-                ("正在做", doing), ("穿着", outfits.worn(h.state)), ("主人", you)]
+                ("正在做", doing), ("穿着", outfits.worn(h.state)), ("主人", you), ("主人刚说的", h.form.wish())]
 
     def text(self):
         return "\n".join(f"- {k}：{v}" for k, v in self.lines())

@@ -9,7 +9,7 @@ from . import pack
 
 FOLDER = os.path.join(os.path.dirname(pack.FOLDER), "residents")
 FRIENDS = {"chiffon": "雪纺", "eku": "库库"}
-LOOKS = {"chiffon": "妹妹雪纺：浅色长发、猫耳，和你差不多高", "eku": "姐姐库库：棕色长发，比你高一大截"}
+LOOKS = {"chiffon": "你的好朋友雪纺：浅色长发、猫耳，和你差不多高", "eku": "你的好朋友库库：棕色长发，比你高一大截"}
 KINDS = {"dance": "和{}跳舞", "pat": "{}摸头", "clap": "{}击掌"}    # the actions (acts.py)
 DID = {"dance": "和你拉着手跳了一小段舞", "pat": "摸了摸你的头", "clap": "和你击了个掌"}
 # how they are written, by you, by whatever writes down what you say, and by her

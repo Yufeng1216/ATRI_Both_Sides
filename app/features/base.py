@@ -17,6 +17,7 @@ the host (the Atri controller), using this small interface:
     host.system_line(text)              a line in the history window
     host.show_history()                 open the history window
     host.quick_note(text, ms)           a short line in her bubble
+    host.say_line(text, expression)     the same, spoken
     host.avatar                         the Live2D widget (expressions, actions, geometry)
     host.engine                         the chat engine: ask(), memory, tools, review_hooks
 
@@ -29,6 +30,9 @@ import traceback
 from silence import with_leave
 from PyQt5.QtCore import QObject, QTimer
 from PyQt5.QtWidgets import QAction
+
+
+MOOD = {True: "开心", False: "气鼓鼓"}   # how she says what she has to say when she is allowed something, or no more
 
 
 class Floor:
@@ -138,6 +142,10 @@ class Behavior(QObject):
         """Extra menu items besides the switch (none by default)."""
         return []
 
+    def lines(self):
+        """[(what she says when switched, how)]: her voice makes them ready while she is idle."""
+        return [(text, MOOD[on]) for on, text in ((True, self.bubble_on), (False, self.bubble_off)) if text]
+
     # ----- shared -----
     def menu_action(self, menu):
         act = QAction(self.label, menu, checkable=True)
@@ -162,8 +170,8 @@ class Behavior(QObject):
         if line:
             self.host.system_line(f"{self.name or self.label}：{line}")
         bubble = self.bubble_on if self.enabled else self.bubble_off
-        if bubble and not self.host.busy():
-            self.host.quick_note(bubble, 4000)
+        if bubble:
+            self.host.say_line(bubble, MOOD[self.enabled])
         self.on_switched()
 
     @guarded

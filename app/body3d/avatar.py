@@ -69,10 +69,9 @@ class Solid:
         """more: areas, mouse, seen (stroll.py); puff: a puff of smoke for a friend who drops in (duet.py)"""
         self.avatar = avatar
         self.anim = Acts()
-        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, friend=self._friend, **more)
+        self.outfit, self.stroll = Wearing(self), Stroll(avatar, area, may, **more)
         self.duet, self.puff = None, puff or (lambda where, then: then())
         self.met = []        # who has been here: [(action, when)], the last few
-        self.called = 0.0    # when you called for one
         self.now, self.body, self.painter = Now(), None, None
         self.wanted, self.got, self.failed = "", None, ""
         self.lock, self.last, self.spot, self.push = threading.Lock(), None, None, [0.0, 0.0]
@@ -156,27 +155,10 @@ class Solid:
         """Whether somebody is here or on her way."""
         return self.duet is not None and not self.duet.over
 
-    def _friend(self):
-        """She calls one of her own accord; not at night."""
-        if not acts.DUETS or self.duet is not None or time.localtime().tm_hour in (23, 0, 1, 2, 3, 4, 5, 6):
-            return False
-        self.play(acts.visit())
-        return True
-
-    def call(self, kind, who):
-        """You ask for a friend: she comes now, before anything else that is waiting. → the action, "" if nobody can"""
-        name = acts.visit(kind, who)
-        if name and not self.company:
-            self.anim.line = []
-            self.play(name)
-            self.met, self.called = [*self.met[-3:], (name, time.time())], time.time()
-        return name
-
     def _invite(self, name):
         self.duet = duet.Duet(self, *acts.DUETS[name], self.puff)
         self.avatar.expect()
-        if not self.met or self.met[-1][0] != name or time.time() - self.met[-1][1] > 60:
-            self.met = [*self.met[-3:], (name, time.time())]
+        self.met = [*self.met[-3:], (name, time.time())]
 
     def roomy(self, high):
         """Her window has been given another size: so many metres high, or as always. (She is not carried: nothing to swing her hair.)"""
@@ -257,8 +239,8 @@ class Solid:
         return self.body.region(x, y, a.width(), a.height()) if self.body else "body"
 
     def play(self, name):
-        if self.company and name in acts.MOVED or name in acts.DUETS and time.time() - self.called < 40:
-            return  # not while somebody is here; and whom you have called is on her way already, whatever she writes about it
+        if name in acts.MOVED and self.company or name in acts.DUETS and any(n in acts.DUETS for n in self.anim.line):
+            return  # not while somebody is here, and one visit at a time
         if self.stroll.to is not None and name not in acts.STROLLS:
             self.stroll.stop()  # she stands still for it
         self.anim.play(name, time.time())

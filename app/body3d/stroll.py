@@ -1,5 +1,6 @@
 """Going about on the screen, her window along with her: across it and on to the next one, up onto the upper edge of a window to sit there,
-to the mouse to have a look at it, to the side of a window to poke it. What there is to sit on: ledges.py.
+to the mouse to have a look at it, to the side of a window to poke it. What there is to sit on: ledges.py. When she does which is up to her
+(desk_life.py, or what she writes in her answers): nothing in here sets out by itself.
 
 Her floor is the height you gave her, and now and then she goes back to where you put her last. Set down on the edge of a window she sits
 there; she goes along when it is moved, and down again when it is closed or something lies over it."""
@@ -11,24 +12,20 @@ from .body import FEET, SEAT, TALL
 
 SIDE = 1.5708              # she walks across the screen: a quarter turn from the front
 WALK, RUN = 0.55, 1.55   # metres a second
-REST = (50, 150)         # seconds between two outings of her own accord
-SITS = (60, 180)         # seconds she stays up there
 ROOM = 0.62              # metres over an edge: as much as she needs to sit on it
 WIDE = 0.34              # and half as much of it as she needs to either side
 CROUCH, FALL = 0.22, 6.0   # seconds before she is off the ground; metres a second, each second
-OUTINGS = {"walk": 4, "seat": 4, "mouse": 2, "poke": 1.5, "friend": 2}   # how readily she does which
 
 
 class Stroll:
-    def __init__(self, avatar, area, may, areas=None, mouse=None, seen=ledges.windows, where=ledges.where, friend=None):
-        """area(): the screen she is on; may(alone): whether she may set out by herself; or, once on her way, go on. areas(): all screens; mouse(): (x, y); friend(): one drops in, if there is one"""
+    def __init__(self, avatar, area, may, areas=None, mouse=None, seen=ledges.windows, where=ledges.where):
+        """area(): the screen she is on; may(alone): whether she may go on (alone: set out of her own accord). areas(): all screens; mouse(): (x, y)"""
         self.avatar, self.area, self.may, self.areas, self.mouse, self.seen, self.where = avatar, area, may, areas or (lambda: [area()]), mouse or (lambda: None), seen, where
-        self.friend = friend or (lambda: False)
-        self.next, self.home, self.to = None, None, None    # home: (middle of her window, lower edge)
+        self.home, self.to = None, None    # home: (middle of her window, lower edge)
         self.pace, self.way, self.x, self.k, self.speed = 0.0, 0.0, 0.0, 0.0, WALK
         self.then = []       # what comes after this walk: functions
         self.air = None      # [from, to, how long, how high over the straight line, seconds so far, what then, whether she falls, whether she sits down there]
-        self.seat = None     # (which window, how far along its edge, until when; None: you put her there)
+        self.seat = None     # (which window, how far along its edge, where that window was)
         self.checked, self.side, self.wants, self.landed = 0.0, 0, "", 9.0   # wants: something to do now that she is there (avatar.py)
 
     @property
@@ -78,12 +75,12 @@ class Stroll:
     def put(self):
         """You have set her down here: on the edge of a window, or this is her place now."""
         self.stop()
-        self.next, self.seat = None, None
+        self.seat = None
         x, y = self._spot()
         m = self.metre
         for who, top, a, b in self._tops():
             if a + 0.1 * m <= x <= b - 0.1 * m and y - (SEAT + FEET + 0.14) * m <= top <= y - (FEET - 0.05) * m:
-                self._sit(who, x, None)
+                self._sit(who, x)
                 return
         self.home = x, y
 
@@ -99,14 +96,13 @@ class Stroll:
             self._place(x, self._floor(x))
 
     def go(self, what="walk"):
-        """Sets out: walk, run (to the mouse), mouse, seat, poke, down, friend; False where there is nothing of the kind."""
+        """Sets out: walk (somewhere), left, right, other (the screen beside this one), back (where you put her), run (to the mouse), mouse, seat,
+        poke, down; False where there is nothing of the kind."""
         if self.home is None:
             self.home = self._spot()
         if what == "down":
             return self._down()
-        if what == "friend":
-            return self.friend()
-        way = {"walk": self._somewhere, "run": self._to_mouse, "mouse": self._to_mouse, "seat": self._to_seat, "poke": self._to_poke}[what](what == "run")
+        way = self._way(what)
         if not way:
             return False
         if self.seat:
@@ -114,6 +110,15 @@ class Stroll:
         else:
             way()
         return True
+
+    def can(self, what):
+        """Whether go() would find something of the kind now."""
+        if self.home is None:
+            self.home = self._spot()
+        return self.seat is not None if what == "down" else bool(self._way(what))
+
+    def _way(self, what):
+        return {"walk": self._somewhere, "left": lambda run: self._over(-1), "right": lambda run: self._over(1), "other": self._other, "back": self._back, "run": self._to_mouse, "mouse": self._to_mouse, "seat": self._to_seat, "poke": self._to_poke}[what](what == "run")
 
     # ----- where to: each gives what is to be done to get there, or None -----
     def _somewhere(self, run):
@@ -127,6 +132,29 @@ class Stroll:
             return None
         to = random.choice(ways)
         return lambda: self._walk(to)
+
+    def _over(self, side):
+        """To the left or the right of this screen."""
+        r, rim, x = self.area(), self.avatar.width() * 0.6, self._spot()[0]
+        to = r.left() + rim if side < 0 else r.right() - rim
+        return (lambda: self._walk(to)) if (to - x) * side > 0.3 * self.metre else None
+
+    def _other(self, run):
+        low, high = self._span()
+        here, ways = self._under(self._spot()[0]), []
+        for r in self.areas():
+            middle = (r.left() + r.right()) / 2
+            if here and r.left() != here.left() and low <= middle <= high:
+                ways.append(middle + random.uniform(-0.2, 0.2) * (r.right() - r.left()))
+        if not ways:
+            return None
+        to = random.choice(ways)
+        return lambda: self._walk(to)
+
+    def _back(self, run):
+        low, high = self._span()
+        to = min(max(self.home[0], low), high)
+        return (lambda: self._walk(to)) if abs(to - self._spot()[0]) > 0.3 * self.metre or self.seat else None
 
     def _to_mouse(self, run):
         at = self.mouse()
@@ -179,7 +207,7 @@ class Stroll:
         def up():
             r = self.where(who)
             if r and abs(r[1] - top) < 0.3 * m and r[0] <= at <= r[2]:
-                self._jump(at, self._seated(r[1]), lambda: self._sit(who, at, random.uniform(*SITS)), sits=True)
+                self._jump(at, self._seated(r[1]), lambda: self._sit(who, at), sits=True)
         return lambda: self._walk(aside, False, up)
 
     # ----- on foot -----
@@ -249,12 +277,12 @@ class Stroll:
         """Where the lower edge of her window is when she sits on something so high."""
         return top + (SEAT + FEET) * self.metre
 
-    def _sit(self, who, x, secs):
+    def _sit(self, who, x):
         r = self.where(who)
         if not r:
             self._down()
             return
-        self.seat, self.checked, self.next = [who, x - r[0], secs, r], 0.0, None
+        self.seat, self.checked = [who, x - r[0], r], 0.0
         self._place(x, self._seated(r[1]))
 
     def _down(self, then=None, falls=False):
@@ -269,14 +297,14 @@ class Stroll:
         return True
 
     def _stay(self, dt):
-        who, along, secs, was = self.seat
+        who, along, was = self.seat
         r, m = self.where(who), self.metre
         if not r or max(abs(r[0] - was[0]), abs(r[1] - was[1])) > 0.8 * m or not any(a.top() + 0.35 * m <= r[1] <= a.bottom() for a in self.areas()):
             self.wants = "惊吓"
             self._down(falls=True)    # gone from under her
             return
         along = min(max(along, 0.1 * m), r[2] - r[0] - 0.1 * m)
-        self.seat[1], self.seat[3] = along, r
+        self.seat[1], self.seat[2] = along, r
         self._place(r[0] + along, self._seated(r[1]))
         self.checked += dt
         if self.checked > 0.7:
@@ -284,24 +312,8 @@ class Stroll:
             if not any(w == who and a <= x <= b for w, _, a, b in ledges.tops(self.seen())):
                 self._down()    # something lies over it now
                 return
-        if secs is not None:
-            self.seat[2] = secs - dt
-            if secs <= 0:
-                self.seat[2] = 15.0
-                if self.may(True):
-                    self._down()
 
     # ----- all of it -----
-    def outing(self):
-        """One of the things she does by herself; what is not to be had now is left out."""
-        left = dict(OUTINGS)
-        while left:
-            what = random.choices(list(left), list(left.values()))[0]
-            if self.go(what):
-                return True
-            del left[what]
-        return False
-
     def tick(self, now, dt):
         self.landed += dt
         held = self.avatar._press_global is not None
@@ -320,11 +332,6 @@ class Stroll:
             x, y = self._spot()
             if self.home and abs(self._floor(x) - y) > 4 and self.may(False):    # she was stopped on her way
                 self._jump(x, self._floor(x), falls=self._floor(x) > y)
-                return
-            if self.next is None:
-                self.next = now + random.uniform(*REST)
-            if now >= self.next:
-                self.next = now + (random.uniform(*REST) if self.may(True) and self.outing() else 20)
             return
         if not self.may(False):
             self.stop()
@@ -335,7 +342,6 @@ class Stroll:
         self.pace = self.speed * max(0.12, self.k) * min(1.0, 0.45 + abs(left) / (0.35 * self.metre))
         step = self.pace * self.metre * dt * (self.k >= 1.0)
         if abs(left) <= max(step, 1.0):
-            self.next = now + random.uniform(*REST)
             self._arrive()
             return
         self.x += step if left > 0 else -step

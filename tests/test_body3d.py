@@ -234,7 +234,6 @@ class StrollTest(unittest.TestCase):
         """(her window, her way about, what is on the screen: change it as you like)"""
         w, there, screens = Window(x, y), dict(seen), screens or [self.ONE]
         s = Stroll(w, lambda: next(r for r in screens if r.left() <= w.at + 220 <= r.right() + 1), may, lambda: screens, lambda: mouse, lambda: list(there.items()), there.get)
-        s.next = 1e9
         return w, s, there
 
     def run_(self, s, secs, until=lambda: False):
@@ -355,11 +354,24 @@ class StrollTest(unittest.TestCase):
         for no in (("Progman", 0x200080, 5120, 1600), ("Shell_TrayWnd", 0x88, 2560, 48), ("CEF-OSC-WIDGET", 0x8080080, 2559, 1440), ("HwndWrapper", 0x80008, 645, 567), ("Tiny", 0x100, 100, 40)):
             self.assertFalse(ledges.is_one(*no), no)
 
-    def test_nothing_to_sit_on_or_to_poke_and_she_walks_instead(self):
-        for _ in range(20):
-            w, s, _ = self.one()
-            self.assertFalse(s.go("seat") or s.go("poke") or s.go("down"))
-            self.assertTrue(s.outing())
+    def test_what_there_is_no_place_for_she_is_told_and_by_itself_nothing_begins(self):
+        w, s, _ = self.one()
+        self.assertFalse(any(s.can(k) or s.go(k) for k in ("seat", "poke", "down", "other", "back")))
+        self.assertEqual(set(self.run_(s, 1200)), {(700, 892)})       # twenty minutes: the program has no ideas of its own
+        w, s, _ = self.one(700, seen={7: (400, 400, 1600, 1200)})
+        self.assertTrue(s.go("seat"))
+        self.run_(s, 40, lambda: bool(s.seat))
+        self.run_(s, 600)
+        self.assertEqual(s.seat[0], 7)       # nor does it fetch her down
+        self.assertTrue(s.can("down"))
+
+    def test_to_either_side_to_the_other_screen_and_back(self):
+        w, s, _ = self.one(700, screens=[self.ONE, self.TWO])
+        for what, where in (("left", (0, 400)), ("right", (1900, 2400)), ("other", (2560, 5120)), ("back", (900, 940))):
+            self.assertTrue(s.can(what) and s.go(what), what)
+            self.run_(s, 90, lambda: not s.on)
+            self.assertTrue(where[0] <= w.at + 220 <= where[1], (what, w.at))
+            self.assertFalse(s.can(what) and what != "other", what)
 
 
 class SmokeTest(unittest.TestCase):
@@ -657,46 +669,115 @@ class DuetTest(unittest.TestCase):
         self.assertEqual(motions.resolve_tag("跳舞"), ("action", "跳舞"))
 
     @unittest.skipUnless(acts.DUETS, "her friends are not here")
-    def test_you_call_and_she_comes_and_atri_knows_who_it_is(self):
+    def test_you_ask_for_a_friend_and_whether_she_calls_her_is_up_to_atri(self):
         from body3d.avatar import Solid
-        from form import Form
-        signal = types.SimpleNamespace(connect=lambda f: None)
-        avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=None, expect=lambda: None)
-        host = types.SimpleNamespace(avatar=avatar, home=types.SimpleNamespace(at_home=False))
-        form = Form(host, {})
+        form, host = desk(None)
+        avatar = host.avatar
         form.heard("叫雪纺来")
-        self.assertIn("3D", form.context())             # she is Live2D: nobody can come, and she says so
+        self.assertIn("3D", form.wish())             # she is Live2D: nobody can come, and she says so
         solid = avatar.solid = Solid(avatar, lambda: StrollTest.ONE, lambda alone: True)
         solid.body = object()
-        self.assertEqual((form.heard("今天好冷"), form.context()), (None, ""))
-        for words, who, name, other in (("叫雪纺来", "chiffon", "雪纺", "库库"), ("eku过来陪陪她", "eku", "库库", "雪纺"), ("叫你的好朋友来跳舞", None, None, None)):
-            solid.called, solid.duet = 0.0, None
+        self.assertEqual((form.heard("今天好冷"), form.wish()), (None, ""))
+        for words, there, not_there in (("叫雪纺来", ["[和雪纺跳舞]", "[雪纺击掌]", "猫耳"], ["库库"]), ("eku过来陪陪她", ["[库库摸头]"], ["雪纺"]), ("和雪纺跳个舞", ["[和雪纺跳舞]"], ["摸头", "库库"]),
+                                        ("叫你的好朋友来跳舞", ["[和雪纺跳舞]", "[和库库跳舞]"], ["击掌"])):
             form.heard(words)
-            waits = solid.anim.line[-1]
-            self.assertIn(who, (None, acts.DUETS[waits][1]))
-            told = form.context()
-            self.assertIn("来的是" + friends.FRIENDS[acts.DUETS[waits][1]], told)
-            if other:
-                self.assertNotIn(other, told)
-            solid.play("库库击掌" if waits != "库库击掌" else "雪纺击掌")      # what she writes on top of it brings nobody else
-            self.assertEqual(solid.anim.line, [waits])
-            with mock.patch.object(duet.Duet, "_read", lambda self: None):
-                solid._invite(waits)
-            self.assertEqual(solid.duet.who, acts.DUETS[waits][1])
-        self.assertEqual(len(solid.met), 3)
-        form.heard("刚才谁来了")
-        self.assertIn("雪纺来", form.context())
+            told = form.wish()
+            self.assertTrue(all(w in told for w in there) and not any(w in told for w in not_there), told)
+            self.assertIn("由你决定", told)
+            self.assertEqual((solid.anim.line, solid.duet), ([], None))     # the program calls nobody
+        solid.play("库库击掌")
+        solid.play("和雪纺跳舞")
+        self.assertEqual(solid.anim.line, ["库库击掌"])       # one visit at a time
+        with mock.patch.object(duet.Duet, "_read", lambda self: None):
+            solid._invite("库库击掌")
+        form.heard("叫雪纺来")
+        self.assertIn("库库这会儿已经在你旁边了", form.wish())
+        self.assertIn("现在库库来和你击了个掌", form.context())
         self.assertIn("棕色长发", form.context())
         host.home.at_home = True
         form.heard("叫雪纺来")
-        self.assertNotIn("这就到", form.context())
+        self.assertEqual(form.wish(), "")
 
-    def test_a_friend_is_one_of_the_things_she_does_by_herself(self):
-        came = []
-        stroll = Stroll(Window(700), lambda: StrollTest.ONE, lambda alone: True, seen=lambda: [], friend=lambda: came.append(1) or True)
-        self.assertTrue(stroll.go("friend"))
-        self.assertEqual((came, stroll.on), ([1], False))
-        self.assertFalse(Stroll(Window(700), lambda: StrollTest.ONE, lambda alone: True, seen=lambda: []).go("friend"))
+
+def desk(solid, **state):
+    """(form.py's Form, a host as she has on the desktop)"""
+    import moved
+    moved.application(sys.argv)
+    from form import Form
+    signal, no = types.SimpleNamespace(connect=lambda f: None), lambda *a: False
+    avatar = types.SimpleNamespace(broken=signal, arrived=signal, isVisible=lambda: True, solid=solid, expect=lambda: None, _press_global=None, underMouse=no, anim=types.SimpleNamespace(busy=no))
+    host = types.SimpleNamespace(avatar=avatar, home=types.SimpleNamespace(at_home=False), state=state, save_state=lambda: None, gated=False, typing=no, busy=no, on_call=no, on_phone=no, preview=None,
+                                 runner=types.SimpleNamespace(playing=no), input_bar=types.SimpleNamespace(isVisible=no), ears=types.SimpleNamespace(listening=False), situation=lambda: "心情很好",
+                                 last_activity=time.time() - 600, engine=types.SimpleNamespace(persona="你是亚托莉", ask=None))
+    form = Form(host, {"idle_animations": True})
+    form.life.timer.stop()
+    return form, host
+
+
+class DeskLifeTest(unittest.TestCase):
+    def setUp(self):
+        import desk_life
+        motions.use("3d")
+        self.addCleanup(motions.use, "live2d")
+        self.module, self.went, self.did, self.asked = desk_life, [], [], []
+        stroll = types.SimpleNamespace(sitting=False, on=False, can=lambda how: how != "down", go=lambda how: how != "seat" and not self.went.append(how), stop=lambda: None)
+        solid = types.SimpleNamespace(body=object(), company=False, stroll=stroll, play=self.did.append, met=[])
+        self.form, self.host = desk(solid)
+        self.life = self.form.life
+        self.answer = "{}"
+        self.host.engine.ask = lambda system, user, **_: self.asked.append((system, user)) or self.answer
+        for name, v in (("away", lambda: 5.0),):
+            p = mock.patch.object(desk_life, name, v)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def think(self):
+        self.life.next = 0
+        with mock.patch.object(self.module.threading, "Thread", lambda target, daemon: types.SimpleNamespace(start=target)):
+            self.life.tick()
+
+    @unittest.skipUnless(acts.DUETS and "坐上窗口" in acts.STROLLS, "her model is not here")
+    def test_she_thinks_it_out_once_and_the_program_carries_it_out_at_her_times(self):
+        self.answer = '好的 {"steps": [{"do": "走走", "after": 0, "why": "活动一下"}, {"do": "坐上窗口", "after": 5}, {"do": "[和雪纺跳舞]", "after": 10, "why": "想她了"}, {"do": "飞上月亮", "after": 1}]}'
+        self.think()
+        system, user = self.asked[0]
+        self.assertTrue("你是亚托莉" in system and "由你自己决定" in system)
+        self.assertTrue(all(w in user for w in ("心情很好", "走走", "和库库跳舞", "10 分钟没和你说话")) and "跳下来" not in user)     # only what she can do now
+        now = time.time()
+        with mock.patch.object(self.module.time, "time", lambda: now + 1):
+            self.life.tick()
+            self.life.tick()
+        self.assertEqual((self.went, self.did), (["walk"], []))
+        with mock.patch.object(self.module.time, "time", lambda: now + 310):
+            self.life.tick()
+        with mock.patch.object(self.module.time, "time", lambda: now + 920):
+            self.life.tick()
+            words = self.life.words()
+        self.assertEqual(self.did, ["和雪纺跳舞"])
+        self.assertTrue("想坐上窗口，没做成：现在没有能坐的窗口" in words and "和雪纺跳舞（想她了）" in words, words)
+        self.assertEqual((len(self.asked), self.life.plan), (1, []))
+
+    def test_nothing_is_asked_or_done_while_you_are_away_or_it_is_switched_off_or_no_answer_comes(self):
+        with mock.patch.object(self.module, "away", lambda: 3600.0):
+            self.think()
+        self.host.state["strolls"] = False
+        self.think()
+        self.assertEqual(self.asked, [])
+        self.form.let_stroll(True)
+        for self.answer in ("嗯……不知道", '{"steps": []}', '{"steps": "走走"}', '{"steps": [3]}'):
+            self.think()
+            self.assertEqual((self.life.plan, self.life.thinking), ([], False), self.answer)
+            self.assertGreater(self.life.next, time.time() + 1000)       # not again and again
+
+        def fails(*_, **__):
+            raise OSError("no network")
+        self.host.engine.ask = fails
+        self.think()
+        self.assertEqual((self.life.plan, self.life.thinking, self.went), ([], False, []))
+        self.life.plan = [("走走", 0, "")]
+        self.form.let_stroll(False)
+        self.life.tick()
+        self.assertEqual((self.life.plan, self.went), ([], []))
 
 
 class BodyTest(unittest.TestCase):

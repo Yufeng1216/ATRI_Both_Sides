@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -516,6 +517,32 @@ class SelfCheckTest(unittest.TestCase):
     def test_current_install_is_fine(self):
         import selfcheck
         self.assertEqual(selfcheck.problems(), [])
+
+
+class SwitchTest(unittest.TestCase):
+    """陪伴: what she says when you switch something is heard too."""
+    def test_every_switch_speaks_and_only_the_last_word_counts(self):
+        import moved
+        moved.application(sys.argv)
+        import gui
+        from features.idle_talk import IdleTalk
+        from features.base import Floor
+        host, said, notes = FakeHost(), [], []
+        host.floor, host.system_line, host.say_line = Floor(host, 3), lambda t: None, lambda text, face: said.append((text, face))
+        b = IdleTalk(host, {"idle_chat_enabled": True, "idle_min_minutes": 5, "idle_max_minutes": 9})
+        b.timer.stop()
+        b.set_enabled(False)
+        b.set_enabled(True)
+        self.assertEqual(said, b.lines()[::-1])
+        her = types.SimpleNamespace(gen_id=4, lined=None, on_phone=lambda: False, _busy=lambda: False, quick_note=lambda *a: notes.append(a))
+        her._say_line = lambda text, face: (setattr(her, "gen_id", her.gen_id + 1), notes.append(text))
+        say = lambda text: gui.Atri.say_line(her, text, "开心")  # noqa: E731
+        say("一")
+        her._busy = lambda: True
+        say("二")                 # she is still at the last one: this takes its place
+        her.gen_id += 1           # an answer to you has begun
+        say("三")
+        self.assertEqual(notes, ["一", "二"])
 
 
 class MurmurTest(unittest.TestCase):

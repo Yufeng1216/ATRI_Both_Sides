@@ -463,10 +463,12 @@ class HomeTest(unittest.TestCase):
     def test_she_knows_where_she_is_now_not_where_she_said_she_was(self):
         h = self.host
         h.home, h.away, h.runner = self.home, lambda: self.home.at_home, SimpleNamespace(playing=lambda: False)
+        h.form = SimpleNamespace(life=SimpleNamespace(words=lambda: "坐在主人的窗口上沿"), wish=lambda: "他想让你叫雪纺来")
         status = Status(h, os.path.join(self.dir, "status.md"))
         self.addCleanup(lambda: status.timer.stop())
         now = lambda: dict(status.lines())  # noqa: E731
         self.assertIn("桌面", now()["位置"])
+        self.assertEqual((now()["正在做"], now()["主人刚说的"]), ("坐在主人的窗口上沿", "他想让你叫雪纺来"))
         self.home.go(visit=True)
         self.world.ready, self.world.url = True, "x"
         self.home._on_world({"event": "her", "planet": "tokyo", "ride": ""})

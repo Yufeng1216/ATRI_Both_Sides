@@ -7,6 +7,7 @@ import time
 
 import motions
 import outfits
+from desk_life import DeskLife
 from outfits import KEYS
 
 
@@ -14,6 +15,7 @@ class Form:
     def __init__(self, host, config):
         self.host, self.config = host, config
         self.told, self.told_at = "", 0.0   # what she has to know for this answer
+        self.life = DeskLife(host, self)    # what she does there of her own accord
         self.puffs = None   # the smoke a friend comes and goes in
         host.avatar.broken.connect(self._broken)
         host.avatar.arrived.connect(self._arrived)
@@ -104,6 +106,7 @@ class Form:
     def let_stroll(self, on):
         self.host.state["strolls"] = bool(on)
         self.host.save_state()
+        self.life.switched(on)
         if not on and self.host.avatar.solid is not None:
             self.host.avatar.solid.stroll.stop()
 
@@ -120,7 +123,7 @@ class Form:
             then()
 
     def heard(self, words):
-        """What you say: if you call for a friend she comes, whatever ATRI answers; what she is told of it goes with that answer (context)."""
+        """What you say: if you would like a friend to come she is told of it with these words, and how to do it. Whether she does is up to her."""
         self.told, self.told_at = "", time.time()
         from body3d import pack
         if not pack.there():
@@ -131,18 +134,23 @@ class Form:
         if not wish or not friends.there() or h.home.at_home or not h.avatar.isVisible():
             return
         if solid is None or solid.body is None:
-            self.told = "主人想叫你的好朋友来桌面上，可是现在来不了：只有你是 3D 的样子时她们才来（右键 → 样子 → 3D）。如实告诉主人。"
+            self.told = "他想让你叫好朋友来桌面上，可是现在来不了：只有你是 3D 的样子时她们才来（右键 → 样子 → 3D）。如实告诉他"
             return
-        here = solid.duet.who if solid.company else ""
-        name = "" if here else solid.call(*wish)
-        who = here or name and acts.DUETS[name][1]
-        if who:
-            self.told = f"主人叫你的好朋友来，{'她已经在这里了' if here else '她这就到'}：来的是{friends.FRIENDS[who]}（{friends.LOOKS[who]}），不是别人。已经安排好，这次不用再写叫朋友的动作标签。"
+        if solid.company:
+            who = solid.duet.who
+            self.told = f"他想让你叫好朋友来。{friends.FRIENDS[who]}这会儿已经在你旁边了（{friends.LOOKS[who]}）"
+            return
+        kind, who = wish
+        fits = [n for n, (k, w) in acts.DUETS.items() if kind in ("", k) and who in ("", w)]
+        self.told = (f"他想让你叫{friends.FRIENDS.get(who, '好朋友')}来桌面上。叫不叫由你决定。她{'们' if not who else ''}这会儿有空，很乐意来，待十来秒就走。愿意就现在叫，不用先问他为什么：在这次回复里写上 {'、'.join(f'[{n}]' for n in fits)}{' 中的一个' if len(fits) > 1 else ''}，"
+                     f"只有这个标签能让她出现，光嘴上说或写别的动作她都不会来；说到的人要和标签里的是同一位（{'；'.join(friends.LOOKS[w] for w in friends.there() if who in ('', w))}）。不想叫就直说，别装作她来了")
+
+    def wish(self):
+        """For her state, right beside your words (status.py)."""
+        return self.told if time.time() - self.told_at < 60 else ""
 
     def context(self):
         """Who comes, or has just been here, so that she knows and calls her by the right name."""
-        if self.told and time.time() - self.told_at < 60:
-            return self.told
         solid = self.host.avatar.solid
         lately = [(n, t) for n, t in solid.met if time.time() - t < 1800] if solid is not None else []
         if not lately:

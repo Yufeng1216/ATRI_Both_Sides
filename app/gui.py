@@ -689,6 +689,8 @@ class Atri(QObject):
         self.browse = Browse(self, config)
         self.home = Home(self, config)  # 她的家: a Minecraft island she goes to when left alone
         self.behaviors = [self.idle, self.thoughts, self.browse, self.peek, self.camera, self.runner, self.home]
+        self.lined = None  # the reply number of what she said last when you switched something
+        self.voice.keep_ready([line for b in self.behaviors for line in b.lines()])
         self.memory_view = MemoryView(self.engine.mind, self.thoughts)
         self.status = Status(self)  # 她现在的状态, with every turn (status.py)
         self.desk = AtDesk(self)  # what rests while she is in Home (at_desk.py)
@@ -779,6 +781,14 @@ class Atri(QObject):
         self.voice.say(self.gen_id, text, expression, [action] if action else [], keep=True)
         if not self.voice.enabled:
             self.bubble.hide_later(6000)
+
+    def say_line(self, text, expression):
+        """A word of hers to something you have switched: aloud, and in place of the one before it, but never over an answer."""
+        if self.on_phone():
+            self.quick_note(text, 4000)
+        elif not self._busy() or self.gen_id == self.lined:
+            self._say_line(text, expression)
+            self.lined = self.gen_id
 
     def _ask_gate(self, since=None):
         """Ask once her voice has loaded (a line queued earlier is lost if you click the mic)."""
@@ -1297,6 +1307,10 @@ class Atri(QObject):
         parts += [b.context() for b in self.behaviors]
         parts = [x for x in parts if x]
         return "\n".join(parts)
+
+    def situation(self):
+        """How things stand, for what she thinks out by herself (desk_life.py)."""
+        return self._context_text()
 
     def _mood_changed(self, new_level):
         self._heart(self.mood.last_delta)
